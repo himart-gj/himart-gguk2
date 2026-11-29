@@ -792,7 +792,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                   simState.quoteMode === 'subscription'
                     ? sSurplus.isSurplusZone || sSum.finalTotalFee <= 0
                       ? sSum.totalTermSurplus > 0
-                        ? `총 +${sSum.totalTermSurplus.toLocaleString()}원 초과 혜택`
+                        ? `총 +${sSum.totalTermSurplus.toLocaleString()}원 초과 입금분`
                         : '총 체감 0원'
                       : `총 체감 ${sSum.finalTotalFee.toLocaleString()}원`
                     : simState.quoteMode === 'hybrid'
@@ -931,13 +931,13 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                       isNoCardPresetActive
                         ? 'bg-[#191F28] dark:bg-[#1B64DA] text-white border-[#191F28] dark:border-[#60A5FA] shadow-2xs'
                         : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10 hover:border-[#1B64DA]/50'
-                    }`}
-                  >
-                    {isNoCardPresetActive && (
-                      <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
-                    )}
-                    <span>제휴카드 미적용 시</span>
-                  </button>
+                  }`}
+                >
+                  {isNoCardPresetActive && (
+                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
+                  )}
+                  <span>제휴카드 미적용 시</span>
+                </button>
                 )}
 
                 <button
@@ -1446,7 +1446,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                   <>
                     <span className="whitespace-nowrap">월 0원</span>
                     {subSurplus.monthlySurplus > 0 && (
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10.5px] font-extrabold whitespace-nowrap">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs sm:text-sm font-black whitespace-nowrap">
                         {subSurplus.surplusStickyText}
                       </span>
                     )}
@@ -1473,7 +1473,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                         월 0원
                       </span>
                       {subSurplus.monthlySurplus > 0 && (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10.5px] font-extrabold whitespace-nowrap">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs sm:text-sm font-black whitespace-nowrap">
                           {subSurplus.surplusStickyText}
                         </span>
                       )}
