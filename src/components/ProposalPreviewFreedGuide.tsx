@@ -150,15 +150,15 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                   </div>
                 </div>
 
-                <div className="min-w-0 bg-[#F8FAFC] border border-[#E5E8EB] rounded-xl p-3 flex flex-col justify-between overflow-hidden">
-                  <div className="text-[11px] font-extrabold text-[#4E5968] tracking-tight break-keep">
-                    ② 월 납입금 (1~90회)
+                <div className="min-w-0 bg-[#F8FAFC] border-2 border-[#191F28] rounded-xl p-3 flex flex-col justify-between overflow-hidden">
+                  <div className="text-[11px] font-extrabold text-[#191F28] tracking-tight break-keep">
+                    ② 프리드 월 납입금 (1~90회)
                   </div>
-                  <div className="text-[clamp(0.875rem,3.6vw,1.2rem)] font-black text-[#191F28] mt-1 font-mono tabular-nums whitespace-nowrap tracking-tight">
+                  <div className="text-[clamp(1.05rem,4.4vw,1.45rem)] font-black text-[#191F28] mt-1 font-mono tabular-nums whitespace-nowrap tracking-tight">
                     월 {guideHiSummary.totalMonthlyDeposit.toLocaleString()}원
                   </div>
-                  <div className="text-[11px] font-semibold text-[#8B95A1] mt-1 leading-snug tracking-tight break-keep">
-                    1회차~90회차 정기 납입
+                  <div className="text-[11px] font-bold text-[#1B64DA] mt-1 leading-snug tracking-tight break-keep">
+                    카드납 · 카드실적 자동 포함
                   </div>
                 </div>
 

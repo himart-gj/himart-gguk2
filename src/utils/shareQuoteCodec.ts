@@ -657,13 +657,8 @@ function unpackPlanTuple(tuple: any[], prefix: string): GeneralPlanData {
 
   const rawHiPlus = Array.isArray(arr[17]) ? arr[17] : [0, 0, 0];
   const hidePreedMask = Number(arr[22]) || 0;
-  const hiPlusPayoutMethod: HiPlusPayoutMethod =
-    arr[23] === 1
-      ? 'card_bill'
-      : arr[23] === 2
-      ? 'bank_bank'
-      : 'card_bank';
-  const countPreedTowardCardSpend = arr[24] === 1;
+  const hiPlusPayoutMethod: HiPlusPayoutMethod = 'card_bank';
+  const countPreedTowardCardSpend = arr[24] === 0 ? false : true;
 
   return {
     generalItems,
