@@ -703,14 +703,14 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                   title="일반 하이프리드 영역 표시/숨김"
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11.5px] font-bold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                     state.hideHiPreed
-                      ? 'bg-amber-50 border-amber-300 text-amber-900'
+                      ? 'bg-[#191F28] border-[#191F28] text-white dark:bg-blue-600 dark:border-blue-500'
                       : isDark
                       ? 'bg-[#1E293B] border-white/10 text-slate-300 hover:text-white'
                       : 'bg-white border-[#E5E8EB] text-[#4E5968] hover:text-[#191F28]'
                   }`}
                 >
                   {state.hideHiPreed ? (
-                    <EyeOff className="w-3 h-3 text-amber-600" />
+                    <EyeOff className="w-3 h-3 text-white" />
                   ) : (
                     <Eye className="w-3 h-3 text-[#1B64DA]" />
                   )}
@@ -725,14 +725,14 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                   title="구독프리드 영역 표시/숨김"
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11.5px] font-bold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                     state.hideSubPreed
-                      ? 'bg-amber-50 border-amber-300 text-amber-900'
+                      ? 'bg-[#191F28] border-[#191F28] text-white dark:bg-blue-600 dark:border-blue-500'
                       : isDark
                       ? 'bg-[#1E293B] border-white/10 text-slate-300 hover:text-white'
                       : 'bg-white border-[#E5E8EB] text-[#4E5968] hover:text-[#191F28]'
                   }`}
                 >
                   {state.hideSubPreed ? (
-                    <EyeOff className="w-3 h-3 text-amber-600" />
+                    <EyeOff className="w-3 h-3 text-white" />
                   ) : (
                     <Eye className="w-3 h-3 text-[#1B64DA]" />
                   )}
