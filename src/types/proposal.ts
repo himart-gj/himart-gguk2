@@ -363,7 +363,7 @@ export function extractGeneralPlanData(
     },
     hideSubPreed: Boolean(s.hideSubPreed),
     hiPlusPayoutMethod: normalizeHiPlusPayoutMethod(s.hiPlusPayoutMethod),
-    countPreedTowardCardSpend: Boolean(s.countPreedTowardCardSpend),
+    countPreedTowardCardSpend: s.countPreedTowardCardSpend ?? true,
     subAutoTierCashback: s.subAutoTierCashback ?? true,
     subManualTierCashback: Math.max(0, Number(s.subManualTierCashback) || 0),
     subExtraCashback: Math.max(0, Number(s.subExtraCashback) || 0),
@@ -429,7 +429,7 @@ export function cloneGeneralPlanData(
     },
     hideSubPreed: Boolean(source.hideSubPreed),
     hiPlusPayoutMethod: normalizeHiPlusPayoutMethod(source.hiPlusPayoutMethod),
-    countPreedTowardCardSpend: Boolean(source.countPreedTowardCardSpend),
+    countPreedTowardCardSpend: source.countPreedTowardCardSpend ?? true,
     subAutoTierCashback: source.subAutoTierCashback ?? true,
     subManualTierCashback: Math.max(0, Number(source.subManualTierCashback) || 0),
     subExtraCashback: Math.max(0, Number(source.subExtraCashback) || 0),
@@ -898,19 +898,15 @@ export function getSubscriptionSurplusMeta(
   const isCardBill = method === 'card_bill';
   const surplusBadgeText =
     monthlySurplus > 0
-      ? isCardBill
-        ? `+ 매월 카드 청구대금 추가 차감 예상 ${monthlySurplus.toLocaleString()}원`
-        : `+ 매월 통장 입금 예상 ${monthlySurplus.toLocaleString()}원`
+      ? `+ 매월 통장 초과 입금 ${monthlySurplus.toLocaleString()}원`
       : '';
   const surplusInlineText =
     monthlySurplus > 0
-      ? isCardBill
-        ? `+매월 카드 청구대금 추가 차감 예상 ${monthlySurplus.toLocaleString()}원`
-        : `+매월 ${monthlySurplus.toLocaleString()}원 통장 입금 예상`
+      ? `+매월 ${monthlySurplus.toLocaleString()}원 통장 초과 입금`
       : '';
   const surplusStickyText =
     monthlySurplus > 0
-      ? `매월 +${monthlySurplus.toLocaleString()}원 혜택`
+      ? `매월 +${monthlySurplus.toLocaleString()}원 초과 입금`
       : '';
 
   return {
@@ -1241,12 +1237,14 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   const hiPlusPayoutMethod = normalizeHiPlusPayoutMethod(
     planData.hiPlusPayoutMethod
   );
-  const countPreedTowardCardSpend = Boolean(planData.countPreedTowardCardSpend);
+  const hasActiveSubPreed = !planData.hideSubPreed && hiSummary.totalAccounts > 0;
+  const countPreedTowardCardSpend = hasActiveSubPreed
+    ? true
+    : Boolean(planData.countPreedTowardCardSpend ?? true);
   const targetCardMinSpend = currentCardTier?.minSpendAmount || 0;
-  const recognizedPreedSpend =
-    countPreedTowardCardSpend && hiPlusPayoutMethod !== 'bank_bank'
-      ? hiSummary.totalMonthlyDeposit
-      : 0;
+  const recognizedPreedSpend = hasActiveSubPreed
+    ? hiSummary.totalMonthlyDeposit
+    : 0;
   const additionalCardSpendNeeded = Math.max(
     0,
     targetCardMinSpend - recognizedPreedSpend
@@ -1533,28 +1531,13 @@ export const HI_PLUS_PAYOUT_OPTIONS: HiPlusPayoutOptionSpec[] = [
     id: 'card_bank',
     title: '카드납 + 통장 입금',
     shortTitle: '카드납 · 통장입금',
-    desc: '제휴카드로 상조회비 자동이체 · 월 지원금은 고객 계좌로 입금',
-  },
-  {
-    id: 'card_bill',
-    title: '카드납 + 카드 청구할인',
-    shortTitle: '카드납 · 청구할인',
-    desc: '제휴카드로 상조회비 자동이체 · 월 지원금은 카드 청구대금에서 차감',
-  },
-  {
-    id: 'bank_bank',
-    title: '통장납 + 통장 입금',
-    shortTitle: '통장납 · 통장입금',
-    desc: '은행 계좌 자동이체로 상조회비 납부 · 월 지원금은 고객 계좌로 입금',
+    desc: '제휴카드로 상조회비 자동이체(카드 사용실적 자동 포함) · 월 지원금은 고객 계좌로 입금',
   },
 ];
 
 export function normalizeHiPlusPayoutMethod(
-  raw: unknown
+  _raw?: unknown
 ): HiPlusPayoutMethod {
-  if (raw === 'card_bill' || raw === 'bank_bank' || raw === 'card_bank') {
-    return raw;
-  }
   return 'card_bank';
 }
 
@@ -2053,7 +2036,7 @@ export const createEmptyGeneralPlanData = (
   },
   hideSubPreed: false,
   hiPlusPayoutMethod: "card_bank",
-  countPreedTowardCardSpend: false,
+  countPreedTowardCardSpend: true,
   subAutoTierCashback: true,
   subManualTierCashback: 0,
   subExtraCashback: 0,
