@@ -341,7 +341,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                         })
                       }
                       placeholder={`품목명 ${index + 1}`}
-                      className="w-[38%] sm:w-[35%] px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-base sm:text-sm font-extrabold text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
+                      className="w-[38%] sm:w-[35%] px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-base sm:text-sm font-extrabold placeholder:text-xs placeholder:font-medium placeholder:text-[#8B95A1] text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
                     />
                     <input
                       type="text"
@@ -361,8 +361,8 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                             : {}),
                         });
                       }}
-                      placeholder="모델명/품번 (예: RF85DB9581APW)"
-                      className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border text-base sm:text-sm font-mono font-semibold text-[#191F28] dark:text-slate-100 focus:outline-none ${
+                      placeholder="모델명·품번 (예: RF85DB9581APW)"
+                      className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border text-base sm:text-sm font-mono font-semibold placeholder:font-sans placeholder:text-xs placeholder:font-medium placeholder:text-[#8B95A1] text-[#191F28] dark:text-slate-100 focus:outline-none ${
                         hasInvalidNumericModel
                           ? 'border-amber-400 dark:border-amber-500 focus:border-amber-500'
                           : 'border-[#D1D6DB] dark:border-slate-700 focus:border-[#1B64DA]'
@@ -894,7 +894,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                   <Eye className="w-3.5 h-3.5" />
                   <span>프리드 숨기기</span>
                 </>
-              )}
+              ) }
             </button>
           </div>
         </div>
