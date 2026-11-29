@@ -113,10 +113,11 @@ const SecurityDomainConfigBox: React.FC<SecurityDomainConfigBoxProps> = ({
     if (normalized) {
       setExpanded(false);
       setSavedNotice('고객 전용 미니 뷰어 주소가 저장되었습니다.');
+      setTimeout(() => setSavedNotice(null), 3200);
     } else {
       setSavedNotice('별도 뷰어 주소가 해제되어 기본 주소로 발송됩니다.');
+      setTimeout(() => setSavedNotice(null), 3200);
     }
-    setTimeout(() => setSavedNotice(null), 3200);
   };
 
   const handleSavePin = () => {
@@ -402,7 +403,7 @@ export function composeCustomerShareMessages(params: {
     );
     if (sSurplus.isSurplusZone || sSum.finalTotalFee <= 0) {
       return sSum.totalTermSurplus > 0
-        ? `0원(누적 +${sSum.totalTermSurplus.toLocaleString()}원 혜택)`
+        ? `0원(누적 +${sSum.totalTermSurplus.toLocaleString()}원 초과입금)`
         : '0원';
     }
     return `${sSum.finalTotalFee.toLocaleString()}원`;
