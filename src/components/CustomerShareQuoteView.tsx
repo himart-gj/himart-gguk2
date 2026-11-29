@@ -676,30 +676,29 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
       </header>
 
       <main className={`${containerMaxW} mx-auto px-2.5 sm:px-5 pt-2 sm:pt-3 space-y-2.5 sm:space-y-3.5`}>
-        {/* 담당 컨설턴트 컨시어지 바 (컴팩트 압축) */}
-        <div className="no-print rounded-xl sm:rounded-2xl bg-white dark:bg-[#131C2E] border border-[#E5E8EB] dark:border-white/10 shadow-[0_1px_6px_rgba(25,31,40,0.03)] px-3 py-2 sm:px-4 sm:py-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            <div className="w-8 h-8 rounded-lg bg-[#191F28] dark:bg-[#1E293B] text-white font-black text-xs flex items-center justify-center shrink-0">
-              {payload.consultant.name.slice(0, 1)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1 flex-wrap leading-tight">
-                <span className="text-xs sm:text-[13px] font-black text-[#191F28] dark:text-white">
-                  {payload.consultant.name}
-                </span>
-                <span className="text-[10.5px] sm:text-[11px] font-semibold text-[#8B95A1] dark:text-slate-400 truncate">
-                  · {displayRoleTitle} · {payload.createdAt}
-                </span>
+        {/* 담당 컨설턴트 컨시어지 바 (직책·인사말 무잘림 반응형 배치) */}
+        <div className="no-print rounded-xl sm:rounded-2xl bg-white dark:bg-[#131C2E] border border-[#E5E8EB] dark:border-white/10 shadow-[0_1px_6px_rgba(25,31,40,0.03)] px-3 py-2 sm:px-4 sm:py-2.5 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#191F28] dark:bg-[#1E293B] text-white font-black text-xs flex items-center justify-center shrink-0">
+                {payload.consultant.name.slice(0, 1)}
               </div>
-              {payload.consultant.greeting && (
-                <p className="text-[11px] sm:text-xs text-[#4E5968] dark:text-slate-300 font-medium mt-0.5 line-clamp-1 sm:line-clamp-2 break-keep leading-snug">
-                  "{payload.consultant.greeting}"
-                </p>
-              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1 flex-wrap leading-tight">
+                  <span className="text-xs sm:text-[13px] font-black text-[#191F28] dark:text-white whitespace-nowrap">
+                    {payload.consultant.name}
+                  </span>
+                  <span className="text-[10.5px] sm:text-[11px] font-semibold text-[#6B7684] dark:text-slate-400 break-keep">
+                    · {displayRoleTitle}
+                  </span>
+                  <span className="hidden sm:inline text-[10.5px] font-semibold text-[#8B95A1] dark:text-slate-400">
+                    · {payload.createdAt}
+                  </span>
+                </div>
+              </div>
             </div>
-          </div>
 
-          <div className="no-print flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+            <div className="no-print flex items-center gap-1 shrink-0">
             {hasAnyActivePreedGuide && (
               <button
                 type="button"
@@ -726,7 +725,13 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                 <ArrowDown className="w-3 h-3 text-[#1B64DA] dark:text-[#60A5FA]" />
               </button>
             )}
+            </div>
           </div>
+          {payload.consultant.greeting && (
+            <p className="text-[11px] sm:text-xs text-[#4E5968] dark:text-slate-300 font-medium break-keep leading-snug pl-9 sm:pl-10">
+              &ldquo;{payload.consultant.greeting}&rdquo;
+            </p>
+          )}
         </div>
 
         {/* 복수 구매방식 비교 탭 */}
@@ -856,6 +861,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
           activePlan={effectivePlanNum}
           currentCard={currentCard}
           currentCardTier={currentCardTier}
+          embeddedInViewer={true}
           generalHeaderTitle={generalHeaderTitle}
           generalHiPreed={generalHiPreed}
           generalSummary={generalSummary}
