@@ -1225,17 +1225,17 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     }`}
                   >
                     {/* Beat 1: 오늘 매장 카드 실결제가 */}
-                    <div className="rounded-2xl bg-[#191F28] text-white p-4 flex flex-col justify-between">
+                    <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E8EB] text-[#191F28] p-4 flex flex-col justify-between">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-[11.5px] font-extrabold text-slate-300">
+                        <span className="text-[11.5px] font-extrabold text-[#4E5968]">
                           ① 오늘 매장 카드 실결제가
                         </span>
                       </div>
                       <div className="mt-2">
-                        <div className="text-xl sm:text-2xl font-black tracking-tight font-mono tabular-nums whitespace-nowrap">
+                        <div className="text-xl sm:text-2xl font-black tracking-tight text-[#191F28] font-mono tabular-nums whitespace-nowrap">
                           <SpringNumberFlow value={generalSummary.payPrice} suffix="원" />
                         </div>
-                        <div className="text-[11.5px] font-medium text-slate-300 mt-1 tabular-nums break-keep">
+                        <div className="text-[11.5px] font-medium text-[#8B95A1] mt-1 tabular-nums break-keep">
                           {generalSummary.totalStep1InstantDiscount + generalSummary.hiFreedSupport > 0
                             ? `기준가에서 현장 -${(generalSummary.totalStep1InstantDiscount + generalSummary.hiFreedSupport).toLocaleString()}원 차감`
                             : `기준가 합계 ${generalSummary.sum.toLocaleString()}원`}
@@ -1244,9 +1244,9 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     </div>
 
                     {/* Beat 2: 결제 후 돌려받는 캐시백·포인트 */}
-                    <div className="rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] p-4 flex flex-col justify-between">
+                    <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E8EB] p-4 flex flex-col justify-between">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-[11.5px] font-extrabold text-[#1B64DA]">
+                        <span className="text-[11.5px] font-extrabold text-[#4E5968]">
                           ② 결제 후 돌려받는 환급 혜택
                         </span>
                       </div>
@@ -1256,7 +1256,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                             ? `-${(generalSummary.totalStep2Cashback + generalSummary.totalStep2ExtraBenefit).toLocaleString()}원`
                             : '0원'}
                         </div>
-                        <div className="text-[11.5px] font-semibold text-[#4E5968] mt-1 break-keep">
+                        <div className="text-[11.5px] font-medium text-[#8B95A1] mt-1 break-keep">
                           {generalSummary.totalStep2Cashback + generalSummary.totalStep2ExtraBenefit > 0
                             ? '카드 캐시백 · 포인트 사후 적립/입금'
                             : '현장 즉시 차감 중심 설계'}
@@ -1265,7 +1265,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     </div>
 
                     {/* Beat 3: 모든 혜택 반영 최종 체감 구매가 */}
-                    <div className="rounded-2xl bg-[#FFF1F2] border-2 border-[#E60012] p-4 flex flex-col justify-between">
+                    <div className="rounded-2xl bg-[#FFF8F8] border-[1.5px] border-[#E60012] p-4 flex flex-col justify-between">
                       <div className="flex items-center justify-between gap-1.5 flex-wrap">
                         <span className="inline-flex items-center gap-1 text-[11.5px] font-black text-[#E60012]">
                           <Sparkles className="w-3.5 h-3.5" />
