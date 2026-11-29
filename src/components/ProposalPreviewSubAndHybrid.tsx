@@ -528,11 +528,11 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
           </div>
         )}
 
-        {/* 2단계: 제휴카드 추가 혜택 (활성 시에만 표시) */}
+        {/* 2단계: 제휴카드 추가 혜택 (활성 시에만 표시 — 혜택 블루 통일) */}
         {hasCardBenefit && currentCard && currentCardTier && (
           <div className="ledger-row items-center pt-0.5">
             <div className="ledger-row-label flex items-center gap-2 flex-wrap">
-              <span className="px-2 py-0.5 rounded-md bg-[#FFF1F2] border border-[#FECDD3] text-[#E60012] text-xs font-extrabold shrink-0">
+              <span className="px-2 py-0.5 rounded-md bg-[#EFF6FF] border border-[#BFDBFE] text-[#1B64DA] text-xs font-extrabold shrink-0">
                 {isTwoStep ? '+ 카드 추가' : '카드 혜택'}
               </span>
               <span className="text-sm sm:text-base font-extrabold text-[#191F28] break-keep">
@@ -542,7 +542,7 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
                 ({currentCardTier.minSpendShort} 이상)
               </span>
             </div>
-            <span className={`ledger-row-value ${compact ? 'text-base sm:text-xl' : 'text-lg sm:text-2xl'} font-black text-[#E60012] font-mono tabular-nums whitespace-nowrap`}>
+            <span className={`ledger-row-value ${compact ? 'text-base sm:text-xl' : 'text-lg sm:text-2xl'} font-black text-[#1B64DA] font-mono tabular-nums whitespace-nowrap`}>
               월 -{cardMonthlyDiscount.toLocaleString()}원
             </span>
           </div>
