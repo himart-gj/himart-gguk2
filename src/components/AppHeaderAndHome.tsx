@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppStep } from '../types/proposal';
 import { ViewportSafePopover } from './ui/ViewportSafePopover';
 import { openStorePolicyModal } from './StorePolicyGuideView';
+import { openGlobalSettingsModal } from './GlobalSettingsModal';
 import { ArrowLeft, BookOpen, Calculator, Calendar, ChevronRight, CreditCard, Database, Download, FileSpreadsheet, Globe, Home, Layers, Menu, Moon, Printer, RefreshCw, Search, Settings, ShieldCheck, Smartphone, Sparkles, Sun, Truck, Users, WifiOff, Wrench, X } from 'lucide-react';
 import { CONSULTANT_PROFILE_UPDATED_EVENT, getShortBranchLabel } from '../utils/shareQuoteCodec';
 import { getOwnerDbDriveFolderUrl, getOwnerReservationDbSheetSpecs } from '../utils/ownerDbSheetLinks';
@@ -91,8 +92,9 @@ export const AppHeaderAndHome: React.FC<Record<string, any>> = ({ activeCrmCusto
      <button type="button" onClick={() => { setIsMenuOpen(false); pushAppHistoryGuard('open-omnibar'); setIsOmnibarOpen(true); }} title="통합검색 (Ctrl+K)" aria-label="통합검색" className={`h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 md:w-auto md:px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition cursor-pointer schedule-tactile ${surfaceBtn}`}><Search className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0 text-[#4E5968] dark:text-slate-300"/><span className="hidden md:inline">통합검색</span><kbd className="hidden xl:inline-block px-1.5 py-0.5 rounded text-[11.5px] font-mono opacity-65 bg-[#F2F4F6] dark:bg-white/10">⌘K</kbd></button>
      <button type="button" onClick={(e) => { e.stopPropagation(); setIsMenuOpen(false); pushAppHistoryGuard('open-ai-command'); setIsAiCommandModalOpen(true); }} className={`h-8 min-[380px]:h-9 px-1.5 min-[380px]:px-2 sm:px-3 rounded-xl text-xs font-extrabold flex items-center gap-1 shrink-0 border transition cursor-pointer schedule-tactile ${isDark ? 'bg-[#1B64DA]/25 hover:bg-[#1B64DA]/35 text-[#93C5FD] border-[#60A5FA]/35' : 'bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1B64DA] border-[#BFDBFE]'}`}><Sparkles className="w-3.5 h-3.5 shrink-0"/><span>AI</span><span className="hidden sm:inline">비서</span></button>
      {step !== 'home' && canViewSchedule && (<button type="button" onClick={() => { pushAppHistoryGuard('open-schedule'); setIsScheduleModalOpen(true); }} aria-label="경기광주점 휴무표 열기" className={`flex h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 md:w-auto md:px-2.5 rounded-xl text-xs font-bold items-center justify-center gap-1 border transition cursor-pointer schedule-tactile ${surfaceBtn}`}><Calendar className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0 text-[#4E5968] dark:text-slate-300"/><span className="hidden md:inline">휴무표</span></button>)}
-     <button type="button" onClick={toggleUiTheme} aria-label={isDark ? '라이트 모드로 전환' : '다크 모드로 전환'} className={`flex h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-xl items-center justify-center border transition cursor-pointer schedule-tactile ${surfaceBtn}`}>{isDark ? <Moon className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-amber-300"/> : <Sun className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#4E5968]"/>}</button>
-     {!isStandalone && (<button type="button" onClick={handleInstallAppClick} className={`${step === 'home' ? 'flex' : 'hidden lg:flex'} h-8 min-[380px]:h-9 px-2 sm:px-2.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold items-center gap-1 border transition cursor-pointer schedule-tactile bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1B64DA] border-[#BFDBFE] dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-400/35`}><Download className="w-3.5 h-3.5 shrink-0"/><span>앱 설치</span></button>)}
+     <button type="button" onClick={() => { setIsMenuOpen(false); pushAppHistoryGuard('open-global-settings'); openGlobalSettingsModal('profile'); }} title="통합 환경설정 (프로필·AI 키·화면)" aria-label="통합 환경설정 열기" className={`flex h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-xl items-center justify-center border transition cursor-pointer schedule-tactile ${surfaceBtn}`}><Settings className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#4E5968] dark:text-slate-300"/></button>
+     <button type="button" onClick={toggleUiTheme} aria-label={isDark ? '라이트 모드로 전환' : '다크 모드로 전환'} className={`hidden sm:flex h-8 w-8 min-[380px]:h-9 min-[380px]:w-9 rounded-xl items-center justify-center border transition cursor-pointer schedule-tactile ${surfaceBtn}`}>{isDark ? <Moon className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-amber-300"/> : <Sun className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-[#4E5968]"/>}</button>
+     {!isStandalone && (<button type="button" onClick={handleInstallAppClick} className={`${step === 'home' ? 'hidden min-[520px]:flex' : 'hidden lg:flex'} h-8 min-[380px]:h-9 px-2 sm:px-2.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold items-center gap-1 border transition cursor-pointer schedule-tactile ${surfaceBtn}`}><Download className="w-3.5 h-3.5 shrink-0 text-[#1B64DA] dark:text-blue-300"/><span>앱 설치</span></button>)}
      <button ref={menuBtnRef} type="button" onClick={() => setIsMenuOpen((prev: boolean) => { if (!prev) pushAppHistoryGuard('open-menu'); return !prev; })} aria-label="전체메뉴 열기" className={`h-8 min-[380px]:h-9 px-1.5 min-[380px]:px-2 sm:px-3 rounded-xl text-xs font-extrabold flex items-center gap-1 min-[380px]:gap-1.5 border transition cursor-pointer schedule-tactile ${isMenuOpen ? (isDark ? 'bg-[#60A5FA] border-[#60A5FA] text-[#0B1120]' : 'bg-[#191F28] border-[#191F28] text-white') : surfaceBtn}`}>
       {isMenuOpen ? <X className="w-4 h-4"/> : <Menu className="w-4 h-4"/>}
       <span className="hidden min-[430px]:inline">전체메뉴</span>
@@ -105,13 +107,13 @@ export const AppHeaderAndHome: React.FC<Record<string, any>> = ({ activeCrmCusto
       </button>
       {isOwnerDbUnlocked && (
        <>
-        <button type="button" onClick={() => { setIsMenuOpen(false); navigateToStep('marketing-db'); }} className={`w-full py-2.5 px-3.5 rounded-xl font-bold text-xs flex items-center justify-between border transition cursor-pointer ${isDark ? 'bg-[#1E293B] text-amber-200 border-amber-400/35' : 'bg-[#FFF1F2] text-[#191F28] border-[#FECDD3]'}`}>
-         <span className="flex items-center gap-2"><Database className="w-3.5 h-3.5 text-[#E60012] shrink-0"/><span>인스타 마케팅 DB관리 (전용)</span></span>
+        <button type="button" onClick={() => { setIsMenuOpen(false); navigateToStep('marketing-db'); }} className={`w-full py-2.5 px-3.5 rounded-xl font-bold text-xs flex items-center justify-between border transition cursor-pointer ${surfaceBtn}`}>
+         <span className="flex items-center gap-2"><Database className="w-3.5 h-3.5 text-[#191F28] dark:text-slate-200 shrink-0"/><span>인스타 마케팅 DB관리 (전용)</span></span>
          {ownerDbQuickSummary.newCount > 0 ? (<span className="px-2 py-0.5 rounded-full bg-[#E60012] text-white text-[11.5px] font-bold shrink-0">신규 {ownerDbQuickSummary.newCount}건</span>) : (<ChevronRight className="w-3.5 h-3.5 opacity-70 shrink-0"/>)}
         </button>
-        <button type="button" onClick={() => { setIsMenuOpen(false); pushAppHistoryGuard('open-upload-hub'); setIsUploadHubOpen?.(true); }} className={`w-full py-2.5 px-3.5 rounded-xl font-extrabold text-xs flex items-center justify-between gap-2 border transition cursor-pointer ${isDark ? 'bg-[#1E293B] hover:bg-[#273549] text-emerald-300 border-emerald-500/35' : 'bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#059669] border-[#BBF7D0]'}`}>
-         <span className="flex items-center gap-2 min-w-0"><Settings className="w-3.5 h-3.5 shrink-0"/><span className="truncate">매장 자료 통합 업로드 (전용)</span></span>
-         <span className="text-[11px] font-bold opacity-80 shrink-0">휴무·수당·조견·무이자</span>
+        <button type="button" onClick={() => { setIsMenuOpen(false); pushAppHistoryGuard('open-upload-hub'); setIsUploadHubOpen?.(true); }} className={`w-full py-2.5 px-3.5 rounded-xl font-extrabold text-xs flex items-center justify-between gap-2 border transition cursor-pointer ${surfaceBtn}`}>
+         <span className="flex items-center gap-2 min-w-0"><FileSpreadsheet className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-300 shrink-0"/><span className="truncate">매장 자료 통합 업로드 (전용)</span></span>
+         <span className="text-[11px] font-bold text-[#4E5968] dark:text-slate-400 shrink-0">휴무·수당·조견·무이자</span>
         </button>
        </>
       )}
@@ -137,10 +139,14 @@ export const AppHeaderAndHome: React.FC<Record<string, any>> = ({ activeCrmCusto
        <span className="px-2 py-0.5 rounded-md text-[11.5px] font-bold bg-[#EFF6FF] text-[#1B64DA] dark:bg-blue-500/15 dark:text-blue-300">{careUpdateMonthBadge}</span>
       </button>
       <div className={`pt-2 border-t space-y-1.5 ${isDark ? 'border-white/10' : 'border-[#E5E8EB]'}`}>
+       <button type="button" onClick={() => { setIsMenuOpen(false); pushAppHistoryGuard('open-global-settings'); openGlobalSettingsModal('profile'); }} className={`w-full py-2.5 px-3 rounded-xl font-extrabold text-xs flex items-center justify-between gap-2 border transition cursor-pointer ${surfaceBtn}`}>
+        <span className="flex items-center gap-1.5"><Settings className="w-3.5 h-3.5 text-[#191F28] dark:text-slate-200 shrink-0"/><span>통합 환경설정</span></span>
+        <span className="text-[11px] font-bold text-[#4E5968] dark:text-slate-400">프로필 · AI 키 · 화면 표시</span>
+       </button>
        {Boolean(isOwnerDbUnlocked && !isFriendMode) && (
-        <button type="button" onClick={() => { setIsMenuOpen(false); setLandingMenuSection('select'); setActiveQuickGroup('landing-links'); }} className={`w-full py-2.5 px-3 rounded-xl font-extrabold text-xs flex items-center justify-between gap-2 border transition cursor-pointer ${isDark ? 'bg-[#1E293B] hover:bg-[#273549] text-white border-[#60A5FA]/35' : 'bg-[#FFF1F2] hover:bg-[#FFE4E6] text-[#191F28] border-[#FECDD3]'}`}>
-         <span className="flex items-center gap-1.5"><Globe className="w-3.5 h-3.5 text-[#E60012] dark:text-rose-300 shrink-0"/><span>내 랜딩페이지 · DB시트</span></span>
-         <span className="text-[11.5px] font-bold text-[#E60012] dark:text-rose-300">랜딩메뉴 · 예약시트 3종</span>
+        <button type="button" onClick={() => { setIsMenuOpen(false); setLandingMenuSection('select'); setActiveQuickGroup('landing-links'); }} className={`w-full py-2.5 px-3 rounded-xl font-extrabold text-xs flex items-center justify-between gap-2 border transition cursor-pointer ${surfaceBtn}`}>
+         <span className="flex items-center gap-1.5"><Globe className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-300 shrink-0"/><span>내 랜딩페이지 · DB시트</span></span>
+         <span className="text-[11.5px] font-bold text-[#4E5968] dark:text-slate-400">랜딩메뉴 · 예약시트 3종</span>
         </button>
        )}
        <button type="button" onClick={() => { setIsMenuOpen(false); pushAppHistoryGuard('open-partner-links'); setIsPartnerLinksOpen(true); }} className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs flex items-center justify-between gap-2 border transition cursor-pointer ${surfaceBtn}`}>

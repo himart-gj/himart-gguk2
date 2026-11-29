@@ -8,6 +8,7 @@ export interface AppSubViewHeaderProps {
   icon?: React.ReactNode;
   onBack?: () => void;
   backLabel?: string;
+  showLocalBack?: boolean;
   rightSlot?: React.ReactNode;
   bottomSlot?: React.ReactNode;
   maxWidthClass?: string;
@@ -21,6 +22,7 @@ export const AppSubViewHeader: React.FC<AppSubViewHeaderProps> = ({
   icon,
   onBack,
   backLabel = '홈으로',
+  showLocalBack = false,
   rightSlot,
   bottomSlot,
   maxWidthClass = 'max-w-[1440px]',
@@ -33,7 +35,7 @@ export const AppSubViewHeader: React.FC<AppSubViewHeaderProps> = ({
     >
       <div className={`${maxWidthClass} mx-auto px-3.5 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5`}>
         <div className="flex items-center gap-2.5 min-w-0">
-          {onBack && (
+          {showLocalBack && onBack && (
             <button
               type="button"
               onClick={onBack}

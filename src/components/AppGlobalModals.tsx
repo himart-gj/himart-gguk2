@@ -17,6 +17,11 @@ import {
   hasConfiguredCloudEndpoint,
 } from '../utils/partnerManualSync';
 import { StoreAdminUploadHubModal } from './StoreAdminUploadHubModal';
+import {
+  GlobalSettingsModal,
+  GlobalSettingsTab,
+  OPEN_GLOBAL_SETTINGS_MODAL_EVENT,
+} from './GlobalSettingsModal';
 import { FriendOneTimeNoticeModal } from './FriendOneTimeNoticeModal';
 import { OPEN_STORE_POLICY_MODAL_EVENT, PolicyGuideTab, StorePolicyQuickModal } from './StorePolicyGuideView';
 import { getCachedCustomers } from '../crm/services/gasApi';
@@ -60,6 +65,7 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
   isPartnerLinksOpen,
   isSaveToCrmOpen,
   isScheduleModalOpen,
+  isOwnerDbUnlocked = false,
   isStealthPinOpen,
   isUploadHubOpen,
   navigateToStep,
@@ -97,6 +103,7 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
 }) => {
   const canViewSchedule = typeof canViewScheduleProp === 'boolean' ? canViewScheduleProp : !isFriendMode;
   const [policyModalTab, setPolicyModalTab] = useState<PolicyGuideTab | null>(null);
+  const [globalSettingsTab, setGlobalSettingsTab] = useState<GlobalSettingsTab | null>(null);
   const [partnerManualTarget, setPartnerManualTarget] =
     useState<OpenPartnerManualDetail | null>(null);
 
@@ -112,11 +119,17 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
     if (hasConfiguredCloudEndpoint()) {
       void fetchPartnerManualsMap();
     }
+    const onOpenGlobalSettings = (ev: Event) => {
+      const customEv = ev as CustomEvent<{ tab?: GlobalSettingsTab }>;
+      setGlobalSettingsTab(customEv.detail?.tab || 'profile');
+    };
     window.addEventListener(OPEN_STORE_POLICY_MODAL_EVENT, onOpenPolicy);
     window.addEventListener(OPEN_PARTNER_MANUAL_MODAL_EVENT, onOpenManual);
+    window.addEventListener(OPEN_GLOBAL_SETTINGS_MODAL_EVENT, onOpenGlobalSettings);
     return () => {
       window.removeEventListener(OPEN_STORE_POLICY_MODAL_EVENT, onOpenPolicy);
       window.removeEventListener(OPEN_PARTNER_MANUAL_MODAL_EVENT, onOpenManual);
+      window.removeEventListener(OPEN_GLOBAL_SETTINGS_MODAL_EVENT, onOpenGlobalSettings);
     };
   }, []);
 
@@ -151,6 +164,16 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
         isOpen={Boolean(policyModalTab)}
         initialTab={policyModalTab || 'freed'}
         onClose={() => setPolicyModalTab(null)}
+      />
+      <GlobalSettingsModal
+        isOpen={Boolean(globalSettingsTab)}
+        initialTab={globalSettingsTab || 'profile'}
+        onClose={() => setGlobalSettingsTab(null)}
+        isDark={Boolean(isDark)}
+        onToggleTheme={toggleUiTheme}
+        isFriendMode={Boolean(isFriendMode)}
+        isOwnerDbUnlocked={Boolean(!isFriendMode && isOwnerDbUnlocked)}
+        onOpenUploadHub={() => setIsUploadHubOpen?.(true)}
       />
 
       {!isFriendMode && (

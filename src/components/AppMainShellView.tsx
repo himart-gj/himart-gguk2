@@ -509,6 +509,7 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
           isPartnerLinksOpen={isPartnerLinksOpen}
           isSaveToCrmOpen={isSaveToCrmOpen}
           isScheduleModalOpen={canViewSchedule && isScheduleModalOpen}
+          isOwnerDbUnlocked={!isFriendMode && isOwnerDbUnlocked}
           isStealthPinOpen={!isFriendMode && isStealthPinOpen}
           isUploadHubOpen={!isFriendMode && isUploadHubOpen}
           navigateToStep={navigateToStep}

@@ -53,22 +53,9 @@ export const CRMHeader: React.FC<CRMHeaderProps> = ({
     >
       <div className="max-w-7xl mx-auto px-2.5 sm:px-6 py-2">
         <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1.5 sm:gap-2">
-          {/* 좌측: 홈 복귀 + 타이틀 */}
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={onBackToHome}
-              className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#F2F4F6] dark:hover:bg-slate-700 text-[#191F28] dark:text-slate-100 text-[11.5px] sm:text-xs font-extrabold border border-[#E5E8EB] dark:border-slate-700 transition cursor-pointer shrink-0 whitespace-nowrap"
-              title={`${backLabel || '홈으로'} 돌아가기`}
-            >
-              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-              <span className="hidden min-[440px]:inline">
-                {backLabel || '홈으로'}
-              </span>
-              <span className="min-[440px]:hidden">홈</span>
-            </button>
-
-            <div className="hidden sm:flex w-8 h-8 rounded-xl bg-[#FFF1F2] dark:bg-rose-500/15 border border-[#FECDD3] dark:border-rose-500/30 text-[#E60012] dark:text-[#FF3B47] items-center justify-center shrink-0">
+          {/* 좌측: 타이틀 (상단 전역 헤더의 홈·뒤로 버튼과 중복 제거) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0" data-back-label={backLabel || '홈'}>
+            <div className="hidden sm:flex w-8 h-8 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 border border-[#E5E8EB] dark:border-slate-700 text-[#191F28] dark:text-slate-200 items-center justify-center shrink-0">
               <Store className="w-3.5 h-3.5" />
             </div>
             <h1 className="text-xs sm:text-base font-extrabold text-[#191F28] dark:text-slate-50 tracking-tight whitespace-nowrap shrink-0">
@@ -86,7 +73,7 @@ export const CRMHeader: React.FC<CRMHeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenPastDueModal}
-                className="flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold bg-[#059669] hover:bg-emerald-700 text-white shadow-2xs transition cursor-pointer shrink-0 whitespace-nowrap"
+                className="flex items-center gap-1 px-2 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 text-[#059669] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 transition cursor-pointer shrink-0 whitespace-nowrap"
                 title="배송일 경과 고객 배송완료 확인"
               >
                 <Truck className="w-3.5 h-3.5 shrink-0" />
