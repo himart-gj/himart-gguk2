@@ -46,12 +46,6 @@ const SUB_CATEGORY_PRESETS = [
   '의류관리기',
 ];
 
-const formatPeriodYearMonth = (period: SubscriptionPeriod | number): string => {
-  if (period === 36) return '3년(36개월)';
-  if (period === 60) return '5년(60개월)';
-  return `${period}개월`;
-};
-
 export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
   bothSubPlansHavePrice,
   cardDiscount,
@@ -217,10 +211,6 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
   if (!showSubscription) return null;
 
   const rawBaseSum = liveSubSummary.rawTotalBaseMonthly ?? totalBaseMonthly;
-  const displayPeriodHeader =
-    !liveSubSummary.isMixedPeriod && (representativePeriod === 36 || representativePeriod === 60)
-      ? formatPeriodYearMonth(representativePeriod)
-      : periodLabel;
 
   return (
     <div
@@ -564,24 +554,6 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
             })}
           </div>
 
-          {/* STEP 1 하단 기본 월 구독료 합계 대형 강조 바 */}
-          <div className="rounded-2xl bg-[#EFF6FF]/90 dark:bg-blue-950/40 border-2 border-[#93C5FD] dark:border-blue-800/80 px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="space-y-0.5">
-              <div className="text-xs sm:text-sm font-black text-[#191F28] dark:text-white">
-                기본 월 구독료 합계 · {displayPeriodHeader}
-              </div>
-              <div className="text-xs font-semibold text-[#4E5968] dark:text-slate-300 break-keep">
-                약정 원금{' '}
-                <span className="font-mono tabular-nums font-extrabold text-[#191F28] dark:text-slate-100">
-                  {totalPrincipal.toLocaleString()}원
-                </span>{' '}
-                · 5년 무상 A/S 기본 포함
-              </div>
-            </div>
-            <div className="text-2xl sm:text-3xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap ml-auto">
-              월 {rawBaseSum.toLocaleString()}원
-            </div>
-          </div>
         </div>
       </section>
 
@@ -1241,7 +1213,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
 
               <div className="rounded-xl bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800/70 px-3.5 py-2.5">
                 <div className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
-                  프리드 월 납입금 (별도 적립)
+                  프리드 월 납입금 (별도 납입)
                 </div>
                 <div className="text-xl sm:text-2xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap mt-0.5">
                   {!state.hideSubPreed && hiSummary.totalAccounts > 0
@@ -1278,27 +1250,8 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 </div>
               </div>
 
-              {/* 프리드로 인한 월 초과 입금분 대형 배너 */}
-              {liveSurplus.monthlySurplus > 0 && (
-                <div className="rounded-2xl bg-emerald-600 text-white px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 shadow-xs">
-                  <div className="space-y-0.5">
-                    <div className="text-sm sm:text-base font-black text-white">
-                      프리드 월 초과 입금분 (매월 고객 통장 입금)
-                    </div>
-                    {liveTermSurplus > 0 && (
-                      <div className="text-xs sm:text-sm font-extrabold text-emerald-100 font-mono tabular-nums">
-                        {periodLabel} 약정 기간 총 +{liveTermSurplus.toLocaleString()}원 통장 초과 입금
-                      </div>
-                    )}
-                  </div>
-                  <div className="text-2xl sm:text-3xl font-black font-mono tabular-nums whitespace-nowrap ml-auto">
-                    + 매월 {liveSurplus.monthlySurplus.toLocaleString()}원
-                  </div>
-                </div>
-              )}
-
               {/* 1회성 혜택(롯데 5% 청구할인 + 300만↑ 구간 캐시백 + 추가 캐시백) */}
-              {oneTimeBenefitSum > 0 ? (
+              {oneTimeBenefitSum > 0 && (
                 <div className="rounded-xl bg-[#EFF6FF] dark:bg-blue-500/15 border border-[#1B64DA] dark:border-blue-400 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-[#1B64DA] dark:text-blue-200">
                   <div className="font-bold break-keep">
                     {liveSubSummary.totalSubCashback > 0 &&
@@ -1334,18 +1287,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                       : `최종 ${periodLabel} 체감 ${liveSubSummary.finalTotalFee.toLocaleString()}원`}
                   </div>
                 </div>
-              ) : totalBaseMonthly > 0 ? (
-                <div className="pt-2.5 border-t border-[#E5E8EB] dark:border-slate-800 ledger-row text-xs sm:text-sm">
-                  <span className="ledger-row-label font-bold text-[#4E5968] dark:text-slate-300">
-                    최종 {periodLabel} 체감 합계 (원금 {totalPrincipal.toLocaleString()}원)
-                  </span>
-                  <span className="ledger-row-value text-base sm:text-lg font-mono tabular-nums whitespace-nowrap font-black text-[#191F28] dark:text-white">
-                    {liveSurplus.isSurplusZone || liveSubSummary.finalTotalFee <= 0
-                      ? '0원'
-                      : `${liveSubSummary.finalTotalFee.toLocaleString()}원`}
-                  </span>
-                </div>
-              ) : null}
+              )}
 
               {/* 다중 안(1안~N안) 구독 비교 요약 */}
               {bothSubPlansHavePrice && (
@@ -1380,6 +1322,43 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 </div>
               )}
             </div>
+
+            {/* 하단 총 체감 합계 / 프리드 월 초과 입금분 초대형 바 */}
+            {liveSurplus.monthlySurplus > 0 || liveTermSurplus > 0 ? (
+              <div className="px-4 sm:px-5 py-4 bg-emerald-600 text-white border-t border-emerald-700 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-sm sm:text-base font-black text-white break-keep">
+                      프리드 월 초과 입금분 (매월 고객 통장 입금)
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] sm:text-xs font-extrabold whitespace-nowrap">
+                      {periodLabel} 약정 총 체감 0원
+                    </span>
+                  </div>
+                  {liveTermSurplus > 0 && (
+                    <div className="text-sm sm:text-lg font-black text-emerald-50 font-mono tabular-nums break-keep">
+                      {periodLabel} 약정 기간 총 +{liveTermSurplus.toLocaleString()}원 통장 초과 입금
+                    </div>
+                  )}
+                </div>
+                <div className="text-[clamp(1.95rem,7.8vw,2.75rem)] font-black font-mono tabular-nums text-white whitespace-nowrap ml-auto leading-none tracking-tight">
+                  {liveSurplus.monthlySurplus > 0
+                    ? `+ 매월 ${liveSurplus.monthlySurplus.toLocaleString()}원`
+                    : `+ 총 ${liveTermSurplus.toLocaleString()}원`}
+                </div>
+              </div>
+            ) : totalBaseMonthly > 0 ? (
+              <div className="px-4 sm:px-5 py-3.5 bg-[#F8FAFC] dark:bg-slate-900/70 border-t border-[#E5E8EB] dark:border-slate-800 ledger-row items-center text-xs sm:text-sm">
+                <span className="ledger-row-label font-extrabold text-[#4E5968] dark:text-slate-300">
+                  {periodLabel} 약정 총 체감 합계 (원금 {totalPrincipal.toLocaleString()}원)
+                </span>
+                <span className="ledger-row-value text-lg sm:text-2xl font-mono tabular-nums whitespace-nowrap font-black text-[#191F28] dark:text-white">
+                  {liveSurplus.isSurplusZone || liveSubSummary.finalTotalFee <= 0
+                    ? '총 0원'
+                    : `총 ${liveSubSummary.finalTotalFee.toLocaleString()}원`}
+                </span>
+              </div>
+            ) : null}
           </section>
         );
       })()}
