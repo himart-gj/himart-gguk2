@@ -1634,7 +1634,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                       <SpringNumberFlow value={liveGenSummary.rawNet} suffix="원" /> + 월 0원{' '}
                       {liveSubSummary.finalMonthlyFee < 0 && (
                         <span className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400">
-                          (+{Math.abs(liveSubSummary.finalMonthlyFee).toLocaleString()}원 혜택)
+                          (+매월 {Math.abs(liveSubSummary.finalMonthlyFee).toLocaleString()}원 초과입금)
                         </span>
                       )}
                     </>
