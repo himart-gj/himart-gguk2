@@ -383,12 +383,12 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
       )}
 
       <div className={`${compact ? 'p-3.5 space-y-2.5' : 'p-4 sm:p-5 space-y-3.5'}`}>
-        {/* 기준선: 가전 원 구독료 합계 */}
-        <div className="ledger-row items-start pb-2.5 border-b border-[#E5E8EB]">
+        {/* 기준선: 가전 기본 월 구독료 합계 (크기 확대) */}
+        <div className="rounded-xl bg-[#F8FAFC] border border-[#E5E8EB] px-3.5 py-3 ledger-row items-center">
           <div className="ledger-row-label space-y-1">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs sm:text-sm font-extrabold text-[#191F28] break-keep">
-                가전 원 구독료 합계 ({itemCount}품목)
+              <span className="text-sm sm:text-base font-black text-[#191F28] break-keep">
+                기본 월 구독료 합계 ({itemCount}품목)
               </span>
               {hasLotteBillingDiscount && (
                 <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#EFF6FF] border border-[#BFDBFE] text-[#1B64DA] text-[10.5px] sm:text-[11px] font-extrabold break-keep">
@@ -397,7 +397,7 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
               )}
             </div>
             {hasLotteBillingDiscount ? (
-              <div className="text-[11px] font-semibold text-[#4E5968] font-mono tabular-nums break-keep leading-snug">
+              <div className="text-xs font-semibold text-[#4E5968] font-mono tabular-nums break-keep leading-snug">
                 할인 전 약정 원금 {totalPrincipal.toLocaleString()}원 →{' '}
                 <strong className="font-extrabold text-[#1B64DA]">
                   실청구 원금 {billedPrincipal.toLocaleString()}원
@@ -409,7 +409,7 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
                     .join(' / ')}`}
               </div>
             ) : (
-              <div className="text-[11px] font-semibold text-[#8B95A1] font-mono tabular-nums break-keep">
+              <div className="text-xs font-semibold text-[#6B7684] font-mono tabular-nums break-keep">
                 약정 원금 {totalPrincipal.toLocaleString()}원
                 {isMixed &&
                   ` · ${phaseSegments
@@ -421,16 +421,16 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
           {hasLotteBillingDiscount ? (
             <div className="ledger-row-value flex flex-col items-end text-right shrink-0">
               {rawTotalBaseMonthly > totalBaseMonthly && (
-                <span className="text-[11px] font-semibold text-[#8B95A1] line-through font-mono tabular-nums whitespace-nowrap">
+                <span className="text-xs font-semibold text-[#8B95A1] line-through font-mono tabular-nums whitespace-nowrap">
                   할인 전 월 {rawTotalBaseMonthly.toLocaleString()}원
                 </span>
               )}
-              <span className="text-sm sm:text-lg font-black text-[#1B64DA] font-mono tabular-nums whitespace-nowrap">
+              <span className="text-xl sm:text-2xl font-black text-[#1B64DA] font-mono tabular-nums whitespace-nowrap">
                 월 {totalBaseMonthly.toLocaleString()}원
               </span>
             </div>
           ) : (
-            <span className="ledger-row-value text-sm sm:text-lg font-black text-[#191F28] font-mono tabular-nums whitespace-nowrap">
+            <span className="ledger-row-value text-xl sm:text-2xl font-black text-[#191F28] font-mono tabular-nums whitespace-nowrap">
               월 {totalBaseMonthly.toLocaleString()}원
             </span>
           )}
@@ -453,7 +453,7 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
                   </span>
                 )}
               </div>
-              <span className="ledger-row-value text-sm sm:text-base font-extrabold text-[#1B64DA] font-mono tabular-nums whitespace-nowrap">
+              <span className="ledger-row-value text-base sm:text-xl font-black text-[#1B64DA] font-mono tabular-nums whitespace-nowrap">
                 월 -{hiPlusMonthlySupport.toLocaleString()}원
               </span>
             </div>
@@ -474,7 +474,7 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-[clamp(1.3rem,5.2vw,1.65rem)] font-black tracking-tight text-[#191F28] font-mono tabular-nums whitespace-nowrap leading-none">
+                    <div className="text-[clamp(1.5rem,5.8vw,2rem)] font-black tracking-tight text-[#191F28] font-mono tabular-nums whitespace-nowrap leading-none">
                       {preedSurplus.isSurplusZone ? (
                         '월 0원'
                       ) : (
@@ -488,8 +488,8 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
                       )}
                     </div>
                     {preedSurplus.monthlySurplus > 0 && (
-                      <div className="text-[11px] font-extrabold text-emerald-700 font-mono tabular-nums mt-0.5">
-                        {preedSurplus.surplusInlineText}
+                      <div className="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs sm:text-sm font-black font-mono tabular-nums mt-1.5">
+                        + 매월 {preedSurplus.monthlySurplus.toLocaleString()}원 통장 초과 입금
                       </div>
                     )}
                   </div>
@@ -533,7 +533,7 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
                 ({currentCardTier.minSpendShort} 이상)
               </span>
             </div>
-            <span className="ledger-row-value text-sm sm:text-base font-extrabold text-[#E60012] font-mono tabular-nums whitespace-nowrap">
+            <span className="ledger-row-value text-base sm:text-xl font-black text-[#E60012] font-mono tabular-nums whitespace-nowrap">
               월 -{cardMonthlyDiscount.toLocaleString()}원
             </span>
           </div>
@@ -567,8 +567,8 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
               <div
                 className={`${
                   compact
-                    ? 'text-[clamp(1.45rem,6vw,1.9rem)]'
-                    : 'text-[clamp(1.75rem,7.2vw,2.3rem)]'
+                    ? 'text-[clamp(1.7rem,6.5vw,2.2rem)]'
+                    : 'text-[clamp(2rem,8vw,2.8rem)]'
                 } font-black tracking-tight text-[#E60012] font-mono tabular-nums whitespace-nowrap leading-none`}
               >
                 {finalSurplus.isSurplusZone ? (
@@ -586,9 +586,14 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
             </div>
           </div>
 
-          {finalSurplus.surplusBadgeText && (
-            <div className="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-black font-mono tabular-nums break-keep">
-              {finalSurplus.surplusBadgeText}
+          {finalSurplus.monthlySurplus > 0 && (
+            <div className="rounded-xl bg-emerald-600 text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+              <span className="text-xs sm:text-sm font-extrabold text-emerald-50">
+                프리드 지원금 월 초과 입금분 (고객 통장 입금)
+              </span>
+              <span className="text-lg sm:text-2xl font-black font-mono tabular-nums whitespace-nowrap ml-auto">
+                + 매월 {finalSurplus.monthlySurplus.toLocaleString()}원
+              </span>
             </div>
           )}
 
@@ -1018,20 +1023,20 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                       : `약정 총 ${subSummary.finalTotalFee.toLocaleString()}원`}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
                   {subSurplus.isSurplusZone ? (
                     <>
-                      <span className="text-xl sm:text-2xl font-black text-emerald-700 font-mono tabular-nums whitespace-nowrap leading-tight">
+                      <span className="text-2xl sm:text-3xl font-black text-emerald-700 font-mono tabular-nums whitespace-nowrap leading-tight">
                         월 0원
                       </span>
                       {subSurplus.monthlySurplus > 0 && (
-                        <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-extrabold font-mono tabular-nums whitespace-nowrap">
-                          {subSurplus.surplusStickyText}
+                        <span className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-sm sm:text-base font-black font-mono tabular-nums whitespace-nowrap">
+                          +매월 {subSurplus.monthlySurplus.toLocaleString()}원 초과 입금
                         </span>
                       )}
                     </>
                   ) : (
-                    <span className="text-xl sm:text-2xl font-black text-[#1B64DA] font-mono tabular-nums whitespace-nowrap leading-tight">
+                    <span className="text-2xl sm:text-3xl font-black text-[#1B64DA] font-mono tabular-nums whitespace-nowrap leading-tight">
                       월 {subSummary.finalMonthlyFee.toLocaleString()}원
                     </span>
                   )}

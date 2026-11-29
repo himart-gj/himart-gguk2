@@ -540,7 +540,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         hi108: 0,
       },
       hiPlusPayoutMethod: 'card_bank',
-      countPreedTowardCardSpend: false,
+      countPreedTowardCardSpend: true,
     }));
   };
 
@@ -583,6 +583,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
       return {
         ...prev,
+        hiPlusPayoutMethod: 'card_bank',
+        countPreedTowardCardSpend: true,
         hiPlusCounts: {
           ...prev.hiPlusCounts,
           [key]: nextVal,
@@ -1606,25 +1608,25 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   ? `일반 체감 + 월 구독료 (통합 체감 ${(liveGenSummary.rawNet + liveSubSummary.finalTotalFee).toLocaleString()}원)`
                   : `최종 혜택 체감가 (총 -${liveGenSummary.totalDiscountAndBenefit.toLocaleString()}원)`}
               </div>
-              <div className="text-[15px] sm:text-base font-extrabold text-[#E60012] dark:text-[#FF3B47] font-mono tabular-nums whitespace-nowrap">
+              <div className="text-lg sm:text-xl font-black text-[#E60012] dark:text-[#FF3B47] font-mono tabular-nums whitespace-nowrap flex items-center gap-1.5 flex-wrap">
                 {state.quoteMode === 'subscription' ? (() => {
                   const dockSurplus = getSubscriptionSurplusMeta(
                     liveSubSummary.finalMonthlyFee,
-                    state.hiPlusPayoutMethod
+                    'card_bank'
                   );
                   return dockSurplus.isSurplusZone ? (
                     <>
-                      월 0원{' '}
+                      <span>월 0원</span>
                       {dockSurplus.monthlySurplus > 0 && (
-                        <span className="text-xs font-extrabold text-emerald-600 dark:text-emerald-400">
-                          ({dockSurplus.isCardBill ? `청구대금 -${dockSurplus.monthlySurplus.toLocaleString()}원` : `+${dockSurplus.monthlySurplus.toLocaleString()}원 입금`})
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs sm:text-sm font-black">
+                          +매월 {dockSurplus.monthlySurplus.toLocaleString()}원 초과입금
                         </span>
                       )}
                     </>
                   ) : (
-                    <>
+                    <span>
                       월 <SpringNumberFlow value={liveSubSummary.finalMonthlyFee} suffix="원" />
-                    </>
+                    </span>
                   );
                 })() : state.quoteMode === 'hybrid' ? (
                   liveSubSummary.finalMonthlyFee <= 0 ? (
