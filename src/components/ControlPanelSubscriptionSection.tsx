@@ -65,6 +65,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
   isParsing,
   liveSubSummary,
   onChange,
+  embeddedSplitMode = false,
   onShowProposal,
   parseError,
   periodLabel,
@@ -1363,7 +1364,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
         );
       })()}
 
-      {state.quoteMode === 'subscription' && (
+      {!embeddedSplitMode && state.quoteMode === 'subscription' && (
         <button
           type="button"
           onClick={onShowProposal}
