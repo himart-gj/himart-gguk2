@@ -666,19 +666,12 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-            <button
-              type="button"
-              onClick={() => openGlobalSettingsModal('ai')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
-                hasCustomApiKey
-                  ? 'bg-[#F8FAFC] dark:bg-slate-800 text-[#059669] dark:text-emerald-300 border-[#E5E8EB] dark:border-slate-700'
-                  : 'bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#F2F4F6] text-[#4E5968] dark:text-slate-300 border-[#E5E8EB] dark:border-slate-700'
-              }`}
-              title="통합 환경설정 (AI 스캔 키 · 프로필)"
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              <span>{sharedAiActive && !getStoredGeminiApiKey() ? '공유 AI' : hasCustomApiKey ? 'AI 활성' : 'AI 설정'}</span>
-            </button>
+            {hasCustomApiKey && (
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-emerald-50 dark:bg-emerald-500/15 text-[#059669] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[11px] font-extrabold">
+                <Check className="w-3 h-3 stroke-[3]" />
+                <span>{sharedAiActive && !getStoredGeminiApiKey() ? '공유 AI 활성' : 'AI 스캔 활성'}</span>
+              </span>
+            )}
 
             {onOpenSaveToCrm && (
               <button
@@ -703,9 +696,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
         {/* Bottom Row: Dynamic Multi-Plan Switcher (1안 ~ 최대 6안) + Add / Duplicate / Confirm Actions */}
         <div className="pt-2.5 border-t border-[#E5E8EB] dark:border-slate-800 space-y-2">
-          <div className="flex flex-col @lg:flex-row @lg:items-center justify-between gap-2">
+          <div className={`flex ${allPlans.length === 1 ? 'flex-row items-center' : 'flex-col @lg:flex-row @lg:items-center'} justify-between gap-2`}>
             {/* 좌측: 동적 안 탭 목록 (1안 ~ N안 + 개별 삭제 ✕) */}
-            <div className="flex flex-wrap items-center gap-1 bg-[#F2F4F6] dark:bg-slate-900 p-1 rounded-xl border border-[#E5E8EB] dark:border-slate-800 w-full @lg:w-auto">
+            <div className={`flex flex-wrap items-center gap-1 bg-[#F2F4F6] dark:bg-slate-900 p-1 rounded-xl border border-[#E5E8EB] dark:border-slate-800 ${allPlans.length === 1 ? 'w-auto shrink-0' : 'w-full @lg:w-auto'}`}>
               {allPlans.map((pEntry) => {
                 const pNum = pEntry.planNum;
                 const isAct = (state.activeGeneralPlan || 1) === pNum;
@@ -768,8 +761,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               })}
             </div>
 
-            {/* 우측: [+ 새 안 추가] / [📋 현재 안 복제] / [✅ 이 안만 남기고 확정] */}
-            <div className="flex flex-wrap items-center gap-1.5 w-full @lg:w-auto">
+            {/* 우측: [+ 새 안 추가] / [현재 안 복제] / [이 안만 남기고 확정] */}
+            <div className={`flex flex-wrap items-center gap-1.5 ${allPlans.length === 1 ? 'flex-1 justify-end' : 'w-full @lg:w-auto'}`}>
               <button
                 id="quote-plan-add-btn"
                 type="button"
@@ -947,7 +940,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                           })
                         }
                         placeholder={`품목명 ${idx + 1}`}
-                        className="w-[38%] sm:w-[36%] px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#E5E8EB] dark:border-slate-700 text-base sm:text-xs font-bold text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
+                        className="w-[38%] sm:w-[36%] px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#E5E8EB] dark:border-slate-700 text-base sm:text-xs font-bold placeholder:text-xs placeholder:font-medium placeholder:text-[#8B95A1] text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
                       />
                       <input
                         type="text"
@@ -967,8 +960,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                               : {}),
                           });
                         }}
-                        placeholder="모델명 / 상품코드 (예: RF85DB9581APW)"
-                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#E5E8EB] dark:border-slate-700 text-base sm:text-xs font-mono font-medium text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
+                        placeholder="모델명·품번 (예: RF85DB9581APW)"
+                        className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#E5E8EB] dark:border-slate-700 text-base sm:text-xs font-mono font-medium placeholder:font-sans placeholder:text-xs placeholder:font-medium placeholder:text-[#8B95A1] text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
                       />
                       {state.generalItems.length > 1 && (
                         <button
