@@ -14,6 +14,7 @@ import { ControlPanelSubscriptionSection } from './ControlPanelSubscriptionSecti
 import { QuoteModeComparisonControlBar } from './MultiModeComparisonSection';
 import { FormattedMoneyInput } from './FormattedMoneyInput';
 import { FlagshipModalShell } from './ui/FlagshipModalShell';
+import { openGlobalSettingsModal } from './GlobalSettingsModal';
 
 interface ControlPanelProps {
   state: ProposalState;
@@ -667,19 +668,16 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           <div className="flex items-center gap-1.5 shrink-0 ml-auto">
             <button
               type="button"
-              onClick={() => {
-                setApiKeyInput(getStoredGeminiApiKey());
-                setIsApiKeyModalOpen(true);
-              }}
+              onClick={() => openGlobalSettingsModal('ai')}
               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer ${
                 hasCustomApiKey
-                  ? 'bg-[#EFF6FF] dark:bg-blue-500/15 text-[#1B64DA] dark:text-blue-300 border-[#BFDBFE] dark:border-blue-500/30'
+                  ? 'bg-[#F8FAFC] dark:bg-slate-800 text-[#059669] dark:text-emerald-300 border-[#E5E8EB] dark:border-slate-700'
                   : 'bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#F2F4F6] text-[#4E5968] dark:text-slate-300 border-[#E5E8EB] dark:border-slate-700'
               }`}
-              title="Gemini AI API Key 설정"
+              title="통합 환경설정 (AI 스캔 키 · 프로필)"
             >
               <KeyRound className="w-3.5 h-3.5" />
-              <span>{sharedAiActive && !getStoredGeminiApiKey() ? '공유 AI ON' : 'AI 키'}</span>
+              <span>{sharedAiActive && !getStoredGeminiApiKey() ? '공유 AI' : hasCustomApiKey ? 'AI 활성' : 'AI 설정'}</span>
             </button>
 
             {onOpenSaveToCrm && (
@@ -1468,7 +1466,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               )}
             </div>
 
-            {state.quoteMode === 'general' && (
+            {!embeddedSplitMode && state.quoteMode === 'general' && (
               <button
                 type="button"
                 onClick={onShowProposal}
@@ -1512,6 +1510,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           state={state}
           subNetDiff={subNetDiff}
           subScanNotice={subScanNotice}
+          embeddedSplitMode={embeddedSplitMode}
           subTotalNetDiff={subTotalNetDiff}
           totalBaseMonthly={totalBaseMonthly}
           totalPrincipal={totalPrincipal}
@@ -1520,7 +1519,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       </div>
 
       {/* Hybrid Mode Combined CTA */}
-      {state.quoteMode === 'hybrid' && (
+      {!embeddedSplitMode && state.quoteMode === 'hybrid' && (
         <div className={`w-full ${maxContainerCls} mt-4`}>
           <button
             type="button"
