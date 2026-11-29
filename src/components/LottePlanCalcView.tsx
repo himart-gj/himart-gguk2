@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   Calculator,
   Check,
@@ -29,7 +30,7 @@ import {
   maskModelCodeAfter3,
 } from '../utils/modelMasker';
 import { getEffectiveStoreDisplayName } from '../utils/shareQuoteCodec';
-import { AppSubViewHeader } from './ui/AppSubViewHeader';
+import { inferCategoryFromModelCode } from '../utils/aiImageParser';
 import { SurfaceCard } from './ui/SurfaceCard';
 import { LedgerRow } from './ui/LedgerRow';
 import { ViewportSafePopover } from './ui/ViewportSafePopover';
@@ -521,183 +522,57 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
 
   return (
     <div className="min-h-[calc(100dvh-54px)] w-full bg-[#F2F4F6] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100 flex flex-col items-stretch justify-start pb-12 transition-colors">
-      <AppSubViewHeader
-        title={step === 'input' ? '4. 롯데 플랜 계산기' : '롯데 플랜 맞춤 제안서'}
-        badge={step === 'input' ? '제휴카드 · 선할인' : '고객 안내용'}
-        subtitle={
-          step === 'input'
-            ? '구매 품목 · 플랜 약정 구간별 청구할인 · 캐시백 · 최종 체감가 산출'
-            : isPlanServiceApplied
-            ? `월 ${selectedSpend}만원 사용조건 × ${selectedMonths}개월 약정`
-            : '플랜 서비스 미신청 (기본 혜택형)'
-        }
-        icon={
-          step === 'input' ? (
-            <Calculator className="w-4 h-4 text-[#E60012] dark:text-[#FF3B47]" />
-          ) : (
-            <CreditCard className="w-4 h-4 text-[#E60012] dark:text-[#FF3B47]" />
-          )
-        }
-        onBack={
-          step === 'input'
-            ? onBackToHome
-            : () => {
+      {step === 'preview' && (
+        <header
+          style={{ top: 'var(--app-header-h, 54px)' }}
+          className="no-print sticky z-30 w-full bg-white/95 dark:bg-[#131C2E]/95 backdrop-blur-md border-b border-[#E5E8EB] dark:border-white/10 px-3 sm:px-5 py-2"
+        >
+          <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
                 setStep('input');
                 scrollToTopInstant();
-              }
-        }
-        backLabel={step === 'input' ? backLabel || '홈으로' : '조건 다시 수정'}
-        maxWidthClass={step === 'input' ? 'max-w-3xl' : 'max-w-4xl'}
-        className="top-[54px]"
-        rightSlot={
-          step === 'preview' ? (
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="relative">
-                <button
-                  ref={savePrintBtnRef}
-                  type="button"
-                  onClick={() => setIsSavePrintOpen((v) => !v)}
-                  disabled={isExporting}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1B64DA] hover:bg-[#1554B8] text-white text-xs font-black shadow-xs transition cursor-pointer disabled:opacity-50"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>
-                    {isExporting
-                      ? exportingMode === 'masked'
-                        ? '가림 저장중...'
-                        : '이미지 저장중...'
-                      : '📥 저장 · 인쇄'}
-                  </span>
-                  {isModelMasked && (
-                    <span className="px-1.5 py-0.5 rounded bg-white/20 text-white text-[11.5px] font-black">
-                      가림ON
-                    </span>
-                  )}
-                  <ChevronDown className="w-3.5 h-3.5" />
-                </button>
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#F2F4F6] text-[#191F28] dark:text-slate-100 border border-[#D1D6DB] dark:border-slate-700 text-xs font-extrabold cursor-pointer whitespace-nowrap"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400" />
+              <span>조건 수정</span>
+            </button>
 
-                <ViewportSafePopover
-                  isOpen={isSavePrintOpen}
-                  onClose={() => setIsSavePrintOpen(false)}
-                  anchorRef={savePrintBtnRef}
-                  preferredWidth={296}
-                  align="end"
-                  mobileFullWidth
-                  className="rounded-2xl bg-[#131C2E] text-white border border-slate-700 shadow-2xl p-2.5 space-y-1.5"
-                >
-                  <div className="px-2 py-1 flex items-center justify-between border-b border-slate-800">
-                    <span className="text-[11.5px] font-black text-slate-300">
-                      📥 롯데 플랜 제안서 저장 · 인쇄
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setIsSavePrintOpen(false)}
-                      className="text-slate-400 hover:text-white text-xs font-bold px-1 cursor-pointer"
-                    >
-                      ✕
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadImage(true)}
-                    className="w-full text-left px-3 py-2.5 rounded-xl bg-[#1B64DA] hover:bg-[#1554B8] text-white transition flex items-start gap-2.5 cursor-pointer"
-                  >
-                    <Lock className="w-4 h-4 text-white shrink-0 mt-0.5" />
-                    <div>
-                      <div className="text-xs font-black">
-                        모델가림 이미지 저장 (앞 3글자만)
-                      </div>
-                      <div className="text-[11.5px] text-blue-100 font-medium mt-0.5">
-                        비교견적 방지용 *** 마스킹 이미지 저장
-                      </div>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadImage(false)}
-                    className="w-full text-left px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-extrabold flex items-center gap-2 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5 text-blue-400" />
-                    <span>원본 이미지 저장 (전체 모델명)</span>
-                  </button>
-
-                  <div className="border-t border-slate-800 my-1" />
-
-                  <button
-                    type="button"
-                    onClick={() => handlePrint(true)}
-                    className="w-full text-left px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-extrabold flex items-center gap-2 cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5 text-blue-300" />
-                    <span>모델가림 상태로 인쇄 (앞 3글자만)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handlePrint(false)}
-                    className="w-full text-left px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-extrabold flex items-center gap-2 cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5 text-[#FF3B47]" />
-                    <span>원본 제안서 인쇄 (전체 모델명)</span>
-                  </button>
-
-                  <div className="border-t border-slate-800 my-1" />
-
-                  <button
-                    type="button"
-                    onClick={() => setIsModelMasked((v) => !v)}
-                    className={`w-full px-3 py-2 rounded-xl border text-xs font-extrabold flex items-center justify-between transition cursor-pointer ${
-                      isModelMasked
-                        ? 'bg-emerald-600/25 border-emerald-400/50 text-emerald-200'
-                        : 'bg-slate-950/60 border-slate-800 text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      {isModelMasked ? (
-                        <EyeOff className="w-3.5 h-3.5 text-emerald-300" />
-                      ) : (
-                        <Eye className="w-3.5 h-3.5" />
-                      )}
-                      <span>화면·카톡복사 모델가림</span>
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full text-[11.5px] font-black bg-slate-700">
-                      {isModelMasked ? 'ON' : 'OFF'}
-                    </span>
-                  </button>
-                </ViewportSafePopover>
-              </div>
-
+            <div className="flex items-center gap-1.5 ml-auto">
               <div className="relative">
                 <button
                   ref={shareLinkBtnRef}
                   type="button"
-                  onClick={() => setIsShareMenuOpen((v) => !v)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#E60012] hover:bg-[#C8000F] text-white text-xs font-black shadow-xs transition cursor-pointer"
+                  onClick={() => {
+                    setIsSavePrintOpen(false);
+                    setIsShareMenuOpen((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#E60012] hover:bg-[#C8000F] text-white text-xs font-extrabold shadow-xs transition cursor-pointer whitespace-nowrap"
                 >
                   <Link2 className="w-3.5 h-3.5" />
-                  <span>🔗 고객 견적 링크</span>
-                  <ChevronDown className="w-3.5 h-3.5" />
+                  <span>고객 공유 링크</span>
+                  <ChevronDown className="w-3 h-3 opacity-85" />
                 </button>
 
                 <ViewportSafePopover
                   isOpen={isShareMenuOpen}
                   onClose={() => setIsShareMenuOpen(false)}
                   anchorRef={shareLinkBtnRef}
-                  preferredWidth={288}
+                  preferredWidth={304}
                   align="end"
                   mobileFullWidth
-                  className="rounded-2xl bg-[#131C2E] text-white border border-slate-700 shadow-2xl p-2.5 space-y-1.5"
+                  className="rounded-2xl bg-white dark:bg-[#131C2E] text-[#191F28] dark:text-slate-100 border border-[#D1D6DB] dark:border-white/15 shadow-2xl p-3 space-y-2"
                 >
-                  <div className="px-2 py-1 flex items-center justify-between border-b border-slate-800">
-                    <span className="text-[11.5px] font-black text-slate-300">
-                      🔗 롯데 플랜 고객 견적 URL 전달
+                  <div className="px-1 pb-2 flex items-center justify-between border-b border-[#E5E8EB] dark:border-white/10">
+                    <span className="text-xs font-black">
+                      롯데 플랜 고객 견적 링크 발송
                     </span>
                     <button
                       type="button"
                       onClick={() => setIsShareMenuOpen(false)}
-                      className="text-slate-400 hover:text-white text-xs font-bold px-1 cursor-pointer"
+                      className="text-[#8B95A1] hover:text-[#191F28] dark:hover:text-white text-xs font-bold px-1 cursor-pointer"
                     >
                       ✕
                     </button>
@@ -706,15 +581,18 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                   <button
                     type="button"
                     onClick={() => openShareModal(true)}
-                    className="w-full text-left px-3 py-2.5 rounded-xl bg-[#1B64DA] hover:bg-[#1554B8] text-white transition flex items-start gap-2.5 cursor-pointer"
+                    className="w-full text-left px-3.5 py-2.5 rounded-xl bg-[#191F28] dark:bg-slate-800 hover:bg-[#262F3D] text-white transition flex items-start gap-2.5 cursor-pointer"
                   >
-                    <Lock className="w-4 h-4 text-white shrink-0 mt-0.5" />
+                    <Lock className="w-4 h-4 text-[#FF6B78] shrink-0 mt-0.5" />
                     <div>
-                      <div className="text-xs font-black">
-                        모델가림 견적 링크 전달 (추천)
+                      <div className="text-xs font-black flex items-center gap-1.5">
+                        <span>모델가림 보안 링크 발송</span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#E60012] text-white text-[10.5px] font-extrabold">
+                          비교방지
+                        </span>
                       </div>
-                      <div className="text-[11px] text-blue-100 font-medium mt-0.5">
-                        모델명 앞 3글자만 표시 · 타점 비교견적 방지
+                      <div className="text-[11px] text-slate-300 font-medium mt-0.5">
+                        모델명 앞 3자리만 공개하고 뒷자리 *** 마스킹
                       </div>
                     </div>
                   </button>
@@ -722,10 +600,10 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                   <button
                     type="button"
                     onClick={() => openShareModal(false)}
-                    className="w-full text-left px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-extrabold flex items-center gap-2 cursor-pointer"
+                    className="w-full text-left px-3.5 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-[#EFF6FF] border border-[#E5E8EB] dark:border-white/10 text-xs font-extrabold flex items-center gap-2 cursor-pointer"
                   >
-                    <Link2 className="w-3.5 h-3.5 text-blue-400" />
-                    <span>원본 견적 링크 전달 (전체 모델명)</span>
+                    <Link2 className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400" />
+                    <span>전체 모델명 공개 링크 발송</span>
                   </button>
                 </ViewportSafePopover>
               </div>
@@ -733,28 +611,142 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
               <button
                 type="button"
                 onClick={handleCopyKakao}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black shadow-xs transition cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold border transition cursor-pointer whitespace-nowrap ${
                   copiedKakao
-                    ? 'bg-[#059669] text-white'
-                    : 'bg-[#191F28] hover:bg-slate-800 text-white dark:bg-[#60A5FA] dark:text-[#0B1120]'
+                    ? 'bg-[#059669] text-white border-[#059669]'
+                    : 'bg-white dark:bg-slate-800 hover:bg-[#F2F4F6] text-[#191F28] dark:text-slate-100 border-[#D1D6DB] dark:border-slate-700'
                 }`}
               >
                 {copiedKakao ? (
                   <>
                     <Check className="w-3.5 h-3.5" />
-                    <span>카톡 안내문 복사 완료!</span>
+                    <span>복사됨</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5" />
-                    <span>📋 고객 카톡 안내문 복사</span>
+                    <Copy className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400" />
+                    <span>카톡 문구</span>
                   </>
                 )}
               </button>
+
+              <div className="relative">
+                <button
+                  ref={savePrintBtnRef}
+                  type="button"
+                  onClick={() => {
+                    setIsShareMenuOpen(false);
+                    setIsSavePrintOpen((v) => !v);
+                  }}
+                  disabled={isExporting}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#191F28] dark:bg-white text-white dark:text-[#191F28] text-xs font-extrabold transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{isExporting ? '저장중...' : '저장 · 인쇄'}</span>
+                  {isModelMasked && (
+                    <span className="px-1 py-0.2 rounded bg-[#E60012] text-white text-[10.5px] font-black">
+                      가림
+                    </span>
+                  )}
+                  <ChevronDown className="w-3 h-3 opacity-80" />
+                </button>
+
+                <ViewportSafePopover
+                  isOpen={isSavePrintOpen}
+                  onClose={() => setIsSavePrintOpen(false)}
+                  anchorRef={savePrintBtnRef}
+                  preferredWidth={304}
+                  align="end"
+                  mobileFullWidth
+                  className="rounded-2xl bg-white dark:bg-[#131C2E] text-[#191F28] dark:text-slate-100 border border-[#D1D6DB] dark:border-white/15 shadow-2xl p-3 space-y-1.5"
+                >
+                  <div className="px-1 pb-2 flex items-center justify-between border-b border-[#E5E8EB] dark:border-white/10">
+                    <span className="text-xs font-black">
+                      롯데 플랜 제안서 이미지 저장 · 인쇄
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsSavePrintOpen(false)}
+                      className="text-[#8B95A1] hover:text-[#191F28] dark:hover:text-white text-xs font-bold px-1 cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadImage(true)}
+                    className="w-full text-left px-3 py-2.5 rounded-xl bg-[#191F28] dark:bg-slate-800 hover:bg-[#262F3D] text-white transition flex items-start gap-2.5 cursor-pointer"
+                  >
+                    <Lock className="w-4 h-4 text-[#FF6B78] shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-xs font-black">
+                        모델가림 이미지 저장 (앞 3자리만)
+                      </div>
+                      <div className="text-[11px] text-slate-300 font-medium mt-0.5">
+                        비교견적 방지용 *** 마스킹 이미지 저장
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadImage(false)}
+                    className="w-full text-left px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-[#EFF6FF] border border-[#E5E8EB] dark:border-white/10 text-xs font-extrabold flex items-center gap-2 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#1B64DA]" />
+                    <span>원본 이미지 저장 (전체 모델명)</span>
+                  </button>
+
+                  <div className="border-t border-[#E5E8EB] dark:border-white/10 my-1" />
+
+                  <button
+                    type="button"
+                    onClick={() => handlePrint(true)}
+                    className="w-full text-left px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-[#FFF1F2] border border-[#E5E8EB] dark:border-white/10 text-xs font-extrabold flex items-center gap-2 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[#E60012]" />
+                    <span>모델가림 상태로 인쇄 (앞 3자리만)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePrint(false)}
+                    className="w-full text-left px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-[#F2F4F6] border border-[#E5E8EB] dark:border-white/10 text-xs font-extrabold flex items-center gap-2 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>원본 제안서 인쇄 (전체 모델명)</span>
+                  </button>
+
+                  <div className="border-t border-[#E5E8EB] dark:border-white/10 my-1" />
+
+                  <button
+                    type="button"
+                    onClick={() => setIsModelMasked((v) => !v)}
+                    className={`w-full px-3 py-2 rounded-xl border text-xs font-extrabold flex items-center justify-between transition cursor-pointer ${
+                      isModelMasked
+                        ? 'bg-[#FFF1F2] dark:bg-rose-500/15 border-[#FECDD3] text-[#E60012] dark:text-rose-300'
+                        : 'bg-white dark:bg-[#0B1120] border-[#E5E8EB] dark:border-white/10 text-[#4E5968] dark:text-slate-300'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      {isModelMasked ? (
+                        <EyeOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Eye className="w-3.5 h-3.5" />
+                      )}
+                      <span>화면·카톡 모델가림</span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-[#F2F4F6] dark:bg-slate-800 text-[#191F28] dark:text-white">
+                      {isModelMasked ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+                </ViewportSafePopover>
+              </div>
             </div>
-          ) : undefined
-        }
-      />
+          </div>
+        </header>
+      )}
 
       <div className="w-full px-3 sm:px-5 pt-4 sm:pt-5">
         {/* ==================== STEP 1: 조건 입력 화면 ==================== */}
@@ -762,6 +754,21 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
           <div className="w-full max-w-3xl mx-auto space-y-3">
             {/* 단일 입력 카드 */}
             <SurfaceCard className="p-4 sm:p-6 space-y-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E8EB] dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-[#E60012]" />
+                  <h2 className="text-sm sm:text-base font-black text-[#191F28] dark:text-white tracking-tight">
+                    롯데 플랜 제휴카드 계산기
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-md bg-[#EFF6FF] dark:bg-blue-500/15 border border-[#BFDBFE] dark:border-blue-500/30 text-[#1B64DA] dark:text-blue-300 text-[11px] font-extrabold">
+                    선할인 · 캐시백
+                  </span>
+                </div>
+                <span className="text-[11px] font-semibold text-[#8B95A1] dark:text-slate-400">
+                  품목 · 약정 구간별 최종 체감가 산출
+                </span>
+              </div>
+
               {/* 1. 구매 품목 및 행사가 */}
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -802,77 +809,98 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                   ))}
                 </div>
 
-                {/* 품목 입력 행 */}
-                <div className="max-h-none sm:max-h-[196px] sm:overflow-y-auto space-y-2 sm:space-y-1.5 sm:pr-1">
+                {/* 품목 입력 행 (내부 스크롤 함정 제거 + 모델코드 자동 품목 추론 연동) */}
+                <div className="space-y-2">
                   {items.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="grid grid-cols-12 gap-1.5 items-center bg-[#F8FAFC] dark:bg-slate-900/70 p-2 rounded-xl border border-[#E5E8EB] dark:border-slate-800"
+                      className="bg-[#F8FAFC] dark:bg-slate-900/70 p-2.5 sm:p-3 rounded-xl border border-[#E5E8EB] dark:border-slate-800 space-y-2"
                     >
-                      <input
-                        type="text"
-                        value={item.category}
-                        onChange={(e) =>
-                          handleUpdateItem(item.id, {
-                            category: e.target.value,
-                          })
-                        }
-                        placeholder={`품목명 ${idx + 1}`}
-                        className="col-span-5 sm:col-span-3 order-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-slate-700 text-base sm:text-xs font-bold text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={item.modelName}
-                        onChange={(e) =>
-                          handleUpdateItem(item.id, {
-                            modelName: e.target.value,
-                          })
-                        }
-                        placeholder="상품코드/모델명"
-                        className="col-span-6 sm:col-span-3 order-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-slate-700 text-base sm:text-xs font-semibold font-mono text-[#191F28] dark:text-slate-200 focus:border-[#1B64DA] focus:outline-none"
-                      />
-                      <div className="col-span-4 sm:col-span-2 order-4 sm:order-3 relative">
-                        <input
-                          type="number"
-                          min={1}
-                          max={99}
-                          value={item.quantity || 1}
-                          onChange={(e) => {
-                            const q = Math.max(1, Number(e.target.value) || 1);
-                            handleUpdateItem(item.id, { quantity: q });
-                          }}
-                          className="w-full pl-2 pr-6 py-1.5 rounded-lg bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-slate-700 text-base sm:text-xs font-mono tabular-nums font-extrabold text-center text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
-                        />
-                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[11.5px] font-bold text-[#8B95A1] dark:text-slate-400 pointer-events-none">
-                          개
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11.5px] font-mono font-bold text-[#8B95A1] dark:text-slate-400 w-5 shrink-0">
+                          {String(idx + 1).padStart(2, '0')}
                         </span>
-                      </div>
-                      <div className="col-span-8 sm:col-span-3 order-5 sm:order-4 relative">
-                        <FormattedMoneyInput
-                          stepAmount={10000}
-                          value={item.unitPrice || ''}
-                          onValueChange={(numericValue) => {
+                        <input
+                          type="text"
+                          value={item.category}
+                          onChange={(e) =>
                             handleUpdateItem(item.id, {
-                              unitPrice: Math.max(0, numericValue),
+                              category: e.target.value,
+                            })
+                          }
+                          placeholder={`품목명 ${idx + 1}`}
+                          className="w-[38%] sm:w-[36%] px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-slate-700 text-base sm:text-xs font-bold placeholder:text-xs placeholder:font-medium placeholder:text-[#8B95A1] text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={item.modelName}
+                          onChange={(e) => {
+                            const nextModel = e.target.value;
+                            const inferred =
+                              !(item.category || '').trim() &&
+                              nextModel.trim().length >= 3
+                                ? inferCategoryFromModelCode(nextModel)
+                                : '';
+                            handleUpdateItem(item.id, {
+                              modelName: nextModel,
+                              ...(inferred && inferred !== '가전품목'
+                                ? { category: inferred }
+                                : {}),
                             });
                           }}
-                          placeholder="행사가(원)"
-                          className="w-full pl-2 pr-6 py-1.5 rounded-lg bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-slate-700 sm:text-xs font-black text-[#191F28] dark:text-slate-100 text-right focus:border-[#1B64DA] focus:outline-none"
+                          placeholder="모델명·품번 (예: RF85DB9581APW)"
+                          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-slate-700 text-base sm:text-xs font-semibold font-mono placeholder:font-sans placeholder:text-xs placeholder:font-medium placeholder:text-[#8B95A1] text-[#191F28] dark:text-slate-200 focus:border-[#1B64DA] focus:outline-none"
                         />
-                        <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[11.5px] font-bold text-[#8B95A1] dark:text-slate-400 pointer-events-none">
-                          원
-                        </span>
-                      </div>
-                      <div className="col-span-1 sm:col-span-1 order-3 sm:order-5 flex justify-center">
                         {items.length > 1 && (
                           <button
                             type="button"
                             onClick={() => handleRemoveItem(item.id)}
-                            className="p-1 text-[#8B95A1] hover:text-[#E60012] rounded-lg hover:bg-[#FFF1F2] dark:hover:bg-rose-500/15 transition cursor-pointer"
+                            className="p-1.5 text-[#8B95A1] hover:text-[#E60012] rounded-lg hover:bg-[#FFF1F2] dark:hover:bg-rose-500/15 transition cursor-pointer shrink-0"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            <X className="w-4 h-4" />
                           </button>
                         )}
+                      </div>
+                      <div className="flex items-center gap-2 pl-0 min-[380px]:pl-7">
+                        <div className="w-24 sm:w-28 relative shrink-0">
+                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11.5px] font-medium text-[#8B95A1] dark:text-slate-400">
+                            수량
+                          </span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={99}
+                            value={item.quantity || 1}
+                            onWheel={(e) => e.currentTarget.blur()}
+                            onChange={(e) => {
+                              const q = Math.max(1, Number(e.target.value) || 1);
+                              handleUpdateItem(item.id, { quantity: q });
+                            }}
+                            className="w-full pl-9 pr-5 py-1.5 rounded-lg bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-slate-700 text-base sm:text-xs font-mono tabular-nums font-extrabold text-right text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
+                          />
+                          <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[11.5px] font-bold text-[#8B95A1] dark:text-slate-400 pointer-events-none">
+                            개
+                          </span>
+                        </div>
+                        <div className="flex-1 relative">
+                          <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[11.5px] font-semibold text-[#8B95A1] dark:text-slate-400">
+                            행사가
+                          </span>
+                          <FormattedMoneyInput
+                            stepAmount={10000}
+                            value={item.unitPrice || ''}
+                            onValueChange={(numericValue) => {
+                              handleUpdateItem(item.id, {
+                                unitPrice: Math.max(0, numericValue),
+                              });
+                            }}
+                            placeholder="0"
+                            className="w-full pl-12 pr-6 py-1.5 rounded-lg bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-slate-700 sm:text-xs font-black text-[#191F28] dark:text-slate-100 text-right focus:border-[#1B64DA] focus:outline-none"
+                          />
+                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11.5px] font-bold text-[#8B95A1] dark:text-slate-400 pointer-events-none">
+                            원
+                          </span>
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -944,7 +972,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                   <label
                     className={`flex flex-col justify-between p-3 rounded-2xl border transition cursor-pointer ${
                       useBaseCashback40k
-                        ? 'bg-emerald-50/70 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30'
+                        ? 'bg-[#EFF6FF] dark:bg-blue-500/15 border-[#BFDBFE] dark:border-blue-500/30'
                         : 'bg-[#F8FAFC] dark:bg-slate-900/60 border-[#E5E8EB] dark:border-slate-800 opacity-70'
                     }`}
                   >
@@ -956,13 +984,13 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                         type="checkbox"
                         checked={useBaseCashback40k}
                         onChange={(e) => setUseBaseCashback40k(e.target.checked)}
-                        className="w-4 h-4 rounded accent-[#059669] cursor-pointer"
+                        className="w-4 h-4 rounded accent-[#1B64DA] cursor-pointer"
                       />
                     </div>
                     <div className="text-[11.5px] font-bold text-[#4E5968] dark:text-slate-400">
                       20만원 이상 결제 시
                     </div>
-                    <div className="text-sm font-black font-mono tabular-nums text-[#059669] dark:text-emerald-400 text-right mt-1.5">
+                    <div className="text-sm font-black font-mono tabular-nums text-[#1B64DA] dark:text-blue-400 text-right mt-1.5">
                       -{calc.baseCashback40k.toLocaleString()}원
                     </div>
                   </label>
@@ -1276,7 +1304,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                             </span>
                           )}
                         </div>
-                        <span className="text-base font-black font-mono tabular-nums text-[#191F28]">
+                        <span className="text-base font-black font-mono tabular-nums text-[#191F28] whitespace-nowrap shrink-0">
                           {lineTotal.toLocaleString()}원
                         </span>
                       </div>
@@ -1307,10 +1335,11 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                 )}
 
                 <div className="bg-[#191F28] text-white rounded-xl px-5 py-3 flex items-center justify-between">
-                  <span className="text-sm sm:text-base font-black text-white">
-                    💳 롯데 플랜 제휴카드 실결제 금액
+                  <span className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-blue-300 shrink-0" />
+                    <span>롯데 플랜 제휴카드 실결제 금액</span>
                   </span>
-                  <span className="text-xl sm:text-2xl font-black font-mono tabular-nums text-white">
+                  <span className="text-xl sm:text-2xl font-black font-mono tabular-nums text-white whitespace-nowrap shrink-0">
                     {calc.cardPayAmount.toLocaleString()}원
                   </span>
                 </div>
@@ -1319,9 +1348,9 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
               {/* 3) 롯데 플랜 제휴카드 혜택 3단 요약 */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {/* 캐시백 혜택 */}
-                <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 flex flex-col justify-between space-y-2">
+                <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-2xl p-4 flex flex-col justify-between space-y-2">
                   <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#059669]">
+                    <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#1B64DA]">
                       <CreditCard className="w-4 h-4" />
                       캐시백 혜택
                     </div>
@@ -1341,11 +1370,11 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                       )}
                     </div>
                   </div>
-                  <div className="pt-2 border-t border-emerald-200 flex items-baseline justify-between">
-                    <span className="text-[11.5px] font-extrabold text-[#059669]">
+                  <div className="pt-2 border-t border-[#BFDBFE] flex items-baseline justify-between">
+                    <span className="text-[11.5px] font-extrabold text-[#1B64DA]">
                       결제일 다음 달 말일 입금
                     </span>
-                    <span className="text-lg font-black font-mono tabular-nums text-[#059669]">
+                    <span className="text-lg font-black font-mono tabular-nums text-[#1B64DA]">
                       -{calc.totalCashbackBenefit.toLocaleString()}원
                     </span>
                   </div>
@@ -1403,11 +1432,11 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
               </div>
 
               {/* 4) 최종 체감가 히어로 박스 */}
-              <div className="bg-[#FFF1F2] border-2 border-[#E60012] rounded-3xl p-6 text-center space-y-2 shadow-2xs">
+              <div className="bg-[#FFF8F8] border-2 border-[#E60012] rounded-3xl p-6 text-center space-y-2 shadow-2xs">
                 <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#E60012] text-white text-xs font-black">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>
-                    🎯 고객 최종 체감가 (총 카드 혜택 -
+                    고객 최종 체감가 (총 카드 혜택 -
                     {calc.totalLotteCardBenefit.toLocaleString()}원)
                   </span>
                 </div>
@@ -1422,69 +1451,69 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                 </div>
               </div>
 
-              {/* 5) 필수 고객 안내사항 */}
-              <div className="bg-[#191F28] text-white rounded-2xl p-5 space-y-3">
-                <div className="flex items-center gap-2 border-b border-slate-800 pb-2.5">
-                  <Info className="w-4 h-4 text-blue-300 shrink-0" />
-                  <h3 className="text-sm font-black text-white">
-                    📌 필수 고객 안내사항
+              {/* 5) 필수 고객 안내사항 (인쇄 친화 라이트 슬레이트 카드) */}
+              <div className="bg-[#F8FAFC] border border-[#E5E8EB] rounded-2xl p-4 sm:p-5 space-y-3">
+                <div className="flex items-center gap-2 border-b border-[#E5E8EB] pb-2">
+                  <Info className="w-4 h-4 text-[#1B64DA] shrink-0" />
+                  <h3 className="text-xs sm:text-sm font-black text-[#191F28]">
+                    롯데 플랜 제휴카드 필수 안내사항
                   </h3>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs leading-relaxed">
-                  <div className="p-3 rounded-xl bg-slate-800/90 border border-slate-700 space-y-1">
-                    <div className="font-black text-emerald-300 flex items-center gap-1.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs leading-relaxed">
+                  <div className="p-3 rounded-xl bg-white border border-[#E5E8EB] space-y-0.5">
+                    <div className="font-black text-[#1B64DA] flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>캐시백 입금</span>
+                      <span>캐시백 입금 시기</span>
                     </div>
-                    <p className="text-slate-200 font-bold">
-                      <strong className="text-white underline underline-offset-2">
+                    <p className="text-[#4E5968] font-semibold">
+                      <strong className="text-[#191F28] font-extrabold">
                         결제일 다음 달 말일
                       </strong>{' '}
                       입금
                     </p>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-slate-800/90 border border-slate-700 space-y-1">
-                    <div className="font-black text-blue-300 flex items-center gap-1.5">
+                  <div className="p-3 rounded-xl bg-white border border-[#E5E8EB] space-y-0.5">
+                    <div className="font-black text-[#1B64DA] flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>롤라머니 적립</span>
+                      <span>롤라머니 적립 시기</span>
                     </div>
-                    <p className="text-slate-200 font-bold">
-                      <strong className="text-white underline underline-offset-2">
+                    <p className="text-[#4E5968] font-semibold">
+                      <strong className="text-[#191F28] font-extrabold">
                         결제 후 일주일 이내
                       </strong>{' '}
                       적립
                     </p>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-slate-800/90 border border-slate-700 space-y-1">
-                    <div className="font-black text-emerald-300 flex items-center gap-1.5">
+                  <div className="p-3 rounded-xl bg-white border border-[#E5E8EB] space-y-0.5">
+                    <div className="font-black text-[#1B64DA] flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       <span>롤라머니 현금교환 방법</span>
                     </div>
-                    <p className="text-blue-200 font-black">
+                    <p className="text-[#191F28] font-extrabold">
                       로카앱 &gt; 포인트·캐시백 메뉴 &gt; 롤라머니 캐시백
                     </p>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-slate-800/90 border border-slate-700 space-y-1">
-                    <div className="font-black text-blue-300 flex items-center gap-1.5">
+                  <div className="p-3 rounded-xl bg-white border border-[#E5E8EB] space-y-0.5">
+                    <div className="font-black text-[#1B64DA] flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                       <span>플랜 월 사용금액 산정 기간</span>
                     </div>
                     {isPlanServiceApplied ? (
-                      <p className="text-slate-200 font-bold">
-                        약정하신 월 사용금액(월 {selectedSpend}만원 이상)은{' '}
-                        <strong className="text-white underline underline-offset-2">
+                      <p className="text-[#4E5968] font-semibold">
+                        약정 월 사용금액(월 {selectedSpend}만원 이상)은{' '}
+                        <strong className="text-[#191F28] font-extrabold">
                           결제 다음 달부터 매월 1일 ~ 말일까지
                         </strong>{' '}
-                        기준으로 산정하여 사용하셔야 합니다.
+                        기준으로 산정됩니다.
                       </p>
                     ) : (
-                      <p className="text-slate-200 font-bold">
+                      <p className="text-[#4E5968] font-semibold">
                         플랜 서비스 신청 시 약정 월 사용금액은{' '}
-                        <strong className="text-white underline underline-offset-2">
+                        <strong className="text-[#191F28] font-extrabold">
                           결제 다음 달부터 매월 1일 ~ 말일까지
                         </strong>{' '}
                         기준으로 산정됩니다.
