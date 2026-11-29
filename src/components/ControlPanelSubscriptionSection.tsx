@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AFFILIATE_CARDS,
   applyAllGeneralPlansPatch,
@@ -20,7 +20,6 @@ import {
   ArrowRight,
   Camera,
   Check,
-  ChevronDown,
   CreditCard,
   Eye,
   EyeOff,
@@ -88,9 +87,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
   validSubPlans,
 }) => {
   const [customCareItemIds, setCustomCareItemIds] = useState<Record<string, boolean>>({});
-  const [openCareDropdownId, setOpenCareDropdownId] = useState<string | null>(null);
   const customCareInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
-  const careDropdownWrapRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const prevPreedSnapshotRef = useRef<
     Record<
       number,
@@ -100,28 +97,6 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
       }
     >
   >({});
-
-  useEffect(() => {
-    if (!openCareDropdownId) return;
-    const handlePointerDown = (ev: MouseEvent | PointerEvent) => {
-      const wrapEl = careDropdownWrapRefs.current[openCareDropdownId];
-      if (wrapEl && ev.target instanceof Node && wrapEl.contains(ev.target)) {
-        return;
-      }
-      setOpenCareDropdownId(null);
-    };
-    const handleKeyDown = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') {
-        setOpenCareDropdownId(null);
-      }
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [openCareDropdownId]);
 
   const handleToggleHideSubPreed = () => {
     onChange((prev: any) => {
@@ -337,16 +312,13 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
             </p>
           )}
 
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {state.items.map((item: any, index: number) => {
               const itemPeriod: SubscriptionPeriod = normalizeSubscriptionPeriod(
                 item.period,
                 normalizeSubscriptionPeriod(state.subscriptionPeriod, 60)
               );
 
-              const isCustomCare =
-                Boolean(customCareItemIds[item.id]) ||
-                !SUB_CARE_OPTIONS.includes(item.careService);
               const itemPrincipal = getSubscriptionItemPrincipal(item, itemPeriod);
               const hasInvalidNumericModel =
                 Boolean((item.modelName || '').trim()) &&
@@ -354,15 +326,19 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
               const hasScannedAllCare = (item.warrantyType || '').includes(
                 '가전수리올케어'
               );
+              const currentCareText = item.careService ?? '';
+              const isCustomCareMode =
+                Boolean(customCareItemIds[item.id]) ||
+                !SUB_CARE_OPTIONS.includes(currentCareText);
 
               return (
                 <div
                   key={item.id}
-                  className="bg-[#F8FAFC] dark:bg-slate-900/70 p-3.5 sm:p-4 rounded-2xl border border-[#E5E8EB] dark:border-slate-800 space-y-2.5"
+                  className="bg-[#F8FAFC] dark:bg-slate-900/70 p-3.5 sm:p-4 rounded-2xl border border-[#D1D6DB] dark:border-slate-800 space-y-3"
                 >
-                  {/* Row 1: Index + Category + Full Model Code + Delete */}
+                  {/* Row 1: 번호 + 품목명 + 모델명/품번 + 삭제 */}
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-extrabold text-[#1B64DA] dark:text-blue-400 bg-[#EFF6FF] dark:bg-blue-500/15 border border-[#BFDBFE] dark:border-blue-500/30 rounded-md px-1.5 py-0.5 shrink-0">
+                    <span className="text-xs font-mono font-black text-[#1B64DA] dark:text-blue-400 bg-[#EFF6FF] dark:bg-blue-500/15 border border-[#BFDBFE] dark:border-blue-500/30 rounded-lg px-2 py-1 shrink-0">
                       {String(index + 1).padStart(2, '0')}
                     </span>
                     <input
@@ -374,7 +350,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                         })
                       }
                       placeholder={`품목명 ${index + 1}`}
-                      className="w-[38%] sm:w-[35%] px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-[#E5E8EB] dark:border-slate-700 text-base sm:text-sm font-extrabold text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
+                      className="w-[38%] sm:w-[35%] px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-base sm:text-sm font-extrabold text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
                     />
                     <input
                       type="text"
@@ -395,10 +371,10 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                         });
                       }}
                       placeholder="모델명/품번 (예: RF85DB9581APW)"
-                      className={`flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border text-base sm:text-sm font-mono font-semibold text-[#191F28] dark:text-slate-100 focus:outline-none ${
+                      className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border text-base sm:text-sm font-mono font-semibold text-[#191F28] dark:text-slate-100 focus:outline-none ${
                         hasInvalidNumericModel
                           ? 'border-amber-400 dark:border-amber-500 focus:border-amber-500'
-                          : 'border-[#E5E8EB] dark:border-slate-700 focus:border-[#1B64DA]'
+                          : 'border-[#D1D6DB] dark:border-slate-700 focus:border-[#1B64DA]'
                       }`}
                     />
                     {state.items.length > 1 && (
@@ -419,146 +395,36 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                     </p>
                   )}
 
-                  {/* Row 2: Care Service Dropdown + Large Prominent Base Monthly Fee Input */}
-                  <div className="grid grid-cols-1 @md:grid-cols-12 gap-2.5 items-stretch">
-                    <div
-                      ref={(el) => {
-                        careDropdownWrapRefs.current[item.id] = el;
-                      }}
-                      className="@md:col-span-5 relative flex"
-                    >
-                      <button
-                        type="button"
-                        aria-label={`품목 ${index + 1} 케어서비스 선택`}
-                        aria-expanded={openCareDropdownId === item.id}
-                        onClick={() =>
-                          setOpenCareDropdownId((prev) =>
-                            prev === item.id ? null : item.id
-                          )
-                        }
-                        className={`w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border text-left text-base sm:text-xs font-bold text-[#191F28] dark:text-slate-100 flex items-center justify-between gap-1.5 transition cursor-pointer ${
-                          openCareDropdownId === item.id
-                            ? 'border-[#1B64DA] ring-2 ring-[#1B64DA]/15'
-                            : 'border-[#E5E8EB] dark:border-slate-700 hover:border-[#CBD5E1]'
-                        }`}
-                      >
-                        <span className="truncate">
-                          {isCustomCare ? '직접 입력' : item.careService}
-                        </span>
-                        <ChevronDown
-                          className={`w-4 h-4 shrink-0 text-[#4E5968] dark:text-slate-400 transition-transform duration-150 ${
-                            openCareDropdownId === item.id
-                              ? 'rotate-180 text-[#1B64DA] dark:text-blue-400'
-                              : ''
-                          }`}
-                        />
-                      </button>
-
-                      {openCareDropdownId === item.id && (
-                        <div className="absolute left-0 right-0 sm:min-w-[240px] top-[calc(100%+4px)] z-30 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 shadow-[0_10px_28px_rgba(15,23,42,0.14)] overflow-hidden divide-y divide-[#F2F4F6] dark:divide-slate-700/70">
-                          {[...SUB_CARE_OPTIONS, 'custom'].map((opt) => {
-                            const isOptCustom = opt === 'custom';
-                            const isSelectedOpt = isOptCustom
-                              ? isCustomCare
-                              : !isCustomCare && item.careService === opt;
-                            const labelText = isOptCustom ? '직접 입력' : opt;
-                            return (
-                              <button
-                                key={opt}
-                                type="button"
-                                onClick={() => {
-                                  setOpenCareDropdownId(null);
-                                  if (isOptCustom) {
-                                    setCustomCareItemIds((prev) => ({
-                                      ...prev,
-                                      [item.id]: true,
-                                    }));
-                                    const nextCustomValue = SUB_CARE_OPTIONS.includes(
-                                      item.careService
-                                    )
-                                      ? ''
-                                      : item.careService || '';
-                                    handleUpdateSubItem(item.id, {
-                                      careService: nextCustomValue,
-                                      careType: nextCustomValue,
-                                    });
-                                    requestAnimationFrame(() => {
-                                      customCareInputRefs.current[item.id]?.focus({
-                                        preventScroll: true,
-                                      });
-                                    });
-                                  } else {
-                                    setCustomCareItemIds((prev) => ({
-                                      ...prev,
-                                      [item.id]: false,
-                                    }));
-                                    handleUpdateSubItem(item.id, {
-                                      careService: opt,
-                                      careType: opt,
-                                    });
-                                  }
-                                }}
-                                className={`w-full px-3 py-2.5 text-left text-sm sm:text-xs font-bold flex items-center justify-between gap-2 transition cursor-pointer ${
-                                  isSelectedOpt
-                                    ? 'bg-[#EFF6FF] dark:bg-blue-500/20 text-[#1B64DA] dark:text-blue-300'
-                                    : 'text-[#191F28] dark:text-slate-100 hover:bg-[#F8FAFC] dark:hover:bg-slate-700/60'
-                                }`}
-                              >
-                                <span className="break-keep">{labelText}</span>
-                                {isSelectedOpt && (
-                                  <Check className="w-3.5 h-3.5 shrink-0 text-[#1B64DA] dark:text-blue-400" />
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="@md:col-span-7 relative flex items-center rounded-xl bg-white dark:bg-slate-800 border-2 border-[#BFDBFE] dark:border-blue-500/40 focus-within:border-[#1B64DA] transition">
-                      <span className="pl-3 pr-2 text-xs font-extrabold text-[#1B64DA] dark:text-blue-300 whitespace-nowrap shrink-0">
-                        기본 월 요금
+                  {/* Row 2: 구독 개월수 대형 2분할 버튼 [3년(36개월) / 5년(60개월)] (기존 올케어 버튼 자리) */}
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[#4E5968] dark:text-slate-300">
+                        구독 약정 기간 선택
                       </span>
-                      <FormattedMoneyInput
-                        stepAmount={1000}
-                        value={item.monthlyFee || ''}
-                        onValueChange={(val) =>
-                          handleUpdateSubItem(item.id, {
-                            monthlyFee: val,
-                          })
-                        }
-                        placeholder="0"
-                        className="w-full py-2 pr-8 pl-1 bg-transparent border-0 text-lg sm:text-xl font-black font-mono tabular-nums text-[#191F28] dark:text-white text-right focus:outline-none"
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs sm:text-sm font-extrabold text-[#4E5968] dark:text-slate-300 pointer-events-none">
-                        원
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        {hasScannedAllCare && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-extrabold text-[11px]">
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                            가전수리올케어 스캔 반영됨
+                          </span>
+                        )}
+                        {itemPrincipal > 0 && (
+                          <span className="text-[#4E5968] dark:text-slate-300 font-semibold">
+                            약정 원금{' '}
+                            <strong className="text-[#191F28] dark:text-white font-mono tabular-nums font-black text-xs sm:text-sm">
+                              {itemPrincipal.toLocaleString()}원
+                            </strong>
+                          </span>
+                        )}
+                        {item.cardName && (
+                          <span className="text-[#1B64DA] dark:text-blue-300 font-extrabold">
+                            인식 카드: {item.cardName}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
 
-                  {isCustomCare && (
-                    <div>
-                      <input
-                        ref={(el) => {
-                          customCareInputRefs.current[item.id] = el;
-                        }}
-                        type="text"
-                        value={item.careService || ''}
-                        onChange={(e) =>
-                          handleUpdateSubItem(item.id, {
-                            careService: e.target.value,
-                            careType: e.target.value,
-                          })
-                        }
-                        placeholder="상세 케어서비스 직접 입력 (예: 6개월 방문케어 + 필터교체)"
-                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-[#1B64DA] dark:border-blue-400 text-base sm:text-xs font-medium text-[#191F28] dark:text-slate-100 focus:outline-none"
-                      />
-                    </div>
-                  )}
-
-                  {/* Row 3: 구독 개월수 선택 버튼 [3년(36개월) / 5년(60개월)] (기존 가전올케어 수동 버튼 대체 자리) */}
-                  <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
-                    <div className="inline-flex items-center gap-1.5 bg-white dark:bg-slate-800 p-1 rounded-xl border border-[#D1D6DB] dark:border-slate-700">
+                    <div className="grid grid-cols-2 gap-2.5 w-full">
                       {(
                         [
                           { period: 36 as SubscriptionPeriod, label: '3년(36개월)' },
@@ -575,60 +441,144 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                                 period: opt.period,
                               })
                             }
-                            className={`px-3 py-1.5 rounded-lg text-xs sm:text-[13px] font-extrabold transition cursor-pointer whitespace-nowrap ${
+                            className={`min-h-[48px] py-3 px-4 rounded-xl text-sm sm:text-base font-black flex items-center justify-center gap-2 border-2 transition cursor-pointer whitespace-nowrap schedule-tactile ${
                               active
-                                ? 'bg-[#1B64DA] text-white shadow-2xs'
-                                : 'text-[#4E5968] dark:text-slate-300 hover:bg-[#F2F4F6] dark:hover:bg-slate-700'
+                                ? 'bg-[#1B64DA] border-[#1B64DA] text-white shadow-[0_4px_12px_rgba(27,100,218,0.24)]'
+                                : 'bg-white dark:bg-slate-800 border-[#D1D6DB] dark:border-slate-700 text-[#4E5968] dark:text-slate-200 hover:border-[#1B64DA] hover:text-[#1B64DA]'
                             }`}
                           >
-                            {opt.label}
+                            {active && <Check className="w-4 h-4 stroke-[3] shrink-0" />}
+                            <span>{opt.label}</span>
                           </button>
                         );
                       })}
                     </div>
+                  </div>
 
-                    <div className="flex flex-wrap items-center gap-2 ml-auto text-xs">
-                      {hasScannedAllCare && (
-                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-extrabold text-[11px]">
-                          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                          올케어 스캔 반영됨
-                        </span>
-                      )}
-                      {itemPrincipal > 0 && (
-                        <span className="text-[#4E5968] dark:text-slate-300 font-semibold">
-                          약정 원금{' '}
-                          <strong className="text-[#191F28] dark:text-white font-mono tabular-nums font-extrabold text-[13px]">
-                            {itemPrincipal.toLocaleString()}원
-                          </strong>
-                        </span>
-                      )}
-                      {item.cardName && (
-                        <span className="text-[#1B64DA] dark:text-blue-300 font-extrabold">
-                          인식 카드: {item.cardName}
-                        </span>
-                      )}
+                  {/* Row 3: 기본 월 구독료 대형 입력창 */}
+                  <div className="relative flex items-center rounded-xl bg-white dark:bg-slate-800 border-2 border-[#93C5FD] dark:border-blue-500/50 focus-within:border-[#1B64DA] px-3.5 py-2 transition">
+                    <span className="pr-3 text-xs sm:text-sm font-black text-[#1B64DA] dark:text-blue-300 whitespace-nowrap shrink-0">
+                      기본 월 요금
+                    </span>
+                    <FormattedMoneyInput
+                      stepAmount={1000}
+                      value={item.monthlyFee || ''}
+                      onValueChange={(val) =>
+                        handleUpdateSubItem(item.id, {
+                          monthlyFee: val,
+                        })
+                      }
+                      placeholder="0"
+                      className="w-full py-1 pr-7 pl-1 bg-transparent border-0 text-xl sm:text-2xl font-black font-mono tabular-nums text-[#191F28] dark:text-white text-right focus:outline-none"
+                    />
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm sm:text-base font-extrabold text-[#4E5968] dark:text-slate-300 pointer-events-none">
+                      원
+                    </span>
+                  </div>
+
+                  {/* Row 4: 구독 케어서비스 빠른 선택 + AI 사진 스캔 / 수기 직접 입력 칸 (상시 노출) */}
+                  <div className="rounded-xl bg-white dark:bg-slate-800/90 border border-[#E5E8EB] dark:border-slate-700 p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <span className="text-xs font-extrabold text-[#4E5968] dark:text-slate-300">
+                        구독 케어서비스 (AI 스캔 자동반영 · 수기 직접 입력)
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {[
+                          { short: '방문케어', full: SUB_CARE_OPTIONS[0] },
+                          { short: '셀프케어', full: SUB_CARE_OPTIONS[1] },
+                          { short: '케어없음', full: SUB_CARE_OPTIONS[2] },
+                        ].map((preset) => {
+                          const isPresetActive =
+                            !customCareItemIds[item.id] && currentCareText === preset.full;
+                          return (
+                            <button
+                              key={preset.short}
+                              type="button"
+                              onClick={() => {
+                                setCustomCareItemIds((prev) => ({
+                                  ...prev,
+                                  [item.id]: false,
+                                }));
+                                handleUpdateSubItem(item.id, {
+                                  careService: preset.full,
+                                  careType: preset.full,
+                                });
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11.5px] font-extrabold border transition cursor-pointer ${
+                                isPresetActive
+                                  ? 'bg-[#EFF6FF] dark:bg-blue-500/25 border-[#1B64DA] dark:border-blue-400 text-[#1B64DA] dark:text-blue-300'
+                                  : 'bg-[#F8FAFC] dark:bg-slate-900 border-[#E5E8EB] dark:border-slate-700 text-[#4E5968] dark:text-slate-300 hover:border-[#1B64DA]'
+                              }`}
+                            >
+                              {preset.short}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCustomCareItemIds((prev) => ({
+                              ...prev,
+                              [item.id]: true,
+                            }));
+                            const nextVal = SUB_CARE_OPTIONS.includes(currentCareText)
+                              ? ''
+                              : currentCareText;
+                            handleUpdateSubItem(item.id, {
+                              careService: nextVal,
+                              careType: nextVal,
+                            });
+                            window.setTimeout(() => {
+                              customCareInputRefs.current[item.id]?.focus();
+                            }, 0);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11.5px] font-extrabold border transition cursor-pointer ${
+                            isCustomCareMode
+                              ? 'bg-[#191F28] dark:bg-blue-600 border-[#191F28] dark:border-blue-500 text-white'
+                              : 'bg-[#F8FAFC] dark:bg-slate-900 border-[#E5E8EB] dark:border-slate-700 text-[#4E5968] dark:text-slate-300 hover:border-[#191F28]'
+                          }`}
+                        >
+                          직접 수기입력
+                        </button>
+                      </div>
                     </div>
+
+                    <input
+                      ref={(el) => {
+                        customCareInputRefs.current[item.id] = el;
+                      }}
+                      type="text"
+                      value={currentCareText}
+                      onChange={(e) =>
+                        handleUpdateSubItem(item.id, {
+                          careService: e.target.value,
+                          careType: e.target.value,
+                        })
+                      }
+                      placeholder="AI 사진 스캔 내용 또는 상세 케어서비스 수기 입력 (예: 4개월 방문케어 + 필터교체)"
+                      className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-900 border border-[#CBD5E1] dark:border-slate-700 focus:bg-white dark:focus:bg-slate-800 focus:border-[#1B64DA] text-base sm:text-xs font-bold text-[#191F28] dark:text-slate-100 focus:outline-none"
+                    />
                   </div>
                 </div>
               );
             })}
           </div>
 
-          {/* STEP 1 하단 기본 월 구독료 합계 강조 바 */}
-          <div className="rounded-2xl bg-[#EFF6FF]/85 dark:bg-blue-950/35 border border-[#BFDBFE] dark:border-blue-800/70 px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
+          {/* STEP 1 하단 기본 월 구독료 합계 대형 강조 바 */}
+          <div className="rounded-2xl bg-[#EFF6FF]/90 dark:bg-blue-950/40 border-2 border-[#93C5FD] dark:border-blue-800/80 px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
             <div className="space-y-0.5">
-              <div className="text-xs sm:text-sm font-extrabold text-[#191F28] dark:text-white">
-                기본 월 구독료 합계 ({displayPeriodHeader})
+              <div className="text-xs sm:text-sm font-black text-[#191F28] dark:text-white">
+                기본 월 구독료 합계 · {displayPeriodHeader}
               </div>
-              <div className="text-[11.5px] font-semibold text-[#4E5968] dark:text-slate-300 break-keep">
+              <div className="text-xs font-semibold text-[#4E5968] dark:text-slate-300 break-keep">
                 약정 원금{' '}
-                <span className="font-mono tabular-nums font-bold text-[#191F28] dark:text-slate-100">
+                <span className="font-mono tabular-nums font-extrabold text-[#191F28] dark:text-slate-100">
                   {totalPrincipal.toLocaleString()}원
                 </span>{' '}
                 · 5년 무상 A/S 기본 포함
               </div>
             </div>
-            <div className="text-xl sm:text-2xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap ml-auto">
+            <div className="text-2xl sm:text-3xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap ml-auto">
               월 {rawBaseSum.toLocaleString()}원
             </div>
           </div>
@@ -1024,10 +974,10 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                             총 {(plan.totalSupport / 10000).toLocaleString()}만 지원
                           </span>
                         </div>
-                        <div className="text-sm sm:text-base font-black text-[#1B64DA] dark:text-blue-400 font-mono tabular-nums whitespace-nowrap">
+                        <div className="text-base sm:text-lg font-black text-[#1B64DA] dark:text-blue-400 font-mono tabular-nums whitespace-nowrap">
                           지원 월 -{monthlyUnitSupport.toLocaleString()}원
                         </div>
-                        <div className="text-xs sm:text-[13px] font-extrabold text-[#4E5968] dark:text-slate-200 font-mono tabular-nums whitespace-nowrap">
+                        <div className="text-sm sm:text-base font-black text-[#191F28] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap">
                           프리드 납입 월 {plan.monthlyDeposit1to90.toLocaleString()}원
                         </div>
                       </div>
@@ -1084,7 +1034,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                           카드실적 포함
                         </span>
                       </div>
-                      <div className="text-xl sm:text-2xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap mt-1.5">
+                      <div className="text-2xl sm:text-3xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap mt-1.5">
                         월 {hiSummary.totalMonthlyDeposit.toLocaleString()}원
                       </div>
                       <div className="text-[11px] font-semibold text-[#6B7684] dark:text-slate-400 mt-1">
@@ -1264,7 +1214,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 <div className="text-xs font-extrabold text-[#4E5968] dark:text-slate-300">
                   기본 월 구독료 합계
                 </div>
-                <div className="text-lg sm:text-xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap mt-0.5">
+                <div className="text-xl sm:text-2xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap mt-0.5">
                   월 {effectiveBaseMonthly.toLocaleString()}원
                 </div>
                 {liveSubSummary.subLotteBillingDiscount > 0 && (
@@ -1278,7 +1228,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 <div className="text-xs font-extrabold text-[#1B64DA] dark:text-blue-300">
                   매월 지원 · 카드 할인 합계
                 </div>
-                <div className="text-lg sm:text-xl font-black text-[#1B64DA] dark:text-blue-400 font-mono tabular-nums whitespace-nowrap mt-0.5">
+                <div className="text-xl sm:text-2xl font-black text-[#1B64DA] dark:text-blue-400 font-mono tabular-nums whitespace-nowrap mt-0.5">
                   -월 {totalMonthlySupportAndCard.toLocaleString()}원
                 </div>
                 <div className="text-[11px] font-semibold text-[#6B7684] dark:text-slate-400 mt-0.5 font-mono tabular-nums break-keep">
@@ -1293,7 +1243,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 <div className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
                   프리드 월 납입금 (별도 적립)
                 </div>
-                <div className="text-lg sm:text-xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap mt-0.5">
+                <div className="text-xl sm:text-2xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap mt-0.5">
                   {!state.hideSubPreed && hiSummary.totalAccounts > 0
                     ? `월 ${hiSummary.totalMonthlyDeposit.toLocaleString()}원`
                     : '미선택 (0원)'}
@@ -1311,7 +1261,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1">
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FFF1F2] dark:bg-rose-500/20 text-[#E60012] dark:text-rose-300 text-xs font-extrabold">
-                    <span>최종 월 체감 구독료 ({state.activeGeneralPlan}안 · {displayPeriodHeader})</span>
+                    <span>최종 월 체감 구독료 · {state.activeGeneralPlan}안 ({periodLabel})</span>
                   </div>
                   <div className="text-xs font-semibold text-[#4E5968] dark:text-slate-300 break-keep">
                     기본 월 {effectiveBaseMonthly.toLocaleString()}원 − 혜택 월{' '}
@@ -1320,7 +1270,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 </div>
 
                 <div className="text-right ml-auto">
-                  <div className="text-[clamp(2rem,7vw,2.75rem)] font-black tracking-tight text-[#E60012] dark:text-[#FF4D58] font-mono tabular-nums whitespace-nowrap leading-none">
+                  <div className="text-[clamp(2.15rem,7.6vw,3rem)] font-black tracking-tight text-[#E60012] dark:text-[#FF4D58] font-mono tabular-nums whitespace-nowrap leading-none">
                     {liveSurplus.isSurplusZone
                       ? '월 0원'
                       : `월 ${rawFinalMonthly.toLocaleString()}원`}
@@ -1332,12 +1282,12 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
               {liveSurplus.monthlySurplus > 0 && (
                 <div className="rounded-2xl bg-emerald-600 text-white px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 shadow-xs">
                   <div className="space-y-0.5">
-                    <div className="text-xs sm:text-sm font-extrabold text-emerald-50">
-                      프리드 지원금 월 초과 입금분 (고객 통장 입금)
+                    <div className="text-sm sm:text-base font-black text-white">
+                      프리드 월 초과 입금분 (매월 고객 통장 입금)
                     </div>
                     {liveTermSurplus > 0 && (
-                      <div className="text-xs font-bold text-emerald-100 font-mono tabular-nums">
-                        약정 기간 누적 +{liveTermSurplus.toLocaleString()}원 초과 혜택 예상
+                      <div className="text-xs sm:text-sm font-extrabold text-emerald-100 font-mono tabular-nums">
+                        {periodLabel} 약정 기간 총 +{liveTermSurplus.toLocaleString()}원 통장 초과 입금
                       </div>
                     )}
                   </div>

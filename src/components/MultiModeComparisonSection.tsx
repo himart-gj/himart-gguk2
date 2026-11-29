@@ -287,7 +287,7 @@ export const MultiModeTabSwitcherBanner: React.FC<
         sub:
           subSurplus.isSurplusZone || subSum.finalTotalFee <= 0
             ? subSum.totalTermSurplus > 0
-              ? `총 +${subSum.totalTermSurplus.toLocaleString()}원 초과 혜택`
+              ? `총 +${subSum.totalTermSurplus.toLocaleString()}원 초과 입금분`
               : '총 체감 0원'
             : `총 체감 ${subSum.finalTotalFee.toLocaleString()}원`,
       };
