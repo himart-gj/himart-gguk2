@@ -206,61 +206,61 @@ export const HiPlusInlineSummaryCard: React.FC<
       : hiSummary.comboLabel || `Hi구독 플러스 총 ${hiSummary.totalAccounts}구좌`;
 
   return (
-    <section className="rounded-2xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/40 dark:bg-emerald-950/20 overflow-hidden">
-      <div className="px-3.5 sm:px-4 py-2.5 bg-emerald-50/90 dark:bg-emerald-950/40 border-b border-emerald-200/80 dark:border-emerald-800/70 flex flex-wrap items-center justify-between gap-1.5">
+    <section className="rounded-2xl border border-[#D1D6DB] dark:border-slate-700/80 bg-white dark:bg-[#131C2E] overflow-hidden">
+      <div className="px-3.5 sm:px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-800/70 border-b border-[#E5E8EB] dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-          <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-extrabold shrink-0 whitespace-nowrap">
+          <span className="px-1.5 py-0.5 rounded bg-[#191F28] dark:bg-slate-700 text-white text-[11px] font-extrabold shrink-0 whitespace-nowrap">
             STEP 3
           </span>
-          <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+          <ShieldCheck className="w-4 h-4 text-[#059669] dark:text-emerald-400 shrink-0" />
           <span className="text-xs sm:text-[13px] font-black text-[#191F28] dark:text-slate-100 tracking-tight break-keep">
             지원상품(Hi구독 플러스) 납입금 · 100% 만기 환급 안내
           </span>
         </div>
-        <span className="text-[11px] font-extrabold text-emerald-800 dark:text-emerald-200 bg-white dark:bg-slate-900/80 border border-emerald-200 dark:border-emerald-700/70 px-2.5 py-0.5 rounded-full break-keep tabular-nums">
+        <span className="text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 bg-white dark:bg-slate-900 border border-[#E5E8EB] dark:border-slate-700 px-2.5 py-0.5 rounded-full break-keep tabular-nums">
           {planSummaryLine} (총 {hiSummary.totalAccounts}구좌)
         </span>
       </div>
 
-      <div className="p-3.5 sm:p-4 space-y-3 bg-white/95 dark:bg-[#131C2E]/95">
+      <div className="p-3.5 sm:p-4 space-y-3 bg-white dark:bg-[#131C2E]">
         <div
           className={`grid mobile-keep-grid ${
             useMobileFluid ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-4'
           } gap-2.5 items-stretch`}
         >
-          <div className="min-w-0 rounded-xl bg-[#FFF1F2] dark:bg-rose-950/35 border border-[#FECDD3] dark:border-rose-800/70 px-3 py-2.5 flex flex-col justify-between overflow-hidden">
-            <span className="text-[11px] font-extrabold text-[#E60012] dark:text-[#FF6B78] tracking-tight break-keep">
+          <div className="min-w-0 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E5E8EB] dark:border-slate-700 px-3 py-2.5 flex flex-col justify-between overflow-hidden">
+            <span className="text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 tracking-tight break-keep">
               ① 총 지원금
             </span>
-            <span className="text-[clamp(1rem,4.2vw,1.35rem)] font-black text-[#E60012] dark:text-[#FF5A65] font-mono tabular-nums whitespace-nowrap tracking-tight mt-1">
+            <span className="text-[clamp(1rem,4.2vw,1.35rem)] font-black text-[#1B64DA] dark:text-blue-400 font-mono tabular-nums whitespace-nowrap tracking-tight mt-1">
               {hiSummary.totalHiPlusSupport.toLocaleString()}원
             </span>
-            <span className="text-[10.5px] font-semibold text-[#4E5968] dark:text-slate-300 mt-0.5 leading-snug break-keep tabular-nums">
+            <span className="text-[10.5px] font-semibold text-[#8B95A1] dark:text-slate-400 mt-0.5 leading-snug break-keep tabular-nums">
               월 -{hiSummary.monthlyHiPlusSupport.toLocaleString()}원 ×{' '}
               {representativePeriod}개월
             </span>
           </div>
 
-          <div className="min-w-0 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border-2 border-[#191F28] dark:border-slate-500 px-3 py-2.5 flex flex-col justify-between overflow-hidden">
-            <span className="text-[11px] font-extrabold text-[#191F28] dark:text-slate-100 tracking-tight break-keep">
+          <div className="min-w-0 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E5E8EB] dark:border-slate-700 px-3 py-2.5 flex flex-col justify-between overflow-hidden">
+            <span className="text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 tracking-tight break-keep">
               ② 프리드 월 납입금
             </span>
             <span className="text-[clamp(1.05rem,4.5vw,1.45rem)] font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap tracking-tight mt-1">
               월 {hiSummary.totalMonthlyDeposit.toLocaleString()}원
             </span>
-            <span className="text-[10.5px] font-bold text-[#1B64DA] dark:text-blue-300 mt-0.5 leading-snug break-keep">
+            <span className="text-[10.5px] font-bold text-[#4E5968] dark:text-slate-300 mt-0.5 leading-snug break-keep">
               1~90회 · 카드실적 자동 포함
             </span>
           </div>
 
-          <div className="min-w-0 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#BFDBFE] dark:border-blue-800/70 px-3 py-2.5 flex flex-col justify-between overflow-hidden">
-            <span className="text-[11px] font-extrabold text-[#1B64DA] dark:text-blue-300 tracking-tight break-keep">
+          <div className="min-w-0 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E5E8EB] dark:border-slate-700 px-3 py-2.5 flex flex-col justify-between overflow-hidden">
+            <span className="text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 tracking-tight break-keep">
               ③ 91~120개월 거치
             </span>
-            <span className="text-[clamp(1rem,4.2vw,1.35rem)] font-black text-[#1B64DA] dark:text-blue-400 font-mono tabular-nums whitespace-nowrap tracking-tight mt-1">
+            <span className="text-[clamp(1rem,4.2vw,1.35rem)] font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap tracking-tight mt-1">
               월 0원
             </span>
-            <span className="text-[10.5px] font-semibold text-[#4E5968] dark:text-slate-300 mt-0.5 leading-snug break-keep">
+            <span className="text-[10.5px] font-semibold text-[#8B95A1] dark:text-slate-400 mt-0.5 leading-snug break-keep">
               30개월 무납입 거치 유지
             </span>
           </div>
@@ -441,21 +441,21 @@ export const SubscriptionRefundTimelineCard: React.FC<
       : hiSummary.comboLabel || `Hi구독 플러스 ${hiSummary.totalAccounts}구좌`;
 
   return (
-    <section className="rounded-2xl border-2 border-emerald-300 dark:border-emerald-800/80 bg-emerald-50/40 dark:bg-emerald-950/20 overflow-hidden shadow-2xs">
-      <div className="px-4 py-3 bg-emerald-50/95 dark:bg-emerald-950/45 border-b border-emerald-200/80 dark:border-emerald-800/70 flex flex-wrap items-center justify-between gap-2">
+    <section className="rounded-2xl border border-[#D1D6DB] dark:border-slate-700/80 bg-white dark:bg-[#131C2E] overflow-hidden">
+      <div className="px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-800/70 border-b border-[#E5E8EB] dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <Wallet className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+          <Wallet className="w-4 h-4 text-[#059669] dark:text-emerald-400 shrink-0" />
           <span className="text-xs sm:text-sm font-black text-[#191F28] dark:text-slate-100 tracking-tight break-keep">
             프리드 납입금 · 100% 원금 환급 구조 안내
           </span>
         </div>
-        <span className="text-xs font-extrabold text-emerald-800 dark:text-emerald-200 bg-white dark:bg-slate-900/80 border border-emerald-200 dark:border-emerald-700/70 px-2.5 py-0.5 rounded-full break-keep tabular-nums">
+        <span className="text-xs font-extrabold text-[#4E5968] dark:text-slate-300 bg-white dark:bg-slate-900 border border-[#E5E8EB] dark:border-slate-700 px-2.5 py-0.5 rounded-full break-keep tabular-nums">
           {planSummaryLine}
         </span>
       </div>
 
-      <div className="p-3.5 sm:p-4 space-y-3 bg-white/95 dark:bg-[#131C2E]/95">
-        {/* 3칸 대형 타임라인 — 프리드 월 납입금 및 만기 환급액 숫자 크기 대폭 확대 */}
+      <div className="p-3.5 sm:p-4 space-y-3 bg-white dark:bg-[#131C2E]">
+        {/* 3칸 타임라인 — 무채색 2단계 + 만기 100% 환급 시맨틱 포인트 */}
         <div
           className={`grid ${
             useMobileFluid
@@ -463,36 +463,36 @@ export const SubscriptionRefundTimelineCard: React.FC<
               : 'grid-cols-3'
           } gap-2.5 items-stretch`}
         >
-          <div className="min-w-0 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border-2 border-[#191F28] dark:border-slate-500 px-3.5 py-3 flex flex-col justify-between overflow-hidden">
+          <div className="min-w-0 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E5E8EB] dark:border-slate-700 px-3.5 py-3 flex flex-col justify-between overflow-hidden">
             <div className="flex items-center justify-between gap-1">
-              <span className="text-xs font-extrabold text-[#191F28] dark:text-slate-100 tracking-tight break-keep">
+              <span className="text-xs font-extrabold text-[#4E5968] dark:text-slate-300 tracking-tight break-keep">
                 1~90회 프리드 납입금
               </span>
-              <span className="px-1.5 py-0.5 rounded bg-[#EFF6FF] dark:bg-blue-950/70 text-[#1B64DA] dark:text-blue-300 text-[10px] font-extrabold shrink-0">
+              <span className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-[#E5E8EB] dark:border-slate-700 text-[#1B64DA] dark:text-blue-300 text-[10px] font-extrabold shrink-0">
                 실적포함
               </span>
             </div>
             <span className="text-xl sm:text-2xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap tracking-tight mt-1.5">
               월 {hiSummary.totalMonthlyDeposit.toLocaleString()}원
             </span>
-            <span className="text-[11px] font-semibold text-[#6B7684] dark:text-slate-300 mt-1 leading-snug break-keep">
+            <span className="text-[11px] font-semibold text-[#8B95A1] dark:text-slate-400 mt-1 leading-snug break-keep">
               7년 6개월 별도 납입
             </span>
           </div>
 
-          <div className="min-w-0 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#BFDBFE] dark:border-blue-800/70 px-3.5 py-3 flex flex-col justify-between overflow-hidden">
-            <span className="text-xs font-extrabold text-[#1B64DA] dark:text-blue-300 tracking-tight break-keep">
+          <div className="min-w-0 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E5E8EB] dark:border-slate-700 px-3.5 py-3 flex flex-col justify-between overflow-hidden">
+            <span className="text-xs font-extrabold text-[#4E5968] dark:text-slate-300 tracking-tight break-keep">
               91~120회 무납입 거치
             </span>
-            <span className="text-xl sm:text-2xl font-black text-[#1B64DA] dark:text-blue-400 font-mono tabular-nums whitespace-nowrap tracking-tight mt-1.5">
+            <span className="text-xl sm:text-2xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap tracking-tight mt-1.5">
               월 0원
             </span>
-            <span className="text-[11px] font-semibold text-[#4E5968] dark:text-slate-300 mt-1 leading-snug break-keep">
+            <span className="text-[11px] font-semibold text-[#8B95A1] dark:text-slate-400 mt-1 leading-snug break-keep">
               30개월 추가 납입 없음
             </span>
           </div>
 
-          <div className="min-w-0 rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border-2 border-emerald-400 dark:border-emerald-700 px-3.5 py-3 flex flex-col justify-between overflow-hidden">
+          <div className="min-w-0 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800 px-3.5 py-3 flex flex-col justify-between overflow-hidden">
             <span className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 tracking-tight break-keep">
               120회(10년) 만기 환급
             </span>
@@ -535,10 +535,10 @@ export const SubscriptionRefundTimelineCard: React.FC<
           )}
 
         {/* 상조회비 납부 · 지원금 방식 (카드납 + 통장 입금 단일 고정) */}
-        <div className="rounded-xl border border-[#BFDBFE] dark:border-blue-800/70 bg-[#EFF6FF]/75 dark:bg-blue-950/40 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-xl border border-[#E5E8EB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/60 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 space-y-0.5">
             <div className="text-xs font-extrabold text-[#191F28] dark:text-white flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#1B64DA] text-white text-[11px] font-extrabold">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#191F28] dark:bg-slate-700 text-white text-[11px] font-extrabold">
                 <Check className="w-3 h-3 stroke-[3]" />
                 {fixedOpt.title}
               </span>
