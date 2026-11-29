@@ -23,6 +23,8 @@ import { parseExcel } from './excel';
 import PopCard from './PopCard';
 import ImageScannerModal from './ImageScannerModal';
 import { FlagshipModalShell } from '../components/ui/FlagshipModalShell';
+import { openGlobalSettingsModal, POP_GEMINI_MODEL_STORAGE_KEY } from '../components/GlobalSettingsModal';
+import { SHARED_GEMINI_KEY_UPDATED_EVENT } from '../utils/aiImageParser';
 import { toJpeg } from 'html-to-image';
 import jsPDF from 'jspdf';
 
@@ -266,7 +268,8 @@ export function PopPrinterApp({ onBackToHome, backLabel }: PopPrinterAppProps) {
   const handleSaveSettings = () => {
     localStorage.setItem('gemini_api_key', apiKey.trim());
     localStorage.setItem('geminiApiKey', apiKey.trim());
-    localStorage.setItem('geminiAiModel', aiModel);
+    localStorage.setItem(POP_GEMINI_MODEL_STORAGE_KEY, aiModel);
+    window.dispatchEvent(new CustomEvent(SHARED_GEMINI_KEY_UPDATED_EVENT));
     setIsSettingsModalOpen(false);
   };
 
@@ -504,6 +507,25 @@ export function PopPrinterApp({ onBackToHome, backLabel }: PopPrinterAppProps) {
     productPairs.push(activePrintProducts.slice(i, i + 2));
   }
 
+  React.useEffect(() => {
+    const syncGlobalAi = () => {
+      try {
+        setApiKey(
+          localStorage.getItem('gemini_api_key') ||
+            localStorage.getItem('geminiApiKey') ||
+            ''
+        );
+        const m = localStorage.getItem(POP_GEMINI_MODEL_STORAGE_KEY);
+        if (m) setAiModel(m);
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener(SHARED_GEMINI_KEY_UPDATED_EVENT, syncGlobalAi);
+    return () =>
+      window.removeEventListener(SHARED_GEMINI_KEY_UPDATED_EVENT, syncGlobalAi);
+  }, []);
+
   const anyAllCare = products.some((p) => p.isAllCare);
 
   return (
@@ -533,15 +555,7 @@ export function PopPrinterApp({ onBackToHome, backLabel }: PopPrinterAppProps) {
         <div className="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 space-y-2">
           {/* 1열: 뒤로가기 + 타이틀 + 핵심 액션 버튼 4개 (사진등록 / 자료관리 / 인쇄 / PDF) */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 min-w-0">
-              <button
-                type="button"
-                onClick={onBackToHome}
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-[#F2F4F6] dark:bg-slate-800 hover:bg-[#E5E8EB] dark:hover:bg-slate-700 text-[#191F28] dark:text-slate-100 font-bold text-xs border border-[#E5E8EB] dark:border-slate-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>{backLabel || '홈'}</span>
-              </button>
+            <div className="flex items-center gap-2 min-w-0" data-back-label={backLabel || '홈'}>
               <h1 className="text-[15px] sm:text-[16.5px] font-extrabold tracking-tight text-[#191F28] dark:text-slate-50 whitespace-nowrap">
                 구독 POP 출력
               </h1>
@@ -552,34 +566,34 @@ export function PopPrinterApp({ onBackToHome, backLabel }: PopPrinterAppProps) {
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap ml-auto">
+            <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap ml-auto">
               <button
                 type="button"
                 onClick={() => {
                   setScannerInitialImage(null);
                   setIsImageScannerOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 bg-[#1B64DA] hover:bg-blue-700 text-white h-8 px-3 rounded-xl text-xs font-extrabold transition cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 bg-[#1B64DA] hover:bg-blue-700 text-white h-8 px-2 sm:px-3 rounded-xl text-[11.5px] sm:text-xs font-extrabold transition cursor-pointer whitespace-nowrap"
                 title="사진 촬영 또는 화면 캡처(Ctrl+V)로 모델 자동 등록"
               >
                 <Camera className="w-3.5 h-3.5 shrink-0" />
-                <span>사진 등록</span>
+                <span>사진<span className="hidden sm:inline"> 등록</span></span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsDataModalOpen(true)}
-                className="inline-flex items-center gap-1.5 bg-[#F2F4F6] dark:bg-slate-800 hover:bg-[#E5E8EB] dark:hover:bg-slate-700 text-[#191F28] dark:text-slate-100 h-8 px-3 rounded-xl text-xs font-bold border border-[#E5E8EB] dark:border-slate-700 transition cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 bg-[#F2F4F6] dark:bg-slate-800 hover:bg-[#E5E8EB] dark:hover:bg-slate-700 text-[#191F28] dark:text-slate-100 h-8 px-2 sm:px-3 rounded-xl text-[11.5px] sm:text-xs font-bold border border-[#E5E8EB] dark:border-slate-700 transition cursor-pointer whitespace-nowrap"
               >
                 <Upload className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400 shrink-0" />
-                <span>엑셀 · 자료</span>
+                <span>엑셀<span className="hidden sm:inline"> · 자료</span></span>
               </button>
 
               <button
                 type="button"
                 onClick={handlePrint}
                 disabled={activePrintProducts.length === 0}
-                className="inline-flex items-center gap-1 bg-[#191F28] dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white h-8 px-3 rounded-xl text-xs font-extrabold tabular-nums transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 bg-[#191F28] dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white h-8 px-2 sm:px-3 rounded-xl text-[11.5px] sm:text-xs font-extrabold tabular-nums transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
               >
                 <Printer className="w-3.5 h-3.5 shrink-0" />
                 <span>인쇄</span>
@@ -589,37 +603,17 @@ export function PopPrinterApp({ onBackToHome, backLabel }: PopPrinterAppProps) {
                 type="button"
                 onClick={handleDownloadPDF}
                 disabled={activePrintProducts.length === 0 || isDownloading}
-                className="inline-flex items-center gap-1 bg-[#E60012] hover:bg-[#C8000F] text-white h-8 px-3 rounded-xl text-xs font-extrabold transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 bg-[#E60012] hover:bg-[#C8000F] text-white h-8 px-2 sm:px-3 rounded-xl text-[11.5px] sm:text-xs font-extrabold transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
               >
                 <FileText className="w-3.5 h-3.5 shrink-0" />
-                <span>{isDownloading ? '생성중...' : 'PDF'}</span>
+                <span>{isDownloading ? '생성중' : 'PDF'}</span>
               </button>
-
-              {isInstallable && !isInstalled && (
-                <button
-                  type="button"
-                  onClick={install}
-                  className="hidden sm:inline-flex items-center gap-1 bg-[#F2F4F6] dark:bg-slate-800 text-[#191F28] dark:text-slate-200 h-8 px-2.5 rounded-xl text-xs font-bold border border-[#E5E8EB] dark:border-slate-700 cursor-pointer whitespace-nowrap"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>설치</span>
-                </button>
-              )}
-
-              {isIOS && !isInstalled && (
-                <button
-                  type="button"
-                  onClick={() => setShowIOSGuide(true)}
-                  className="hidden sm:inline-flex items-center gap-1 bg-[#F2F4F6] dark:bg-slate-800 text-[#191F28] dark:text-slate-200 h-8 px-2.5 rounded-xl text-xs font-bold border border-[#E5E8EB] dark:border-slate-700 cursor-pointer whitespace-nowrap"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                </button>
-              )}
 
               <button
                 type="button"
-                onClick={() => setIsSettingsModalOpen(true)}
-                aria-label="설정 열기"
+                onClick={() => openGlobalSettingsModal('ai')}
+                aria-label="통합 AI 인식 설정 열기"
+                title="통합 환경설정 (AI 스캔 키 · 모델)"
                 className="w-8 h-8 flex items-center justify-center text-[#4E5968] dark:text-slate-300 bg-[#F2F4F6] dark:bg-slate-800 hover:bg-[#E5E8EB] dark:hover:bg-slate-700 border border-[#E5E8EB] dark:border-slate-700 rounded-xl transition cursor-pointer shrink-0"
               >
                 <Settings className="w-4 h-4" />
@@ -630,15 +624,15 @@ export function PopPrinterApp({ onBackToHome, backLabel }: PopPrinterAppProps) {
           {/* 2열: 상황 맞춤 슬림 옵션 바 (POP 형태 3종 + 선택한 형태에 필요한 스위치만 노출) */}
           <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-[#E5E8EB] dark:border-slate-800">
             <div className="flex items-center gap-1.5 flex-wrap">
-              {/* 1) POP 형태·용지 규격 (3종) */}
+              {/* 1) POP 형태·용지 규격 (3종) — 단일 세그먼트 위계 */}
               <div className="inline-flex items-center bg-[#F2F4F6] dark:bg-slate-900 p-0.5 rounded-xl border border-[#E5E8EB] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setPaperSize('a4-4up')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
                     paperSize === 'a4-4up'
-                      ? 'bg-[#E60012] text-white shadow-2xs'
-                      : 'text-[#4E5968] dark:text-slate-300 hover:text-[#191F28] dark:hover:text-white'
+                      ? 'bg-white dark:bg-[#1E293B] text-[#191F28] dark:text-white shadow-2xs border border-[#E5E8EB] dark:border-slate-700'
+                      : 'text-[#4E5968] dark:text-slate-400 hover:text-[#191F28] dark:hover:text-white'
                   }`}
                   title="전자가격표(ESL) 바로 아래 부착하는 프리드 체감가 미니 POP (A4 1장당 4모델 출력)"
                 >
@@ -649,8 +643,8 @@ export function PopPrinterApp({ onBackToHome, backLabel }: PopPrinterAppProps) {
                   onClick={() => setPaperSize('a4-2up')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
                     paperSize === 'a4-2up'
-                      ? 'bg-[#191F28] text-white dark:bg-[#60A5FA] dark:text-[#0B1120] shadow-2xs'
-                      : 'text-[#4E5968] dark:text-slate-300 hover:text-[#191F28] dark:hover:text-white'
+                      ? 'bg-white dark:bg-[#1E293B] text-[#191F28] dark:text-white shadow-2xs border border-[#E5E8EB] dark:border-slate-700'
+                      : 'text-[#4E5968] dark:text-slate-400 hover:text-[#191F28] dark:hover:text-white'
                   }`}
                   title="기존 A5 세로 상세형 쇼카드 (A4 1장당 2모델 출력)"
                 >
@@ -661,8 +655,8 @@ export function PopPrinterApp({ onBackToHome, backLabel }: PopPrinterAppProps) {
                   onClick={() => setPaperSize('a3-portrait')}
                   className={`px-2.5 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
                     paperSize === 'a3-portrait'
-                      ? 'bg-[#059669] text-white shadow-2xs'
-                      : 'text-[#4E5968] dark:text-slate-300 hover:text-[#059669] dark:hover:text-emerald-400'
+                      ? 'bg-white dark:bg-[#1E293B] text-[#191F28] dark:text-white shadow-2xs border border-[#E5E8EB] dark:border-slate-700'
+                      : 'text-[#4E5968] dark:text-slate-400 hover:text-[#191F28] dark:hover:text-white'
                   }`}
                   title="A3 세로 1장에 크게 뽑는 단독 연출 포스터"
                 >

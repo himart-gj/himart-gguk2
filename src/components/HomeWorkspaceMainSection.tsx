@@ -265,22 +265,26 @@ export const HomeWorkspaceMainSection: React.FC<{ ctx: Record<string, any> }> = 
                 <button
                   type="button"
                   onClick={() => handleEnterMode('general')}
-                  className="group p-4 sm:p-5 rounded-2xl text-left flex flex-col justify-between gap-3.5 transition cursor-pointer schedule-tactile border bg-[#E60012] hover:bg-[#C8000F] text-white border-[#E60012] shadow-[0_6px_18px_rgba(230,0,18,0.18)]"
+                  className={`group p-4 sm:p-5 rounded-2xl text-left flex flex-col justify-between gap-3.5 transition cursor-pointer schedule-tactile border ${
+                    isDark
+                      ? 'bg-[#1E293B] hover:bg-[#273549] text-white border-rose-500/40'
+                      : 'bg-[#FFF8F8] hover:bg-[#FFF1F2] text-[#191F28] border-[#FECDD3] shadow-[0_2px_10px_rgba(230,0,18,0.05)]'
+                  }`}
                 >
                   <div className="flex items-center justify-between w-full">
-                    <span className="w-8 h-8 rounded-xl bg-white/18 flex items-center justify-center">
+                    <span className="w-8 h-8 rounded-xl bg-[#E60012] text-white flex items-center justify-center">
                       <CreditCard className="w-4 h-4 text-white" />
                     </span>
-                    <ArrowUpRight className="w-4 h-4 opacity-85 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                    <ArrowUpRight className="w-4 h-4 text-[#E60012] dark:text-rose-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                   </div>
                   <div>
-                    <span className="text-[11.5px] font-extrabold tracking-wider uppercase opacity-85">
+                    <span className="text-[11.5px] font-extrabold tracking-wider uppercase text-[#E60012] dark:text-rose-300">
                       GENERAL PACKAGE
                     </span>
                     <div className="text-[15px] sm:text-[17px] font-extrabold tracking-tight break-keep mt-0.5">
                       일반 구매 견적
                     </div>
-                    <div className="text-xs text-white/85 font-medium mt-1 break-keep">
+                    <div className="text-xs text-[#4E5968] dark:text-slate-300 font-medium mt-1 break-keep">
                       즉시할인 · 캐시백 · 프리드 체감가
                     </div>
                   </div>
@@ -292,8 +296,8 @@ export const HomeWorkspaceMainSection: React.FC<{ ctx: Record<string, any> }> = 
                   onClick={() => handleEnterMode('subscription')}
                   className={`group p-4 sm:p-5 rounded-2xl text-left flex flex-col justify-between gap-3.5 transition cursor-pointer schedule-tactile border ${
                     isDark
-                      ? 'bg-[#1E293B] hover:bg-[#273549] text-white border-white/12 hover:border-[#60A5FA]/60'
-                      : 'bg-[#F8FAFC] hover:bg-[#EFF6FF] text-[#191F28] border-[#E5E8EB] hover:border-[#93C5FD]'
+                      ? 'bg-[#1E293B] hover:bg-[#273549] text-white border-white/12 hover:border-[#60A5FA]/50'
+                      : 'bg-[#F8FAFC] hover:bg-[#F2F4F6] text-[#191F28] border-[#E5E8EB] hover:border-[#CBD5E1]'
                   }`}
                 >
                   <div className="flex items-center justify-between w-full">
@@ -321,18 +325,18 @@ export const HomeWorkspaceMainSection: React.FC<{ ctx: Record<string, any> }> = 
                   onClick={() => handleEnterMode('hybrid')}
                   className={`group p-4 sm:p-5 rounded-2xl text-left flex flex-col justify-between gap-3.5 transition cursor-pointer schedule-tactile border ${
                     isDark
-                      ? 'bg-[#1E293B] hover:bg-[#273549] text-white border-white/12 hover:border-emerald-400/50'
-                      : 'bg-[#F8FAFC] hover:bg-emerald-50/70 text-[#191F28] border-[#E5E8EB] hover:border-emerald-300'
+                      ? 'bg-[#1E293B] hover:bg-[#273549] text-white border-white/12'
+                      : 'bg-[#F8FAFC] hover:bg-[#F2F4F6] text-[#191F28] border-[#E5E8EB] hover:border-[#CBD5E1]'
                   }`}
                 >
                   <div className="flex items-center justify-between w-full">
-                    <span className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 flex items-center justify-center">
-                      <Layers className="w-4 h-4 text-[#059669] dark:text-emerald-300" />
+                    <span className="w-8 h-8 rounded-xl bg-[#191F28]/8 dark:bg-white/10 flex items-center justify-center">
+                      <Layers className="w-4 h-4 text-[#191F28] dark:text-white" />
                     </span>
-                    <ArrowUpRight className="w-4 h-4 text-[#8B95A1] group-hover:text-[#059669] transition-colors" />
+                    <ArrowUpRight className="w-4 h-4 text-[#8B95A1] group-hover:text-[#191F28] transition-colors" />
                   </div>
                   <div>
-                    <span className="text-[11.5px] font-extrabold tracking-wider uppercase text-[#059669] dark:text-emerald-300">
+                    <span className="text-[11.5px] font-extrabold tracking-wider uppercase text-[#4E5968] dark:text-slate-400">
                       HYBRID DESIGN
                     </span>
                     <div className="text-[15px] sm:text-[17px] font-extrabold tracking-tight break-keep mt-0.5">
@@ -405,8 +409,8 @@ export const HomeWorkspaceMainSection: React.FC<{ ctx: Record<string, any> }> = 
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-8 h-8 rounded-xl bg-[#FFF1F2] dark:bg-rose-500/20 flex items-center justify-center shrink-0">
-                        <Printer className="w-4 h-4 text-[#E60012] dark:text-rose-300" />
+                      <span className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-[#E5E8EB] dark:border-white/10 flex items-center justify-center shrink-0">
+                        <Printer className="w-4 h-4 text-[#191F28] dark:text-slate-200" />
                       </span>
                       <div className="min-w-0">
                         <div className="text-[13px] sm:text-sm font-extrabold break-keep">구독 POP 자동 출력기</div>
@@ -453,8 +457,8 @@ export const HomeWorkspaceMainSection: React.FC<{ ctx: Record<string, any> }> = 
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-8 h-8 rounded-xl bg-[#FFF1F2] dark:bg-rose-500/20 flex items-center justify-center shrink-0">
-                        <Smartphone className="w-4 h-4 text-[#E60012] dark:text-rose-300" />
+                      <span className="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-[#E5E8EB] dark:border-white/10 flex items-center justify-center shrink-0">
+                        <Smartphone className="w-4 h-4 text-[#191F28] dark:text-slate-200" />
                       </span>
                       <div className="min-w-0">
                         <div className="text-[13px] sm:text-sm font-extrabold break-keep">
@@ -523,7 +527,7 @@ export const HomeWorkspaceMainSection: React.FC<{ ctx: Record<string, any> }> = 
                       sub: '가전 연장보증 · 보험 청구안내',
                       pill: '2개 안내',
                       icon: ShieldCheck,
-                      tone: 'text-[#059669] bg-emerald-50 dark:bg-emerald-500/20 dark:text-emerald-300',
+                      tone: 'text-[#191F28] bg-white border border-[#E5E8EB] dark:bg-slate-800 dark:border-white/10 dark:text-slate-200',
                     },
                     {
                       key: 'as-massage' as QuickConsultationGroupKey,
@@ -531,7 +535,7 @@ export const HomeWorkspaceMainSection: React.FC<{ ctx: Record<string, any> }> = 
                       sub: '서비스센터 연락처 · 사다리차 기준',
                       pill: '2개 안내',
                       icon: Headphones,
-                      tone: 'text-[#1B64DA] bg-[#EFF6FF] dark:bg-blue-500/20 dark:text-blue-300',
+                      tone: 'text-[#191F28] bg-white border border-[#E5E8EB] dark:bg-slate-800 dark:border-white/10 dark:text-slate-200',
                     },
                     {
                       key: 'finance-freed' as QuickConsultationGroupKey,
@@ -539,7 +543,7 @@ export const HomeWorkspaceMainSection: React.FC<{ ctx: Record<string, any> }> = 
                       sub: '이달의 무이자 · QR발급 · 상품요약',
                       pill: '3개 혜택',
                       icon: Percent,
-                      tone: 'text-[#E60012] bg-[#FFF1F2] dark:bg-rose-500/20 dark:text-rose-300',
+                      tone: 'text-[#1B64DA] bg-[#EFF6FF] dark:bg-blue-500/20 dark:text-blue-300',
                     },
                     ...(Boolean(isOwnerDbUnlocked && !isFriendMode)
                       ? [
