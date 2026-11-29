@@ -547,23 +547,6 @@ const SubscriptionReceiptBlock: React.FC<SubscriptionReceiptBlockProps> = ({
             </div>
           </div>
 
-          {finalSurplus.monthlySurplus > 0 && (
-            <div className="rounded-xl bg-emerald-600 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-xs">
-              <div className="space-y-0.5">
-                <div className="text-xs sm:text-sm font-black text-white">
-                  프리드 월 초과 입금분 (매월 고객 통장 입금)
-                </div>
-                {subTermSurplusTotal > 0 && (
-                  <div className="text-xs sm:text-sm font-bold text-emerald-100 font-mono tabular-nums">
-                    {subSummary.periodLabel} 약정 기간 총 +{subTermSurplusTotal.toLocaleString()}원 통장 초과 입금
-                  </div>
-                )}
-              </div>
-              <span className={`${compact ? 'text-xl sm:text-2xl' : 'text-2xl sm:text-3xl'} font-black font-mono tabular-nums whitespace-nowrap ml-auto`}>
-                + 매월 {finalSurplus.monthlySurplus.toLocaleString()}원
-              </span>
-            </div>
-          )}
 
           {isMixed && (
             <div className="pt-2.5 border-t border-[#FECDD3] dark:border-rose-800/70 grid grid-cols-2 mobile-keep-grid gap-2.5">
@@ -575,7 +558,7 @@ const SubscriptionReceiptBlock: React.FC<SubscriptionReceiptBlockProps> = ({
                     className={`min-w-0 rounded-xl px-3.5 py-2.5 border flex flex-col justify-between ${
                       isLaterPhase
                         ? 'bg-emerald-50/90 dark:bg-emerald-950/45 border-emerald-300 dark:border-emerald-700'
-                        : 'bg-white dark:bg-slate-900 border-[#FECDD3] dark:border-rose-800/70'
+                      : 'bg-white dark:bg-slate-900 border-[#FECDD3] dark:border-rose-800/70'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1 flex-wrap">
@@ -639,28 +622,54 @@ const SubscriptionReceiptBlock: React.FC<SubscriptionReceiptBlockProps> = ({
         )}
       </div>
 
-      {/* 약정 기간 총 체감 합계 바 */}
-      <div className="ledger-row items-center px-4 sm:px-5 py-3.5 bg-[#F8FAFC] dark:bg-slate-800/70 border-t border-[#E5E8EB] dark:border-slate-700/80 text-xs sm:text-sm">
-        <div className="ledger-row-label space-y-0.5">
-          <span className="text-xs sm:text-sm font-extrabold text-[#4E5968] dark:text-slate-300">
-            {subSummary.periodLabel} 약정 총 체감 합계
-          </span>
-          {subTermSurplusTotal > 0 && (
-            <div className="text-xs sm:text-base font-black text-emerald-700 dark:text-emerald-400 font-mono tabular-nums break-keep">
-              약정 기간 총 +{subTermSurplusTotal.toLocaleString()}원 통장 초과 입금분 발생
+      {/* 약정 기간 총 체감 합계 / 프리드 월 초과 입금분 하단 초대형 바 */}
+      {finalSurplus.monthlySurplus > 0 || subTermSurplusTotal > 0 ? (
+        <div className="px-4 sm:px-5 py-4 bg-emerald-600 text-white border-t border-emerald-700 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs sm:text-base font-black text-white break-keep">
+                프리드 월 초과 입금분 (매월 고객 통장 입금)
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-white/20 text-white text-[11px] sm:text-xs font-extrabold whitespace-nowrap">
+                {subSummary.periodLabel} 약정 총 체감 0원
+              </span>
             </div>
-          )}
+            {subTermSurplusTotal > 0 && (
+              <div className="text-sm sm:text-lg font-black text-emerald-50 font-mono tabular-nums break-keep">
+                {subSummary.periodLabel} 약정 기간 총 +{subTermSurplusTotal.toLocaleString()}원 통장 초과 입금
+              </div>
+            )}
+          </div>
+          <span
+            className={`${
+              compact
+                ? 'text-[clamp(1.65rem,6.4vw,2.2rem)]'
+                : 'text-[clamp(1.95rem,7.8vw,2.75rem)]'
+            } font-black font-mono tabular-nums text-white whitespace-nowrap ml-auto leading-none tracking-tight`}
+          >
+            {finalSurplus.monthlySurplus > 0
+              ? `+ 매월 ${finalSurplus.monthlySurplus.toLocaleString()}원`
+              : `+ 총 ${subTermSurplusTotal.toLocaleString()}원`}
+          </span>
         </div>
-        <span className="ledger-row-value text-lg sm:text-2xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap">
-          {finalSurplus.isSurplusZone || subSummary.finalTotalFee <= 0 ? (
-            '총 0원'
-          ) : (
-            <>
-              총 <SpringNumberFlow value={subSummary.finalTotalFee} suffix="원" />
-            </>
-          )}
-        </span>
-      </div>
+      ) : (
+        <div className="ledger-row items-center px-4 sm:px-5 py-3.5 bg-[#F8FAFC] dark:bg-slate-800/70 border-t border-[#E5E8EB] dark:border-slate-700/80 text-xs sm:text-sm">
+          <div className="ledger-row-label space-y-0.5">
+            <span className="text-xs sm:text-sm font-extrabold text-[#4E5968] dark:text-slate-300">
+              {subSummary.periodLabel} 약정 총 체감 합계
+            </span>
+          </div>
+          <span className="ledger-row-value text-lg sm:text-2xl font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap">
+            {finalSurplus.isSurplusZone || subSummary.finalTotalFee <= 0 ? (
+              '총 0원'
+            ) : (
+              <>
+                총 <SpringNumberFlow value={subSummary.finalTotalFee} suffix="원" />
+              </>
+            )}
+          </span>
+        </div>
+      )}
     </div>
   );
 };
