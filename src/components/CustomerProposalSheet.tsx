@@ -123,12 +123,7 @@ const SubscriptionCareServiceCard: React.FC<SubscriptionCareServiceCardProps> = 
                 )}
               </div>
               <div className="flex items-center gap-2 shrink-0 ml-auto">
-                {Number(it.monthlyFee) > 0 && (
-                  <span className="text-base sm:text-lg font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap">
-                    월 {Number(it.monthlyFee).toLocaleString()}원
-                  </span>
-                )}
-                <span className="text-xs font-extrabold text-[#1B64DA] dark:text-blue-300 bg-[#EFF6FF] dark:bg-blue-950/60 border border-[#BFDBFE] dark:border-blue-800 px-2.5 py-0.5 rounded-md shrink-0 whitespace-nowrap">
+                <span className="text-xs font-extrabold text-[#4E5968] dark:text-slate-300 bg-white dark:bg-slate-900 border border-[#E5E8EB] dark:border-slate-700 px-2.5 py-0.5 rounded-md shrink-0 whitespace-nowrap">
                   {itemPeriod === 36 ? '3년(36개월)' : itemPeriod === 60 ? '5년(60개월)' : `${itemPeriod}개월`}
                 </span>
               </div>
@@ -500,8 +495,8 @@ const SubscriptionReceiptBlock: React.FC<SubscriptionReceiptBlockProps> = ({
           </div>
         )}
 
-        {/* 최종 월 체감가 결론 박스 + 하단 초과 입금분 초대형 강조 */}
-        <div className="rounded-xl bg-gradient-to-br from-[#FFF1F2] via-[#FFF6F7] to-white dark:from-rose-950/45 dark:via-rose-950/25 dark:to-[#131C2E] border-2 border-[#E60012] dark:border-[#FF5A65] p-4 sm:p-5 space-y-3">
+        {/* 최종 월 체감가 결론 박스 — 60-30-10 고대비 클린 히어로 */}
+        <div className="rounded-xl bg-[#FFF8F8] dark:bg-rose-950/25 border-[1.5px] border-[#E60012] dark:border-[#FF5A65] p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div className="space-y-0.5">
               <div className="text-sm sm:text-lg font-black text-[#E60012] dark:text-[#FF6B78] break-keep">
@@ -892,7 +887,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
           {/* 3. 히어로 가격 카드 + 컴팩트 2열 계산 요약 */}
           <div className="space-y-2">
             {/* 메인 히어로 카드: ③ 최종 혜택 체감 구매가 */}
-            <div className="rounded-2xl bg-gradient-to-br from-[#FFF1F2] via-[#FFF6F7] to-white dark:from-rose-950/50 dark:via-[#161D2F] dark:to-[#131C2E] border-2 border-[#E60012] dark:border-[#FF3B47] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(230,0,18,0.08)]">
+            <div className="rounded-2xl bg-[#FFF8F8] dark:bg-rose-950/25 border-[1.5px] border-[#E60012] dark:border-[#FF3B47] p-3.5 sm:p-4 shadow-[0_4px_14px_rgba(230,0,18,0.06)]">
               <div className="flex items-center justify-between gap-1.5 flex-wrap">
                 <span className="inline-flex items-center gap-1 text-xs font-black text-[#E60012] dark:text-[#FF6B78]">
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
@@ -916,30 +911,30 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
               </div>
             </div>
 
-            {/* 컴팩트 2열 요약: ① 매장 실결제가 + ② 사후 환급 혜택 */}
+            {/* 컴팩트 2열 요약: ① 매장 실결제가 + ② 사후 환급 혜택 (무채색 베이스 통일) */}
             <div className="grid grid-cols-2 mobile-keep-grid gap-2">
-              <div className="min-w-0 rounded-xl bg-[#191F28] dark:bg-slate-900 border border-transparent dark:border-slate-700 text-white px-3 py-2.5 flex flex-col justify-between">
-                <span className="text-[10.5px] font-extrabold text-slate-300 break-keep">
+              <div className="min-w-0 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E5E8EB] dark:border-slate-700 text-[#191F28] dark:text-white px-3 py-2.5 flex flex-col justify-between">
+                <span className="text-[10.5px] font-extrabold text-[#4E5968] dark:text-slate-300 break-keep">
                   {isLottePlanQuote ? '① 롯데 플랜 카드 실결제가' : '① 오늘 매장 실결제가'}
                 </span>
-                <div className="mt-1 text-[clamp(0.95rem,4vw,1.25rem)] font-black tracking-tight font-mono tabular-nums whitespace-nowrap">
+                <div className="mt-1 text-[clamp(0.95rem,4vw,1.25rem)] font-black tracking-tight text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap">
                   <SpringNumberFlow value={generalSummary.payPrice} suffix="원" />
                 </div>
-                <div className="text-[10px] font-medium text-slate-300 mt-0.5 font-mono tabular-nums truncate">
+                <div className="text-[10px] font-medium text-[#8B95A1] dark:text-slate-400 mt-0.5 font-mono tabular-nums truncate">
                   {step1TotalDeduct > 0
                     ? `현장 -${step1TotalDeduct.toLocaleString()}원`
                     : `기준가 ${generalSummary.sum.toLocaleString()}원`}
                 </div>
               </div>
 
-              <div className="min-w-0 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#BFDBFE] dark:border-blue-800/60 px-3 py-2.5 flex flex-col justify-between">
-                <span className="text-[10.5px] font-extrabold text-[#1B64DA] dark:text-blue-300 break-keep">
+              <div className="min-w-0 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E5E8EB] dark:border-slate-700 px-3 py-2.5 flex flex-col justify-between">
+                <span className="text-[10.5px] font-extrabold text-[#4E5968] dark:text-slate-300 break-keep">
                   {isLottePlanQuote ? '② 롯데 플랜 총 카드 혜택' : '② 사후 환급 혜택'}
                 </span>
                 <div className="mt-1 text-[clamp(0.95rem,4vw,1.25rem)] font-black tracking-tight text-[#1B64DA] dark:text-blue-400 font-mono tabular-nums whitespace-nowrap">
                   {step2TotalRefund > 0 ? `-${step2TotalRefund.toLocaleString()}원` : '0원'}
                 </div>
-                <div className="text-[10px] font-semibold text-[#4E5968] dark:text-slate-300 mt-0.5 truncate">
+                <div className="text-[10px] font-medium text-[#8B95A1] dark:text-slate-400 mt-0.5 truncate">
                   {isLottePlanQuote
                     ? '청구할인·캐시백·롤라머니'
                     : step2TotalRefund > 0
@@ -1188,10 +1183,12 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
             </div>
           )}
 
-          <PreedSafetyGuideBox
-            hasHiPlus={false}
-            hasGeneralHiPreed={!simState.hideHiPreed && generalHiPreed.totalAccounts > 0}
-          />
+          {!hideInlineSafetyBox && (
+            <PreedSafetyGuideBox
+              hasHiPlus={false}
+              hasGeneralHiPreed={!simState.hideHiPreed && generalHiPreed.totalAccounts > 0}
+            />
+          )}
         </div>
       )}
 
@@ -1322,7 +1319,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
           </div>
 
           {/* 통합 최종 혜택 합계 카드 — ① 오늘 일시불 체감 + ② 매월 구독 체감 2분할 직관 요약 */}
-          <div className="rounded-2xl bg-gradient-to-br from-[#FFF1F2] via-[#FFF6F7] to-white dark:from-rose-950/55 dark:via-[#161D2F] dark:to-[#131C2E] border-2 border-[#E60012] dark:border-[#FF3B47] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(230,0,18,0.08)] space-y-2.5">
+          <div className="rounded-2xl bg-[#FFF8F8] dark:bg-rose-950/25 border-[1.5px] border-[#E60012] dark:border-[#FF3B47] p-3.5 sm:p-4 shadow-[0_4px_14px_rgba(230,0,18,0.06)] space-y-2.5">
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
               <span className="inline-flex items-center gap-1 text-xs font-black text-[#E60012] dark:text-[#FF6B78]">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
