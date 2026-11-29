@@ -140,7 +140,7 @@ export const HiPlusInBoxCallout: React.FC<HiPlusInBoxCalloutProps> = ({
         <strong className="text-sm sm:text-base font-mono tabular-nums whitespace-nowrap font-black text-[#191F28] dark:text-white">
           월 {totalMonthlyDeposit.toLocaleString()}원
         </strong>
-        (1~90회 · 카드실적 자동 포함)은 별도 적립입니다
+        (1~90회 · 카드실적 자동 포함)은 별도 납입입니다
       </div>
       <div
         className={`rounded-xl bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#BFDBFE] dark:border-blue-800/70 ${
@@ -476,7 +476,7 @@ export const SubscriptionRefundTimelineCard: React.FC<
               월 {hiSummary.totalMonthlyDeposit.toLocaleString()}원
             </span>
             <span className="text-[11px] font-semibold text-[#6B7684] dark:text-slate-300 mt-1 leading-snug break-keep">
-              7년 6개월 별도 적립 납입
+              7년 6개월 별도 납입
             </span>
           </div>
 
