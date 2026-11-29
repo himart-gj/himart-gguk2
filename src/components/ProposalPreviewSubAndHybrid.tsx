@@ -140,12 +140,7 @@ const SubscriptionCareServiceCard: React.FC<SubscriptionCareServiceCardProps> = 
                 )}
               </div>
               <div className="flex items-center gap-2 shrink-0 ml-auto">
-                {Number(it.monthlyFee) > 0 && (
-                  <span className="text-base sm:text-lg font-black text-[#191F28] font-mono tabular-nums whitespace-nowrap">
-                    월 {Number(it.monthlyFee).toLocaleString()}원
-                  </span>
-                )}
-                <span className="text-xs font-extrabold text-[#1B64DA] bg-[#EFF6FF] border border-[#BFDBFE] px-2.5 py-0.5 rounded-md shrink-0 whitespace-nowrap">
+                <span className="text-xs font-extrabold text-[#4E5968] bg-white border border-[#E5E8EB] px-2.5 py-0.5 rounded-md shrink-0 whitespace-nowrap">
                   {itemPeriod === 36 ? '3년(36개월)' : itemPeriod === 60 ? '5년(60개월)' : `${itemPeriod}개월`}
                 </span>
               </div>
@@ -554,7 +549,7 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
         )}
 
         {/* 최종 월 체감가 결론 박스 + 하단 초과 입금분 초대형 강조 */}
-        <div className="rounded-xl bg-gradient-to-br from-[#FFF1F2] via-[#FFF6F7] to-white border-2 border-[#E60012] p-4 sm:p-5 space-y-3">
+        <div className="rounded-xl bg-[#FFF8F8] border-[1.5px] border-[#E60012] p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div className="space-y-0.5">
               <div className="text-sm sm:text-lg font-black text-[#E60012] break-keep">
