@@ -265,13 +265,15 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
                   );
                 })}
               </div>
-              <button
-                type="button"
-                onClick={() => navigateToStep('proposal')}
-                className="px-3.5 py-1.5 rounded-lg bg-[#E60012] hover:bg-[#C8000F] text-white text-xs font-extrabold cursor-pointer whitespace-nowrap transition shadow-xs"
-              >
-                제안서 완성 · 공유하기 →
-              </button>
+              {foldStageMode === 'input' && (
+                <button
+                  type="button"
+                  onClick={() => navigateToStep('proposal')}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#E60012] hover:bg-[#C8000F] text-white text-xs font-extrabold cursor-pointer whitespace-nowrap transition shadow-xs"
+                >
+                  제안서 완성 · 공유하기 →
+                </button>
+              )}
             </div>
           </div>
 
