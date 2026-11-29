@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { openGlobalSettingsModal } from './GlobalSettingsModal';
 import {
   calculateGeneralHiPreedSummary,
   calculateGeneralPurchaseSummary,
@@ -328,7 +329,7 @@ export function detectSharedQuotePreedMeta(
     } else {
       inspectPlan(state, m);
     }
-  }
+  };
 
   const hasAnyPreed = hasGenPreed || hasSubPreed;
   const guideLabel =
@@ -622,10 +623,25 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
   const cardInputRef = useRef<HTMLInputElement | null>(null);
 
   const isFriendMode = isFriendRestrictedMode();
+  const [showSenderConfig, setShowSenderConfig] = useState<boolean>(() => {
+    const initProf = loadConsultantProfile();
+    return Boolean(
+      !initProf.name.trim() ||
+        (isFriendMode && initProf.storeName.trim() === FRIEND_NEUTRAL_STORE_NAME)
+    );
+  });
 
   useEffect(() => {
     if (!isOpen) return;
-    setProfile(loadConsultantProfile());
+    const curProf = loadConsultantProfile();
+    setProfile(curProf);
+    setShowSenderConfig(
+      Boolean(
+        !curProf.name.trim() ||
+          (isFriendRestrictedMode() &&
+            curProf.storeName.trim() === FRIEND_NEUTRAL_STORE_NAME)
+      )
+    );
     setCustInput(customerName || '');
     setCustPhoneInput(customerPhone || '');
     setMaskSharedModels(Boolean(initialMaskModels));
@@ -1018,7 +1034,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -1035,13 +1051,13 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
                     : 'bg-[#F8FAFC] border-[#E5E8EB] text-[#4E5968] hover:border-[#D1D6DB]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-xs font-black flex items-center gap-1.5">
-                    <Eye className="w-3.5 h-3.5 text-[#1B64DA]" />
-                    <span>전체 모델명 공개</span>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11.5px] sm:text-xs font-black flex items-center gap-1 min-w-0">
+                    <Eye className="w-3.5 h-3.5 text-[#1B64DA] shrink-0" />
+                    <span className="truncate">전체 모델명 공개</span>
                   </span>
                   {!maskSharedModels && (
-                    <span className="px-2 py-0.5 rounded bg-[#1B64DA] text-white text-[11.5px] font-black">
+                    <span className="px-1.5 py-0.5 rounded bg-[#1B64DA] text-white text-[11px] font-black whitespace-nowrap shrink-0">
                       선택됨
                     </span>
                   )}
@@ -1065,13 +1081,13 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
                     : 'bg-[#F8FAFC] border-[#E5E8EB] text-[#4E5968] hover:border-[#D1D6DB]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-xs font-black flex items-center gap-1.5">
-                    <EyeOff className="w-3.5 h-3.5 text-[#E60012]" />
-                    <span>앞 3자리 외 *** 가림</span>
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11.5px] sm:text-xs font-black flex items-center gap-1 min-w-0">
+                    <EyeOff className="w-3.5 h-3.5 text-[#E60012] shrink-0" />
+                    <span className="truncate">앞 3자리 외 ***</span>
                   </span>
                   <span
-                    className={`px-2 py-0.5 rounded text-[11.5px] font-black ${
+                    className={`px-1.5 py-0.5 rounded text-[11px] font-black whitespace-nowrap shrink-0 ${
                       maskSharedModels
                         ? 'bg-[#E60012] text-white'
                         : 'bg-[#FFF1F2] text-[#E60012]'
@@ -1100,7 +1116,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 min-[440px]:grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
               {(
                 [
                   { id: 'general' as QuoteMode, label: '일반구매' },
@@ -1156,10 +1172,10 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
 
           {/* STEP 3: 고객 · 소속 지점 · 담당 컨설턴트 정보 */}
           <div className="space-y-2.5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[11.5px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1">
-                  고객 성함 (입력 시 &ldquo;OO 고객님 견적제안서 입니다.&rdquo; 표시)
+                <label className="block text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1">
+                  고객 성함 (견적서 상단 표기)
                 </label>
                 <input
                   type="text"
@@ -1182,10 +1198,55 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
                   className={`w-full px-3 py-2 rounded-lg border text-base sm:text-xs font-bold font-mono focus:outline-none ${inputCls}`}
                 />
               </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11.5px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1">
-                  소속 지점명 (자동저장 · 고객 견적서 및 카톡 상단 표기)
-                </label>
+            </div>
+
+            {/* 발신 담당자 · 명함 · 뷰어 설정 접이식 요약 바 (1회 설정 후 간결 유지) */}
+            <div
+              className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 flex-wrap ${
+                isDark
+                  ? 'bg-[#0B1120] border-white/10 text-slate-200'
+                  : 'bg-[#F8FAFC] border-[#E5E8EB] text-[#191F28]'
+              }`}
+            >
+              <div className="min-w-0 flex-1 text-xs font-bold truncate">
+                <span className="text-[#8B95A1] dark:text-slate-400 mr-1.5">발신자</span>
+                <span>{profile.storeName || '롯데하이마트'}</span>
+                <span className="mx-1 text-[#8B95A1]">·</span>
+                <span>{profile.name || '담당자 미입력'}</span>
+                <span className="mx-1 text-[#8B95A1]">·</span>
+                <span className={cardDataUri && includeBusinessCard ? 'text-[#1B64DA] dark:text-blue-300' : 'text-[#8B95A1]'}>
+                  {cardDataUri && includeBusinessCard ? '명함 동봉 ON' : '명함 미동봉'}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowSenderConfig((v) => !v)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer ${
+                    isDark
+                      ? 'bg-[#1E293B] border-white/15 text-slate-200'
+                      : 'bg-white border-[#D1D6DB] text-[#191F28]'
+                  }`}
+                >
+                  {showSenderConfig ? '발신 설정 접기 ▴' : '발신 프로필 편집 ▾'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openGlobalSettingsModal('profile')}
+                  className="px-2 py-1 rounded-lg text-[11px] font-bold text-[#1B64DA] dark:text-blue-300 cursor-pointer"
+                >
+                  통합설정
+                </button>
+              </div>
+            </div>
+
+            {showSenderConfig && (
+              <div className="space-y-2.5 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11.5px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1">
+                      소속 지점명 (자동저장 · 고객 견적서 및 카톡 상단 표기)
+                    </label>
                 <input
                   type="text"
                   value={profile.storeName}
@@ -1236,7 +1297,6 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
                 />
               </div>
             </div>
-          </div>
 
           {/* STEP 4: 본인 명함 사진 업로드 & 자동 동봉 설정 (전 사용자 기기별 영구 저장) */}
           <div
@@ -1322,35 +1382,32 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
             )}
           </div>
 
-          {/* 미니 뷰어 도메인 연결 설정 (오너/내부 직원 기기 전용) */}
-          {!isFriendMode && (
-            <SecurityDomainConfigBox
-              isDark={isDark}
-              onDomainChanged={() => {
-                setProfile((p) => ({ ...p }));
-              }}
-            />
-          )}
+                {/* 미니 뷰어 도메인 연결 설정 (오너/내부 직원 기기 전용) */}
+                {!isFriendMode && (
+                  <SecurityDomainConfigBox
+                    isDark={isDark}
+                    onDomainChanged={() => {
+                      setProfile((p) => ({ ...p }));
+                    }}
+                  />
+                )}
+              </div>
+            )}
+          </div>
 
-          {/* 프리드 포함 시 안내서 자동 동봉 배너 */}
+          {/* 프리드 포함 시 안내서 자동 동봉 배너 (차분한 중립 안내) */}
           {preedMeta.hasAnyPreed && (
             <div
-              className={`rounded-xl border px-3.5 py-2.5 flex items-start gap-2.5 ${
+              className={`rounded-xl border px-3 py-2 flex items-center gap-2 ${
                 isDark
-                  ? 'bg-emerald-950/35 border-emerald-700/50 text-emerald-200'
-                  : 'bg-emerald-50/90 border-emerald-200 text-emerald-950'
+                  ? 'bg-[#0B1120] border-white/10 text-slate-200'
+                  : 'bg-[#F8FAFC] border-[#E5E8EB] text-[#191F28]'
               }`}
             >
-              <BookOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-              <div className="min-w-0 flex-1 text-xs leading-snug break-keep">
-                <div className="font-black text-emerald-800 dark:text-emerald-300">
-                  프리드 결합 감지됨 · 고객 뷰어 상단 안내서 팝업 제공
-                </div>
-                <p className="text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-200/90 mt-0.5">
-                  고객이 링크를 열면 최상단 담당자 라인의{' '}
-                  <strong>[프리드 안내서]</strong> 버튼으로 상세 팝업을 확인할 수 있습니다.
-                </p>
-              </div>
+              <BookOpen className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400 shrink-0" />
+              <span className="text-[11.5px] font-semibold text-[#4E5968] dark:text-slate-300 break-keep">
+                고객 뷰어 상단에 <strong>[프리드 안내서]</strong> 팝업 버튼이 함께 포함됩니다.
+              </span>
             </div>
           )}
 
