@@ -332,30 +332,29 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
     <FlagshipModalShell
       isOpen={true}
       onClose={onClose}
-      title={`${customer.name} 고객님 상세 카드 & 전표·견적 보관함`}
+      title={`${customer.name} 고객님 상담·전표 상세`}
       badge={
         customer.status === '계약완료' || customer.status === '발송완료'
-          ? '🚚 배송'
-          : customer.status === '배송완료'
-          ? '✅ 배송완료'
+          ? '배송진행'
           : customer.status
       }
-      icon={<UserCheck className="w-4 h-4 text-[#E60012] dark:text-[#FF3B47]" />}
+      icon={<UserCheck className="w-4 h-4 text-[#1B64DA] dark:text-blue-400" />}
       maxWidthClass="max-w-2xl"
-      bodyClassName="p-3 sm:p-4 overflow-y-auto flex-1 space-y-3 bg-[#F2F4F6] dark:bg-[#0B1120]"
+      bodyClassName="p-3 sm:p-4 overflow-y-auto flex-1 space-y-2.5 bg-[#F2F4F6] dark:bg-[#0B1120]"
       closeOnBackdrop={true}
     >
-      {/* 상단 원클릭 재구매/전표 추가 & 수기 등록 & 새 견적 작성 바 */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      {/* 상단 1줄 컴팩트 전표·견적 액션 바 (모바일 세로 114px 절약 & 중복 이모지 제거) */}
+      <div className="grid grid-cols-3 gap-1.5">
         {onAddSlipForCustomer && (
           <button
             type="button"
             id="crm-detail-add-slip-btn"
             onClick={() => onAddSlipForCustomer(customer)}
-            className="w-full min-w-0 py-2.5 px-3 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-xs transition cursor-pointer"
+            className="w-full min-w-0 py-2 px-2 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] text-white text-[11.5px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 shadow-2xs transition cursor-pointer"
           >
-            <Camera className="w-4 h-4 shrink-0" />
-            <span className="truncate">이 고객에 전표 사진 추가</span>
+            <Camera className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate sm:hidden">사진 전표</span>
+            <span className="truncate hidden sm:inline">전표 사진 추가</span>
           </button>
         )}
 
@@ -366,14 +365,15 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
             setManualError(null);
             setShowManualSlipForm((prev) => !prev);
           }}
-          className={`w-full min-w-0 py-2.5 px-3 rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer ${
+          className={`w-full min-w-0 py-2 px-2 rounded-xl border text-[11.5px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 shadow-2xs transition cursor-pointer ${
             showManualSlipForm
               ? 'bg-[#191F28] dark:bg-blue-500 text-white border-[#191F28] dark:border-blue-400'
               : 'bg-[#EFF6FF] dark:bg-blue-500/15 hover:bg-blue-100 dark:hover:bg-blue-500/25 text-[#1B64DA] dark:text-blue-300 border-[#BFDBFE] dark:border-blue-500/30'
           }`}
         >
-          <FilePlus2 className="w-4 h-4 shrink-0" />
-          <span className="truncate">🧾 전표번호 · 추가구매 수기 등록</span>
+          <FilePlus2 className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate sm:hidden">수기 전표</span>
+          <span className="truncate hidden sm:inline">전표 수기 추가</span>
         </button>
 
         <button
@@ -383,10 +383,10 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
             onClose();
             onOpenQuote(customer);
           }}
-          className="w-full min-w-0 py-2.5 px-3 rounded-xl bg-white dark:bg-[#131C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-[#191F28] dark:text-slate-100 border border-[#D1D6DB] dark:border-slate-700 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-2xs transition cursor-pointer"
+          className="w-full min-w-0 py-2 px-2 rounded-xl bg-white dark:bg-[#131C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-[#191F28] dark:text-slate-100 border border-[#D1D6DB] dark:border-slate-700 text-[11.5px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 shadow-2xs transition cursor-pointer"
         >
-          <PlusCircle className="w-4 h-4 text-[#E60012] dark:text-rose-400 shrink-0" />
-          <span className="truncate">이 고객 새 견적 작성</span>
+          <PlusCircle className="w-3.5 h-3.5 text-[#E60012] dark:text-rose-400 shrink-0" />
+          <span className="truncate">새 견적 작성</span>
         </button>
       </div>
 

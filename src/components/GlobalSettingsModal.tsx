@@ -41,6 +41,29 @@ import {
   setStoredGeminiApiKey,
   SHARED_GEMINI_KEY_UPDATED_EVENT,
 } from '../utils/aiImageParser';
+import { Bell, CheckCircle2, Cloud, Database, Download, RefreshCw } from 'lucide-react';
+import {
+  CRM_CUSTOMERS_UPDATED_EVENT,
+  getCachedCustomers,
+  setCachedCustomers,
+  syncCustomerToGas,
+} from '../crm/services/gasApi';
+import {
+  getCloudCrmIdentityStatus,
+  linkOwnerCodeAndSyncCrmNow,
+  syncBidirectionalUserCrm,
+} from '../crm/services/userCrmCloudSync';
+import { triggerDailyMorningNotification } from '../crm/services/notificationService';
+import {
+  getCurrentYearMonth,
+  loadAllModelIncentiveSheets,
+  loadAllMonthlyAllCareCounts,
+  parseModelIncentiveExcelWithMeta,
+  saveAllModelIncentiveSheets,
+  saveAllMonthlyAllCareCounts,
+  upsertMonthlyIncentiveSheet,
+} from '../crm/utils/settlementEngine';
+import { syncMarketingDbTrashFromCrmCustomer } from '../utils/marketingDbEngine';
 import {
   getCrmIncentiveBarHiddenPref,
   getDefaultHidePreedPref,
@@ -53,7 +76,7 @@ import {
   UI_VISIBILITY_UPDATED_EVENT,
 } from '../utils/uiVisibilityPrefs';
 
-export type GlobalSettingsTab = 'profile' | 'ai' | 'display';
+export type GlobalSettingsTab = 'profile' | 'ai' | 'display' | 'crm';
 
 export const OPEN_GLOBAL_SETTINGS_MODAL_EVENT =
   'himart_open_global_settings_modal';
@@ -120,6 +143,14 @@ export const GlobalSettingsModal: React.FC<GlobalSettingsModalProps> = ({
   const [defaultHideSubPreed, setDefaultHideSubPreed] = useState(false);
   const [newPinInput, setNewPinInput] = useState('');
 
+  // 4) CRM Sync, Backup & Trash state
+  const crmFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [crmLinkCodeInput, setCrmLinkCodeInput] = useState('');
+  const [isCrmCloudSyncing, setIsCrmCloudSyncing] = useState(false);
+  const [crmCustomersSnapshot, setCrmCustomersSnapshot] = useState(() =>
+    getCachedCustomers()
+  );
+
   const showSavedToast = (msg: string) => {
     setToastMsg(msg);
     window.setTimeout(() => {
@@ -155,6 +186,7 @@ export const GlobalSettingsModal: React.FC<GlobalSettingsModalProps> = ({
     setHideCrmIncentiveBar(getCrmIncentiveBarHiddenPref());
     setDefaultHideGenPreed(getDefaultHidePreedPref('general'));
     setDefaultHideSubPreed(getDefaultHidePreedPref('subscription'));
+    setCrmCustomersSnapshot(getCachedCustomers());
   };
 
   useEffect(() => {
@@ -186,16 +218,25 @@ export const GlobalSettingsModal: React.FC<GlobalSettingsModalProps> = ({
 
   const handleSaveProfile = () => {
     const prev = loadConsultantProfile();
+    const cleanName = consultantName.trim() || '전문 상담사';
     saveConsultantProfile({
       ...prev,
       storeName: storeName.trim() || prev.storeName,
-      name: consultantName.trim() || '전문 상담사',
+      name: cleanName,
       roleTitle: normalizeConsultantRoleTitle(roleTitle),
       phone: phone.trim(),
       greeting: greeting.trim(),
       hideStoreMap: isFriendMode ? true : hideStoreMap,
       storeCustomized: true,
     });
+    try {
+      if (cleanName && cleanName !== '전문 상담사' && !localStorage.getItem('himart_gj_user_name')?.trim()) {
+        localStorage.setItem('himart_gj_user_name', cleanName);
+        window.dispatchEvent(new Event('himart-schedule-updated'));
+      }
+    } catch {
+      // ignore
+    }
     showSavedToast('담당자 프로필 및 명함 설정이 저장되었습니다.');
   };
 
@@ -315,13 +356,14 @@ export const GlobalSettingsModal: React.FC<GlobalSettingsModalProps> = ({
         </div>
       }
     >
-      {/* 상단 3분할 세그먼트 탭 */}
-      <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F2F4F6] dark:bg-slate-900 border border-[#E5E8EB] dark:border-slate-800">
+      {/* 상단 4분할 세그먼트 탭 */}
+      <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[#F2F4F6] dark:bg-slate-900 border border-[#E5E8EB] dark:border-slate-800">
         {(
           [
-            { id: 'profile', label: '프로필 · 명함', icon: User },
-            { id: 'ai', label: 'AI · 뷰어 연동', icon: Sparkles },
+            { id: 'profile', label: '프로필', icon: User },
+            { id: 'ai', label: 'AI · 뷰어', icon: Sparkles },
             { id: 'display', label: '화면 · 테마', icon: Eye },
+            { id: 'crm', label: 'CRM · 백업', icon: Database },
           ] as const
         ).map((tab) => {
           const IconComp = tab.icon;
@@ -763,6 +805,285 @@ export const GlobalSettingsModal: React.FC<GlobalSettingsModalProps> = ({
           )}
         </div>
       )}
+
+      {/* TAB 4: CRM 다중기기 동기화 · 백업 · 휴지통 통합 관리 */}
+      {activeTab === 'crm' && (() => {
+        const cloudIdentity = getCloudCrmIdentityStatus();
+        const activeList = crmCustomersSnapshot.filter((c) => !c.deletedAt);
+        const trashedList = crmCustomersSnapshot.filter((c) => Boolean(c.deletedAt));
+
+        const handleGlobalCrmSync = async () => {
+          setIsCrmCloudSyncing(true);
+          try {
+            const res = await syncBidirectionalUserCrm(
+              () => getCachedCustomers(),
+              (merged) => setCachedCustomers(merged, { skipCloudPush: true }),
+              { forcePushIfLocalNewer: true }
+            );
+            if (res.ok) {
+              setCrmCustomersSnapshot(getCachedCustomers());
+              window.dispatchEvent(new Event(CRM_CUSTOMERS_UPDATED_EVENT));
+              showSavedToast(`다중기기 동기화 완료 (${res.customers.filter((c) => !c.deletedAt).length}명)`);
+            } else {
+              showSavedToast(res.message || '동기화 설정을 확인해 주세요.');
+            }
+          } finally {
+            setIsCrmCloudSyncing(false);
+          }
+        };
+
+        const handleGlobalLinkCode = async (e: React.FormEvent) => {
+          e.preventDefault();
+          if (!crmLinkCodeInput.trim() || isCrmCloudSyncing) return;
+          setIsCrmCloudSyncing(true);
+          try {
+            const res = await linkOwnerCodeAndSyncCrmNow(
+              crmLinkCodeInput,
+              () => getCachedCustomers(),
+              (merged) => setCachedCustomers(merged, { skipCloudPush: true })
+            );
+            if (res.ok) {
+              setCrmLinkCodeInput('');
+              setCrmCustomersSnapshot(getCachedCustomers());
+              window.dispatchEvent(new Event(CRM_CUSTOMERS_UPDATED_EVENT));
+              showSavedToast(`기기 연결 및 고객 ${res.customerCount}건 동기화 완료`);
+            } else {
+              showSavedToast(res.error || '보안코드를 확인해 주세요.');
+            }
+          } finally {
+            setIsCrmCloudSyncing(false);
+          }
+        };
+
+        const handleGlobalExportCrm = () => {
+          const payload = {
+            version: 'gookji-crm-backup-v5',
+            exportedAt: new Date().toISOString(),
+            customers: crmCustomersSnapshot,
+            modelIncentiveSheets: loadAllModelIncentiveSheets(),
+            monthlyAllCareCounts: loadAllMonthlyAllCareCounts(),
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], {
+            type: 'application/json;charset=utf-8',
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `하이마트_고객관리_및_수당단가표_전체백업_${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showSavedToast('전체 고객·수당단가표 백업 파일이 저장되었습니다.');
+        };
+
+        const handleGlobalImportCrm = async (e: React.ChangeEvent<HTMLInputElement>) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          if (!file) return;
+          if (/\.(xlsx|xls|csv|tsv|gsheet)$/i.test(file.name)) {
+            try {
+              const meta = await parseModelIncentiveExcelWithMeta(file);
+              const ym = meta.detectedYearMonth || getCurrentYearMonth();
+              upsertMonthlyIncentiveSheet(ym, meta.rules, file.name, meta.rules.length >= 200);
+              showSavedToast(`${ym} 단가표 모델 ${meta.rules.length}개가 반영되었습니다.`);
+            } catch (err: any) {
+              showSavedToast(err?.message || '단가표 파일을 확인해 주세요.');
+            }
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = (ev) => {
+            try {
+              const parsed = JSON.parse(String(ev.target?.result || '{}'));
+              const list = Array.isArray(parsed)
+                ? parsed
+                : Array.isArray(parsed.customers)
+                ? parsed.customers
+                : [];
+              if (list.length > 0) {
+                const next = setCachedCustomers([...list, ...getCachedCustomers()]);
+                setCrmCustomersSnapshot(next);
+                window.dispatchEvent(new Event(CRM_CUSTOMERS_UPDATED_EVENT));
+              }
+              if (parsed?.modelIncentiveSheets && typeof parsed.modelIncentiveSheets === 'object') {
+                saveAllModelIncentiveSheets({
+                  ...loadAllModelIncentiveSheets(),
+                  ...parsed.modelIncentiveSheets,
+                });
+              }
+              if (parsed?.monthlyAllCareCounts && typeof parsed.monthlyAllCareCounts === 'object') {
+                saveAllMonthlyAllCareCounts({
+                  ...loadAllMonthlyAllCareCounts(),
+                  ...parsed.monthlyAllCareCounts,
+                });
+              }
+              showSavedToast(`고객 ${list.length}명 및 수당 설정이 복원되었습니다.`);
+            } catch {
+              showSavedToast('올바른 백업 JSON 파일이 아닙니다.');
+            }
+          };
+          reader.readAsText(file);
+        };
+
+        const handleRestoreTrashed = async (id: string) => {
+          const target = crmCustomersSnapshot.find((c) => c.id === id);
+          const nowMs = Date.now();
+          const next = setCachedCustomers(
+            crmCustomersSnapshot.map((c) =>
+              c.id === id ? { ...c, deletedAt: undefined, updatedAtMs: nowMs } : c
+            )
+          );
+          setCrmCustomersSnapshot(next);
+          if (target) syncMarketingDbTrashFromCrmCustomer(target, false);
+          window.dispatchEvent(new Event(CRM_CUSTOMERS_UPDATED_EVENT));
+          showSavedToast(`${target?.name || '고객'}님이 복원되었습니다.`);
+          await syncCustomerToGas('update', { id, deletedAt: undefined });
+        };
+
+        return (
+          <div className="space-y-3.5">
+            <div className="rounded-2xl border border-[#BFDBFE] dark:border-blue-500/30 bg-[#EFF6FF]/60 dark:bg-blue-950/25 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[#191F28] dark:text-white flex items-center gap-1.5">
+                  <Cloud className="w-4 h-4 text-[#1B64DA] dark:text-blue-400" />
+                  <span>다중기기(휴대폰·태블릿·PC) 내 고객 동기화</span>
+                </span>
+                {cloudIdentity.ready && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/15 text-[#059669] dark:text-emerald-300 text-[11px] font-extrabold">
+                    <CheckCircle2 className="w-3 h-3" /> 연결됨
+                  </span>
+                )}
+              </div>
+              {cloudIdentity.ready ? (
+                <div className="flex items-center justify-between gap-2 bg-white dark:bg-[#131C2E] px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-blue-500/30">
+                  <span className="text-xs font-bold text-[#191F28] dark:text-slate-200 truncate">
+                    {cloudIdentity.label}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isCrmCloudSyncing}
+                    onClick={() => void handleGlobalCrmSync()}
+                    className="px-3 py-1.5 rounded-lg bg-[#1B64DA] hover:bg-[#1552B5] text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isCrmCloudSyncing ? 'animate-spin' : ''}`} />
+                    <span>즉시 동기화</span>
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleGlobalLinkCode} className="flex items-center gap-1.5">
+                  <input
+                    type="password"
+                    value={crmLinkCodeInput}
+                    onChange={(e) => setCrmLinkCodeInput(e.target.value)}
+                    placeholder="본인 보안코드 1회 입력"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-blue-500/40 bg-white dark:bg-[#131C2E] text-base sm:text-xs font-bold text-[#191F28] dark:text-white focus:outline-none focus:border-[#1B64DA]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isCrmCloudSyncing}
+                    className="px-3.5 py-2 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] text-white text-xs font-extrabold shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    {isCrmCloudSyncing ? '연결중' : '기기 연결'}
+                  </button>
+                </form>
+              )}
+            </div>
+
+            <div className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[#191F28] dark:text-white">
+                  데이터 백업 · 복원 및 수당 단가표 엑셀 등록
+                </span>
+                <span className="text-[11px] font-mono font-bold text-[#8B95A1]">
+                  활성 {activeList.length}명
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleGlobalExportCrm}
+                  className="py-2 px-3 rounded-xl bg-[#191F28] dark:bg-slate-800 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>백업 저장(.json)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => crmFileInputRef.current?.click()}
+                  className="py-2 px-3 rounded-xl bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-slate-700 text-[#1B64DA] dark:text-blue-300 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>복원 · 단가표 등록</span>
+                </button>
+                <input
+                  ref={crmFileInputRef}
+                  type="file"
+                  accept=".json,.xlsx,.xls,.csv,.tsv,.gsheet"
+                  onChange={handleGlobalImportCrm}
+                  className="hidden"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 p-3.5 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-[#191F28] dark:text-white">
+                  출근 브리핑 상단바 알림 테스트
+                </div>
+                <div className="text-[11px] text-[#8B95A1] dark:text-slate-400 truncate">
+                  당일 배송 · 오늘 재연락 고객 요약 알림 발송 점검
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await triggerDailyMorningNotification(activeList, true);
+                  showSavedToast(
+                    ok ? '상단바 브리핑 알림을 전송했습니다.' : '브라우저 알림 권한을 허용해 주세요.'
+                  );
+                }}
+                className="px-3 py-1.5 rounded-xl bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-slate-700 text-xs font-extrabold text-[#191F28] dark:text-white inline-flex items-center gap-1 shrink-0 cursor-pointer"
+              >
+                <Bell className="w-3.5 h-3.5 text-[#1B64DA]" />
+                <span>알림 테스트</span>
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[#191F28] dark:text-white flex items-center gap-1.5">
+                  <Trash2 className="w-3.5 h-3.5 text-[#4E5968] dark:text-slate-400" />
+                  <span>고객 휴지통 ({trashedList.length}명 · 30일 보관)</span>
+                </span>
+              </div>
+              {trashedList.length === 0 ? (
+                <div className="text-xs text-[#8B95A1] py-2 text-center">
+                  휴지통이 비어 있습니다.
+                </div>
+              ) : (
+                <div className="max-h-36 overflow-y-auto space-y-1.5">
+                  {trashedList.map((tc) => (
+                    <div
+                      key={tc.id}
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#131C2E] border border-[#E5E8EB] dark:border-slate-800 text-xs"
+                    >
+                      <span className="font-bold truncate">
+                        {tc.name} ({tc.phone || '연락처 없음'})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleRestoreTrashed(tc.id)}
+                        className="px-2.5 py-1 rounded-lg bg-[#1B64DA] text-white text-[11px] font-extrabold shrink-0 cursor-pointer"
+                      >
+                        복원
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </FlagshipModalShell>
   );
 };
