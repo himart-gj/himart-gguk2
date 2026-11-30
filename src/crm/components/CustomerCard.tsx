@@ -167,6 +167,7 @@ export const CustomerCard: React.FC<CustomerCardProps> = ({
   const [isEditingMemo, setIsEditingMemo] = useState(false);
   const [memoDraft, setMemoDraft] = useState(customer.memo);
   const [showDetailFields, setShowDetailFields] = useState(false);
+  const [showQuickDateEdit, setShowQuickDateEdit] = useState(false);
   const [showQuotesDrawer, setShowQuotesDrawer] = useState<boolean>(() =>
     Boolean(customer.quotes && customer.quotes.length > 0)
   );
@@ -643,12 +644,33 @@ ${totalPlans}가지 플랜 중 예산과 구성에 맞춰 편하게 선택해 �
           )}
         </div>
 
-        {/* 상단 직관적 일정 변경 바: 총판(계약일) & 실판(배송예정일) + 명시적 저장 아이콘 버튼 */}
+        {/* 컴팩트 계약일·배송일 요약 바 (터치 시 날짜 수정기 오픈 — 기본 화면에서 타임라인·메모 즉시 노출) */}
+        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E5E8EB] dark:border-slate-800 text-xs">
+          <div className="flex items-center gap-2 flex-wrap font-mono tabular-nums">
+            <span className="font-bold text-[#4E5968] dark:text-slate-300">
+              계약 <strong className="text-[#191F28] dark:text-white">{perf.contractDateStr || customer.regDate}</strong>
+            </span>
+            <span className="text-[#D1D6DB] dark:text-slate-700">|</span>
+            <span className="font-bold text-[#4E5968] dark:text-slate-300">
+              배송 <strong className="text-[#1B64DA] dark:text-blue-300">{customer.deliveryDate || '미정'}</strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowQuickDateEdit((v) => !v)}
+            className="px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[11px] font-extrabold text-[#1B64DA] dark:text-blue-300 inline-flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <Edit3 className="w-3 h-3" />
+            <span>{showQuickDateEdit ? '일정창 닫기' : '계약·배송일 변경'}</span>
+          </button>
+        </div>
+
+        {showQuickDateEdit && (
         <div className="bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E5E8EB] dark:border-slate-800 rounded-xl p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div className="flex flex-col gap-1 bg-white dark:bg-[#131C2E] rounded-lg p-2 border border-emerald-200 dark:border-emerald-500/30">
             <div className="flex items-center justify-between gap-1">
               <span className="text-[11.5px] font-extrabold text-[#059669] dark:text-emerald-300 flex items-center gap-1">
-                📅 총판 기준일 (계약일)
+                총판 기준일 (계약일)
               </span>
               {quickSaveBadge === "contractDate" && (
                 <span className="text-[11.5px] font-black text-[#059669] dark:text-emerald-400">
@@ -682,7 +704,7 @@ ${totalPlans}가지 플랜 중 예산과 구성에 맞춰 편하게 선택해 �
           <div className="flex flex-col gap-1 bg-white dark:bg-[#131C2E] rounded-lg p-2 border border-[#BFDBFE] dark:border-blue-500/30">
             <div className="flex items-center justify-between gap-1">
               <span className="text-[11.5px] font-extrabold text-[#1B64DA] dark:text-blue-300 flex items-center gap-1">
-                🚚 실판 기준일 (배송예정일)
+                실판 기준일 (배송예정일)
               </span>
               <div className="flex items-center gap-1">
                 {quickSaveBadge === "deliveryDate" && (
@@ -725,6 +747,8 @@ ${totalPlans}가지 플랜 중 예산과 구성에 맞춰 편하게 선택해 �
             </div>
           </div>
         </div>
+
+        )}
 
         {/* 매장 실전 원터치 체크바: 계약완료/배송완료 고객에게만 물류확정 & 사은품지급 노출 */}
         {isContractOrDelivered && (
@@ -1554,15 +1578,15 @@ ${totalPlans}가지 플랜 중 예산과 구성에 맞춰 편하게 선택해 �
 
         {/* 4행: 금액 박스 (실적기준액 + 고객 체감가) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-2">
-          <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25">
-            <div className="text-[11.5px] font-extrabold text-[#059669] dark:text-emerald-300">
+          <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E5E8EB] dark:border-slate-800">
+            <div className="text-[11.5px] font-bold text-[#4E5968] dark:text-slate-400">
               {perf.saleType === 'subscription'
                 ? '실적 (구독원금)'
                 : perf.saleType === 'hybrid'
                 ? '실적 (합계+원금)'
                 : '실적 (제품합계)'}
             </div>
-            <div className="text-sm sm:text-base font-black font-mono tabular-nums text-[#059669] dark:text-emerald-400 mt-0.5">
+            <div className="text-sm sm:text-base font-extrabold font-mono tabular-nums text-[#191F28] dark:text-slate-100 mt-0.5">
               {formatCurrency(perf.performanceAmount)}원
             </div>
           </div>
@@ -1591,7 +1615,7 @@ ${totalPlans}가지 플랜 중 예산과 구성에 맞춰 편하게 선택해 �
           <div className="ledger-row px-3 py-2 rounded-xl bg-[#EFF6FF] dark:bg-blue-500/10 border border-[#BFDBFE] dark:border-blue-500/25 text-[#191F28] dark:text-slate-100 text-xs font-extrabold">
             <span className="flex items-center gap-1.5">
               <Coins className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400 shrink-0" />
-              <span>💎 {perf.freedDetail.summaryText}</span>
+              <span>{perf.freedDetail.summaryText}</span>
             </span>
             <span className="font-mono tabular-nums font-black text-[#1B64DA] dark:text-blue-300 shrink-0">
               수당 +{formatCurrency(perf.freedDetail.totalIncentive)}원
@@ -1711,7 +1735,7 @@ ${totalPlans}가지 플랜 중 예산과 구성에 맞춰 편하게 선택해 �
           >
             <Calculator className="w-3.5 h-3.5 shrink-0" />
             <span className="whitespace-nowrap sm:hidden">견적계산</span>
-            <span className="whitespace-nowrap hidden sm:inline">🧮 견적서 계산</span>
+            <span className="whitespace-nowrap hidden sm:inline">견적서 계산</span>
           </button>
         </div>
 
