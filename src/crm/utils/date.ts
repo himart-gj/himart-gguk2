@@ -70,7 +70,7 @@ export function getDeliveryDDay(
     return {
       diff: null,
       label: '일정미정',
-      badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
+      badgeClass: 'bg-[#F2F4F6] text-[#8B95A1] border-[#E5E8EB] dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700',
       isUrgent: false,
     };
   }
@@ -113,7 +113,7 @@ export function getDeliveryDDay(
     return {
       diff: diffDays,
       label: `희망일 ${shortMd}`,
-      badgeClass: 'bg-stone-100 text-stone-600 border-stone-200',
+      badgeClass: 'bg-[#F2F4F6] text-[#4E5968] border-[#E5E8EB] dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
       isUrgent: false,
     };
   }
@@ -122,7 +122,7 @@ export function getDeliveryDDay(
     return {
       diff: diffDays,
       label: `배송완료 (${shortMd})`,
-      badgeClass: 'bg-teal-50 text-teal-700 border-teal-200',
+      badgeClass: 'bg-[#F2F4F6] text-[#4E5968] border-[#E5E8EB] dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
       isUrgent: false,
     };
   }
@@ -130,24 +130,24 @@ export function getDeliveryDDay(
   if (diffDays === 0) {
     return {
       diff: 0,
-      label: '🚨 오늘배송 (D-Day)',
-      badgeClass: 'bg-rose-600 text-white border-rose-600 animate-pulse',
+      label: '오늘배송 D-Day',
+      badgeClass: 'bg-[#E60012] text-white border-[#E60012]',
       isUrgent: true,
     };
   }
   if (diffDays === 1) {
     return {
       diff: 1,
-      label: '🔥 내일배송 (D-1)',
-      badgeClass: 'bg-amber-500 text-white border-amber-500',
+      label: '내일배송 D-1',
+      badgeClass: 'bg-[#FFF1F2] text-[#E60012] border-[#FECDD3] dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-400/35',
       isUrgent: true,
     };
   }
   if (diffDays > 1 && diffDays <= 3) {
     return {
       diff: diffDays,
-      label: `⏰ 배송 D-${diffDays}`,
-      badgeClass: 'bg-orange-100 text-orange-800 border-orange-300',
+      label: `배송 D-${diffDays}`,
+      badgeClass: 'bg-[#EFF6FF] text-[#1B64DA] border-[#BFDBFE] dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-400/35',
       isUrgent: true,
     };
   }
@@ -155,22 +155,22 @@ export function getDeliveryDDay(
     return {
       diff: diffDays,
       label: `배송 D-${diffDays}`,
-      badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+      badgeClass: 'bg-[#EFF6FF] text-[#1B64DA] border-[#BFDBFE] dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30',
       isUrgent: false,
     };
   }
   if (diffDays === -1) {
     return {
       diff: -1,
-      label: '어제배송 (해피콜요망)',
-      badgeClass: 'bg-purple-100 text-purple-800 border-purple-300',
+      label: '어제배송 · 확인요망',
+      badgeClass: 'bg-[#FFF1F2] text-[#E60012] border-[#FECDD3] dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-400/35',
       isUrgent: true,
     };
   }
   return {
     diff: diffDays,
-    label: `배송완료 (${Math.abs(diffDays)}일전)`,
-    badgeClass: 'bg-slate-100 text-slate-500 border-slate-200',
+    label: `배송경과 (${Math.abs(diffDays)}일전)`,
+    badgeClass: 'bg-[#F2F4F6] text-[#4E5968] border-[#E5E8EB] dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700',
     isUrgent: false,
   };
 }

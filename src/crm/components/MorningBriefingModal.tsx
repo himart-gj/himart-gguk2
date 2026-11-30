@@ -90,7 +90,7 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
       icon={
         <BellRing
           className={`w-4 h-4 text-[#E60012] dark:text-[#FF3B47] ${
-            summary.totalActionCount > 0 ? 'animate-bounce' : ''
+            ''
           }`}
         />
       }
@@ -106,7 +106,7 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
             }}
             className="px-4 py-2.5 rounded-xl text-xs font-extrabold bg-[#E60012] hover:bg-[#C8000F] text-white transition cursor-pointer"
           >
-            🔥 긴급/오늘할일 탭만 모아보기
+            긴급 · 오늘할일 탭 모아보기
           </button>
           <button
             type="button"
@@ -118,41 +118,26 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
         </div>
       }
     >
-      {/* 휴대폰 푸시 알림 연동 배너 */}
-      <SurfaceCard tone="benefit" padded={false} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#191F28] dark:text-slate-100">
-          <Bell className="w-4 h-4 text-[#1B64DA] dark:text-blue-400 shrink-0" />
-          <span>
-            {permStatus === 'granted'
-              ? '휴대폰/PC 시스템 푸시 알림이 활성화되어 있습니다.'
-              : '아침마다 휴대폰 상단바 알림으로 오늘 배송/할 일을 받아보세요!'}
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {permStatus !== 'granted' ? (
-            <button
-              type="button"
-              onClick={handleEnableNotification}
-              className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#1B64DA] hover:bg-blue-700 text-white shadow-2xs transition cursor-pointer"
-            >
-              🔔 휴대폰 알림 켜기
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleTestPush}
-              className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 text-[#1B64DA] dark:text-blue-300 border border-[#BFDBFE] dark:border-blue-500/30 transition cursor-pointer"
-            >
-              📲 지금 상단바 알림 받기
-            </button>
-          )}
-        </div>
-        {pushSentMsg && (
-          <div className="w-full text-[11.5px] font-bold text-[#1B64DA] dark:text-blue-300 bg-white dark:bg-slate-900 px-3 py-1.5 rounded-lg border border-[#BFDBFE] dark:border-blue-500/30">
-            {pushSentMsg}
+      {/* 휴대폰 푸시 알림 미허용 시에만 컴팩트 안내 노출 (허용 완료 시 공간 절약) */}
+      {permStatus !== 'granted' ? (
+        <SurfaceCard tone="benefit" padded={false} className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#191F28] dark:text-slate-100 min-w-0">
+            <Bell className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400 shrink-0" />
+            <span className="truncate">휴대폰 상단바 출근 브리핑 알림 받기</span>
           </div>
-        )}
-      </SurfaceCard>
+          <button
+            type="button"
+            onClick={handleEnableNotification}
+            className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#1B64DA] hover:bg-blue-700 text-white shrink-0 cursor-pointer"
+          >
+            알림 켜기
+          </button>
+        </SurfaceCard>
+      ) : pushSentMsg ? (
+        <div className="text-[11.5px] font-bold text-[#1B64DA] dark:text-blue-300 bg-[#EFF6FF] dark:bg-slate-900 px-3 py-1.5 rounded-xl border border-[#BFDBFE] dark:border-blue-500/30">
+          {pushSentMsg}
+        </div>
+      ) : null}
 
       {/* 5대 핵심 요약 카운트 카드 */}
       <KpiMetricStrip
@@ -160,31 +145,31 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
         items={[
           {
             id: 'delivery',
-            label: '🚨 오늘/내일 배송',
+            label: '오늘/내일 배송',
             value: `${summary.todayDelivery.length + summary.tomorrowDelivery.length}건`,
             tone: 'brand',
           },
           {
             id: 'followup',
-            label: '📞 오늘 재연락',
+            label: '오늘 재연락',
             value: `${summary.followUpToday.length}건`,
             tone: 'benefit',
           },
           {
             id: 'logistics',
-            label: '🚚 물류 미확정(D-3)',
+            label: '물류 미확정(D-3)',
             value: `${summary.unconfirmedLogistics.length}건`,
             tone: 'default',
           },
           {
             id: 'unsent',
-            label: '📩 견적 미발송',
+            label: '견적 미발송',
             value: `${summary.unsentQuotes.length}건`,
             tone: 'benefit',
           },
           {
             id: 'gifts',
-            label: '🎁 사은품 미지급',
+            label: '사은품 미지급',
             value: `${summary.unpaidGifts.length}건`,
             tone: 'brand',
           },
@@ -197,7 +182,7 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <h3 className="text-xs font-extrabold text-[#191F28] dark:text-slate-100 flex items-center gap-1.5">
               <PhoneCall className="w-4 h-4 text-[#1B64DA] dark:text-blue-400" />
-              📞 오늘 재연락 예정 고객 (리마인드) (
+              오늘 재연락 예정 고객 (
               <span className="font-mono tabular-nums">{summary.followUpToday.length}</span>명)
             </h3>
             <span className="text-[11.5px] font-bold text-[#1B64DA] dark:text-blue-300">
@@ -292,7 +277,7 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
                           className={`px-2 py-0.5 rounded-md text-[11.5px] font-extrabold font-mono tabular-nums ${
                             isToday
                               ? 'bg-[#E60012] text-white'
-                              : 'bg-amber-500 text-white'
+                              : 'bg-[#EFF6FF] text-[#1B64DA] border border-[#BFDBFE]'
                           }`}
                         >
                           {isToday ? '오늘배송 D-Day' : '내일배송 D-1'}
@@ -315,7 +300,7 @@ export const MorningBriefingModal: React.FC<MorningBriefingModalProps> = ({
                         className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition flex items-center gap-1 cursor-pointer ${
                           c.logisticsConfirmed
                             ? 'bg-emerald-50 dark:bg-emerald-500/15 text-[#059669] dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
-                            : 'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/30'
+                            : 'bg-[#F8FAFC] dark:bg-slate-800 text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-slate-700'
                         }`}
                       >
                         <Truck className="w-3.5 h-3.5" />
