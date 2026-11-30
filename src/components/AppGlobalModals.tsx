@@ -76,6 +76,7 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
   setCrmCustomers,
   setGeneralState,
   setHybridState,
+  setInitialCrmCustomerId,
   setInitialCrmFilterTab,
   setInitialCrmTab,
   setIsAiCommandModalOpen,
@@ -199,6 +200,14 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
             onClose={() => setIsScheduleModalOpen(false)}
             isDark={isDark}
             onToggleTheme={toggleUiTheme}
+            customers={activeCrmCustomers}
+            onOpenCrmCustomer={(customerId) => {
+              setIsScheduleModalOpen(false);
+              setInitialCrmTab?.(undefined);
+              setInitialCrmFilterTab?.(undefined);
+              setInitialCrmCustomerId?.(customerId || null);
+              navigateToStep('crm');
+            }}
           />
         )}
       </Suspense>
