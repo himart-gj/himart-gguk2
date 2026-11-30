@@ -85,6 +85,7 @@ interface CrmSalesAndIncentivePanelProps {
   onFieldChange?: (id: string, patch: Partial<CustomerItem>) => void;
   onShowToast?: (msg: string) => void;
   defaultExpanded?: boolean;
+  forceCompactMode?: boolean;
 }
 
 function shiftYearMonth(ym: string, deltaMonths: number): string {
@@ -96,7 +97,7 @@ function shiftYearMonth(ym: string, deltaMonths: number): string {
 function formatYearMonthShort(ym: string): string {
   const [y, m] = ym.split('-').map(Number);
   if (!y || !m) return ym;
-  return `${String(y).slice(2)}.${String(m).padStart(2, '0')}월`;
+  return `${y}.${String(m).padStart(2, '0')}`;
 }
 
 function formatYearMonthKo(ym: string): string {
@@ -118,8 +119,16 @@ export const CrmSalesAndIncentivePanel: React.FC<
   onFieldChange,
   onShowToast,
   defaultExpanded = false,
+  forceCompactMode = false,
 }) => {
   const [isExpanded, setIsExpanded] = useState<boolean>(defaultExpanded);
+  const [isMobileSummaryCollapsed, setIsMobileSummaryCollapsed] = useState<boolean>(() =>
+    defaultExpanded
+      ? false
+      : typeof window !== 'undefined'
+      ? window.innerWidth < 640
+      : false
+  );
   const [isIncentiveBarHidden, setIsIncentiveBarHidden] = useState<boolean>(() =>
     defaultExpanded ? false : getCrmIncentiveBarHiddenPref()
   );
@@ -515,31 +524,33 @@ export const CrmSalesAndIncentivePanel: React.FC<
       id="crm-sales-incentive-hub"
       className={`rounded-[20px] border px-3.5 py-2.5 shadow-2xs transition ${shellCls}`}
     >
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+      <div className="space-y-2">
+        {/* 컴팩트 1줄 정산 요약 헤더 (모바일 기본 접힘 · 데스크톱 또는 클릭 시 6대 지표 오픈) */}
+        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1">
             <div
-              className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded-xl border ${subSurfaceCls}`}
+              className={`inline-flex items-center gap-0.5 px-1 py-0.5 rounded-xl border shrink-0 whitespace-nowrap ${subSurfaceCls}`}
             >
               <button
                 type="button"
                 onClick={() =>
                   onChangeYearMonth(shiftYearMonth(selectedYearMonth, -1))
                 }
-                className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer shrink-0"
                 title="이전 달"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
-              <span className="px-1.5 text-xs font-black font-mono tabular-nums">
-                {formatYearMonthShort(selectedYearMonth)}
+              <span className="px-1 text-xs font-black font-mono tabular-nums whitespace-nowrap">
+                <span className="sm:hidden">{selectedYearMonth.slice(2).replace('-', '.')}</span>
+                <span className="hidden sm:inline">{formatYearMonthShort(selectedYearMonth)}</span>
               </span>
               <button
                 type="button"
                 onClick={() =>
                   onChangeYearMonth(shiftYearMonth(selectedYearMonth, 1))
                 }
-                className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                className="p-1 rounded-lg hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer shrink-0"
                 title="다음 달"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -550,7 +561,7 @@ export const CrmSalesAndIncentivePanel: React.FC<
               <button
                 type="button"
                 onClick={() => onChangeYearMonth(currentRealYm)}
-                className={`px-2 py-1 rounded-lg text-[11.5px] font-extrabold border cursor-pointer ${
+                className={`px-2 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer shrink-0 whitespace-nowrap ${
                   isDark
                     ? 'bg-blue-500/15 text-blue-300 border-blue-400/35'
                     : 'bg-[#EFF6FF] text-[#1B64DA] border-[#BFDBFE]'
@@ -559,38 +570,59 @@ export const CrmSalesAndIncentivePanel: React.FC<
                 당월
               </button>
             )}
+
+            {/* 접힘 상태일 때 한눈에 보는 1줄 요약 수치 */}
+            {(isMobileSummaryCollapsed || isIncentiveBarHidden || forceCompactMode) && !isExpanded && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (isIncentiveBarHidden) {
+                    handleToggleIncentiveBarHidden();
+                  }
+                  setIsMobileSummaryCollapsed(false);
+                }}
+                className="text-[11.5px] font-bold font-mono tabular-nums truncate text-left cursor-pointer"
+              >
+                {isIncentiveBarHidden ? (
+                  <span className={mutedCls}>상담 모드 (정산 수치 숨김중)</span>
+                ) : (
+                  <>
+                    <span className="text-[#191F28] dark:text-slate-200">
+                      총판 {formatShortManwon(report.grossSalesTotal)}
+                    </span>
+                    <span className={`mx-1 ${mutedCls}`}>·</span>
+                    <span className="text-[#1B64DA] dark:text-blue-300">
+                      수당 {hideIncentiveAmounts ? '••••' : `+${formatShortManwon(report.grandTotalIncentive)}`}
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap justify-end">
-            {!isIncentiveBarHidden && (
+          <div className="flex items-center gap-1 shrink-0 ml-auto">
+            {!isIncentiveBarHidden && !isMobileSummaryCollapsed && !forceCompactMode && (
               <>
                 <button
                   type="button"
                   onClick={() => setIsGiftCardModalOpen(true)}
                   title="클릭하여 구독·올케어 상품권 시상 상세 내역 보기"
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-black shrink-0 cursor-pointer schedule-tactile ${
-                    giftCardReport.totalGiftCardAmount > 0
-                      ? isDark
-                        ? 'bg-amber-500/20 border-amber-400/50 text-amber-200'
-                        : 'bg-amber-50 border-amber-300 text-amber-950'
-                      : isDark
-                      ? 'bg-amber-500/10 border-amber-400/30 text-amber-200/90'
-                      : 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
-                  }`}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl border text-[11.5px] font-extrabold shrink-0 cursor-pointer schedule-tactile whitespace-nowrap ${subSurfaceCls}`}
                 >
-                  <Gift className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-                  <span>상품권시상</span>
-                  <span className="font-mono tabular-nums text-[#D97706] dark:text-amber-300">
+                  <Gift className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400 shrink-0" />
+                  <span className="hidden sm:inline">상품권시상</span>
+                  <span className="sm:hidden">시상</span>
+                  <span className="font-mono tabular-nums text-[#1B64DA] dark:text-blue-300">
                     {hideIncentiveAmounts
-                      ? '••••원'
-                      : `+${formatCurrency(giftCardReport.totalGiftCardAmount)}원`}
+                      ? '••••'
+                      : `+${formatShortManwon(giftCardReport.totalGiftCardAmount)}`}
                   </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setIsExpanded((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-black shrink-0 cursor-pointer schedule-tactile ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11.5px] font-black shrink-0 cursor-pointer schedule-tactile whitespace-nowrap ${
                     isDark
                       ? 'bg-blue-500/15 border-blue-400/35 text-blue-200'
                       : 'bg-[#EFF6FF] border-[#BFDBFE] text-[#191F28]'
@@ -609,70 +641,84 @@ export const CrmSalesAndIncentivePanel: React.FC<
                     <ChevronDown className="w-3.5 h-3.5 opacity-75" />
                   )}
                 </button>
-
-                <button
-                  type="button"
-                  onClick={handleToggleHideIncentiveAmounts}
-                  title="수치 블러 전환 (홈 화면과 연동 · 재실행 후 유지)"
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl border text-[11.5px] font-extrabold shrink-0 cursor-pointer schedule-tactile ${subSurfaceCls}`}
-                >
-                  {hideIncentiveAmounts ? (
-                    <Eye className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400" />
-                  ) : (
-                    <EyeOff className="w-3.5 h-3.5 opacity-75" />
-                  )}
-                  <span>{hideIncentiveAmounts ? '숫자 표시' : '숫자 블러'}</span>
-                </button>
               </>
+            )}
+
+            {!isIncentiveBarHidden && (
+              <button
+                type="button"
+                onClick={handleToggleHideIncentiveAmounts}
+                title="수당·시상 금액 마스킹 전환 (홈 화면과 연동)"
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl border text-[11px] font-extrabold shrink-0 cursor-pointer schedule-tactile whitespace-nowrap ${subSurfaceCls}`}
+              >
+                {hideIncentiveAmounts ? (
+                  <Eye className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400" />
+                ) : (
+                  <EyeOff className="w-3.5 h-3.5 opacity-75" />
+                )}
+                <span className="hidden sm:inline">
+                  {hideIncentiveAmounts ? '금액 표시' : '금액 가리기'}
+                </span>
+              </button>
             )}
 
             <button
               type="button"
-              onClick={handleToggleIncentiveBarHidden}
-              title="고객 동석 상담용 클린 화면 전환 (앱을 껐다 켜도 유지됩니다)"
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11.5px] font-extrabold shrink-0 cursor-pointer schedule-tactile ${
-                isIncentiveBarHidden
-                  ? isDark
-                    ? 'bg-blue-500/20 border-blue-400/40 text-blue-200'
-                    : 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1B64DA]'
-                  : subSurfaceCls
+              onClick={() => {
+                if (isIncentiveBarHidden) {
+                  handleToggleIncentiveBarHidden();
+                  setIsMobileSummaryCollapsed(false);
+                } else if (forceCompactMode) {
+                  setIsExpanded((v) => !v);
+                } else {
+                  setIsMobileSummaryCollapsed((v) => !v);
+                  if (!isMobileSummaryCollapsed) setIsExpanded(false);
+                }
+              }}
+              title="월간 매출·수당 6대 지표 펼치기 / 접기"
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-extrabold shrink-0 cursor-pointer schedule-tactile whitespace-nowrap ${
+                !isIncentiveBarHidden && !isMobileSummaryCollapsed && !forceCompactMode
+                  ? subSurfaceCls
+                  : isDark
+                  ? 'bg-blue-500/15 border-blue-400/35 text-blue-200'
+                  : 'bg-[#EFF6FF] border-[#BFDBFE] text-[#1B64DA]'
               }`}
             >
-              {isIncentiveBarHidden ? (
+              {!isIncentiveBarHidden && (!isMobileSummaryCollapsed && !forceCompactMode || isExpanded) ? (
                 <>
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>상담 모드 ON</span>
+                  <span>접기</span>
+                  <ChevronUp className="w-3 h-3" />
                 </>
               ) : (
                 <>
-                  <EyeOff className="w-3.5 h-3.5 opacity-75" />
-                  <span>상담 모드</span>
+                  <span className="sm:hidden">정산</span><span className="hidden sm:inline">정산 펼치기</span>
+                  <ChevronDown className="w-3 h-3" />
                 </>
               )}
             </button>
           </div>
         </div>
 
-        {!isIncentiveBarHidden && (
-        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-1.5">
+        {!isIncentiveBarHidden && (!isMobileSummaryCollapsed && !forceCompactMode || isExpanded) && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-1.5">
           <button
             type="button"
             onClick={() => handleOpenOrToggleTab('sales', 'gross')}
-            className={`min-h-[38px] ledger-row px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer schedule-tactile ${
+            className={`min-h-[38px] min-w-0 ledger-row px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer schedule-tactile ${
               isExpanded && activeTab === 'sales' && salesSubView === 'gross'
                 ? isDark
-                  ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
-                  : 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                  ? 'bg-slate-800 border-slate-500 text-white'
+                  : 'bg-[#F2F4F6] border-[#191F28] text-[#191F28]'
                 : subSurfaceCls
             }`}
             title="당월 계약(총판) 확정 내역 보기"
           >
-            <span className="px-1.5 py-0.5 rounded text-[11.5px] font-black bg-[#059669] text-white shrink-0">
+            <span className="px-1.5 py-0.5 rounded text-[11px] font-extrabold bg-[#191F28] dark:bg-slate-700 text-white shrink-0">
               총판
             </span>
-            <span className="font-black font-mono tabular-nums text-[#059669] dark:text-emerald-400 truncate">
+            <span className="font-black font-mono tabular-nums text-[#191F28] dark:text-slate-100 truncate">
               {formatShortManwon(report.grossSalesTotal)}
-              <span className={`ml-0.5 text-[11.5px] font-normal ${mutedCls}`}>
+              <span className={`ml-0.5 text-[11px] font-normal ${mutedCls}`}>
                 ({report.grossRows.length})
               </span>
             </span>
@@ -681,7 +727,7 @@ export const CrmSalesAndIncentivePanel: React.FC<
           <button
             type="button"
             onClick={() => handleOpenOrToggleTab('sales', 'delivery')}
-            className={`min-h-[38px] ledger-row px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer schedule-tactile ${
+            className={`min-h-[38px] min-w-0 ledger-row px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer schedule-tactile ${
               isExpanded && activeTab === 'sales' && salesSubView === 'delivery'
                 ? isDark
                   ? 'bg-blue-500/20 border-blue-400/60 text-blue-200'
@@ -690,16 +736,16 @@ export const CrmSalesAndIncentivePanel: React.FC<
             }`}
             title="당월 배송(실판) 내역 보기"
           >
-            <span className="px-1.5 py-0.5 rounded text-[11.5px] font-black bg-[#1B64DA] text-white shrink-0">
+            <span className="px-1.5 py-0.5 rounded text-[11px] font-extrabold bg-[#EFF6FF] dark:bg-blue-500/20 text-[#1B64DA] dark:text-blue-300 border border-[#BFDBFE] dark:border-blue-500/30 shrink-0">
               실판
             </span>
             <span
               className={`font-black font-mono tabular-nums truncate ${
-                isDark ? 'text-blue-400' : 'text-[#1B64DA]'
+                isDark ? 'text-blue-300' : 'text-[#1B64DA]'
               }`}
             >
               {formatShortManwon(report.netDeliverySalesTotal)}
-              <span className={`ml-0.5 text-[11.5px] font-normal ${mutedCls}`}>
+              <span className={`ml-0.5 text-[11px] font-normal ${mutedCls}`}>
                 ({report.netDeliveryRows.length})
               </span>
             </span>
@@ -708,7 +754,7 @@ export const CrmSalesAndIncentivePanel: React.FC<
           <button
             type="button"
             onClick={() => handleOpenOrToggleTab('freed')}
-            className={`min-h-[38px] ledger-row px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer schedule-tactile ${
+            className={`min-h-[38px] min-w-0 ledger-row px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer schedule-tactile ${
               isExpanded && activeTab === 'freed'
                 ? isDark
                   ? 'bg-blue-500/20 border-blue-400/60 text-blue-200'
@@ -717,10 +763,10 @@ export const CrmSalesAndIncentivePanel: React.FC<
             }`}
             title="프리드 가입 건수 및 종류별 수당 보기"
           >
-            <span className="text-[11.5px] font-extrabold shrink-0">프리드</span>
+            <span className="text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 shrink-0">프리드</span>
             <span className="font-black font-mono tabular-nums text-[#1B64DA] dark:text-blue-400 truncate">
               {hideIncentiveAmounts ? '••••' : `+${formatShortManwon(report.freedSummary.totalIncentive)}`}
-              <span className={`ml-0.5 text-[11.5px] font-normal ${mutedCls}`}>
+              <span className={`ml-0.5 text-[11px] font-normal ${mutedCls}`}>
                 ({report.freedSummary.totalCount})
               </span>
             </span>
@@ -729,7 +775,7 @@ export const CrmSalesAndIncentivePanel: React.FC<
           <button
             type="button"
             onClick={() => handleOpenOrToggleTab('models')}
-            className={`min-h-[38px] ledger-row px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer schedule-tactile ${
+            className={`min-h-[38px] min-w-0 ledger-row px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer schedule-tactile ${
               isExpanded && activeTab === 'models'
                 ? isDark
                   ? 'bg-blue-500/20 border-blue-400/60 text-blue-200'
@@ -738,10 +784,10 @@ export const CrmSalesAndIncentivePanel: React.FC<
             }`}
             title="월별 단가표 업로드 및 모델별 수당 보기"
           >
-            <span className="text-[11.5px] font-extrabold shrink-0">모델수당</span>
+            <span className="text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 shrink-0">모델수당</span>
             <span className="font-black font-mono tabular-nums text-[#1B64DA] dark:text-blue-400 truncate">
               {hideIncentiveAmounts ? '••••' : `+${formatShortManwon(report.modelIncentiveTotal)}`}
-              <span className={`ml-0.5 text-[11.5px] font-normal ${mutedCls}`}>
+              <span className={`ml-0.5 text-[11px] font-normal ${mutedCls}`}>
                 ({report.matchedModelUnitCount > 0
                   ? `${report.matchedModelUnitCount}대`
                   : currentSheet?.rules.length
@@ -754,7 +800,7 @@ export const CrmSalesAndIncentivePanel: React.FC<
           <button
             type="button"
             onClick={() => handleOpenOrToggleTab('sales', 'subscription')}
-            className={`min-h-[38px] ledger-row px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer schedule-tactile ${
+            className={`min-h-[38px] min-w-0 ledger-row px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer schedule-tactile ${
               isExpanded && activeTab === 'sales' && salesSubView === 'subscription'
                 ? isDark
                   ? 'bg-rose-500/20 border-rose-400/60 text-rose-200'
@@ -763,18 +809,18 @@ export const CrmSalesAndIncentivePanel: React.FC<
             }`}
             title="해당월 구독 판매접수 확정건수 자동 집계 (클릭 시 접수 고객 내역 보기)"
           >
-            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11.5px] font-black bg-[#E60012] text-white shrink-0">
+            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-extrabold bg-[#FFF1F2] dark:bg-rose-500/20 text-[#E60012] dark:text-rose-300 border border-[#FECDD3] dark:border-rose-500/30 shrink-0">
               <Repeat className="w-2.5 h-2.5" />
               <span>구독</span>
             </span>
             <span
               className={`font-black font-mono tabular-nums truncate ${
-                isDark ? 'text-rose-400' : 'text-[#E60012]'
+                isDark ? 'text-rose-300' : 'text-[#E60012]'
               }`}
             >
               {report.grossSubscriptionCount}개
               {report.grossSubscriptionCustomerCount > 0 && (
-                <span className={`ml-0.5 text-[11.5px] font-normal ${mutedCls}`}>
+                <span className={`ml-0.5 text-[11px] font-normal ${mutedCls}`}>
                   ({report.grossSubscriptionCustomerCount}명)
                 </span>
               )}
@@ -782,21 +828,22 @@ export const CrmSalesAndIncentivePanel: React.FC<
           </button>
 
           <div
-            className={`min-h-[38px] flex items-center justify-between gap-1 px-2 py-1 rounded-xl border text-xs transition ${
+            className={`min-h-[38px] min-w-0 overflow-hidden flex items-center justify-between gap-1 px-2 py-1 rounded-xl border text-xs transition ${
               currentAllCareCount > 0
                 ? isDark
                   ? 'bg-blue-500/15 border-blue-400/45 text-blue-100'
                   : 'bg-[#EFF6FF] border-[#BFDBFE] text-[#191F28]'
                 : subSurfaceCls
             }`}
-            title={`${formatYearMonthKo(selectedYearMonth)} 가전올케어 유치 건수 조정 (메인화면 수당적립 요약에 실시간 반영)`}
+            title={`${formatYearMonthKo(selectedYearMonth)} 가전올케어 유치 건수 조정`}
           >
-            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11.5px] font-black bg-[#191F28] dark:bg-slate-800 text-white shrink-0">
-              <ShieldCheck className="w-2.5 h-2.5" />
-              <span>가전올케어</span>
+            <span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 truncate min-w-0">
+              <ShieldCheck className="w-3 h-3 shrink-0 text-[#1B64DA] dark:text-blue-400" />
+              <span className="sm:hidden truncate">올케어</span>
+              <span className="hidden sm:inline truncate">가전올케어</span>
             </span>
 
-            <div className="inline-flex items-center gap-1 shrink-0">
+            <div className="inline-flex items-center gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={(e) => {
@@ -805,7 +852,7 @@ export const CrmSalesAndIncentivePanel: React.FC<
                 }}
                 disabled={currentAllCareCount <= 0}
                 aria-label="가전올케어 수량 감소"
-                className={`w-6 h-6 rounded-lg border flex items-center justify-center transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed schedule-tactile ${
+                className={`w-6 h-6 rounded-md border flex items-center justify-center transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed schedule-tactile shrink-0 ${
                   isDark
                     ? 'bg-[#131C2E] border-slate-700 hover:bg-slate-800 text-slate-200'
                     : 'bg-white border-[#D1D6DB] hover:bg-[#F2F4F6] text-[#191F28]'
@@ -830,7 +877,7 @@ export const CrmSalesAndIncentivePanel: React.FC<
                       setIsEditingAllCare(false);
                     }
                   }}
-                  className={`w-12 h-6 px-1 rounded-md border text-center font-black font-mono tabular-nums text-base sm:text-xs focus:outline-none focus:ring-2 focus:ring-[#1B64DA] ${
+                  className={`w-10 h-6 px-0.5 rounded-md border text-center font-black font-mono tabular-nums text-base sm:text-xs focus:outline-none focus:ring-2 focus:ring-[#1B64DA] ${
                     isDark
                       ? 'bg-[#0B1120] border-blue-400 text-blue-300'
                       : 'bg-white border-[#1B64DA] text-[#191F28]'
@@ -845,11 +892,11 @@ export const CrmSalesAndIncentivePanel: React.FC<
                     setIsEditingAllCare(true);
                   }}
                   title="클릭하여 숫자로 직접 입력"
-                  className={`min-w-[34px] px-1 py-0.5 rounded-md text-center font-black font-mono tabular-nums cursor-pointer hover:underline ${
+                  className={`min-w-[28px] px-0.5 py-0.5 rounded-md text-center font-black font-mono tabular-nums cursor-pointer hover:underline ${
                     isDark ? 'text-blue-300' : 'text-[#1B64DA]'
                   }`}
                 >
-                  {currentAllCareCount}개
+                  {currentAllCareCount}
                 </button>
               )}
 
@@ -860,7 +907,7 @@ export const CrmSalesAndIncentivePanel: React.FC<
                   handleStepAllCare(1);
                 }}
                 aria-label="가전올케어 수량 증가"
-                className="w-6 h-6 rounded-lg border border-[#1B64DA] bg-[#1B64DA] hover:bg-[#1552B5] text-white flex items-center justify-center transition cursor-pointer schedule-tactile"
+                className="w-6 h-6 rounded-md border border-[#1B64DA] bg-[#1B64DA] hover:bg-[#1552B5] text-white flex items-center justify-center transition cursor-pointer schedule-tactile shrink-0"
               >
                 <Plus className="w-3 h-3" />
               </button>

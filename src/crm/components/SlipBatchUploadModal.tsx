@@ -17,6 +17,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { FlagshipModalShell } from '../../components/ui/FlagshipModalShell';
+import { openGlobalSettingsModal } from '../../components/GlobalSettingsModal';
 import { FormattedMoneyInput } from '../../components/FormattedMoneyInput';
 import {
   buildProposalStateFromHisisSlip,
@@ -564,45 +565,56 @@ export const SlipBatchUploadModal: React.FC<SlipBatchUploadModalProps> = ({
           </div>
         )}
 
-        {/* API 키 빠른 설정 바 (초기 미설정 · 키 오류 · 수동 열기 시 표시, 정상 판독 완료 시 자동 접힘) */}
+        {/* AI 키 미등록 시 전역 환경설정 원클릭 안내 (키 활성 시 중복 설정 박스 완전 비노출) */}
         {((!hasEffectiveKey && (queue.length === 0 || stats.errorCount > 0)) ||
           showApiKeyBox) && (
-          <div className="rounded-2xl p-3 bg-white dark:bg-[#131C2E] border border-amber-300 dark:border-amber-500/40 space-y-2">
+          <div className="rounded-2xl p-3 bg-[#EFF6FF]/80 dark:bg-blue-950/30 border border-[#BFDBFE] dark:border-blue-500/35 space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="text-xs font-extrabold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+              <span className="text-xs font-extrabold text-[#1B64DA] dark:text-blue-300 flex items-center gap-1.5">
                 <KeyRound className="w-3.5 h-3.5 shrink-0" />
-                <span>Gemini API 키 설정 (브라우저 내 안전 저장)</span>
+                <span>전표 AI 자동 인식을 위해 Gemini API 키가 필요합니다</span>
               </span>
-              {(hasEffectiveKey || showApiKeyBox) && (
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setShowApiKeyBox(false)}
-                  className="text-[11.5px] font-bold text-[#8B95A1] hover:text-[#191F28] dark:hover:text-white cursor-pointer"
+                  onClick={() => openGlobalSettingsModal('ai')}
+                  className="px-2.5 py-1 rounded-lg bg-[#1B64DA] text-white text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
                 >
-                  접기
+                  전역 설정 열기
                 </button>
-              )}
+                {showApiKeyBox && (
+                  <button
+                    type="button"
+                    onClick={() => setShowApiKeyBox(false)}
+                    className="text-[11px] font-bold text-[#8B95A1] hover:text-[#191F28] dark:hover:text-white cursor-pointer"
+                  >
+                    접기
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="password"
-                value={apiKeyInput}
-                onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder="AIza... 로 시작하는 Gemini API 키 붙여넣기"
-                className="flex-1 min-w-0 px-3 py-2 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-900 text-base sm:text-xs font-mono text-[#191F28] dark:text-white"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setStoredGeminiApiKey(apiKeyInput);
-                  setShowApiKeyBox(false);
-                  handleRetryAllErrors();
-                }}
-                className="px-3.5 py-2 rounded-xl bg-[#191F28] dark:bg-[#60A5FA] text-white dark:text-[#0B1120] text-xs font-extrabold cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                키 저장 및 판독 재시도
-              </button>
-            </div>
+            {showApiKeyBox && (
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="password"
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  placeholder="AIza... 로 시작하는 Gemini API 키 붙여넣기"
+                  className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border border-[#BFDBFE] dark:border-slate-700 bg-white dark:bg-slate-900 text-base sm:text-xs font-mono text-[#191F28] dark:text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStoredGeminiApiKey(apiKeyInput);
+                    setShowApiKeyBox(false);
+                    handleRetryAllErrors();
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-[#191F28] dark:bg-[#60A5FA] text-white dark:text-[#0B1120] text-xs font-extrabold cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  저장 후 재시도
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -715,14 +727,16 @@ export const SlipBatchUploadModal: React.FC<SlipBatchUploadModalProps> = ({
                   <FilePlus2 className="w-3.5 h-3.5" />
                   <span>+ 수동 행 추가</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setShowApiKeyBox((v) => !v)}
-                  className="p-1.5 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[#4E5968] dark:text-slate-300 cursor-pointer"
-                  title="Gemini API 키 변경"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                </button>
+                {!hasEffectiveKey && (
+                  <button
+                    type="button"
+                    onClick={() => setShowApiKeyBox((v) => !v)}
+                    className="p-1.5 rounded-xl border border-[#BFDBFE] dark:border-blue-500/35 bg-[#EFF6FF] dark:bg-blue-950/30 text-[#1B64DA] dark:text-blue-300 cursor-pointer"
+                    title="API 키 빠른 입력"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           )}
