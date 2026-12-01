@@ -105,6 +105,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   const simulatorRef = useRef<HTMLElement | null>(null);
   const [isFreedGuideModalOpen, setIsFreedGuideModalOpen] = useState<boolean>(false);
   const [hybridGuideTab, setHybridGuideTab] = useState<'guide-general' | 'guide-sub'>('guide-general');
+  const [viewerDocTab, setViewerDocTab] = useState<'proposal' | 'freed-guide'>('proposal');
 
   useEffect(() => {
     if (!isFreedGuideModalOpen || typeof document === 'undefined') return;
@@ -628,7 +629,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   return (
     <div className="min-h-[100dvh] bg-[#F2F4F6] dark:bg-[#0B1120] text-[#191F28] dark:text-[#F1F5F9] pb-32 min-[480px]:pb-24">
       {/* 공식 롯데하이마트 플래그십 헤더 — 모바일 390px 첫 화면 압축 */}
-      <header className="safe-top-header no-print sticky top-0 z-30 bg-white/95 dark:bg-[#131C2E]/95 backdrop-blur-md border-b border-[#E5E8EB] dark:border-white/10 border-t-[3px] border-t-[#E60012] px-3 sm:px-5 py-1.5 sm:py-2 shadow-[0_1px_6px_rgba(25,31,40,0.03)]">
+      <header className="safe-top-header no-print sticky top-0 z-30 bg-white/95 dark:bg-[#131C2E]/95 backdrop-blur-md border-b border-[#E5E8EB] dark:border-white/10 border-t-[3px] border-t-[#111827] px-3 sm:px-5 py-1.5 sm:py-2 shadow-[0_1px_6px_rgba(25,31,40,0.03)]">
         <div className={`${containerMaxW} mx-auto flex items-center justify-between gap-2`}>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
@@ -678,8 +679,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
       <main className={`${containerMaxW} mx-auto px-2.5 sm:px-5 pt-2 sm:pt-3 space-y-2.5 sm:space-y-3.5`}>
         {/* 담당 컨설턴트 컨시어지 바 (직책·인사말 무잘림 반응형 배치) */}
         <div className="no-print rounded-xl sm:rounded-2xl bg-white dark:bg-[#131C2E] border border-[#E5E8EB] dark:border-white/10 shadow-[0_1px_6px_rgba(25,31,40,0.03)] px-3 py-2 sm:px-4 sm:py-2.5 space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-[180px] flex-1">
               <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-[#191F28] dark:bg-[#1E293B] text-white font-black text-xs flex items-center justify-center shrink-0">
                 {payload.consultant.name.slice(0, 1)}
               </div>
@@ -698,11 +699,11 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
               </div>
             </div>
 
-            <div className="no-print flex items-center gap-1 shrink-0">
+            <div className="no-print hidden sm:flex items-center gap-1 shrink-0">
             {hasAnyActivePreedGuide && (
               <button
                 type="button"
-                onClick={() => setIsFreedGuideModalOpen(true)}
+                onClick={() => setViewerDocTab((prev) => (prev === 'freed-guide' ? 'proposal' : 'freed-guide'))}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#F2F4F6] border border-[#D1D6DB] dark:border-slate-700 text-[#191F28] dark:text-slate-100 text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer schedule-tactile"
               >
                 <BookOpen className="w-3 h-3 shrink-0" />
@@ -837,7 +838,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                     </div>
                     <div
                       className={`text-sm sm:text-base font-black font-mono tabular-nums break-keep mt-1 ${
-                        isSelected ? 'text-white' : 'text-[#E60012] dark:text-[#FF3B47]'
+                        isSelected ? 'text-white' : 'text-[#1D4ED8] dark:text-blue-300'
                       }`}
                     >
                       {mainPrice}
@@ -855,6 +856,149 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
             </div>
           </div>
         )}
+
+        {/* 프리드 결합 포함 시 자동 노출되는 상단 2분할 문서 탭 (제안서 <-> 프리드 안내서) */}
+        {hasAnyActivePreedGuide && (
+          <div className="no-print rounded-2xl bg-white dark:bg-[#131C2E] border border-[#D1D5DB] dark:border-slate-700/80 p-1.5 shadow-[0_2px_8px_rgba(17,24,39,0.04)]">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-1">
+              <button
+                type="button"
+                onClick={() => setViewerDocTab('proposal')}
+                className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer schedule-tactile ${
+                  viewerDocTab !== 'freed-guide'
+                    ? 'bg-[#111827] dark:bg-blue-600 text-white shadow-xs'
+                    : 'bg-transparent text-[#4B5563] dark:text-slate-300 hover:bg-[#F3F4F6] dark:hover:bg-slate-800'
+                }`}
+              >
+                <span>1. 맞춤 견적 제안서</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewerDocTab('freed-guide')}
+                className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer schedule-tactile ${
+                  viewerDocTab === 'freed-guide'
+                    ? 'bg-[#1D4ED8] text-white shadow-xs'
+                    : 'bg-[#EFF6FF]/70 dark:bg-slate-800/80 text-[#1D4ED8] dark:text-blue-300 hover:bg-[#DBEAFE]'
+                }`}
+              >
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>2. 프리드 100% 환급 안내서</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 탭 2 선택 시: 고객 선택 구좌가 자동 반영된 프리드 안내서 인라인 뷰 */}
+        {hasAnyActivePreedGuide && viewerDocTab === 'freed-guide' ? (
+          <div className="space-y-3">
+            {hasActiveGenPreedGuide && hasActiveSubPreedGuide && (
+              <div className="no-print rounded-xl bg-white dark:bg-[#131C2E] border border-[#D1D5DB] dark:border-slate-700 p-1.5 grid grid-cols-2 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setHybridGuideTab('guide-sub')}
+                  className={`py-2 px-2.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                    effectiveFreedGuideTab === 'guide-sub'
+                      ? 'bg-[#111827] dark:bg-blue-600 text-white'
+                      : 'text-[#4B5563] dark:text-slate-300'
+                  }`}
+                >
+                  Hi구독 플러스 ({hiPlusSummary.totalAccounts}구좌)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHybridGuideTab('guide-general')}
+                  className={`py-2 px-2.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                    effectiveFreedGuideTab === 'guide-general'
+                      ? 'bg-[#111827] dark:bg-blue-600 text-white'
+                      : 'text-[#4B5563] dark:text-slate-300'
+                  }`}
+                >
+                  일반 하이프리드 ({generalHiPreed.totalAccounts}건)
+                </button>
+              </div>
+            )}
+
+            <ProposalPreviewFreedGuide
+              activeTab={effectiveFreedGuideTab}
+              guideGeneralSummary={generalHiPreed}
+              guideHiSummary={hiPlusSummary}
+              isGuideTab={true}
+              representativePeriod={subSummary.representativePeriod}
+              scale={1}
+              useMobileFluid={true}
+            />
+
+            <button
+              type="button"
+              onClick={() => {
+                setViewerDocTab('proposal');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="no-print w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-[#111827] dark:bg-blue-600 text-white text-xs sm:text-sm font-extrabold cursor-pointer"
+            >
+              ← 맞춤 견적 제안서 화면으로 돌아가기
+            </button>
+          </div>
+        ) : (
+          <>
+            {/* 스크롤 이동 없이 첫 화면에서 즉시 비교하는 상단 혜택 단계 스위치 */}
+            {showSimulatorSection && showSub && (
+              <div className="no-print rounded-2xl bg-white dark:bg-[#131C2E] border border-[#D1D5DB] dark:border-slate-700/80 p-2.5 sm:p-3 space-y-2 shadow-[0_1px_6px_rgba(17,24,39,0.03)]">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <span className="text-[11px] sm:text-xs font-extrabold text-[#374151] dark:text-slate-300 break-keep">
+                    버튼을 눌러 제휴카드 추가 전·후 요금을 바로 비교해 보세요
+                  </span>
+                  {isModifiedFromOriginal && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-blue-950/60 text-[#1D4ED8] dark:text-blue-300 text-[10.5px] font-extrabold shrink-0">
+                      비교 중
+                    </span>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleApplyOriginPlanPreset}
+                    className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold border inline-flex items-center justify-center gap-1 transition cursor-pointer schedule-tactile ${
+                      isOriginPresetActive
+                        ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                        : 'bg-[#F8FAFC] dark:bg-slate-800/70 text-[#374151] dark:text-slate-300 border-[#D1D5DB] dark:border-slate-700'
+                    }`}
+                  >
+                    {isOriginPresetActive && <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />}
+                    <span>프리드 + 카드 덤</span>
+                  </button>
+
+                  {hasAnyOriginCard && (
+                    <button
+                      type="button"
+                      onClick={handleApplyNoCardPreset}
+                      className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold border inline-flex items-center justify-center gap-1 transition cursor-pointer schedule-tactile ${
+                        isNoCardPresetActive
+                          ? 'bg-[#111827] dark:bg-slate-700 text-white border-[#111827]'
+                          : 'bg-[#F8FAFC] dark:bg-slate-800/70 text-[#374151] dark:text-slate-300 border-[#D1D5DB] dark:border-slate-700'
+                      }`}
+                    >
+                      {isNoCardPresetActive && <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />}
+                      <span>프리드만 (카드X)</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowCustomControls(true);
+                      setTimeout(() => {
+                        simulatorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }, 40);
+                    }}
+                    className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold border border-[#BFDBFE] dark:border-blue-800 bg-[#EFF6FF]/70 dark:bg-blue-950/40 text-[#1D4ED8] dark:text-blue-300 inline-flex items-center justify-center gap-1 transition cursor-pointer"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                    <span>구좌 직접 조절</span>
+                  </button>
+                </div>
+              </div>
+            )}
 
         {/* 메인 고객 스토리 제안서 시트 */}
         <CustomerProposalSheet
@@ -937,13 +1081,13 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                       isNoCardPresetActive
                         ? 'bg-[#191F28] dark:bg-[#1B64DA] text-white border-[#191F28] dark:border-[#60A5FA] shadow-2xs'
                         : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10 hover:border-[#1B64DA]/50'
-                    }`}
-                  >
-                    {isNoCardPresetActive && (
-                      <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
-                    )}
-                    <span>제휴카드 미적용 시</span>
-                  </button>
+                  }`}
+                >
+                  {isNoCardPresetActive && (
+                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
+                  )}
+                  <span>제휴카드 미적용 시</span>
+                </button>
                 )}
 
                 <button
@@ -1101,66 +1245,6 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
 
                 {hasSubSim && (
                   <div className="space-y-3">
-                    {originSubAffiliateCard && (
-                      <div className="rounded-xl border border-[#E5E8EB] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1120] p-3.5 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
-                            <CreditCard className="w-4 h-4 text-[#1B64DA] dark:text-[#60A5FA]" />
-                            <span>구독 제휴카드 · 전월 실적 구간</span>
-                          </span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleToggleSelectedSubCard(originSubAffiliateCard.id)
-                          }
-                          className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-extrabold border inline-flex items-center gap-1.5 cursor-pointer transition ${
-                            simState.selectedCardId === originSubAffiliateCard.id
-                              ? 'bg-[#191F28] dark:bg-[#1E293B] text-white border-[#191F28] dark:border-[#60A5FA]'
-                              : 'bg-white dark:bg-[#131C2E] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10'
-                          }`}
-                        >
-                          {simState.selectedCardId === originSubAffiliateCard.id && (
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          )}
-                          <span>{originSubAffiliateCard.name}</span>
-                        </button>
-
-                        {currentCard && currentCard.id === originSubAffiliateCard.id && (
-                          <div className="grid grid-cols-1 min-[390px]:grid-cols-3 gap-1.5">
-                            {currentCard.tiers.map((tier) => {
-                              const active = simState.selectedCardTierId === tier.id;
-                              return (
-                                <button
-                                  key={tier.id}
-                                  type="button"
-                                  onClick={() =>
-                                    setSimState((prev) => ({
-                                      ...prev,
-                                      selectedCardTierId: tier.id,
-                                    }))
-                                  }
-                                  className={`px-2.5 py-2 rounded-lg border flex min-[390px]:block items-center justify-between text-center cursor-pointer transition ${
-                                    active
-                                      ? 'bg-white dark:bg-[#131C2E] border-2 border-[#1B64DA] dark:border-[#60A5FA] shadow-2xs'
-                                      : 'bg-white/75 dark:bg-[#131C2E]/60 border-[#E5E8EB] dark:border-white/10'
-                                  }`}
-                                >
-                                  <div className="text-[11px] font-bold text-[#4E5968] dark:text-slate-300">
-                                    {tier.minSpendShort} 이상
-                                  </div>
-                                  <div className="text-xs font-black text-[#1B64DA] dark:text-[#60A5FA] font-mono tabular-nums whitespace-nowrap">
-                                    -{(tier.monthlyDiscount / 10000).toFixed(1)}만/월
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
                     {!simState.hideSubPreed && (
                       <div className="rounded-xl border border-[#E5E8EB] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1120] p-3.5 space-y-2.5">
                         <div className="flex items-start justify-between gap-2">
@@ -1286,6 +1370,66 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                         </div>
                       </div>
                     )}
+
+                    {originSubAffiliateCard && (
+                      <div className="rounded-xl border border-[#E5E8EB] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1120] p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
+                            <CreditCard className="w-4 h-4 text-[#1B64DA] dark:text-[#60A5FA]" />
+                            <span>구독 제휴카드 · 전월 실적 구간</span>
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleToggleSelectedSubCard(originSubAffiliateCard.id)
+                          }
+                          className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-extrabold border inline-flex items-center gap-1.5 cursor-pointer transition ${
+                            simState.selectedCardId === originSubAffiliateCard.id
+                              ? 'bg-[#191F28] dark:bg-[#1E293B] text-white border-[#191F28] dark:border-[#60A5FA]'
+                              : 'bg-white dark:bg-[#131C2E] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10'
+                          }`}
+                        >
+                          {simState.selectedCardId === originSubAffiliateCard.id && (
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          )}
+                          <span>{originSubAffiliateCard.name}</span>
+                        </button>
+
+                        {currentCard && currentCard.id === originSubAffiliateCard.id && (
+                          <div className="grid grid-cols-1 min-[390px]:grid-cols-3 gap-1.5">
+                            {currentCard.tiers.map((tier) => {
+                              const active = simState.selectedCardTierId === tier.id;
+                              return (
+                                <button
+                                  key={tier.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setSimState((prev) => ({
+                                      ...prev,
+                                      selectedCardTierId: tier.id,
+                                    }))
+                                  }
+                                  className={`px-2.5 py-2 rounded-lg border flex min-[390px]:block items-center justify-between text-center cursor-pointer transition ${
+                                    active
+                                      ? 'bg-white dark:bg-[#131C2E] border-2 border-[#1B64DA] dark:border-[#60A5FA] shadow-2xs'
+                                      : 'bg-white/75 dark:bg-[#131C2E]/60 border-[#E5E8EB] dark:border-white/10'
+                                  }`}
+                                >
+                                  <div className="text-[11px] font-bold text-[#4E5968] dark:text-slate-300">
+                                    {tier.minSpendShort} 이상
+                                  </div>
+                                  <div className="text-xs font-black text-[#1B64DA] dark:text-[#60A5FA] font-mono tabular-nums whitespace-nowrap">
+                                    -{(tier.monthlyDiscount / 10000).toFixed(1)}만/월
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
@@ -1337,6 +1481,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
             )}
           </div>
         )}
+          </>
+        )}
       </main>
 
       {/* 프리드 안내서 전용 팝업 모달 */}
@@ -1354,7 +1500,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
           >
             <div className="px-4 py-3 bg-white dark:bg-[#131C2E] border-b border-[#E5E8EB] dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 flex-wrap">
               <div className="flex items-center gap-2 min-w-0 flex-1">
-                <span className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <span className="w-7 h-7 rounded-lg bg-[#0F766E] text-white flex items-center justify-center shrink-0">
                   <BookOpen className="w-3.5 h-3.5" />
                 </span>
                 <div className="min-w-0">
@@ -1446,13 +1592,13 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                 </span>
               )}
             </div>
-            <div className="text-sm sm:text-lg font-black text-[#E60012] dark:text-[#FF3B47] font-mono tabular-nums break-keep ml-auto min-[480px]:ml-0 leading-snug flex flex-wrap items-center gap-1">
+            <div className="text-sm sm:text-lg font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep ml-auto min-[480px]:ml-0 leading-snug flex flex-wrap items-center gap-1">
               {simState.quoteMode === 'subscription' ? (
                 subSurplus.isSurplusZone ? (
                   <>
                     <span className="whitespace-nowrap">월 0원</span>
                     {subSurplus.monthlySurplus > 0 && (
-                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs sm:text-sm font-black whitespace-nowrap">
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0F766E] text-white text-xs sm:text-sm font-black whitespace-nowrap">
                         {subSurplus.surplusStickyText}
                       </span>
                     )}
@@ -1479,7 +1625,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                         월 0원
                       </span>
                       {subSurplus.monthlySurplus > 0 && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs sm:text-sm font-black whitespace-nowrap">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0F766E] text-white text-xs sm:text-sm font-black whitespace-nowrap">
                           {subSurplus.surplusStickyText}
                         </span>
                       )}
@@ -1517,7 +1663,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
               onClick={() => void handleShareOrCopyLink()}
               className={`min-h-[42px] px-2.5 sm:px-3 py-2 rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1 schedule-tactile whitespace-nowrap cursor-pointer shrink-0 transition ${
                 copiedShareLink
-                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  ? 'bg-[#0F766E] text-white border-emerald-600'
                   : 'bg-[#F8FAFC] dark:bg-[#1E293B] hover:bg-[#F2F4F6] text-[#191F28] dark:text-slate-100 border border-[#D1D6DB] dark:border-white/10'
               }`}
               title="가족·배우자에게 견적 링크 공유 또는 복사"
@@ -2145,7 +2291,7 @@ export const PublicZeroTrustGateRoot: React.FC<{
                 </p>
               )}
               {pinErrorMsg && (
-                <p className="text-xs font-bold text-[#E60012] dark:text-[#FF3B47] leading-relaxed break-keep">
+                <p className="text-xs font-bold text-[#1D4ED8] dark:text-blue-300 leading-relaxed break-keep">
                   {pinErrorMsg}
                 </p>
               )}
