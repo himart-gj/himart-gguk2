@@ -404,3 +404,15 @@ html[data-keyboard-open="true"] .safe-bottom-dock {
     font-size: 1.22rem !important;
   }
 }
+
+
+/* ==================== Fold 8 Ultra Cover (320px~375px) & All-Device Hardening ==================== */
+@media screen and (max-width: 389px) {
+  .ledger-row {
+    flex-wrap: wrap !important;
+    gap: 0.25rem 0.5rem !important;
+  }
+  .ledger-row-value {
+    margin-left: auto;
+  }
+}

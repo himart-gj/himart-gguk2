@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, Gift, HeartHandshake, Info, ShieldCheck } from 'lucide-react';
+import { Award, Gift, HeartHandshake, Info, Layers, ShieldCheck } from 'lucide-react';
 
 // 매장 정책에 따라 한화리조트 연간 우대 박수를 간편 전환 (20 | 10)
 const HANWHA_RESORT_ANNUAL_NIGHTS: 10 | 20 = 20;
@@ -34,8 +34,8 @@ const LIFE_CARE_SERVICES = [
     desc: '해외 명문 영어캠프·연수 또는 베이비파스텔 돌상·성장앨범',
   },
   {
-    title: '장지 서비스 (봉안당 · 수목장)',
-    desc: '전문가 사전 상담 기반 봉안당·수목장·봉안묘 안심 설계',
+    title: '장지 · 프리미엄 상조 의전',
+    desc: '국가공인 장례지도사 의전 또는 봉안당·수목장 안심 설계',
   },
 ];
 
@@ -78,6 +78,9 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
   sheetId = 'sheet-freed-guide',
 }) => {
   const isSubGuide = activeTab === 'guide-sub';
+  const totalAccounts = isSubGuide
+    ? guideHiSummary?.totalAccounts || 0
+    : guideGeneralSummary?.totalAccounts || 0;
 
   return (
     <>
@@ -96,31 +99,31 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                   transformOrigin: 'top left',
                 }
           }
-          className={`print-sheet shrink-0 bg-white rounded-2xl shadow-xl border border-[#D1D6DB] border-t-[4px] border-t-[#E60012] overflow-hidden flex flex-col p-5 sm:p-6 space-y-3.5 text-[#191F28] ${
+          className={`print-sheet shrink-0 bg-white dark:bg-[#131C2E] rounded-2xl shadow-[0_2px_12px_rgba(17,24,39,0.06)] border border-[#D1D5DB] dark:border-slate-700/80 border-t-[4px] border-t-[#111827] dark:border-t-blue-500 overflow-hidden flex flex-col p-3.5 sm:p-6 space-y-3.5 sm:space-y-4 text-[#111827] dark:text-slate-100 ${
             useMobileFluid ? 'mobile-fluid-sheet' : ''
           }`}
         >
-          {/* 1층: 공식 마스트헤드 + 4칸 핵심 수치 요약 */}
+          {/* 1층: 공식 마스트헤드 + 4칸 핵심 수치 요약 (폴드 커버 320px~PC 완벽 대응) */}
           <div className="space-y-3 shrink-0">
-            <div className="border-b border-[#E5E8EB] pb-3 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 rounded bg-[#E60012] text-white text-[11px] font-black tracking-wider">
+            <div className="border-b-2 border-[#111827] dark:border-slate-700 pb-3 flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                  <span className="px-2 py-0.5 rounded bg-[#DC2626] text-white text-[10.5px] font-black tracking-wider shrink-0">
                     LOTTE HIMART
                   </span>
-                  <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#1B64DA]">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    웅진프리드라이프 제휴 혜택 안내서
+                  <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#1D4ED8] dark:text-blue-300">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>웅진프리드라이프 제휴 결합 공식 안내서</span>
                   </span>
                 </div>
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-[#191F28]">
+                <h1 className="text-lg sm:text-2xl font-black tracking-tight text-[#111827] dark:text-white break-keep leading-tight">
                   {isSubGuide
                     ? '웅진프리드라이프 Hi구독 플러스 안내서'
                     : '웅진프리드라이프 하이프리드 안내서'}
                 </h1>
               </div>
-              <div className="text-right">
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#191F28] text-white text-xs font-extrabold tracking-tight">
+              <div className="sm:text-right shrink-0">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111827] dark:bg-slate-800 text-white text-[11.5px] sm:text-xs font-extrabold tracking-tight break-keep">
                   {isSubGuide
                     ? `${
                         guideHiSummary.activePlans
@@ -137,249 +140,289 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
             </div>
 
             {isSubGuide ? (
-              <div className={`grid mobile-keep-grid ${useMobileFluid ? 'grid-cols-2' : 'grid-cols-4'} gap-2.5 items-stretch`}>
-                <div className="min-w-0 bg-[#FFF1F2] border border-[#FECDD3] rounded-xl p-3 flex flex-col justify-between overflow-hidden">
-                  <div className="text-[11px] font-extrabold text-[#E60012] tracking-tight break-keep">
-                    ① 가전 구독 총 지원금
+              <div
+                className={`grid mobile-keep-grid ${
+                  useMobileFluid
+                    ? 'grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-4'
+                    : 'grid-cols-4'
+                } gap-2.5 items-stretch`}
+              >
+                <div className="min-w-0 bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#BFDBFE] dark:border-blue-800 rounded-xl p-3 flex flex-col justify-between">
+                  <div className="text-[11px] font-extrabold text-[#1D4ED8] dark:text-blue-300 tracking-tight break-keep">
+                    ① 가전 구독 총 지원금 (별도 입금)
                   </div>
-                  <div className="text-[clamp(0.875rem,3.6vw,1.2rem)] font-black text-[#E60012] mt-1 font-mono tabular-nums whitespace-nowrap tracking-tight">
+                  <div className="text-[clamp(1.05rem,4vw,1.3rem)] font-black text-[#1D4ED8] dark:text-blue-300 mt-1 font-mono tabular-nums break-keep tracking-tight">
                     {guideHiSummary.totalHiPlusSupport.toLocaleString()}원
                   </div>
-                  <div className="text-[11px] font-semibold text-[#4E5968] mt-1 leading-snug tracking-tight break-keep tabular-nums">
-                    월 -{guideHiSummary.monthlyHiPlusSupport.toLocaleString()}원 × {representativePeriod}개월
+                  <div className="text-[11px] font-semibold text-[#374151] dark:text-slate-300 mt-1 leading-snug tracking-tight break-keep tabular-nums">
+                    가전 구독료 지원 월 -{guideHiSummary.monthlyHiPlusSupport.toLocaleString()}원 × {representativePeriod}개월
                   </div>
                 </div>
 
-                <div className="min-w-0 bg-[#F8FAFC] border-2 border-[#191F28] rounded-xl p-3 flex flex-col justify-between overflow-hidden">
-                  <div className="text-[11px] font-extrabold text-[#191F28] tracking-tight break-keep">
-                    ② 프리드 월 납입금 (1~90회)
+                <div className="min-w-0 bg-[#F8FAFC] dark:bg-slate-800/80 border-2 border-[#111827] dark:border-slate-500 rounded-xl p-3 flex flex-col justify-between">
+                  <div className="text-[11px] font-extrabold text-[#111827] dark:text-white tracking-tight break-keep">
+                    ② 프리드 정액 납입금 (1~90회)
                   </div>
-                  <div className="text-[clamp(1.05rem,4.4vw,1.45rem)] font-black text-[#191F28] mt-1 font-mono tabular-nums whitespace-nowrap tracking-tight">
+                  <div className="text-[clamp(1.05rem,4vw,1.35rem)] font-black text-[#111827] dark:text-white mt-1 font-mono tabular-nums break-keep tracking-tight">
                     월 {guideHiSummary.totalMonthlyDeposit.toLocaleString()}원
                   </div>
-                  <div className="text-[11px] font-bold text-[#1B64DA] mt-1 leading-snug tracking-tight break-keep">
-                    카드납 · 카드실적 자동 포함
+                  <div className="text-[11px] font-bold text-[#1D4ED8] dark:text-blue-300 mt-1 leading-snug tracking-tight break-keep">
+                    별도 정기 적립 · 카드 전월실적 자동 포함
                   </div>
                 </div>
 
-                <div className="min-w-0 bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl p-3 flex flex-col justify-between overflow-hidden">
-                  <div className="text-[11px] font-extrabold text-[#1B64DA] tracking-tight break-keep">
-                    ③ 무납입 거치 (30개월)
+                <div className="min-w-0 bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#D1D5DB] dark:border-slate-700 rounded-xl p-3 flex flex-col justify-between">
+                  <div className="text-[11px] font-extrabold text-[#374151] dark:text-slate-300 tracking-tight break-keep">
+                    ③ 무납입 거치 기간 (91~120회)
                   </div>
-                  <div className="text-[clamp(0.875rem,3.6vw,1.2rem)] font-black text-[#1B64DA] mt-1 font-mono tabular-nums whitespace-nowrap tracking-tight">
+                  <div className="text-[clamp(1.05rem,4vw,1.3rem)] font-black text-[#111827] dark:text-white mt-1 font-mono tabular-nums break-keep tracking-tight">
                     30개월 월 0원
                   </div>
-                  <div className="text-[11px] font-semibold text-[#4E5968] mt-1 leading-snug tracking-tight break-keep">
-                    90회 완납 후 91~120개월차 월 0원 거치
+                  <div className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-400 mt-1 leading-snug tracking-tight break-keep">
+                    90회(7년 6개월) 납입 완료 후 추가 납입 없음
                   </div>
                 </div>
 
-                <div className="min-w-0 bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex flex-col justify-between overflow-hidden">
-                  <div className="text-[11px] font-extrabold text-emerald-700 tracking-tight break-keep">
-                    ④ 120개월 만기 100% 환급
+                <div className="min-w-0 bg-[#F0FDFA] dark:bg-teal-950/40 border border-[#99F6E4] dark:border-teal-700 rounded-xl p-3 flex flex-col justify-between">
+                  <div className="text-[11px] font-extrabold text-[#0F766E] dark:text-teal-300 tracking-tight break-keep">
+                    ④ 120개월 만기 100% 환급 원금
                   </div>
-                  <div className="text-[clamp(0.875rem,3.6vw,1.2rem)] font-black text-emerald-700 mt-1 font-mono tabular-nums whitespace-nowrap tracking-tight">
+                  <div className="text-[clamp(1.05rem,4vw,1.3rem)] font-black text-[#0F766E] dark:text-teal-300 mt-1 font-mono tabular-nums break-keep tracking-tight">
                     {guideHiSummary.totalMaturityRefund.toLocaleString()}원
                   </div>
-                  <div className="text-[11px] font-bold text-emerald-700 mt-1 leading-snug tracking-tight break-keep">
-                    미이용 시 납입 원금 전액 환급
+                  <div className="text-[11px] font-bold text-[#0F766E] dark:text-teal-400 mt-1 leading-snug tracking-tight break-keep">
+                    미이용 시 납입하신 원금 100% 전액 환급
                   </div>
                 </div>
               </div>
             ) : (
-              <div className={`grid mobile-keep-grid ${useMobileFluid ? 'grid-cols-2' : 'grid-cols-4'} gap-2.5 items-stretch`}>
-                <div className="min-w-0 bg-[#FFF1F2] border border-[#FECDD3] rounded-xl p-3 flex flex-col justify-between overflow-hidden">
-                  <div className="text-[11px] font-extrabold text-[#E60012] tracking-tight break-keep">
+              <div
+                className={`grid mobile-keep-grid ${
+                  useMobileFluid
+                    ? 'grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-4'
+                    : 'grid-cols-4'
+                } gap-2.5 items-stretch`}
+              >
+                <div className="min-w-0 bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#BFDBFE] dark:border-blue-800 rounded-xl p-3 flex flex-col justify-between">
+                  <div className="text-[11px] font-extrabold text-[#1D4ED8] dark:text-blue-300 tracking-tight break-keep">
                     ① 가전 구매 총 지원금
                   </div>
-                  <div className="text-[clamp(0.875rem,3.6vw,1.2rem)] font-black text-[#E60012] mt-1 font-mono tabular-nums whitespace-nowrap tracking-tight">
+                  <div className="text-[clamp(1.05rem,4vw,1.3rem)] font-black text-[#1D4ED8] dark:text-blue-300 mt-1 font-mono tabular-nums break-keep tracking-tight">
                     {guideGeneralSummary.totalSupport.toLocaleString()}원
                   </div>
-                  <div className="text-[11px] font-semibold text-[#4E5968] mt-1 leading-snug tracking-tight break-keep">
-                    제휴카드 35개월 할부 선결제분
+                  <div className="text-[11px] font-semibold text-[#374151] dark:text-slate-300 mt-1 leading-snug tracking-tight break-keep">
+                    제휴카드 35개월 할부 선결제분 지원
                   </div>
                 </div>
 
-                <div className="min-w-0 bg-[#EFF6FF] border border-[#BFDBFE] rounded-xl p-3 flex flex-col justify-between overflow-hidden">
-                  <div className="text-[11px] font-extrabold text-[#1B64DA] tracking-tight break-keep">
+                <div className="min-w-0 bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#D1D5DB] dark:border-slate-700 rounded-xl p-3 flex flex-col justify-between">
+                  <div className="text-[11px] font-extrabold text-[#374151] dark:text-slate-300 tracking-tight break-keep">
                     ② 35개월 할부 매월 상쇄액
                   </div>
-                  <div className="text-[clamp(0.875rem,3.6vw,1.2rem)] font-black text-[#1B64DA] mt-1 font-mono tabular-nums whitespace-nowrap tracking-tight">
+                  <div className="text-[clamp(1.05rem,4vw,1.3rem)] font-black text-[#1D4ED8] dark:text-blue-300 mt-1 font-mono tabular-nums break-keep tracking-tight">
                     월 {guideGeneralSummary.monthlyInstallment35.toLocaleString()}원
                   </div>
-                  <div className="text-[11px] font-semibold text-[#4E5968] mt-1 leading-snug tracking-tight break-keep">
-                    할부 이자 포함 매월 100% 상쇄
+                  <div className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-400 mt-1 leading-snug tracking-tight break-keep">
+                    할부 이자 포함 매월 100% 청구 상쇄
                   </div>
                 </div>
 
-                <div className="min-w-0 bg-[#F8FAFC] border border-[#E5E8EB] rounded-xl p-3 flex flex-col justify-between overflow-hidden">
-                  <div className="text-[11px] font-extrabold text-[#4E5968] tracking-tight break-keep">
-                    ③ 상조 월 납입금 (1~150회)
+                <div className="min-w-0 bg-[#F8FAFC] dark:bg-slate-800/80 border-2 border-[#111827] dark:border-slate-500 rounded-xl p-3 flex flex-col justify-between">
+                  <div className="text-[11px] font-extrabold text-[#111827] dark:text-white tracking-tight break-keep">
+                    ③ 상조 정액 납입금 (1~150회)
                   </div>
-                  <div className="text-[clamp(0.875rem,3.6vw,1.2rem)] font-black text-[#191F28] mt-1 font-mono tabular-nums whitespace-nowrap tracking-tight">
+                  <div className="text-[clamp(1.05rem,4vw,1.3rem)] font-black text-[#111827] dark:text-white mt-1 font-mono tabular-nums break-keep tracking-tight">
                     월 {guideGeneralSummary.totalMonthlyDeposit.toLocaleString()}원
                   </div>
-                  <div className="text-[10.5px] font-semibold text-[#8B95A1] mt-1 leading-snug tracking-tight break-keep">
-                    1~150회 정기 납입 (별도 거치기간 없음 · 150회 만기)
+                  <div className="text-[10.5px] font-semibold text-[#4B5563] dark:text-slate-400 mt-1 leading-snug tracking-tight break-keep">
+                    1~150회 별도 정기 납입 (거치 없음 · 150회 만기)
                   </div>
                 </div>
 
-                <div className="min-w-0 bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex flex-col justify-between overflow-hidden">
-                  <div className="text-[11px] font-extrabold text-emerald-700 tracking-tight break-keep">
+                <div className="min-w-0 bg-[#F0FDFA] dark:bg-teal-950/40 border border-[#99F6E4] dark:border-teal-700 rounded-xl p-3 flex flex-col justify-between">
+                  <div className="text-[11px] font-extrabold text-[#0F766E] dark:text-teal-300 tracking-tight break-keep">
                     ④ 150회 만기 100% 환급 원금
                   </div>
-                  <div className="text-[clamp(0.875rem,3.6vw,1.2rem)] font-black text-emerald-700 mt-1 font-mono tabular-nums whitespace-nowrap tracking-tight">
+                  <div className="text-[clamp(1.05rem,4vw,1.3rem)] font-black text-[#0F766E] dark:text-teal-300 mt-1 font-mono tabular-nums break-keep tracking-tight">
                     {guideGeneralSummary.totalMaturityRefund.toLocaleString()}원
                   </div>
-                  <div className="text-[11px] font-bold text-emerald-700 mt-1 leading-snug tracking-tight break-keep">
-                    미이용 시 납입 원금 전액 환급
+                  <div className="text-[11px] font-bold text-[#0F766E] dark:text-teal-400 mt-1 leading-snug tracking-tight break-keep">
+                    미이용 시 납입하신 원금 100% 전액 환급
                   </div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* 2층: 3단계 핵심 진행 스토리 */}
-          <div className="bg-[#F8FAFC] border border-[#E5E8EB] rounded-2xl p-3.5 space-y-2.5 shrink-0">
-            <div className="flex items-center justify-between border-b border-[#E5E8EB] pb-2 gap-2">
-              <span className="text-xs font-black text-[#191F28] flex items-center gap-1.5 tracking-tight">
-                <Award className="w-4 h-4 text-[#E60012] shrink-0" />
-                {isSubGuide
-                  ? '지원 · 납입 · 거치 · 만기 100% 환급 3단계 진행 스토리'
-                  : '지원 · 상쇄 · 납입 · 만기 100% 환급 3단계 진행 스토리'}
+          {/* 2층: 가전 지원금과 프리드 원금 적립을 혼동 없이 분리한 진행 구조 */}
+          <div className="bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#D1D5DB] dark:border-slate-700 rounded-2xl p-3.5 sm:p-4 space-y-2.5 shrink-0">
+            <div className="flex flex-wrap items-center justify-between border-b border-[#E5E7EB] dark:border-slate-700 pb-2 gap-2">
+              <span className="text-xs sm:text-[13px] font-black text-[#111827] dark:text-white flex items-center gap-1.5 tracking-tight break-keep">
+                <Award className="w-4 h-4 text-[#1D4ED8] dark:text-blue-400 shrink-0" />
+                <span>
+                  {isSubGuide
+                    ? '가전 구독 지원금 수령 & 프리드 원금 100% 환급 구조'
+                    : '가전 할부 선지원 & 프리드 원금 100% 환급 구조'}
+                </span>
               </span>
-              <span className="text-[11px] font-bold text-[#8B95A1] whitespace-nowrap">
-                선택 구좌 기준 자동 산출
+              <span className="text-[11px] font-bold text-[#4B5563] dark:text-slate-400">
+                가전 지원 혜택과 상조 적립 원금이 각각 투명하게 운영됩니다
               </span>
             </div>
 
             {isSubGuide ? (
-              <div className={`grid ${useMobileFluid ? 'grid-cols-1' : 'grid-cols-3'} gap-2.5 items-stretch`}>
-                <div className="bg-white rounded-xl p-3 border border-[#E5E8EB] space-y-1">
-                  <div className="text-xs font-black text-[#E60012] tracking-tight">
-                    STEP 1 · 구독기간 매월 캐시백 지원
+              <div
+                className={`grid mobile-keep-grid ${
+                  useMobileFluid ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-3'
+                } gap-2.5 items-stretch`}
+              >
+                <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-[#BFDBFE] dark:border-blue-800 space-y-1">
+                  <div className="text-xs font-black text-[#1D4ED8] dark:text-blue-300 tracking-tight">
+                    가전 혜택 · 구독기간 매월 현금지원
                   </div>
-                  <p className="text-[11.5px] font-medium text-[#4E5968] leading-snug tracking-tight break-keep">
-                    가전 구독 기간(<strong className="text-[#191F28]">{representativePeriod}개월</strong>) 동안 매월{' '}
-                    <strong className="text-[#E60012] font-black font-mono">
-                      -{guideHiSummary.monthlyHiPlusSupport.toLocaleString()}원
+                  <p className="text-[11.5px] font-medium text-[#374151] dark:text-slate-300 leading-snug tracking-tight break-keep">
+                    가전 구독 기간(<strong className="text-[#111827] dark:text-white">{representativePeriod}개월</strong>) 동안 하이마트 구독료 부담을 덜어드리는 가전 지원금{' '}
+                    <strong className="text-[#1D4ED8] dark:text-blue-300 font-black font-mono tabular-nums">
+                      월 {guideHiSummary.monthlyHiPlusSupport.toLocaleString()}원
                     </strong>
-                    씩(총 {guideHiSummary.totalHiPlusSupport.toLocaleString()}원) 구독료를 지원받습니다.
+                    (총 {guideHiSummary.totalHiPlusSupport.toLocaleString()}원)이 고객 계좌로 별도 입금됩니다.
                   </p>
                 </div>
-                <div className="bg-white rounded-xl p-3 border border-[#E5E8EB] space-y-1">
-                  <div className="text-xs font-black text-[#1B64DA] tracking-tight">
-                    STEP 2 · 90회 납입 후 30개월 무납입 거치
+                <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-[#D1D5DB] dark:border-slate-700 space-y-1">
+                  <div className="text-xs font-black text-[#111827] dark:text-white tracking-tight">
+                    프리드 적립 · 90회 정액 납입 후 30개월 0원
                   </div>
-                  <p className="text-[11.5px] font-medium text-[#4E5968] leading-snug tracking-tight break-keep">
-                    1~90회차까지 월{' '}
-                    <strong className="text-[#191F28] font-black font-mono">
-                      {guideHiSummary.totalMonthlyDeposit.toLocaleString()}원
+                  <p className="text-[11.5px] font-medium text-[#374151] dark:text-slate-300 leading-snug tracking-tight break-keep">
+                    상조·라이프케어 부금은 1~90회차까지 정액{' '}
+                    <strong className="text-[#111827] dark:text-white font-black font-mono tabular-nums">
+                      월 {guideHiSummary.totalMonthlyDeposit.toLocaleString()}원
                     </strong>
-                    씩 납입하며, 90회 완납 후 91~120개월차(30개월)는 <strong className="text-[#1B64DA]">월 0원</strong>으로 거치됩니다.
+                    씩 별도 납입하며, 90회 완납 후 91~120개월차(30개월)는 추가 납입 없이 <strong className="text-[#111827] dark:text-white">월 0원</strong>으로 거치됩니다.
                   </p>
                 </div>
-                <div className="bg-white rounded-xl p-3 border border-emerald-200 space-y-1">
-                  <div className="text-xs font-black text-emerald-700 tracking-tight">
-                    STEP 3 · 120개월 만기 시 원금 100% 환급
+                <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-[#99F6E4] dark:border-teal-700 space-y-1">
+                  <div className="text-xs font-black text-[#0F766E] dark:text-teal-300 tracking-tight">
+                    만기 보장 · 120개월 만기 원금 100% 환급
                   </div>
-                  <p className="text-[11.5px] font-medium text-[#4E5968] leading-snug tracking-tight break-keep">
-                    120개월 만기 도래 시(서비스 미이용 시) 납입 원금{' '}
-                    <strong className="text-emerald-700 font-black font-mono">
+                  <p className="text-[11.5px] font-medium text-[#374151] dark:text-slate-300 leading-snug tracking-tight break-keep">
+                    상조나 전환 서비스를 이용하지 않고 120개월 만기 도래 후 해약 신청 시, 90회 동안 납입하신 원금{' '}
+                    <strong className="text-[#0F766E] dark:text-teal-300 font-black font-mono tabular-nums">
                       {guideHiSummary.totalMaturityRefund.toLocaleString()}원 전액(100%)
                     </strong>
-                    을 돌려받습니다.
+                    을 그대로 돌려받습니다.
                   </p>
                 </div>
               </div>
             ) : (
-              <div className={`grid ${useMobileFluid ? 'grid-cols-1' : 'grid-cols-3'} gap-2.5 items-stretch`}>
-                <div className="bg-white rounded-xl p-3 border border-[#E5E8EB] space-y-1">
-                  <div className="text-xs font-black text-[#E60012] tracking-tight">
-                    STEP 1 · 지원금만큼 35개월 할부 선결제
+              <div
+                className={`grid mobile-keep-grid ${
+                  useMobileFluid ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-3'
+                } gap-2.5 items-stretch`}
+              >
+                <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-[#BFDBFE] dark:border-blue-800 space-y-1">
+                  <div className="text-xs font-black text-[#1D4ED8] dark:text-blue-300 tracking-tight">
+                    가전 혜택 · 35개월 할부 원리금 100% 상쇄
                   </div>
-                  <p className="text-[11.5px] font-medium text-[#4E5968] leading-snug tracking-tight break-keep">
+                  <p className="text-[11.5px] font-medium text-[#374151] dark:text-slate-300 leading-snug tracking-tight break-keep">
                     가전 결제 금액 중 지원금{' '}
-                    <strong className="text-[#E60012] font-black font-mono">
+                    <strong className="text-[#1D4ED8] dark:text-blue-300 font-black font-mono tabular-nums">
                       {guideGeneralSummary.totalSupport.toLocaleString()}원
                     </strong>
-                    을 제휴카드 35개월 할부로 분리하여 매장 실결제 부담을 낮춥니다.
+                    (할부이자 포함 월 {guideGeneralSummary.monthlyInstallment35.toLocaleString()}원)을 35개월간 매월 상쇄해 매장 실결제 부담을 낮춥니다.
                   </p>
                 </div>
-                <div className="bg-white rounded-xl p-3 border border-[#E5E8EB] space-y-1">
-                  <div className="text-xs font-black text-[#1B64DA] tracking-tight">
-                    STEP 2 · 35개월 할부 원리금 100% 상쇄
+                <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-[#D1D5DB] dark:border-slate-700 space-y-1">
+                  <div className="text-xs font-black text-[#111827] dark:text-white tracking-tight">
+                    프리드 적립 · 1~150회 정액 부금 납입
                   </div>
-                  <p className="text-[11.5px] font-medium text-[#4E5968] leading-snug tracking-tight break-keep">
-                    할부 이자를 포함한 월 청구액{' '}
-                    <strong className="text-[#1B64DA] font-black font-mono">
-                      월 {guideGeneralSummary.monthlyInstallment35.toLocaleString()}원
+                  <p className="text-[11.5px] font-medium text-[#374151] dark:text-slate-300 leading-snug tracking-tight break-keep">
+                    상조·라이프케어 부금은 거치기간 없이 1~150회(150개월) 동안 정액{' '}
+                    <strong className="text-[#111827] dark:text-white font-black font-mono tabular-nums">
+                      월 {guideGeneralSummary.totalMonthlyDeposit.toLocaleString()}원
                     </strong>
-                    을 35개월간 매월 동일하게 지원해 실질 할부 부담이 0원입니다.
+                    씩 별도로 투명하게 적립합니다.
                   </p>
                 </div>
-                <div className="bg-white rounded-xl p-3 border border-emerald-200 space-y-1">
-                  <div className="text-xs font-black text-emerald-700 tracking-tight">
-                    STEP 3 · 150회 만기 시 납입 원금 100% 환급
+                <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-[#99F6E4] dark:border-teal-700 space-y-1">
+                  <div className="text-xs font-black text-[#0F766E] dark:text-teal-300 tracking-tight">
+                    만기 보장 · 150회 만기 원금 100% 환급
                   </div>
-                  <p className="text-[11.5px] font-medium text-[#4E5968] leading-snug tracking-tight break-keep">
-                    거치기간 없이 1~150회(150개월) 월{' '}
-                    <strong className="text-[#191F28] font-black font-mono">
-                      {guideGeneralSummary.totalMonthlyDeposit.toLocaleString()}원
-                    </strong>{' '}
-                    정기 납입 완료 시(미이용 시) 납입 원금{' '}
-                    <strong className="text-emerald-700 font-black font-mono">
+                  <p className="text-[11.5px] font-medium text-[#374151] dark:text-slate-300 leading-snug tracking-tight break-keep">
+                    상조나 전환 서비스를 이용하지 않고 150회 만기 완납 후 해약 신청 시, 납입하신 원금{' '}
+                    <strong className="text-[#0F766E] dark:text-teal-300 font-black font-mono tabular-nums">
                       {guideGeneralSummary.totalMaturityRefund.toLocaleString()}원 전액(100%)
                     </strong>
-                    을 환급받습니다.
+                    을 그대로 환급받습니다.
                   </p>
+                </div>
+              </div>
+            )}
+
+            {/* 다구좌 쪼개 쓰기 안내 배너 */}
+            {totalAccounts >= 2 && (
+              <div className="rounded-xl bg-[#EFF6FF]/80 dark:bg-blue-950/35 border border-[#BFDBFE] dark:border-blue-800 px-3.5 py-2.5 flex items-start gap-2 text-xs text-[#111827] dark:text-slate-100 leading-snug break-keep">
+                <Layers className="w-4 h-4 text-[#1D4ED8] dark:text-blue-300 shrink-0 mt-0.5" />
+                <div>
+                  <strong className="font-extrabold text-[#1D4ED8] dark:text-blue-300">
+                    다구좌({totalAccounts}구좌) 분리 가입의 장점:
+                  </strong>{' '}
+                  큰 통장 1개와 달리 여러 구좌로 나누어 두시면 웨딩·크루즈·인테리어·골프 등 가족 행사가 생길 때{' '}
+                  <strong>필요한 만큼 1구좌씩 꺼내 전환해 쓰시고, 사용하지 않은 나머지 구좌는 만기 시 원금 100%로 각각 환급</strong>받으실 수 있습니다.
                 </div>
               </div>
             )}
           </div>
 
-          {/* 3층: 8대 라이프케어 전환 서비스 & 멤버십 우대 6종 */}
-          <div className={`grid ${useMobileFluid ? 'grid-cols-1' : 'grid-cols-2'} gap-3.5 items-stretch shrink-0`}>
-            <div className="bg-[#F8FAFC] border border-[#E5E8EB] rounded-2xl p-3.5 flex flex-col">
-              <div className="flex flex-wrap items-center justify-between gap-1 border-b border-[#E5E8EB] pb-2 mb-2.5">
-                <span className="text-xs font-black text-[#191F28] flex items-center gap-1.5 tracking-tight">
-                  <HeartHandshake className="w-4 h-4 text-[#1B64DA] shrink-0" />
-                  8대 라이프케어 전환 서비스
+          {/* 3층: 8대 라이프케어 전환 서비스 & 가입 즉시 멤버십 우대 6종 */}
+          <div
+            className={`grid mobile-keep-grid ${
+              useMobileFluid ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-2'
+            } gap-3.5 items-stretch shrink-0`}
+          >
+            <div className="bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#D1D5DB] dark:border-slate-700 rounded-2xl p-3.5 flex flex-col">
+              <div className="flex flex-wrap items-center justify-between gap-1 border-b border-[#E5E7EB] dark:border-slate-700 pb-2 mb-2.5">
+                <span className="text-xs font-black text-[#111827] dark:text-white flex items-center gap-1.5 tracking-tight">
+                  <HeartHandshake className="w-4 h-4 text-[#1D4ED8] dark:text-blue-400 shrink-0" />
+                  <span>구좌별 자유 전환 · 8대 라이프케어 서비스</span>
                 </span>
-                <span className="text-[10.5px] font-semibold text-[#8B95A1] tracking-tight">
-                  상조(장례의전) 대신 자유 전환 가능
+                <span className="text-[10.5px] font-semibold text-[#4B5563] dark:text-slate-400 tracking-tight">
+                  장례 대신 원하는 시점에 전환 가능
                 </span>
               </div>
 
-              <div className={`grid ${useMobileFluid ? 'grid-cols-1 min-[380px]:grid-cols-2' : 'grid-cols-2'} gap-2 flex-1 content-between`}>
+              <div
+                className={`grid mobile-keep-grid ${
+                  useMobileFluid ? 'grid-cols-1 min-[420px]:grid-cols-2' : 'grid-cols-2'
+                } gap-2 flex-1 content-between`}
+              >
                 {LIFE_CARE_SERVICES.map((svc) => (
                   <div
                     key={svc.title}
-                    className="bg-white rounded-xl px-2.5 py-2 border border-[#E5E8EB] flex flex-col justify-center"
+                    className="bg-white dark:bg-slate-900 rounded-xl px-2.5 py-2 border border-[#E5E7EB] dark:border-slate-700 flex flex-col justify-center"
                   >
-                    <div className="text-[11.5px] font-extrabold text-[#191F28] leading-tight tracking-tight break-keep">
+                    <div className="text-[11.5px] font-extrabold text-[#111827] dark:text-white leading-tight tracking-tight break-keep">
                       {svc.title}
                     </div>
-                    <div className="text-[10.5px] font-medium text-[#4E5968] mt-0.5 leading-snug tracking-tight break-keep">
+                    <div className="text-[10.5px] font-medium text-[#4B5563] dark:text-slate-300 mt-0.5 leading-snug tracking-tight break-keep">
                       {svc.desc}
                     </div>
                   </div>
                 ))}
               </div>
 
-              <p className="text-[10px] font-medium text-slate-500 leading-snug tracking-tight break-keep mt-2.5 pt-2 border-t border-[#E5E8EB]/80">
-                ※ 기본 상조(국가공인 장례지도사·리무진·수의 의전) 미이용 시 전환 가능하며, 가입 상품 및 이용 시점에 따라 전환 품목이 일부 상이할 수 있습니다(잔여 부금 완납 조건).
+              <p className="text-[10px] font-medium text-[#4B5563] dark:text-slate-400 leading-snug tracking-tight break-keep mt-2.5 pt-2 border-t border-[#E5E7EB] dark:border-slate-700">
+                ※ 기본 상조 미이용 시 전환 가능하며, 가입 상품 및 이용 시점에 따라 전환 품목이 일부 상이할 수 있습니다(이용 시 잔여 부금 정산 기준 적용).
               </p>
             </div>
 
-            <div className="bg-[#F8FAFC] border border-[#E5E8EB] rounded-2xl p-3.5 flex flex-col">
-              <div className="flex flex-wrap items-center justify-between gap-1 border-b border-[#E5E8EB] pb-2 mb-2.5">
-                <span className="text-xs font-black text-[#191F28] flex items-center gap-1.5 tracking-tight">
-                  <Gift className="w-4 h-4 text-[#E60012] shrink-0" />
-                  가입 즉시 누리는 멤버십 우대 6종
+            <div className="bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#D1D5DB] dark:border-slate-700 rounded-2xl p-3.5 flex flex-col">
+              <div className="flex flex-wrap items-center justify-between gap-1 border-b border-[#E5E7EB] dark:border-slate-700 pb-2 mb-2.5">
+                <span className="text-xs font-black text-[#111827] dark:text-white flex items-center gap-1.5 tracking-tight">
+                  <Gift className="w-4 h-4 text-[#0F766E] dark:text-teal-400 shrink-0" />
+                  <span>가입 즉시 누리는 멤버십 우대 6종</span>
                 </span>
-                <span className="text-[10px] font-semibold text-[#8B95A1] tracking-tight text-right">
-                  계약 유지 고객 우대 (항목별 기간·횟수 기준 적용)
+                <span className="text-[10px] font-semibold text-[#4B5563] dark:text-slate-400 tracking-tight">
+                  만기 원금 환급과 별개로 유지 기간 중 이용
                 </span>
               </div>
 
@@ -387,12 +430,12 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                 {MEMBERSHIP_BENEFITS.map((bf) => (
                   <div
                     key={bf.title}
-                    className="bg-white rounded-xl px-2.5 py-1.5 border border-[#E5E8EB]"
+                    className="bg-white dark:bg-slate-900 rounded-xl px-2.5 py-1.5 border border-[#E5E7EB] dark:border-slate-700"
                   >
-                    <div className="text-[11.5px] font-extrabold text-[#191F28] leading-tight tracking-tight break-keep">
+                    <div className="text-[11.5px] font-extrabold text-[#111827] dark:text-white leading-tight tracking-tight break-keep">
                       {bf.title}
                     </div>
-                    <p className="text-[10.5px] font-medium text-[#4E5968] mt-0.5 leading-snug tracking-tight break-keep">
+                    <p className="text-[10.5px] font-medium text-[#4B5563] dark:text-slate-300 mt-0.5 leading-snug tracking-tight break-keep">
                       {bf.desc}
                     </p>
                   </div>
@@ -401,26 +444,31 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
             </div>
           </div>
 
-          {/* 4층: 법적 필수 유의사항 */}
-          <div className="bg-[#191F28] text-white rounded-2xl px-4 sm:px-5 py-3.5 text-[10.5px] space-y-1.5 shrink-0 tracking-tight break-keep">
-            <div className="font-black text-[#FF6B78] flex items-center gap-1.5 text-xs mb-0.5">
-              <Info className="w-4 h-4 shrink-0" />
-              중도 해지 시 유의사항 및 만기 100% 환급 조건 필수 안내
+          {/* 4층: 차분하고 명확한 표준 약관·보증 고지 (과도한 검정·적색 경고 배색 제거, 법적 문구 100% 보존) */}
+          <div className="bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#D1D5DB] dark:border-slate-700 rounded-2xl px-3.5 sm:px-5 py-3.5 text-[10.5px] sm:text-[11px] space-y-1.5 shrink-0 tracking-tight break-keep text-[#374151] dark:text-slate-300">
+            <div className="font-black text-[#111827] dark:text-white flex items-center justify-between gap-2 flex-wrap text-xs pb-1.5 border-b border-[#E5E7EB] dark:border-slate-700">
+              <span className="flex items-center gap-1.5">
+                <Info className="w-4 h-4 text-[#1D4ED8] dark:text-blue-400 shrink-0" />
+                <span>만기 100% 환급 조건 · 중도 해지 유의사항 · 제1금융권 지급보증 안내</span>
+              </span>
+              <span className="text-[10.5px] font-bold text-[#0F766E] dark:text-teal-300">
+                제1금융권 8개 은행 선수금 지급보증 체결
+              </span>
             </div>
-            <div className="text-slate-200 font-medium leading-snug">
-              1. <strong className="text-white">만기 시 100% 환급 조건:</strong> 지정된 만기 시점(Hi구독 플러스: 1~90회 납입 + 30개월 무납입 거치 후 총 120개월 만기 / 일반 하이프리드: 거치기간 없이 1~150회[150개월] 납입 완료 시 만기) 도래 후 해약 신청 시 납입 원금 전액(100%)을 환급합니다. (단, 상조·전환 서비스 미이용 시 환급 대상이며, 서비스 이용 시 환급 대상 제외)
+            <div className="leading-relaxed">
+              1. <strong className="text-[#111827] dark:text-white">만기 시 100% 환급 조건:</strong> 지정된 만기 시점(Hi구독 플러스: 1~90회 납입 + 30개월 무납입 거치 후 총 120개월 만기 / 일반 하이프리드: 거치기간 없이 1~150회[150개월] 납입 완료 시 만기) 도래 후 해약 신청 시 납입 원금 전액(100%)을 환급합니다. (단, 상조·전환 서비스 미이용 시 환급 대상이며, 서비스 이용 시 환급 대상 제외)
             </div>
-            <div className="text-slate-300 font-medium leading-snug">
-              2. <strong className="text-[#FF6B78]">중도 해지 시 불이익:</strong> 만기 전 중도 해지하거나 월 부금이 3회 이상 연체될 경우 가전 지원금 지급이 즉시 중단·환수되며 잔여 할부금 및 구독료는 고객 본인 부담으로 전환됩니다. 만기 전 해지 시 해약환급금은 공정거래위원회 &apos;선불식 할부계약의 해제에 따른 해약환급금 산정기준 고시&apos;에 따라 납입 원금보다 적거나 없을 수 있습니다.
+            <div className="leading-relaxed">
+              2. <strong className="text-[#111827] dark:text-white">중도 해지 시 유의사항:</strong> 만기 전 중도 해지하거나 월 부금이 3회 이상 연체될 경우 가전 지원금 지급이 즉시 중단·환수되며 잔여 할부금 및 구독료는 고객 본인 부담으로 전환됩니다. 만기 전 해지 시 해약환급금은 공정거래위원회 &apos;선불식 할부계약의 해제에 따른 해약환급금 산정기준 고시&apos;에 따라 납입 원금보다 적거나 없을 수 있습니다.
               {!isSubGuide && (
-                <span className="text-amber-300 font-semibold">
+                <span className="font-semibold text-[#111827] dark:text-slate-200">
                   {' '}
                   (하이마트 제휴카드 결제 및 1~35회차 자동이체 유지 필수)
                 </span>
               )}
             </div>
-            <div className="text-slate-300 font-medium leading-snug">
-              3. <strong className="text-emerald-300">상품 성격 및 소비자피해보상 지급보증:</strong> 본 상품은 예·적금이나 보험 등 금융상품이 아닌 웅진프리드라이프의 선불식 할부거래(상조·라이프케어) 상품이며, 할부거래에 관한 법률 제27조에 의거해 고객 납입금(선수금)의 50%에 대하여 제1금융권(우리·신한·하나·KB국민·IBK기업·수협·아이엠뱅크·BNK부산은행) 지급보증·예치 계약을 체결해 보전합니다.
+            <div className="leading-relaxed">
+              3. <strong className="text-[#0F766E] dark:text-teal-300">상품 성격 및 소비자피해보상 지급보증:</strong> 본 상품은 예·적금이나 보험 등 금융상품이 아닌 웅진프리드라이프의 선불식 할부거래(상조·라이프케어) 상품이며, 할부거래에 관한 법률 제27조에 의거해 고객 납입금(선수금)의 50%에 대하여 제1금융권(우리·신한·하나·KB국민·IBK기업·수협·아이엠뱅크·BNK부산은행) 지급보증·예치 계약을 체결해 안전하게 보전합니다.
             </div>
           </div>
         </div>
