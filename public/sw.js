@@ -1,5 +1,5 @@
-const CACHE_NAME = 'himart-shell-v75';
-const DATA_CACHE_NAME = 'himart-data-v75';
+const CACHE_NAME = 'himart-shell-v76';
+const DATA_CACHE_NAME = 'himart-data-v76';
 const APP_SHELL = ['./', './index.html', './app-manifest.json'];
 
 self.addEventListener('install', (event) => {
@@ -8,13 +8,19 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then((cache) =>
       Promise.all(
         APP_SHELL.map((u) =>
-          fetch(u, { cache: 'reload' })
+          fetch(u, { cache: 'no-store' })
             .then((res) => (res && res.ok ? cache.put(u, res) : null))
             .catch(() => {})
         )
       )
     )
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -47,7 +53,7 @@ self.addEventListener('fetch', (event) => {
   // Data JSON files: Network-First, fallback to cache
   if (url.pathname.endsWith('-data.json')) {
     event.respondWith(
-      fetch(request, { cache: 'no-store' })
+      fetch(request.url, { cache: 'no-store' })
         .then((response) => {
           if (response && response.ok) {
             const copy = response.clone();
@@ -60,14 +66,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML navigation requests bypass browser HTTP cache (max-age=600) so new bundles reflect immediately
+  // HTML navigation requests always fetch fresh from network (no-store)
   const isHtmlNav =
     request.mode === 'navigate' ||
     url.pathname.endsWith('/') ||
     url.pathname.endsWith('.html');
 
+  if (isHtmlNav) {
+    event.respondWith(
+      fetch(request.url, { cache: 'no-store' })
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((res) => res || caches.match('./index.html')))
+    );
+    return;
+  }
+
   event.respondWith(
-    fetch(request, isHtmlNav ? { cache: 'reload' } : undefined)
+    fetch(request)
       .then((response) => {
         if (response && response.ok) {
           const copy = response.clone();

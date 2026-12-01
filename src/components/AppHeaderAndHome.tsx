@@ -5,6 +5,7 @@ import { AppStep } from '../types/proposal';
 import { ViewportSafePopover } from './ui/ViewportSafePopover';
 import { openStorePolicyModal } from './StorePolicyGuideView';
 import { openGlobalSettingsModal } from './GlobalSettingsModal';
+import { APP_BUILD_VERSION, forceRefreshAppNow } from '../main';
 import { ArrowLeft, BookOpen, Calculator, Calendar, ChevronRight, CreditCard, Database, Download, FileSpreadsheet, Globe, Home, Layers, Menu, Moon, Printer, RefreshCw, Search, Settings, ShieldCheck, Smartphone, Sparkles, Sun, Truck, Users, WifiOff, Wrench, X } from 'lucide-react';
 import { CONSULTANT_PROFILE_UPDATED_EVENT, getShortBranchLabel } from '../utils/shareQuoteCodec';
 import { getOwnerDbDriveFolderUrl, getOwnerReservationDbSheetSpecs } from '../utils/ownerDbSheetLinks';
@@ -160,6 +161,7 @@ export const AppHeaderAndHome: React.FC<Record<string, any>> = ({ activeCrmCusto
         {canViewSchedule && (<button type="button" onClick={() => { setIsMenuOpen(false); pushAppHistoryGuard('open-schedule'); setIsScheduleModalOpen(true); }} className={`py-2 px-1 rounded-xl text-[11.5px] font-bold text-center border cursor-pointer ${surfaceBtn}`}>휴무표</button>)}
        </div>
        {!isStandalone && (<button type="button" onClick={() => { setIsMenuOpen(false); handleInstallAppClick(); }} className={`lg:hidden w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border cursor-pointer ${surfaceBtn}`}><Download className="w-3.5 h-3.5"/><span>홈 화면에 앱 설치</span></button>)}
+       <button type="button" onClick={() => { setIsMenuOpen(false); void forceRefreshAppNow(); }} className={`w-full py-2 px-3 rounded-xl text-[11.5px] font-extrabold flex items-center justify-between gap-2 border transition cursor-pointer ${isDark ? 'bg-blue-950/35 border-blue-500/30 text-blue-300 hover:bg-blue-950/55' : 'bg-[#F8FAFC] border-[#CBD5E1] text-[#1D4ED8] hover:bg-[#EFF6FF]'}`}><span className="flex items-center gap-1.5"><RefreshCw className="w-3.5 h-3.5 shrink-0"/><span>최신 버전 강제 새로고침 (캐시 초기화)</span></span><span className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-[#BFDBFE] dark:border-blue-500/40">{APP_BUILD_VERSION}</span></button>
       </div>
      </ViewportSafePopover>
     </div>

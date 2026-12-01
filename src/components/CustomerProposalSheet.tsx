@@ -554,7 +554,7 @@ const SubscriptionReceiptBlock: React.FC<SubscriptionReceiptBlockProps> = ({
           </div>
         )}
 
-        {/* 2층: 사라지는 가전 구독 지출 vs 100% 돌려받는 프리드 정액 적립 대조표 (폴드 320px~PC 반응형) */}
+        {/* 2층: 사라지는 가전 구독 지출 vs 100% 돌려받는 프리드 정액 납입 대조표 (폴드 320px~PC 반응형) */}
         {!compact && hasPreedBenefit && (
           <div className="grid mobile-keep-grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3">
             <div className="rounded-xl border border-[#D1D5DB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/60 p-3 sm:p-3.5 flex flex-col justify-between space-y-2">
@@ -606,7 +606,7 @@ const SubscriptionReceiptBlock: React.FC<SubscriptionReceiptBlockProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between border-b border-[#99F6E4] dark:border-teal-800 pb-1.5 gap-1.5 flex-wrap">
                   <span className="text-xs font-extrabold text-[#111827] dark:text-white break-keep">
-                    B. 프리드 별도 적립 (만기 100% 환급)
+                    B. 프리드 별도 납입 (만기 100% 환급)
                   </span>
                   <span className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-[#99F6E4] dark:border-teal-700 text-[#0F766E] dark:text-teal-300 text-[10.5px] font-extrabold font-mono tabular-nums">
                     총 {hiPlusSummary.totalAccounts}구좌
@@ -1262,7 +1262,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
             <div className="min-w-0 flex-1 basis-44 space-y-0.5">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {!embeddedInViewer && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#E60012] text-white text-[10.5px] font-black tracking-wider">
+                  <span className="px-1.5 py-0.5 rounded bg-[#111827] text-white text-[10.5px] font-black tracking-wider">
                     LOTTE HIMART
                   </span>
                 )}
@@ -1356,7 +1356,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
             <div className="min-w-0 flex-1 basis-48 space-y-0.5">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {!embeddedInViewer && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#E60012] text-white text-[10.5px] font-black tracking-wider">
+                  <span className="px-1.5 py-0.5 rounded bg-[#111827] text-white text-[10.5px] font-black tracking-wider">
                     LOTTE HIMART
                   </span>
                 )}
@@ -1385,7 +1385,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
           </div>
 
           {/* 통합 최종 혜택 합계 카드 — ① 오늘 일시불 체감 + ② 매월 구독 체감 2분할 직관 요약 */}
-          <div className="rounded-2xl bg-[#EFF6FF]/90 dark:bg-blue-950/30 border-2 border-[#1D4ED8] dark:border-blue-500 p-3.5 sm:p-4 shadow-[0_4px_14px_rgba(230,0,18,0.06)] space-y-2.5">
+          <div className="rounded-2xl bg-[#EFF6FF]/90 dark:bg-blue-950/30 border-2 border-[#1D4ED8] dark:border-blue-500 p-3.5 sm:p-4 shadow-[0_4px_14px_rgba(29,78,216,0.06)] space-y-2.5">
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
               <span className="inline-flex items-center gap-1 text-xs font-black text-[#1D4ED8] dark:text-blue-300">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
@@ -1400,7 +1400,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
 
             <div className="grid grid-cols-1 min-[440px]:grid-cols-2 gap-2.5">
               {/* ① 오늘 일시불 구매 체감가 */}
-              <div className="rounded-xl bg-white/95 dark:bg-slate-900/80 border border-[#FECDD3] dark:border-rose-800/70 px-3 py-2.5 space-y-1">
+              <div className="rounded-xl bg-white/95 dark:bg-slate-900/80 border border-[#D1D5DB] dark:border-slate-700 px-3 py-2.5 space-y-1">
                 <div className="flex items-center justify-between gap-1 flex-wrap">
                   <span className="text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300">
                     ① 일반구매 일시불 체감가
@@ -1450,7 +1450,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
             </div>
 
             {/* 하단 만기 통합 최종 체감 합계 및 투명 산출식 */}
-            <div className="pt-2 border-t border-[#FECDD3]/80 dark:border-rose-800/60 flex flex-wrap items-center justify-between gap-2">
+            <div className="pt-2 border-t border-[#BFDBFE]/80 dark:border-blue-800/60 flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5 min-w-0">
                 <div className="text-xs font-extrabold text-[#191F28] dark:text-slate-100">
                   {subSummary.periodLabel} 만기 기준 통합 최종 체감 합계
@@ -1553,7 +1553,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                   </div>
                 ))}
 
-                <div className="ledger-row px-3.5 py-3 bg-[#FFF1F2] dark:bg-rose-950/35 border-t border-[#FECDD3] dark:border-rose-800">
+                <div className="ledger-row px-3.5 py-3 bg-[#EFF6FF]/70 dark:bg-blue-950/35 border-t border-[#BFDBFE] dark:border-blue-800">
                   <div className="ledger-row-label space-y-0.5">
                     <div className="text-xs font-black text-[#1D4ED8] dark:text-blue-300">
                       일반구매 최종 혜택가

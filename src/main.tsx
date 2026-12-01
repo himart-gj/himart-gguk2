@@ -32,6 +32,26 @@ if (INITIAL_BOOT_MODE === 'staff-app' && isFriendRestrictedMode()) {
   purgeLocalScheduleAndOwnerState();
 }
 
+export const APP_BUILD_VERSION = 'v76';
+
+export async function forceRefreshAppNow(): Promise<void> {
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister().catch(() => {})));
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k).catch(() => {})));
+    }
+  } catch {
+    // ignore
+  }
+  const nextUrl = new URL(window.location.href);
+  nextUrl.searchParams.set('_v', String(Date.now()));
+  window.location.replace(nextUrl.toString());
+}
+
 const HEARTBEAT_COOLDOWN_MS = 60_000;
 
 const RootDispatcher: React.FC = () => {
@@ -106,7 +126,7 @@ const RootDispatcher: React.FC = () => {
     };
   }, [mode]);
 
-  // 프로덕션 빌드에서 PWA 서비스워커 등록 및 포그라운드 자동 업데이트 점검 (v75 캐시 교체 즉시 반영)
+  // 프로덕션 빌드에서 PWA 서비스워커 등록 및 포그라운드·주기적 자동 업데이트 점검 (v76 즉시 반영)
   useEffect(() => {
     if ('serviceWorker' in navigator && import.meta.env.PROD) {
       let refreshing = false;
@@ -119,22 +139,33 @@ const RootDispatcher: React.FC = () => {
       };
       navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
 
+      const attachAndActivate = (reg: ServiceWorkerRegistration) => {
+        activeReg = reg;
+        if (reg.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              nw.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
+        reg.update().catch(() => {});
+      };
+
       if (mode !== 'customer-quote') {
         navigator.serviceWorker
-          .register('./sw.js', { updateViaCache: 'none' })
-          .then((reg) => {
-            activeReg = reg;
-            reg.update().catch(() => {});
-          })
+          .register('./sw.js?v=76', { updateViaCache: 'none' })
+          .then(attachAndActivate)
           .catch(() => {});
       } else {
         navigator.serviceWorker
           .getRegistration()
           .then((reg) => {
-            if (reg) {
-              activeReg = reg;
-              reg.update().catch(() => {});
-            }
+            if (reg) attachAndActivate(reg);
           })
           .catch(() => {});
       }
@@ -142,15 +173,22 @@ const RootDispatcher: React.FC = () => {
       const checkSwUpdate = () => {
         if (document.visibilityState === 'visible' && activeReg) {
           activeReg.update().catch(() => {});
+          if (activeReg.waiting) {
+            activeReg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
         }
       };
+      const pollTimer = window.setInterval(checkSwUpdate, 45_000);
       document.addEventListener('visibilitychange', checkSwUpdate);
       window.addEventListener('focus', checkSwUpdate);
+      window.addEventListener('pageshow', checkSwUpdate);
 
       return () => {
+        window.clearInterval(pollTimer);
         navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
         document.removeEventListener('visibilitychange', checkSwUpdate);
         window.removeEventListener('focus', checkSwUpdate);
+        window.removeEventListener('pageshow', checkSwUpdate);
       };
     }
   }, [mode]);
