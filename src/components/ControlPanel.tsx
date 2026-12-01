@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { addEmptyGeneralPlanInState, AFFILIATE_CARDS, AffiliateCardId, AFFILIATE_GENERAL_CARD_OPTIONS, applyAllGeneralPlansPatch, calculateGeneralHiPreedSummary, calculateGeneralPurchaseSummary, calculateHiPlusSummary, calculateSubscriptionSummary, confirmActiveGeneralPlanInState, copyPlan1ToPlan2InState, deleteGeneralPlanInState, duplicateActiveGeneralPlanInState, GENERAL_CATEGORY_PRESETS, GENERAL_HIPREED_PLANS, GeneralExtraBenefitItem, GeneralExtraBenefitType, GeneralHiPreedKey, GeneralPurchaseItem, getGeneralPlan1And2Summaries, getSubscriptionPeriodSummary, getSubscriptionSurplusMeta, HiPlusKey, isAffiliateGeneralCardType, MAX_FREED_ACCOUNTS, MAX_QUOTE_PLANS, normalizeSubscriptionPeriod, ProposalState, QuoteMode, SUB_CARE_OPTIONS, SubscriptionItem, SubscriptionPeriod, switchGeneralPlanInState } from '../types/proposal';
+import { addEmptyGeneralPlanInState, AFFILIATE_CARDS, AffiliateCardId, AFFILIATE_GENERAL_CARD_OPTIONS, applyAllGeneralPlansPatch, calculateGeneralHiPreedSummary, calculateGeneralPurchaseSummary, calculateHiPlusSummary, calculateSubscriptionSummary, confirmActiveGeneralPlanInState, deleteGeneralPlanInState, duplicateActiveGeneralPlanInState, GENERAL_CATEGORY_PRESETS, GENERAL_HIPREED_PLANS, GeneralExtraBenefitItem, GeneralExtraBenefitType, GeneralHiPreedKey, GeneralPurchaseItem, getGeneralPlan1And2Summaries, getSubscriptionPeriodSummary, getSubscriptionSurplusMeta, HiPlusKey, isAffiliateGeneralCardType, MAX_FREED_ACCOUNTS, MAX_QUOTE_PLANS, normalizeSubscriptionPeriod, ProposalState, QuoteMode, SUB_CARE_OPTIONS, SubscriptionItem, SubscriptionPeriod, switchGeneralPlanInState } from '../types/proposal';
 import { SpringNumberFlow } from './SpringNumberFlow';
 import {
   getStoredGeminiApiKey,
@@ -9,12 +9,11 @@ import {
   SHARED_GEMINI_KEY_UPDATED_EVENT,
   syncEphemeralSharedGeminiKey,
 } from '../utils/aiImageParser';
-import { ArrowLeft, Camera, Check, Copy, CreditCard, Eye, EyeOff, KeyRound, Loader2, Minus, Plus, RotateCcw, Save, ShieldCheck, ShoppingBag, User, X } from 'lucide-react';
+import { Camera, Check, Copy, CreditCard, Eye, EyeOff, KeyRound, Loader2, Minus, Plus, RotateCcw, Save, ShieldCheck, ShoppingBag, User, X } from 'lucide-react';
 import { ControlPanelSubscriptionSection } from './ControlPanelSubscriptionSection';
 import { QuoteModeComparisonControlBar } from './MultiModeComparisonSection';
 import { FormattedMoneyInput } from './FormattedMoneyInput';
 import { FlagshipModalShell } from './ui/FlagshipModalShell';
-import { openGlobalSettingsModal } from './GlobalSettingsModal';
 
 interface ControlPanelProps {
   state: ProposalState;
@@ -47,8 +46,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   isParsingGeneral = false,
   parseGeneralError = null,
   onShowProposal,
-  onBackToHome,
-  backLabel,
   activeCustomer,
   onClearActiveCustomer,
   onOpenSaveToCrm,
@@ -628,6 +625,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   const maxContainerCls =
     state.quoteMode === 'hybrid'
       ? 'max-w-3xl lg:max-w-6xl xl:max-w-7xl'
+      : state.quoteMode === 'subscription' && !embeddedSplitMode
+      ? 'max-w-3xl lg:max-w-7xl'
       : 'max-w-2xl min-[680px]:max-w-3xl';
 
   return (
@@ -727,7 +726,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                       )}
                       {state.quoteMode === 'subscription' &&
                         pSub.totalBaseMonthly > 0 && (
-                          <span className="font-mono text-[11px] text-[#E60012] dark:text-[#FF3B47] tabular-nums">
+                          <span className="font-mono text-[11px] text-[#1D4ED8] dark:text-blue-300 tabular-nums">
                             월 {Math.max(0, pSub.finalMonthlyFee).toLocaleString()}원
                           </span>
                         )}
@@ -1600,7 +1599,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   ? `일반 체감 + 월 구독료 (통합 체감 ${(liveGenSummary.rawNet + liveSubSummary.finalTotalFee).toLocaleString()}원)`
                   : `최종 혜택 체감가 (총 -${liveGenSummary.totalDiscountAndBenefit.toLocaleString()}원)`}
               </div>
-              <div className="text-lg sm:text-xl font-black text-[#E60012] dark:text-[#FF3B47] font-mono tabular-nums whitespace-nowrap flex items-center gap-1.5 flex-wrap">
+              <div className={`text-lg sm:text-xl font-black font-mono tabular-nums whitespace-nowrap flex items-center gap-1.5 flex-wrap ${state.quoteMode === 'subscription' ? 'text-[#1D4ED8] dark:text-blue-300' : 'text-[#E60012] dark:text-[#FF3B47]'}`}>
                 {state.quoteMode === 'subscription' ? (() => {
                   const dockSurplus = getSubscriptionSurplusMeta(
                     liveSubSummary.finalMonthlyFee,
@@ -1610,7 +1609,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                     <>
                       <span>월 0원</span>
                       {dockSurplus.monthlySurplus > 0 && (
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-xs sm:text-sm font-black">
+                        <span className="px-2 py-0.5 rounded-md bg-[#0F766E] text-white text-xs sm:text-sm font-black">
                           +매월 {dockSurplus.monthlySurplus.toLocaleString()}원 초과입금
                         </span>
                       )}
@@ -1645,7 +1644,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             <button
               type="button"
               onClick={onShowProposal}
-              className="min-h-[42px] px-4 rounded-xl bg-[#E60012] hover:bg-[#C8000F] text-white text-xs font-extrabold cursor-pointer schedule-tactile whitespace-nowrap flex items-center justify-center shrink-0 shadow-xs"
+              className={`min-h-[42px] px-4 rounded-xl text-white text-xs font-extrabold cursor-pointer schedule-tactile whitespace-nowrap flex items-center justify-center shrink-0 shadow-xs ${state.quoteMode === 'subscription' ? 'bg-[#1D4ED8] hover:bg-[#1E40AF]' : 'bg-[#E60012] hover:bg-[#C8000F]'}`}
             >
               제안서 완성 · 공유 →
             </button>
