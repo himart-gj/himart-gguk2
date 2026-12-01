@@ -6,7 +6,9 @@ import {
 
 export function getStoreCloudAppsScriptCode(
   defaultSpreadsheetId?: string,
-  defaultInstaSpreadsheetId?: string
+  defaultInstaSpreadsheetId?: string,
+  defaultSubSpreadsheetId?: string,
+  defaultStoreSpreadsheetId?: string
 ): string {
   const bakedSheetId = extractGoogleSheetId(
     defaultSpreadsheetId ?? loadSavedSpreadsheetId()
@@ -14,12 +16,16 @@ export function getStoreCloudAppsScriptCode(
   const bakedInstaSheetId = extractGoogleSheetId(
     defaultInstaSpreadsheetId ?? loadSavedInstaSpreadsheetId()
   );
+  const bakedSubSheetId = extractGoogleSheetId(defaultSubSpreadsheetId);
+  const bakedStoreSheetId = extractGoogleSheetId(defaultStoreSpreadsheetId);
   return `// ============================================================================
-// [하이마트 스마트 상담앱 — 비공개 구글 시트 1-STOP 클라우드 · 초대 · 휴무공유 · 다중기기CRM 통합 브릿지]
-// - 4대 매장 공유 자료 + 초대직원 AI공유/휴무표공유 ON/OFF + 개인별 코드 다중기기 CRM 동기화 + 인스타 DB 통합 지원
+// [하이마트 스마트 상담앱 — 비공개 구글 시트 1-STOP 클라우드 · 초대 · 휴무공유 · 다중기기CRM · 인스타+구독예약 통합 브릿지]
+// - 4대 매장 공유 자료 + 초대직원 AI공유/휴무표공유 ON/OFF + 개인별 코드 다중기기 CRM 동기화 + 인스타·구독예약·매장랜딩 DB 통합 지원
 // ============================================================================
 const DEFAULT_SPREADSHEET_ID = '${bakedSheetId}';
 const DEFAULT_INSTA_SPREADSHEET_ID = '${bakedInstaSheetId}';
+const DEFAULT_SUB_SPREADSHEET_ID = '${bakedSubSheetId}';
+const DEFAULT_STORE_SPREADSHEET_ID = '${bakedStoreSheetId}';
 
 const TAB_MAP = {
   schedule: '_매장공유_휴무표',
@@ -560,6 +566,28 @@ function doPost(e) {
       if (body.instaSpreadsheetId) {
         resolveInstaSpreadsheet(body.instaSpreadsheetId, true);
       }
+      const props = PropertiesService.getScriptProperties();
+      const resolveOptionalLeadSs = function(reqId, propKey, defaultId) {
+        const cleanReq = extractSheetId(reqId);
+        if (cleanReq) {
+          try {
+            const opened = SpreadsheetApp.openById(cleanReq);
+            if (opened) {
+              props.setProperty(propKey, cleanReq);
+              return opened;
+            }
+          } catch (e) {}
+        }
+        const saved = extractSheetId(props.getProperty(propKey)) || extractSheetId(defaultId);
+        if (saved) {
+          try {
+            const openedSaved = SpreadsheetApp.openById(saved);
+            if (openedSaved) return openedSaved;
+          } catch (e) {}
+        }
+        return null;
+      };
+
       const finalInstaSs = instaSs || ctx.ss;
       if (!finalInstaSs) {
         return jsonResponse({ ok: false, error: '연결된 인스타 고객 DB 구글 시트를 찾을 수 없습니다.' });
@@ -570,17 +598,55 @@ function doPost(e) {
         }
         return jsonResponse({ ok: true });
       }
-      const sheets = finalInstaSs.getSheets();
+
       const outSheets = [];
-      for (let i = 0; i < sheets.length; i++) {
-        const sh = sheets[i];
-        const name = sh.getName();
-        if (name === BACKUP_SHEET_NAME || name === FRIEND_ACCESS_TAB || name === GUIDE_TAB || name.indexOf('_') === 0) continue;
-        if (sh.getLastRow() < 2 || sh.getLastColumn() < 2) continue;
-        outSheets.push({ name: name, rows: sh.getDisplayValues() });
+      const collectSheetsFromWorkbook = function(wb, sourceKind) {
+        if (!wb) return;
+        const wbSheets = wb.getSheets();
+        for (let i = 0; i < wbSheets.length; i++) {
+          const sh = wbSheets[i];
+          const name = sh.getName();
+          if (
+            name === BACKUP_SHEET_NAME ||
+            name === FRIEND_ACCESS_TAB ||
+            name === USER_CRM_CLOUD_TAB ||
+            name === GUIDE_TAB ||
+            name.indexOf('_') === 0 ||
+            name.indexOf('00_') === 0
+          ) {
+            continue;
+          }
+          const lastRow = sh.getLastRow();
+          const lastCol = sh.getLastColumn();
+          if (lastRow < 2 || lastCol < 2) continue;
+          const displayRows = sh.getDataRange().getDisplayValues();
+          outSheets.push({ name: name, sourceKind: sourceKind, rows: displayRows });
+        }
+      };
+
+      const seenWorkbookIds = {};
+      seenWorkbookIds[finalInstaSs.getId()] = true;
+      collectSheetsFromWorkbook(finalInstaSs, 'insta');
+
+      const subSs = resolveOptionalLeadSs(body.subSpreadsheetId || '', 'SUB_LEAD_SPREADSHEET_ID', DEFAULT_SUB_SPREADSHEET_ID);
+      if (subSs && !seenWorkbookIds[subSs.getId()]) {
+        seenWorkbookIds[subSs.getId()] = true;
+        collectSheetsFromWorkbook(subSs, 'subscription');
       }
+
+      const storeLeadSs = resolveOptionalLeadSs(body.storeSpreadsheetId || '', 'STORE_LEAD_SPREADSHEET_ID', DEFAULT_STORE_SPREADSHEET_ID);
+      if (storeLeadSs && !seenWorkbookIds[storeLeadSs.getId()]) {
+        seenWorkbookIds[storeLeadSs.getId()] = true;
+        collectSheetsFromWorkbook(storeLeadSs, 'store');
+      }
+
       const backupState = readInstaBackup(finalInstaSs);
-      return jsonResponse({ ok: true, sheets: outSheets, backupState: backupState });
+      return jsonResponse({
+        ok: true,
+        scriptSyncVersion: 2,
+        sheets: outSheets,
+        backupState: backupState
+      });
     }
 
     if (!ctx.ss) {

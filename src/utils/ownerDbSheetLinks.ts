@@ -93,3 +93,22 @@ export function getOwnerDbDriveFolderUrl(
   if (!isOwnerDbUnlocked || isFriendMode) return '';
   return decodeBytes(ENCODED_DB_PARENT_FOLDER);
 }
+
+function parseSheetIdFromUrl(url: string): string {
+  const m = String(url || '').match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]{20,})/);
+  return m?.[1] || '';
+}
+
+export function getOwnerReservationDbSheetIds(
+  isOwnerDbUnlocked: boolean,
+  isFriendMode: boolean
+): { instaId: string; subId: string; storeId: string } {
+  if (!isOwnerDbUnlocked || isFriendMode) {
+    return { instaId: '', subId: '', storeId: '' };
+  }
+  return {
+    instaId: parseSheetIdFromUrl(decodeBytes(ENCODED_SHEET_INSTA)),
+    subId: parseSheetIdFromUrl(decodeBytes(ENCODED_SHEET_SUBSCRIPTION)),
+    storeId: parseSheetIdFromUrl(decodeBytes(ENCODED_SHEET_STORE_LANDING)),
+  };
+}
