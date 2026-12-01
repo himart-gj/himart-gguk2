@@ -319,6 +319,7 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
   itemCount,
   compact = false,
 }) => {
+  void subCardBenefitLabel;
   const hasPreedBenefit = hasSubPreedActive && hiPlusMonthlySupport > 0;
   const hasCardBenefit =
     cardMonthlyDiscount > 0 && Boolean(currentCard) && Boolean(currentCardTier);
@@ -411,9 +412,9 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
             compact
               ? 'grid-cols-1'
               : hasPreedBenefit && hasCardBenefit
-              ? 'grid-cols-1 md:grid-cols-3'
+              ? 'grid-cols-1 @min-[620px]:grid-cols-3'
               : hasPreedBenefit || hasCardBenefit
-              ? 'grid-cols-1 md:grid-cols-2'
+              ? 'grid-cols-1 @min-[560px]:grid-cols-2'
               : 'grid-cols-1'
           } gap-2.5 sm:gap-3 items-stretch`}
         >
@@ -571,7 +572,7 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
             <div className="text-xs font-extrabold text-[#111827]">
               품목별 약정 기간에 따른 구간별 월 체감 요금 변화
             </div>
-            <div className="grid mobile-keep-grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid mobile-keep-grid grid-cols-1 @min-[520px]:grid-cols-2 gap-2">
               {phaseSegments.map((seg, idx) => {
                 const isLaterPhase = idx > 0;
                 return (
@@ -609,9 +610,9 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
           </div>
         )}
 
-        {/* 2층: 가전 소비 지출 vs 100% 돌려받는 프리드 정액 적립 투명 대조표 (프리드 선택 시) */}
+        {/* 2층: 가전 소비 지출 vs 100% 돌려받는 프리드 정액 납입 투명 대조표 (프리드 선택 시) */}
         {!compact && hasPreedBenefit && (
-          <div className="grid mobile-keep-grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <div className="grid mobile-keep-grid grid-cols-1 @min-[620px]:grid-cols-2 gap-3 pt-1">
             <div className="rounded-xl border border-[#D1D5DB] bg-[#F8FAFC] p-3.5 flex flex-col justify-between space-y-2.5">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-1.5 gap-2">
@@ -661,7 +662,7 @@ const PreviewSubscriptionReceipt: React.FC<PreviewSubscriptionReceiptProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between border-b border-[#99F6E4] pb-1.5 gap-2">
                   <span className="text-xs font-extrabold text-[#111827]">
-                    B. 프리드 별도 적립 (만기 원금 100% 환급)
+                    B. 프리드 별도 납입 (만기 원금 100% 환급)
                   </span>
                   <span className="px-2 py-0.5 rounded bg-white border border-[#99F6E4] text-[#0F766E] text-[10.5px] font-extrabold font-mono tabular-nums">
                     총 {hiSummary.totalAccounts}구좌
@@ -911,43 +912,45 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
       {/* -------------------- CASE B: 구독구매 단독 제안서 (무중복 4블록 구조) -------------------- */}
       {state.quoteMode === 'subscription' && (
         <div className="space-y-4">
-          {/* 공식 구독 마스트헤드 */}
-          <div className="border-b border-[#E5E8EB] pb-3 flex flex-wrap items-end justify-between gap-2.5">
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2 py-0.5 rounded bg-[#DC2626] text-white text-[11px] font-black tracking-wider">
+          {/* 공식 구독 마스트헤드 (폴드 커버 320px~PC 무줄깨짐 반응형) */}
+          <div className="border-b border-[#E5E7EB] pb-3.5 flex flex-col @min-[560px]:flex-row @min-[560px]:items-end justify-between gap-2.5">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="px-2 py-0.5 rounded bg-[#111827] text-white text-[10.5px] font-black tracking-wider whitespace-nowrap">
                   LOTTE HIMART
                 </span>
-                <span className="text-xs font-extrabold text-[#4E5968]">
+                <span className="text-xs font-extrabold text-[#374151] whitespace-nowrap">
                   {previewShortBranch
                     ? `${previewShortBranch} 공식 구독 제안서`
                     : '공식 구독 제안서'}
                 </span>
                 {hasBothPlans && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#191F28] text-white text-[11px] font-extrabold">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#1D4ED8] text-white text-[11px] font-extrabold whitespace-nowrap">
                     견적 {activePlan}안
                   </span>
                 )}
                 {activeCustomer && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1B64DA] text-[11px] font-extrabold">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1D4ED8] text-[11px] font-extrabold">
                     <User className="w-3 h-3" />
                     {activeCustomer.name} 고객님 맞춤 설계
                   </span>
                 )}
               </div>
-              <h1 className="text-lg sm:text-2xl font-black tracking-tight text-[#191F28] break-keep leading-tight">
+              <h1 className="text-lg sm:text-2xl font-black tracking-tight text-[#111827] break-keep leading-snug">
                 {subHeaderTitle}
               </h1>
             </div>
-            <div className="flex flex-col items-end gap-1 shrink-0 text-right">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E5E8EB] text-[11.5px] sm:text-xs font-extrabold text-[#191F28] whitespace-nowrap">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#1B64DA]" />
-                {resolveMastheadCareSummary(
-                  subSummary.displayItems,
-                  state.careService
-                )}
+            <div className="flex flex-wrap @min-[560px]:flex-col items-center @min-[560px]:items-end justify-between @min-[560px]:justify-end gap-1.5 shrink-0 @min-[560px]:text-right">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#D1D5DB] text-[11px] sm:text-xs font-extrabold text-[#111827] break-keep">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
+                <span>
+                  {resolveMastheadCareSummary(
+                    subSummary.displayItems,
+                    state.careService
+                  )}
+                </span>
               </span>
-              <span className="text-[11px] font-semibold text-[#8B95A1] tabular-nums">
+              <span className="text-[11px] font-semibold text-[#6B7280] tabular-nums whitespace-nowrap">
                 설계일 {todayText}
               </span>
             </div>
@@ -1034,7 +1037,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
           <div className="border-b border-[#E5E8EB] pb-3.5 flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-1.5">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2 py-0.5 rounded bg-[#E60012] text-white text-[11.5px] font-black tracking-wider">
+                <span className="px-2 py-0.5 rounded bg-[#111827] text-white text-[10.5px] font-black tracking-wider">
                   LOTTE HIMART
                 </span>
                 <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#4E5968]">
@@ -1068,14 +1071,14 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
           </div>
 
           {/* 통합 최종 혜택 합계 요약 — ① 오늘 일시불 체감 + ② 매월 구독 체감 2분할 직관 요약 */}
-          <div className="rounded-2xl bg-[#FFF1F2] border-2 border-[#E60012] p-4 space-y-2.5">
+          <div className="rounded-2xl bg-[#F8FAFC] border-2 border-[#111827] p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-xs sm:text-sm font-black text-[#1D4ED8] inline-flex items-center gap-1">
                 <Sparkles className="w-4 h-4 shrink-0" />
                 일반구매 {generalSummary.displayItems.length}품목 + 구독케어 {subSummary.displayItems.length}품목 핵심 요약
               </span>
               {hybridTotalDiscountAndSupport > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-white text-[#1D4ED8] border border-[#FECDD3] text-[11.5px] font-extrabold tabular-nums whitespace-nowrap">
+                <span className="px-2 py-0.5 rounded-full bg-white text-[#1D4ED8] border border-[#BFDBFE] text-[11.5px] font-extrabold tabular-nums whitespace-nowrap">
                   통합 총 -{hybridTotalDiscountAndSupport.toLocaleString()}원 혜택
                 </span>
               )}
@@ -1083,7 +1086,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
 
             <div className={`grid ${useMobileFluid ? 'grid-cols-1 min-[440px]:grid-cols-2' : 'grid-cols-2'} gap-2.5`}>
               {/* ① 일반구매 일시불 체감가 */}
-              <div className="rounded-xl bg-white border border-[#FECDD3] px-3.5 py-2.5 space-y-1">
+              <div className="rounded-xl bg-white border border-[#D1D5DB] px-3.5 py-2.5 space-y-1">
                 <div className="flex items-center justify-between gap-1 flex-wrap">
                   <span className="text-[11.5px] font-extrabold text-[#4E5968]">
                     ① 일반구매 일시불 체감가
@@ -1132,7 +1135,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
               </div>
             </div>
 
-            <div className="pt-2 border-t border-[#FECDD3] flex flex-wrap items-center justify-between gap-2">
+            <div className="pt-2 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5 min-w-0">
                 <div className="text-xs font-extrabold text-[#191F28]">
                   {periodLabel} 만기 기준 통합 최종 체감 합계
@@ -1152,7 +1155,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
           </div>
 
           {/* 좌우 2단 분할: 좌측 일반구매 / 우측 구독 무중복 블록 1·2 */}
-          <div className={`grid ${useMobileFluid ? 'grid-cols-1 min-[880px]:grid-cols-2' : 'grid-cols-2'} gap-4 items-start`}>
+          <div className={`grid ${useMobileFluid ? 'grid-cols-1 @min-[760px]:grid-cols-2' : 'grid-cols-2'} gap-4 items-start`}>
             {/* 좌측: 일반구매 */}
             <div className="rounded-2xl border border-[#E5E8EB] bg-white overflow-hidden">
               <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-[#E5E8EB] flex items-center justify-between gap-2">
@@ -1240,7 +1243,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                   </div>
                 ))}
 
-                <div className="ledger-row px-4 py-3 bg-[#FFF1F2] border-t border-[#FECDD3]">
+                <div className="ledger-row px-4 py-3 bg-[#EFF6FF]/70 border-t border-[#BFDBFE]">
                   <div className="ledger-row-label space-y-0.5">
                     <div className="text-xs font-black text-[#1D4ED8]">
                       일반구매 최종 혜택가

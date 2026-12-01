@@ -246,6 +246,8 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
   if (!showSubscription) return null;
 
   const rawBaseSum = liveSubSummary.rawTotalBaseMonthly ?? totalBaseMonthly;
+  void Wallet;
+  void fixedPayoutSpec;
 
   return (
     <div
@@ -260,6 +262,67 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
         onChange={handleFileChange}
         className="hidden"
       />
+
+      {/* ==================== 상단 한눈에 보는 3단계 상담 설계 흐름 요약 바 ==================== */}
+      {(() => {
+        const topEffBase = liveSubSummary.totalBaseMonthly ?? totalBaseMonthly;
+        const topPreedMonthly = !state.hideSubPreed ? hiPlusMonthly : 0;
+        const topAfterPreed = getSubscriptionSurplusMeta(
+          topEffBase - topPreedMonthly,
+          'card_bank'
+        );
+        const topFinalMeta = getSubscriptionSurplusMeta(
+          rawFinalMonthly,
+          'card_bank'
+        );
+        return (
+          <div className="w-full rounded-[18px] bg-white dark:bg-[#131C2E] border border-[#CBD5E1] dark:border-slate-700 p-3 sm:px-4 sm:py-3 shadow-2xs space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#111827] dark:text-slate-100">
+                <span className="px-2 py-0.5 rounded-md bg-[#1D4ED8] text-white text-[11px] font-black">
+                  구독 상담 순서
+                </span>
+                <span>프리드 기본 확정 → 제휴카드 보너스(덤)</span>
+              </span>
+              <span className="text-[11px] font-bold text-[#4B5563] dark:text-slate-400 font-mono tabular-nums">
+                품목별 36·60개월 개별 설정 지원
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+              <div className="rounded-xl bg-[#F8FAFC] dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-800 px-2 py-2 min-w-0">
+                <div className="text-[10.5px] sm:text-[11px] font-bold text-[#4B5563] dark:text-slate-400 truncate">
+                  ① 기본 구독료
+                </div>
+                <div className="text-[11.5px] @min-[420px]:text-sm font-black text-[#111827] dark:text-white font-mono tabular-nums whitespace-nowrap mt-0.5">
+                  월 {topEffBase.toLocaleString()}원
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#EFF6FF]/75 dark:bg-blue-950/35 border border-[#93C5FD] dark:border-blue-700 px-2 py-2 min-w-0">
+                <div className="text-[10.5px] sm:text-[11px] font-extrabold text-[#1D4ED8] dark:text-blue-300 truncate">
+                  ② 프리드 확정
+                </div>
+                <div className="text-[11.5px] @min-[420px]:text-sm font-black text-[#111827] dark:text-white font-mono tabular-nums whitespace-nowrap mt-0.5">
+                  {topAfterPreed.isSurplusZone
+                    ? '월 0원'
+                    : `월 ${topAfterPreed.displayNetMonthly.toLocaleString()}원`}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[#F0FDFA] dark:bg-teal-950/35 border border-[#99F6E4] dark:border-teal-700 px-2 py-2 min-w-0">
+                <div className="text-[10.5px] sm:text-[11px] font-extrabold text-[#0F766E] dark:text-teal-300 truncate">
+                  ③ +카드 덤 최종
+                </div>
+                <div className="text-[11.5px] @min-[420px]:text-sm font-black text-[#0F766E] dark:text-teal-200 font-mono tabular-nums whitespace-nowrap mt-0.5">
+                  {topFinalMeta.isSurplusZone
+                    ? topFinalMeta.monthlySurplus > 0
+                      ? `+${topFinalMeta.monthlySurplus.toLocaleString()}원`
+                      : '월 0원'
+                    : `월 ${rawFinalMonthly.toLocaleString()}원`}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ==================== [분리 카드 1] STEP 1. 구독 품목 및 기본 월 요금 ==================== */}
       <section className="w-full bg-white dark:bg-[#131C2E] rounded-[20px] border border-[#E5E8EB] dark:border-slate-800 shadow-[0_2px_12px_rgba(25,31,40,0.04)] dark:shadow-none overflow-hidden">
@@ -361,57 +424,71 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                   key={item.id}
                   className="bg-[#F8FAFC] dark:bg-slate-900/70 p-3.5 sm:p-4 rounded-2xl border border-[#D1D6DB] dark:border-slate-800 space-y-3"
                 >
-                  {/* Row 1: 번호 + 품목명 + 모델명/품번 + 삭제 */}
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-mono font-black text-[#1B64DA] dark:text-blue-400 bg-[#EFF6FF] dark:bg-blue-500/15 border border-[#BFDBFE] dark:border-blue-500/30 rounded-lg px-2 py-1 shrink-0">
-                      {String(index + 1).padStart(2, '0')}
-                    </span>
-                    <input
-                      type="text"
-                      value={item.category}
-                      onChange={(e) =>
-                        handleUpdateSubItem(item.id, {
-                          category: e.target.value,
-                        })
-                      }
-                      placeholder={`품목명 ${index + 1}`}
-                      className="w-[38%] sm:w-[35%] px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-base sm:text-sm font-extrabold placeholder:text-xs placeholder:font-medium placeholder:text-[#8B95A1] text-[#191F28] dark:text-slate-100 focus:border-[#1B64DA] focus:outline-none"
-                    />
-                    <input
-                      type="text"
-                      value={item.modelName}
-                      onChange={(e) => {
-                        const nextModel = e.target.value;
-                        const inferred =
-                          !(item.category || '').trim() &&
-                          nextModel.trim().length >= 3
-                            ? inferCategoryFromModelCode(nextModel)
-                            : '';
-                        handleUpdateSubItem(item.id, {
-                          modelName: nextModel,
-                          modelCode: nextModel,
-                          ...(inferred && inferred !== '가전품목'
-                            ? { category: inferred }
-                            : {}),
-                        });
-                      }}
-                      placeholder="모델명·품번 (예: RF85DB9581APW)"
-                      className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border text-base sm:text-sm font-mono font-semibold placeholder:font-sans placeholder:text-xs placeholder:font-medium placeholder:text-[#8B95A1] text-[#191F28] dark:text-slate-100 focus:outline-none ${
-                        hasInvalidNumericModel
-                          ? 'border-amber-400 dark:border-amber-500 focus:border-amber-500'
-                          : 'border-[#D1D6DB] dark:border-slate-700 focus:border-[#1B64DA]'
-                      }`}
-                    />
-                    {state.items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveSubItem(item.id)}
-                        className="p-2 text-[#8B95A1] hover:text-[#E60012] rounded-xl hover:bg-[#FFF1F2] dark:hover:bg-rose-500/15 transition cursor-pointer shrink-0"
-                        aria-label={`품목 ${index + 1} 삭제`}
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    )}
+                  {/* Row 1: 번호 + 품목명 + 모델명/품번 + 삭제 (폴드 커버·분할화면에서도 모델명 전체 노출) */}
+                  <div className="flex flex-col @min-[500px]:flex-row @min-[500px]:items-center gap-2">
+                    <div className="flex items-center gap-2 @min-[500px]:w-[42%] shrink-0">
+                      <span className="text-xs font-mono font-black text-[#1D4ED8] dark:text-blue-400 bg-[#EFF6FF] dark:bg-blue-500/15 border border-[#BFDBFE] dark:border-blue-500/30 rounded-lg px-2 py-1.5 shrink-0">
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                      <input
+                        type="text"
+                        value={item.category}
+                        onChange={(e) =>
+                          handleUpdateSubItem(item.id, {
+                            category: e.target.value,
+                          })
+                        }
+                        placeholder={`품목명 ${index + 1}`}
+                        className="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 text-base sm:text-sm font-extrabold placeholder:text-xs placeholder:font-medium placeholder:text-[#8B95A1] text-[#111827] dark:text-slate-100 focus:border-[#1D4ED8] focus:outline-none"
+                      />
+                      {state.items.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSubItem(item.id)}
+                          className="@min-[500px]:hidden p-2 text-[#6B7280] hover:text-[#DC2626] rounded-xl hover:bg-rose-50 dark:hover:bg-rose-500/15 transition cursor-pointer shrink-0"
+                          aria-label={`품목 ${index + 1} 삭제`}
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                      <input
+                        type="text"
+                        value={item.modelName}
+                        onChange={(e) => {
+                          const nextModel = e.target.value;
+                          const inferred =
+                            !(item.category || '').trim() &&
+                            nextModel.trim().length >= 3
+                              ? inferCategoryFromModelCode(nextModel)
+                              : '';
+                          handleUpdateSubItem(item.id, {
+                            modelName: nextModel,
+                            modelCode: nextModel,
+                            ...(inferred && inferred !== '가전품목'
+                              ? { category: inferred }
+                              : {}),
+                          });
+                        }}
+                        placeholder="모델명·품번 (예: RF85DB9581APW)"
+                        className={`flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-white dark:bg-slate-800 border text-base sm:text-sm font-mono font-semibold placeholder:font-sans placeholder:text-xs placeholder:font-medium placeholder:text-[#8B95A1] text-[#111827] dark:text-slate-100 focus:outline-none ${
+                          hasInvalidNumericModel
+                            ? 'border-amber-400 dark:border-amber-500 focus:border-amber-500'
+                            : 'border-[#D1D5DB] dark:border-slate-700 focus:border-[#1D4ED8]'
+                        }`}
+                      />
+                      {state.items.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSubItem(item.id)}
+                          className="hidden @min-[500px]:inline-flex p-2 text-[#6B7280] hover:text-[#DC2626] rounded-xl hover:bg-rose-50 dark:hover:bg-rose-500/15 transition cursor-pointer shrink-0"
+                          aria-label={`품목 ${index + 1} 삭제`}
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {hasInvalidNumericModel && (
@@ -741,7 +818,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                           가전 지원 월 -{monthlyUnitSupport.toLocaleString()}원
                         </div>
                         <div className="text-xs sm:text-sm font-bold text-[#374151] dark:text-slate-300 font-mono tabular-nums">
-                          프리드 적립 월 {plan.monthlyDeposit1to90.toLocaleString()}원
+                          프리드 납입 월 {plan.monthlyDeposit1to90.toLocaleString()}원
                         </div>
                       </div>
 
@@ -773,7 +850,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 })}
               </div>
 
-              {/* 프리드 단독 적용 시 1차 확정 체감가 + 적립/만기환급 요약 */}
+              {/* 프리드 단독 적용 시 1차 확정 체감가 + 납입/만기환급 요약 */}
               {hiSummary.totalAccounts > 0 && (() => {
                 const effBase = liveSubSummary?.totalBaseMonthly ?? totalBaseMonthly;
                 const afterPreed = effBase - hiSummary.monthlyHiPlusSupport;
@@ -1216,7 +1293,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
 
         return (
           <section className="w-full rounded-[20px] bg-white dark:bg-[#131C2E] border-2 border-[#111827] dark:border-blue-500 shadow-[0_4px_18px_rgba(17,24,39,0.07)] overflow-hidden">
-            {/* 상단 3단계 흐름 요약 (원구독료 -> 1순위 프리드 확정가 -> 프리드 적립/만기환급) */}
+            {/* 상단 3단계 흐름 요약 (원구독료 -> 1순위 프리드 확정가 -> 프리드 납입/만기환급) */}
             <div className="p-4 sm:p-5 bg-[#F8FAFC] dark:bg-slate-900/70 border-b border-[#E5E7EB] dark:border-slate-800 grid grid-cols-1 @md:grid-cols-3 gap-2.5">
               <div className="rounded-xl bg-white dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 px-3.5 py-2.5">
                 <div className="text-xs font-extrabold text-[#4B5563] dark:text-slate-300">
@@ -1250,7 +1327,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
 
               <div className="rounded-xl bg-[#F0FDFA] dark:bg-teal-950/35 border border-[#99F6E4] dark:border-teal-700 px-3.5 py-2.5">
                 <div className="text-xs font-extrabold text-[#0F766E] dark:text-teal-300">
-                  프리드 별도 적립 (100% 환급)
+                  프리드 별도 납입 (100% 환급)
                 </div>
                 <div className="text-xl sm:text-2xl font-black text-[#111827] dark:text-white font-mono tabular-nums mt-0.5">
                   {!state.hideSubPreed && hiSummary.totalAccounts > 0

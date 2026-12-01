@@ -108,7 +108,7 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
             <div className="border-b-2 border-[#111827] dark:border-slate-700 pb-3 flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                  <span className="px-2 py-0.5 rounded bg-[#DC2626] text-white text-[10.5px] font-black tracking-wider shrink-0">
+                  <span className="px-2 py-0.5 rounded bg-[#111827] text-white text-[10.5px] font-black tracking-wider shrink-0">
                     LOTTE HIMART
                   </span>
                   <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#1D4ED8] dark:text-blue-300">
@@ -167,7 +167,7 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                     월 {guideHiSummary.totalMonthlyDeposit.toLocaleString()}원
                   </div>
                   <div className="text-[11px] font-bold text-[#1D4ED8] dark:text-blue-300 mt-1 leading-snug tracking-tight break-keep">
-                    별도 정기 적립 · 카드 전월실적 자동 포함
+                    별도 정액 납입 · 카드 전월실적 자동 포함
                   </div>
                 </div>
 
@@ -254,7 +254,7 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
             )}
           </div>
 
-          {/* 2층: 가전 지원금과 프리드 원금 적립을 혼동 없이 분리한 진행 구조 */}
+          {/* 2층: 가전 지원금과 프리드 정액 납입금을 혼동 없이 분리한 진행 구조 */}
           <div className="bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#D1D5DB] dark:border-slate-700 rounded-2xl p-3.5 sm:p-4 space-y-2.5 shrink-0">
             <div className="flex flex-wrap items-center justify-between border-b border-[#E5E7EB] dark:border-slate-700 pb-2 gap-2">
               <span className="text-xs sm:text-[13px] font-black text-[#111827] dark:text-white flex items-center gap-1.5 tracking-tight break-keep">
@@ -266,7 +266,7 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                 </span>
               </span>
               <span className="text-[11px] font-bold text-[#4B5563] dark:text-slate-400">
-                가전 지원 혜택과 상조 적립 원금이 각각 투명하게 운영됩니다
+                가전 지원 혜택과 상조 납입 원금이 각각 투명하게 운영됩니다
               </span>
             </div>
 
@@ -290,7 +290,7 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                 </div>
                 <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-[#D1D5DB] dark:border-slate-700 space-y-1">
                   <div className="text-xs font-black text-[#111827] dark:text-white tracking-tight">
-                    프리드 적립 · 90회 정액 납입 후 30개월 0원
+                    프리드 납입 · 90회 정액 납입 후 30개월 0원
                   </div>
                   <p className="text-[11.5px] font-medium text-[#374151] dark:text-slate-300 leading-snug tracking-tight break-keep">
                     상조·라이프케어 부금은 1~90회차까지 정액{' '}
@@ -333,14 +333,14 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                 </div>
                 <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-[#D1D5DB] dark:border-slate-700 space-y-1">
                   <div className="text-xs font-black text-[#111827] dark:text-white tracking-tight">
-                    프리드 적립 · 1~150회 정액 부금 납입
+                    프리드 납입 · 1~150회 정액 부금 납입
                   </div>
                   <p className="text-[11.5px] font-medium text-[#374151] dark:text-slate-300 leading-snug tracking-tight break-keep">
                     상조·라이프케어 부금은 거치기간 없이 1~150회(150개월) 동안 정액{' '}
                     <strong className="text-[#111827] dark:text-white font-black font-mono tabular-nums">
                       월 {guideGeneralSummary.totalMonthlyDeposit.toLocaleString()}원
                     </strong>
-                    씩 별도로 투명하게 적립합니다.
+                    씩 별도로 투명하게 납입합니다.
                   </p>
                 </div>
                 <div className="bg-white dark:bg-slate-900 rounded-xl p-3 border border-[#99F6E4] dark:border-teal-700 space-y-1">

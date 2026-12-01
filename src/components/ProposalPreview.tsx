@@ -71,6 +71,8 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
   embeddedSplitMode = false,
   isDark = false,
 }) => {
+  void ArrowLeft;
+  void onBackToInput;
   const [isShareLinkOpen, setIsShareLinkOpen] = useState(false);
   const [isShareMenuOpen, setIsShareMenuOpen] = useState(false);
   const [shareInitialMasked, setShareInitialMasked] = useState(false);
@@ -93,11 +95,14 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
   const [scale, setScale] = useState(1);
   const [sheetH, setSheetH] = useState(860);
   const [isMobilePhone, setIsMobilePhone] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+    typeof window !== 'undefined' ? window.innerWidth < 880 : false
+  );
+  const [isCompactStage, setIsCompactStage] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 920 || embeddedSplitMode : embeddedSplitMode
   );
   const [mobileReadableMode, setMobileReadableMode] = useState<boolean>(true);
   const [isExporting, setIsExporting] = useState(false);
-  const useMobileFluid = isMobilePhone && mobileReadableMode && !isExporting && !embeddedSplitMode;
+  const useMobileFluid = (isMobilePhone || isCompactStage) && mobileReadableMode && !isExporting;
   const [exportingMode, setExportingMode] = useState<'full' | 'masked' | null>(null);
   const [isModelMasked, setIsModelMasked] = useState(false);
   const [tempMaskOverride, setTempMaskOverride] = useState<boolean | null>(null);
@@ -266,26 +271,10 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       setSheetH(nextSheetH);
 
       const viewportWidth = window.innerWidth || availW;
-      setIsMobilePhone(viewportWidth < 640);
-      let nextScale: number;
-
-      if (viewportWidth < 640) {
-        nextScale = Math.min(1, (availW - 16) / sheetW);
-      } else if (viewportWidth < 1180 && !isGuideTab) {
-        nextScale = Math.min(1, (availW - 20) / sheetW);
-      } else if (viewportWidth >= 1280) {
-        nextScale = Math.min(
-          1.08,
-          (availW - 32) / sheetW,
-          (availH - 28) / nextSheetH
-        );
-      } else {
-        nextScale = Math.min(
-          1,
-          (availW - 24) / sheetW,
-          (availH - 24) / nextSheetH
-        );
-      }
+      setIsMobilePhone(viewportWidth < 880);
+      setIsCompactStage(viewportWidth < 920 || (availW > 0 && availW < 900));
+      const nextScale = Math.min(1, Math.max(0.32, (availW - 24) / sheetW));
+      void availH;
 
       setScale(Math.max(0.25, nextScale));
     };
@@ -781,7 +770,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                 setIsSavePrintOpen(false);
                 setIsShareMenuOpen((v) => !v);
               }}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#E60012] hover:bg-[#C8000F] text-white font-extrabold text-xs shadow-xs transition cursor-pointer whitespace-nowrap"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-extrabold text-xs shadow-xs transition cursor-pointer whitespace-nowrap"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span>고객 공유 링크</span>
@@ -1143,7 +1132,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                       transformOrigin: 'top left',
                     }
               }
-              className={`print-sheet shrink-0 bg-white rounded-2xl shadow-xl border border-[#D1D6DB] border-t-[4px] border-t-[#E60012] overflow-hidden p-5 sm:p-8 space-y-5 text-[#191F28] ${
+              className={`@container print-sheet shrink-0 bg-white rounded-2xl shadow-xl border border-[#D1D5DB] border-t-[4px] ${state.quoteMode === 'general' ? 'border-t-[#E60012]' : 'border-t-[#111827]'} overflow-hidden p-4 sm:p-8 space-y-5 text-[#111827] ${
                 useMobileFluid ? 'mobile-fluid-sheet' : ''
               }`}
             >
