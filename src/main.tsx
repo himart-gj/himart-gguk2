@@ -106,13 +106,9 @@ const RootDispatcher: React.FC = () => {
     };
   }, [mode]);
 
-  // 직원 앱('staff-app') 및 친구 초대 인증 화면('public-gate') 프로덕션 빌드에서 PWA 서비스워커 등록 및 포그라운드 자동 업데이트 점검
+  // 프로덕션 빌드에서 PWA 서비스워커 등록 및 포그라운드 자동 업데이트 점검 (v75 캐시 교체 즉시 반영)
   useEffect(() => {
-    if (
-      mode !== 'customer-quote' &&
-      'serviceWorker' in navigator &&
-      import.meta.env.PROD
-    ) {
+    if ('serviceWorker' in navigator && import.meta.env.PROD) {
       let refreshing = false;
       let activeReg: ServiceWorkerRegistration | null = null;
       const hadController = Boolean(navigator.serviceWorker.controller);
@@ -122,13 +118,26 @@ const RootDispatcher: React.FC = () => {
         window.location.reload();
       };
       navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
-      navigator.serviceWorker
-        .register('./sw.js', { updateViaCache: 'none' })
-        .then((reg) => {
-          activeReg = reg;
-          reg.update().catch(() => {});
-        })
-        .catch(() => {});
+
+      if (mode !== 'customer-quote') {
+        navigator.serviceWorker
+          .register('./sw.js', { updateViaCache: 'none' })
+          .then((reg) => {
+            activeReg = reg;
+            reg.update().catch(() => {});
+          })
+          .catch(() => {});
+      } else {
+        navigator.serviceWorker
+          .getRegistration()
+          .then((reg) => {
+            if (reg) {
+              activeReg = reg;
+              reg.update().catch(() => {});
+            }
+          })
+          .catch(() => {});
+      }
 
       const checkSwUpdate = () => {
         if (document.visibilityState === 'visible' && activeReg) {
