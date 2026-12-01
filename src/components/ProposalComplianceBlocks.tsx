@@ -140,7 +140,7 @@ export const HiPlusInBoxCallout: React.FC<HiPlusInBoxCalloutProps> = ({
         <strong className="text-sm sm:text-base font-mono tabular-nums font-black text-[#111827] dark:text-white">
           월 {totalMonthlyDeposit.toLocaleString()}원
         </strong>
-        (1~90회 · 카드실적 자동 포함)은 별도 적립입니다
+        (1~90회 · 카드실적 자동 포함)은 별도 납입입니다
       </div>
       <div
         className={`rounded-xl bg-[#F0FDFA] dark:bg-teal-950/40 border border-[#99F6E4] dark:border-teal-700/70 ${
@@ -444,7 +444,7 @@ export const SubscriptionRefundTimelineCard: React.FC<
         <div className="flex items-center gap-2 min-w-0">
           <Wallet className="w-4 h-4 text-[#0F766E] dark:text-teal-400 shrink-0" />
           <span className="text-xs sm:text-sm font-black text-[#111827] dark:text-slate-100 tracking-tight break-keep">
-            프리드 정액 적립 · 100% 원금 환급 구조
+            프리드 정액 납입 · 100% 원금 환급 구조
           </span>
         </div>
         <span className="text-[11px] sm:text-xs font-extrabold text-[#374151] dark:text-slate-300 bg-white dark:bg-slate-900 border border-[#D1D5DB] dark:border-slate-700 px-2.5 py-0.5 rounded-full break-keep tabular-nums">
@@ -473,7 +473,7 @@ export const SubscriptionRefundTimelineCard: React.FC<
               월 {hiSummary.totalMonthlyDeposit.toLocaleString()}원
             </span>
             <span className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-400 mt-1 leading-snug break-keep">
-              7년 6개월 별도 정기 적립
+              7년 6개월 별도 정기 납입
             </span>
           </div>
 
