@@ -15,7 +15,6 @@ import {
   switchQuoteModeInState,
 } from '../types/proposal';
 import {
-  ArrowLeft,
   BookOpen,
   Check,
   ChevronDown,
@@ -64,15 +63,14 @@ const SHEET_WIDTH = 920;
 export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
   state,
   onChange,
-  onBackToInput,
+  onBackToInput: _onBackToInput,
   activeCustomer,
   onOpenSaveToCrm,
   onSwitchMode,
   embeddedSplitMode = false,
   isDark = false,
 }) => {
-  void ArrowLeft;
-  void onBackToInput;
+  void _onBackToInput;
   const [isShareLinkOpen, setIsShareLinkOpen] = useState(false);
   const [isShareMenuOpen, setIsShareMenuOpen] = useState(false);
   const [shareInitialMasked, setShareInitialMasked] = useState(false);
@@ -117,6 +115,41 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
   const [activeTab, setActiveTab] = useState<
     'proposal' | 'guide-general' | 'guide-sub'
   >('proposal');
+
+  useEffect(() => {
+    const applyAction = (action?: string | null) => {
+      if (!action) return;
+      if (action === 'guide-sub' && !state.hideSubPreed) {
+        setActiveTab('guide-sub');
+      } else if (action === 'share') {
+        setActiveTab('proposal');
+        setShareInitialMasked(false);
+        setIsShareLinkOpen(true);
+      } else if (action === 'proposal') {
+        setActiveTab('proposal');
+      }
+    };
+    try {
+      const pending = sessionStorage.getItem('himart_pending_preview_action');
+      if (pending) {
+        sessionStorage.removeItem('himart_pending_preview_action');
+        applyAction(pending);
+      }
+    } catch {
+      // ignore
+    }
+    const onShortcut = (e: Event) => {
+      const ce = e as CustomEvent<{ action?: string }>;
+      try {
+        sessionStorage.removeItem('himart_pending_preview_action');
+      } catch {
+        // ignore
+      }
+      applyAction(ce.detail?.action);
+    };
+    window.addEventListener('himart:preview-action', onShortcut);
+    return () => window.removeEventListener('himart:preview-action', onShortcut);
+  }, [state.hideSubPreed]);
 
   useLayoutEffect(() => {
     if (embeddedSplitMode) {
@@ -1132,7 +1165,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                       transformOrigin: 'top left',
                     }
               }
-              className={`@container print-sheet shrink-0 bg-white rounded-2xl shadow-xl border border-[#D1D5DB] border-t-[4px] ${state.quoteMode === 'general' ? 'border-t-[#E60012]' : 'border-t-[#111827]'} overflow-hidden p-4 sm:p-8 space-y-5 text-[#111827] ${
+              className={`@container print-sheet shrink-0 bg-white rounded-2xl shadow-sm border border-[#D1D5DB] ${state.quoteMode === 'general' ? 'border-t-[4px] border-t-[#E60012]' : ''} overflow-hidden p-4 sm:p-8 space-y-5 text-[#111827] ${
                 useMobileFluid ? 'mobile-fluid-sheet' : ''
               }`}
             >
@@ -1501,6 +1534,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
               )}
 
               <ProposalPreviewSubAndHybrid
+                onOpenSubGuide={() => setActiveTab('guide-sub')}
                 activeCustomer={activeCustomer}
                 generalHiPreedSummary={generalHiPreedSummary}
                 activePlan={activePlan}
