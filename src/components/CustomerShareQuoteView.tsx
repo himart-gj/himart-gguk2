@@ -54,7 +54,7 @@ import {
   UNCONFIGURED_PIN_SENTINEL,
 } from '../utils/storeCloudSync';
 import { SpringNumberFlow } from './SpringNumberFlow';
-import { CustomerProposalSheet } from './CustomerProposalSheet';
+import { CustomerProposalSheet, SubscriptionMobileViewerBody } from './CustomerProposalSheet';
 import { ProposalPreviewFreedGuide } from './ProposalPreviewFreedGuide';
 import { UnifiedComplianceAccordion } from './ProposalComplianceBlocks';
 import { MultiModeTabSwitcherBanner } from './MultiModeComparisonSection';
@@ -571,7 +571,20 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
     !isLottePlanQuote &&
     generalHiPreed.totalAccounts > 0;
   const hasActiveSubPreedGuide =
-    showSub && !simState.hideSubPreed && hiPlusSummary.totalAccounts > 0;
+    showSub && !simState.hideSubPreed && (hiPlusSummary.totalAccounts > 0 || hasEverSubPreedInPlan);
+  const effectiveSubGuideSummary =
+    hiPlusSummary.totalAccounts > 0
+      ? hiPlusSummary
+      : calculateHiPlusSummary(
+          (originCleanPlan.hiPlusCounts.hi72 || 0) +
+            (originCleanPlan.hiPlusCounts.hi90 || 0) +
+            (originCleanPlan.hiPlusCounts.hi108 || 0) >
+            0
+            ? originCleanPlan.hiPlusCounts
+            : { hi72: 0, hi90: 0, hi108: 1 },
+          subSummary.representativePeriod,
+          Boolean(simState.hideSubPreed)
+        );
   const hasAnyActivePreedGuide =
     hasActiveGenPreedGuide || hasActiveSubPreedGuide;
   const effectiveFreedGuideTab: 'guide-general' | 'guide-sub' =
@@ -857,34 +870,32 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
           </div>
         )}
 
-        {/* 프리드 결합 포함 시 자동 노출되는 상단 2분할 문서 탭 (제안서 <-> 프리드 안내서) */}
+        {/* 프리드 결합 포함 시 자동 노출되는 상단 2탭 (미리보기 VIEW 3 동일 세그먼트 스위치) */}
         {hasAnyActivePreedGuide && (
-          <div className="no-print rounded-2xl bg-white dark:bg-[#131C2E] border border-[#D1D5DB] dark:border-slate-700/80 p-1.5 shadow-[0_2px_8px_rgba(17,24,39,0.04)]">
-            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-1">
-              <button
-                type="button"
-                onClick={() => setViewerDocTab('proposal')}
-                className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer schedule-tactile ${
-                  viewerDocTab !== 'freed-guide'
-                    ? 'bg-[#111827] dark:bg-blue-600 text-white shadow-xs'
-                    : 'bg-transparent text-[#4B5563] dark:text-slate-300 hover:bg-[#F3F4F6] dark:hover:bg-slate-800'
-                }`}
-              >
-                <span>1. 맞춤 견적 제안서</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewerDocTab('freed-guide')}
-                className={`min-h-[42px] px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer schedule-tactile ${
-                  viewerDocTab === 'freed-guide'
-                    ? 'bg-[#1D4ED8] text-white shadow-xs'
-                    : 'bg-[#EFF6FF]/70 dark:bg-slate-800/80 text-[#1D4ED8] dark:text-blue-300 hover:bg-[#DBEAFE]'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>2. 프리드 100% 환급 안내서</span>
-              </button>
-            </div>
+          <div className="no-print grid grid-cols-2 gap-1 bg-[#E5E7EB]/80 dark:bg-slate-800 p-1 rounded-xl border border-[#D1D5DB] dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => setViewerDocTab('proposal')}
+              className={`min-h-[40px] px-2.5 py-2 rounded-lg text-xs sm:text-sm transition cursor-pointer ${
+                viewerDocTab !== 'freed-guide'
+                  ? 'font-extrabold bg-white dark:bg-[#131C2E] text-[#111827] dark:text-white shadow-xs'
+                  : 'font-bold text-[#6B7280] dark:text-slate-400 hover:text-[#111827]'
+              }`}
+            >
+              {simState.quoteMode === 'subscription' ? '맞춤 구독 견적서' : '맞춤 견적 제안서'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewerDocTab('freed-guide')}
+              className={`min-h-[40px] px-2.5 py-2 rounded-lg text-xs sm:text-sm transition cursor-pointer inline-flex items-center justify-center gap-1 ${
+                viewerDocTab === 'freed-guide'
+                  ? 'font-extrabold bg-white dark:bg-[#131C2E] text-[#111827] dark:text-white shadow-xs'
+                  : 'font-bold text-[#6B7280] dark:text-slate-400 hover:text-[#111827]'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5 shrink-0 text-[#1D4ED8] dark:text-blue-400" />
+              <span>프리드 100% 환급 안내</span>
+            </button>
           </div>
         )}
 
@@ -918,10 +929,32 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
               </div>
             )}
 
+            {effectiveFreedGuideTab === 'guide-sub' && (
+              <div className="no-print bg-white dark:bg-[#131C2E] rounded-2xl border border-[#D1D5DB] dark:border-slate-700 p-4 space-y-2.5">
+                <span className="inline-block px-2 py-0.5 rounded bg-[#EFF6FF] text-[#1E40AF] text-[10.5px] font-extrabold">
+                  웅진프리드라이프 × 롯데하이마트
+                </span>
+                <h3 className="text-base font-black text-[#111827] dark:text-white">
+                  왜 여러 구좌로 나누면 유리한가요?
+                </h3>
+                <p className="text-xs text-[#374151] dark:text-slate-300 leading-relaxed break-keep">
+                  큰 통장 1개는 한 번 쓰면 끝나지만,{' '}
+                  <strong className="text-[#111827] dark:text-white">
+                    여러 구좌로 쪼개 두시면 웨딩·크루즈·인테리어·골프 등 필요할 때 1구좌씩 쿠폰처럼 꺼내 쓰고
+                  </strong>
+                  , 안 쓴 나머지 구좌는 120개월 만기 시{' '}
+                  <strong className="text-[#0F766E] dark:text-teal-300">
+                    납입 원금 100% 그대로 환급
+                  </strong>
+                  받습니다.
+                </p>
+              </div>
+            )}
+
             <ProposalPreviewFreedGuide
               activeTab={effectiveFreedGuideTab}
               guideGeneralSummary={generalHiPreed}
-              guideHiSummary={hiPlusSummary}
+              guideHiSummary={effectiveSubGuideSummary}
               isGuideTab={true}
               representativePeriod={subSummary.representativePeriod}
               scale={1}
@@ -941,6 +974,60 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
           </div>
         ) : (
           <>
+            {simState.quoteMode === 'subscription' ? (
+              <>
+                <SubscriptionMobileViewerBody
+                  simState={simState}
+                  originCleanPlan={originCleanPlan}
+                  originSubAffiliateCard={originSubAffiliateCard}
+                  subSummary={subSummary}
+                  hiPlusSummary={hiPlusSummary}
+                  currentCard={currentCard}
+                  currentCardTier={currentCardTier}
+                  autoSpendHiPlusPreset={autoSpendHiPlusPreset}
+                  canAddMoreLifecare={canAddMoreLifecare}
+                  onSetSimState={setSimState}
+                  onAdjustHiPlus={handleAdjustHiPlus}
+                  onSetHiPlusCounts={handleSetHiPlusCounts}
+                  onToggleSelectedSubCard={handleToggleSelectedSubCard}
+                  onOpenFreedGuideTab={
+                    hasAnyActivePreedGuide
+                      ? () => {
+                          setViewerDocTab('freed-guide');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }
+                      : undefined
+                  }
+                />
+                <div className="hidden print:block">
+                  <CustomerProposalSheet
+                    activePlan={effectivePlanNum}
+                    currentCard={currentCard}
+                    currentCardTier={currentCardTier}
+                    embeddedInViewer={false}
+                    generalHeaderTitle={generalHeaderTitle}
+                    generalHiPreed={generalHiPreed}
+                    generalSummary={generalSummary}
+                    hasBothPlans={effectiveHasMultiplePlans}
+                    hideInlineSafetyBox={false}
+                    hiPlusSummary={hiPlusSummary}
+                    hybridCombinedNetTotal={hybridCombinedNetTotal}
+                    hybridTotalDiscountAndSupport={hybridTotalDiscountAndSupport}
+                    onSelectPayoutMethod={handleSelectPayoutMethod}
+                    simState={simState}
+                    step1DiscountDetails={step1DiscountDetails}
+                    step2CashbackDetails={step2CashbackDetails}
+                    step2ExtraDetails={step2ExtraDetails}
+                    subCardBenefitLabel={subCardBenefitLabel}
+                    subCashbackDetailParts={subCashbackDetailParts}
+                    subFormulaText={subFormulaText}
+                    subHeaderTitle={subHeaderTitle}
+                    subSummary={subSummary}
+                  />
+                </div>
+              </>
+            ) : (
+              <>
             {/* 스크롤 이동 없이 첫 화면에서 즉시 비교하는 상단 혜택 단계 스위치 */}
             {showSimulatorSection && showSub && (
               <div className="no-print rounded-2xl bg-white dark:bg-[#131C2E] border border-[#D1D5DB] dark:border-slate-700/80 p-2.5 sm:p-3 space-y-2 shadow-[0_1px_6px_rgba(17,24,39,0.03)]">
@@ -1081,8 +1168,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                       isNoCardPresetActive
                         ? 'bg-[#191F28] dark:bg-[#1B64DA] text-white border-[#191F28] dark:border-[#60A5FA] shadow-2xs'
                         : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10 hover:border-[#1B64DA]/50'
-                  }`}
-                >
+                    }`}
+                  >
                   {isNoCardPresetActive && (
                     <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
                   )}
@@ -1481,6 +1568,9 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
             )}
           </div>
         )}
+
+              </>
+            )}
           </>
         )}
       </main>
@@ -1555,7 +1645,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
               <ProposalPreviewFreedGuide
                 activeTab={effectiveFreedGuideTab}
                 guideGeneralSummary={generalHiPreed}
-                guideHiSummary={hiPlusSummary}
+                guideHiSummary={effectiveSubGuideSummary}
                 isGuideTab={true}
                 representativePeriod={subSummary.representativePeriod}
                 scale={1}
