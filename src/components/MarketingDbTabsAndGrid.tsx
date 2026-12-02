@@ -146,6 +146,9 @@ export const MarketingDbTabsAndGrid: React.FC<{ ctx: any }> = ({ ctx }) => {
   const {
     bulkHandoverTarget,
     cardSurface,
+    channelCounts,
+    channelFilter,
+    setChannelFilter,
     contractSellerBreakdown,
     contractSellerTab,
     findLinkedCrmCustomer,
@@ -198,8 +201,40 @@ export const MarketingDbTabsAndGrid: React.FC<{ ctx: any }> = ({ ctx }) => {
 
   return (
     <>
-        {/* ==================== 3. 6대 진행 상태 탭 (전체 보기 없음) & 하위 직원별 서브탭 ==================== */}
+        {/* ==================== 3. 유입 채널 필터 & 6대 진행 상태 탭 ==================== */}
         <SurfaceCard padded={false} className="p-3.5 sm:p-4 space-y-3">
+          {/* 3-0) 유입 채널 필터 (인스타·페북 / 구독예약 / 매장랜딩) */}
+          {channelCounts && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-[#E5E8EB] dark:border-slate-800 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {(
+                [
+                  { id: 'ALL', label: `전체 채널 (${channelCounts.all})` },
+                  { id: 'INSTA', label: `인스타·페북 (${channelCounts.insta})` },
+                  { id: 'SUB', label: `📋 구독예약 (${channelCounts.sub})` },
+                  ...(channelCounts.store > 0
+                    ? [{ id: 'STORE', label: `매장랜딩 (${channelCounts.store})` }]
+                    : []),
+                ] as const
+              ).map((ch) => {
+                const active = channelFilter === ch.id;
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => setChannelFilter?.(ch.id)}
+                    className={`px-2.5 py-1 rounded-lg text-[11.5px] font-extrabold border whitespace-nowrap cursor-pointer transition ${
+                      active
+                        ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                        : `${subSurface} hover:bg-[#F2F4F6] dark:hover:bg-slate-800`
+                    }`}
+                  >
+                    {ch.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* 3-1) 메인 6대 상태 탭 + 휴지통 */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {(
@@ -619,6 +654,16 @@ export const MarketingDbTabsAndGrid: React.FC<{ ctx: any }> = ({ ctx }) => {
                           >
                             {lead.status}
                           </span>
+                          {lead.platform?.includes('구독') && (
+                            <span className="px-2 py-0.5 rounded-md bg-[#EFF6FF] dark:bg-blue-950/60 text-[#1D4ED8] dark:text-blue-300 border border-[#93C5FD] dark:border-blue-500/40 text-[11.5px] font-black">
+                              📋 {lead.platform}
+                            </span>
+                          )}
+                          {lead.platform === '매장랜딩' && (
+                            <span className="px-2 py-0.5 rounded-md bg-[#F0FDFA] dark:bg-teal-950/50 text-[#0F766E] dark:text-teal-300 border border-[#99F6E4] dark:border-teal-600/40 text-[11.5px] font-black">
+                              🏪 매장랜딩
+                            </span>
+                          )}
                           {lead.handoverStaff ? (
                             <span className="px-2 py-0.5 rounded-md bg-[#F2F4F6] dark:bg-slate-800 text-[#191F28] dark:text-slate-200 border border-[#D1D6DB] dark:border-slate-700 text-[11.5px] font-black">
                               👤 {lead.status === '계약완료' ? '타직원 판매: ' : '인계: '}
