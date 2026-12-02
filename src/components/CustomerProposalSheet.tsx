@@ -462,29 +462,73 @@ export const SubscriptionMobileViewerBody: React.FC<
             </div>
           )}
 
-          {isMixed && activeCompareMode !== 'base' && (
-            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-1.5 pt-1">
-              {phaseSegments.map((seg, idx) => (
-                <div
-                  key={`mv-seg-${seg.key}`}
-                  className="rounded-lg bg-white/90 dark:bg-slate-900/80 border border-[#BFDBFE] dark:border-slate-700 px-2.5 py-1.5 flex items-center justify-between gap-1 text-[11px]"
-                >
-                  <span className="font-bold text-[#374151] dark:text-slate-300">
-                    {seg.label}
-                  </span>
-                  <span
-                    className={`font-black font-mono tabular-nums ${
-                      idx > 0 ? 'text-[#0F766E]' : 'text-[#1D4ED8]'
-                    }`}
+          {isMixed && (
+            <div className="grid grid-cols-1 min-[540px]:grid-cols-2 gap-1.5 pt-1">
+              {phaseSegments.map((seg, idx) => {
+                const segTermLabel =
+                  seg.startMonth === 1
+                    ? `${seg.months}개월`
+                    : `${seg.startMonth}~${seg.endMonth}개월`;
+                const segTotalText =
+                  seg.surplusFinalMonthly > 0
+                    ? `${segTermLabel} 총 +${(
+                        seg.surplusFinalMonthly * seg.months
+                      ).toLocaleString()}원 입금`
+                    : `${segTermLabel} 총 ${(
+                        seg.effectiveFinalMonthly * seg.months
+                      ).toLocaleString()}원`;
+                return (
+                  <div
+                    key={`mv-seg-${seg.key}`}
+                    className="rounded-lg bg-white/95 dark:bg-slate-900/85 border border-[#BFDBFE] dark:border-slate-700 px-3 py-2 flex items-center justify-between gap-2 text-[11px]"
                   >
-                    {seg.surplusFinalMonthly > 0
-                      ? `월 0원 (+${seg.surplusFinalMonthly.toLocaleString()}원)`
-                      : `월 ${seg.effectiveFinalMonthly.toLocaleString()}원`}
-                  </span>
-                </div>
-              ))}
+                    <div className="shrink-0">
+                      <span className="font-extrabold text-[#111827] dark:text-slate-100 block whitespace-nowrap">
+                        {seg.label}
+                      </span>
+                      <span className="text-[10px] font-semibold text-[#6B7280] dark:text-slate-400 block whitespace-nowrap">
+                        {seg.endedItemCount > 0
+                          ? `완납 후 ${seg.activeItemCount}품목`
+                          : `${seg.activeItemCount}품목 진행`}
+                      </span>
+                    </div>
+                    <div className="text-right ml-auto shrink-0">
+                      <span
+                        className={`font-black font-mono tabular-nums block text-xs ${
+                          idx > 0 ? 'text-[#0F766E] dark:text-teal-300' : 'text-[#1D4ED8] dark:text-blue-300'
+                        }`}
+                      >
+                        {seg.surplusFinalMonthly > 0
+                          ? `월 0원 (+${seg.surplusFinalMonthly.toLocaleString()}원)`
+                          : `월 ${seg.effectiveFinalMonthly.toLocaleString()}원`}
+                      </span>
+                      <span
+                        className={`text-[10.5px] font-bold font-mono tabular-nums block mt-0.5 ${
+                          seg.surplusFinalMonthly > 0
+                            ? 'text-[#0F766E] dark:text-teal-300'
+                            : 'text-[#374151] dark:text-slate-300'
+                        }`}
+                      >
+                        {segTotalText}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
+
+          {/* 모바일 고객 뷰어 최종 혜택가 합계 바 (구간 박스 바로 아래 동일 표기) */}
+          <div className="rounded-lg bg-white dark:bg-slate-900/90 border border-[#93C5FD] dark:border-blue-500/50 px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-extrabold text-[#111827] dark:text-white">
+              최종 혜택가 합계
+            </span>
+            <span className="text-sm sm:text-base font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums ml-auto">
+              {subSummary.finalTotalFee < 0
+                ? `총 0원 (+${Math.abs(subSummary.finalTotalFee).toLocaleString()}원 플러스 혜택)`
+                : `총 ${Math.max(0, Number(subSummary.finalTotalFee) || 0).toLocaleString()}원`}
+            </span>
+          </div>
         </div>
 
         {/* 계산 내역 3줄 깔끔 요약 */}
@@ -1369,70 +1413,131 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                   </div>
                 </div>
                 <div className="mt-3 pt-2.5 border-t border-[#BFDBFE] dark:border-blue-800">
+                  {isMixed && (
+                    <div className="text-[11px] font-extrabold text-[#1E40AF] dark:text-blue-300 font-mono tabular-nums mb-0.5">
+                      1~36개월 체감가
+                    </div>
+                  )}
                   <div className="text-2xl sm:text-3xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap">
                     {subSurplus.isSurplusZone
                       ? '월 0원'
                       : `월 ${Math.max(0, subSummary.finalMonthlyFee).toLocaleString()}원`}
                   </div>
-                  <div className="text-xs font-bold text-[#1E3A8A] dark:text-blue-200 mt-1 font-mono tabular-nums">
-                    {subSurplus.monthlySurplus > 0
-                      ? `매월 +${subSurplus.monthlySurplus.toLocaleString()}원씩 고객 통장 순입금`
-                      : `${subSummary.periodLabel} 총 체감 합계 ${Math.max(0, subSummary.finalTotalFee).toLocaleString()}원`}
+                  <div className="text-xs font-extrabold text-[#0F766E] dark:text-teal-300 mt-1 font-mono tabular-nums break-keep">
+                    {isMixed && phaseSegments[1] ? (
+                      phaseSegments[1].surplusFinalMonthly > 0 ? (
+                        `37~60개월 월 0원 (+월 ${phaseSegments[1].surplusFinalMonthly.toLocaleString()}원 입금)`
+                      ) : (
+                        <span className="text-[#1E3A8A] dark:text-blue-200">
+                          37~60개월 월 {phaseSegments[1].effectiveFinalMonthly.toLocaleString()}원
+                        </span>
+                      )
+                    ) : subSurplus.monthlySurplus > 0 ? (
+                      `매월 +${subSurplus.monthlySurplus.toLocaleString()}원씩 고객 통장 순입금`
+                    ) : (
+                      <span className="text-[#1E3A8A] dark:text-blue-200">
+                        {subSummary.representativePeriod}개월 약정 월 체감가
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
 
             {isMixed && (
-              <div className="rounded-xl bg-[#F9FAFB] dark:bg-slate-800/70 border border-[#D1D5DB] dark:border-slate-700 p-3 space-y-2">
+              <div className="rounded-xl bg-[#F9FAFB] dark:bg-slate-800/70 border border-[#D1D5DB] dark:border-slate-700 p-3.5 space-y-2">
                 <div className="text-xs font-extrabold text-[#111827] dark:text-white">
                   품목별 약정 기간에 따른 구간별 월 체감 요금 변화
                 </div>
                 <div className="grid grid-cols-1 @min-[520px]:grid-cols-2 gap-2">
-                  {phaseSegments.map((seg, idx) => (
-                    <div
-                      key={`cs-phase-${seg.key}`}
-                      className={`rounded-lg px-3 py-2 border flex items-center justify-between gap-2 ${
-                        idx > 0 ? 'bg-[#F0FDFA] border-[#99F6E4]' : 'bg-white border-[#D1D5DB]'
-                      }`}
-                    >
-                      <span className="text-xs font-extrabold text-[#111827]">
-                        {seg.label}
-                      </span>
-                      <span
-                        className={`text-sm font-black font-mono tabular-nums ${
-                          idx > 0 ? 'text-[#0F766E]' : 'text-[#1D4ED8]'
+                  {phaseSegments.map((seg, idx) => {
+                    const segTermLabel =
+                      seg.startMonth === 1
+                        ? `${seg.months}개월`
+                        : `${seg.startMonth}~${seg.endMonth}개월`;
+                    const segTotalText =
+                      seg.surplusFinalMonthly > 0
+                        ? `${segTermLabel} 총 +${(
+                            seg.surplusFinalMonthly * seg.months
+                          ).toLocaleString()}원 입금`
+                        : `${segTermLabel} 총 ${(
+                            seg.effectiveFinalMonthly * seg.months
+                          ).toLocaleString()}원`;
+                    return (
+                      <div
+                        key={`cs-phase-${seg.key}`}
+                        className={`rounded-lg px-3.5 py-2.5 border flex items-center justify-between gap-2 flex-wrap ${
+                          idx > 0
+                            ? 'bg-[#F0FDFA] dark:bg-teal-950/35 border-[#99F6E4] dark:border-teal-700'
+                            : 'bg-white dark:bg-slate-900 border-[#D1D5DB] dark:border-slate-700'
                         }`}
                       >
-                        {seg.surplusFinalMonthly > 0
-                          ? `월 0원 (+월 ${seg.surplusFinalMonthly.toLocaleString()}원)`
-                          : `월 ${seg.effectiveFinalMonthly.toLocaleString()}원`}
-                      </span>
-                    </div>
-                  ))}
+                        <div>
+                          <span className="text-xs font-extrabold text-[#111827] dark:text-white block">
+                            {seg.label}
+                          </span>
+                          <span className="text-[11px] font-semibold text-[#6B7280] dark:text-slate-400">
+                            {seg.endedItemCount > 0
+                              ? `완납 후 ${seg.activeItemCount}품목 진행`
+                              : `${seg.activeItemCount}품목 진행`}
+                          </span>
+                        </div>
+                        <div className="text-right ml-auto">
+                          <span
+                            className={`text-sm sm:text-base font-black font-mono tabular-nums block ${
+                              idx > 0 ? 'text-[#0F766E] dark:text-teal-300' : 'text-[#1D4ED8] dark:text-blue-300'
+                            }`}
+                          >
+                            {seg.surplusFinalMonthly > 0
+                              ? `월 0원 (+월 ${seg.surplusFinalMonthly.toLocaleString()}원 입금)`
+                              : `월 ${seg.effectiveFinalMonthly.toLocaleString()}원`}
+                          </span>
+                          <span
+                            className={`text-xs font-bold font-mono tabular-nums block mt-0.5 ${
+                              seg.surplusFinalMonthly > 0
+                                ? 'text-[#0F766E] dark:text-teal-300'
+                                : 'text-[#374151] dark:text-slate-300'
+                            }`}
+                          >
+                            {segTotalText}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-            {(subSurplus.monthlySurplus > 0 || totalOneTimeCb > 0 || subTermSurplusTotal > 0) && (
-              <div className="rounded-xl px-4 py-3 border border-[#0F766E]/40 bg-[#F0FDFA]/75 text-[#134E4A] flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold">
-                <span>추가 플러스 혜택 안내</span>
-                <span className="font-extrabold text-[#115E59] font-mono tabular-nums">
-                  {[
-                    subSurplus.monthlySurplus > 0
-                      ? `구독료 전액 상쇄 후 매월 +${subSurplus.monthlySurplus.toLocaleString()}원(총 +${subTermSurplusTotal.toLocaleString()}원) 초과 입금`
-                      : subTermSurplusTotal > 0
-                      ? `총 +${subTermSurplusTotal.toLocaleString()}원 초과 입금`
-                      : '',
-                    totalOneTimeCb > 0
-                      ? `1회성 추가 캐시백 -${totalOneTimeCb.toLocaleString()}원 별도 입금`
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
+            <div className="rounded-xl px-4 py-3 border-2 border-[#1D4ED8]/35 bg-[#EFF6FF]/75 dark:bg-blue-950/40 dark:border-blue-500/45 text-[#111827] dark:text-white flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-white break-keep">
+                  최종 혜택가 합계
+                </div>
+                <div className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-300 break-keep">
+                  {isMixed && phaseSegments[1]
+                    ? `1~36개월 합계${
+                        phaseSegments[1].surplusFinalMonthly > 0
+                          ? '에서 37~60개월 초과입금분 차감'
+                          : ' + 37~60개월 합계'
+                      }${
+                        totalOneTimeCb > 0
+                          ? ` · 1회성 캐시백 -${totalOneTimeCb.toLocaleString()}원 반영`
+                          : ''
+                      } 실구매 총액`
+                    : `${subSummary.representativePeriod}개월 약정 실구매 체감 총액${
+                        totalOneTimeCb > 0
+                          ? ` (1회성 캐시백 -${totalOneTimeCb.toLocaleString()}원 반영)`
+                          : ''
+                      }`}
+                </div>
               </div>
-            )}
+              <span className="text-base sm:text-xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep ml-auto">
+                {subSummary.finalTotalFee < 0
+                  ? `총 0원 (+${Math.abs(subSummary.finalTotalFee).toLocaleString()}원 플러스 혜택)`
+                  : `총 ${Math.max(0, Number(subSummary.finalTotalFee) || 0).toLocaleString()}원`}
+              </span>
+            </div>
           </div>
 
           {/* 3. [핵심 블록 2] 매월 내 통장 입출금 구조 */}
