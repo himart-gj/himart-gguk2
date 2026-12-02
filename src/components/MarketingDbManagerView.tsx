@@ -37,6 +37,7 @@ import {
   buildLeadAutoSummary,
   copyBusinessCardImageToClipboard,
   DEFAULT_INSTA_SHEET_URL,
+  DEFAULT_SMS_TEMPLATES,
   getCanonicalPhoneDigits,
   getEffectiveBusinessCardDataUri,
   getOwnerDbPin,
@@ -224,6 +225,7 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
     }
   }, [statusTab, handoverSubTab, contractSellerTab]);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [channelFilter, setChannelFilter] = useState<'ALL' | 'INSTA' | 'SUB' | 'STORE'>('ALL');
 
   // 다중 선택 일괄 처리 모드 (일괄 인계 / 일괄 계약완료 / 일괄 삭제)
   const [isSelectMode, setIsSelectMode] = useState<boolean>(false);
@@ -663,6 +665,19 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
         : monthFilteredLeads.filter((l) => l.status === statusTab);
 
     return base.filter((l) => {
+      if (channelFilter !== 'ALL') {
+        const plat = String(l.platform || '');
+        if (channelFilter === 'SUB' && !plat.includes('구독')) return false;
+        if (channelFilter === 'STORE' && plat !== '매장랜딩') return false;
+        if (
+          channelFilter === 'INSTA' &&
+          !plat.includes('인스타') &&
+          !plat.includes('페이스') &&
+          plat !== ''
+        ) {
+          return false;
+        }
+      }
       if (!isSearchingAll && statusTab === '타직원인계' && handoverSubTab !== 'ALL') {
         const staffKey = l.handoverStaff || UNASSIGNED_HANDOVER_STAFF;
         if (staffKey !== handoverSubTab) return false;
@@ -705,7 +720,21 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
     handoverSubTab,
     contractSellerTab,
     searchQuery,
+    channelFilter,
   ]);
+
+  const channelCounts = useMemo(() => {
+    let insta = 0;
+    let sub = 0;
+    let storeCnt = 0;
+    for (const l of monthFilteredLeads) {
+      const p = String(l.platform || '');
+      if (p.includes('구독')) sub++;
+      if (p === '매장랜딩') storeCnt++;
+      if (p.includes('인스타') || p.includes('페이스') || !p) insta++;
+    }
+    return { all: monthFilteredLeads.length, insta, sub, store: storeCnt };
+  }, [monthFilteredLeads]);
 
   // ==================== 핵심 액션 핸들러 ====================
 
@@ -996,10 +1025,17 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
     const sangjoTpl = store.config.smsTemplates.find((t) =>
       t.id.includes('sangjo')
     );
+    const subTpl =
+      store.config.smsTemplates.find((t) => t.id === 'tpl-sub-4') ||
+      DEFAULT_SMS_TEMPLATES.find((t) => t.id === 'tpl-sub-4');
     const chosenTpl =
-      lead.interestBenefit.includes('상조') &&
+      lead.platform?.includes('구독') &&
       store.config.activeTemplateId === 'tpl-default-1' &&
-      sangjoTpl
+      subTpl
+        ? subTpl
+        : lead.interestBenefit.includes('상조') &&
+          store.config.activeTemplateId === 'tpl-default-1' &&
+          sangjoTpl
         ? sangjoTpl
         : defaultTpl;
     return renderSmsTemplateForLead(chosenTpl.body, lead);
@@ -1103,10 +1139,17 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
     const sangjoTpl = store.config.smsTemplates.find((t) =>
       t.id.includes('sangjo')
     );
+    const subTpl =
+      store.config.smsTemplates.find((t) => t.id === 'tpl-sub-4') ||
+      DEFAULT_SMS_TEMPLATES.find((t) => t.id === 'tpl-sub-4');
     const chosenTpl =
-      lead.interestBenefit.includes('상조') &&
+      lead.platform?.includes('구독') &&
       store.config.activeTemplateId === 'tpl-default-1' &&
-      sangjoTpl
+      subTpl
+        ? subTpl
+        : lead.interestBenefit.includes('상조') &&
+          store.config.activeTemplateId === 'tpl-default-1' &&
+          sangjoTpl
         ? sangjoTpl
         : defaultTpl;
 
@@ -1764,7 +1807,7 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
     <div className="min-h-[calc(100dvh-54px)] w-full pb-20 bg-[#F2F4F6] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100">
       {/* 상단 고정 헤더 */}
       <AppSubViewHeader
-        title="인스타 마케팅 DB관리"
+        title="인스타 · 구독예약 DB관리"
         badge="관리자 전용 비공개"
         subtitle={
           store.config.lastSyncedAt
@@ -1864,6 +1907,47 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
       )}
 
       <div className="max-w-6xl mx-auto px-3.5 sm:px-6 pt-4 space-y-3.5">
+        {store.config.needsGasScriptUpgrade && (
+          <SurfaceCard
+            tone="benefit"
+            padded={false}
+            className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-2 border-[#1B64DA]"
+          >
+            <div className="space-y-0.5 text-xs">
+              <div className="font-black text-[#1B64DA] dark:text-blue-300">
+                ⚡ 인스타DB + 구독예약고객 실시간 자동 감지 스크립트 업데이트 안내
+              </div>
+              <p className="text-[#4E5968] dark:text-slate-300 font-semibold break-keep leading-relaxed">
+                현재 접수된 고객은 클라우드 백업으로 즉시 반영되었습니다. 앞으로 새 인스타·구독예약 고객도 45초마다 무인 유입되도록 우측 <strong>[새 연동코드 복사]</strong> 후 Apps Script 편집기(배포 관리 → 새 버전)에 1회만 붙여넣어 주세요.
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={async () => {
+                  const code = getReadyMadeAppsScriptCode(store.config.sheetCsvOrShareUrl);
+                  await safeCopyText(code);
+                  setCopiedScript(true);
+                  showToast('✅ 인스타+구독예약 통합 Apps Script 코드가 복사되었습니다! 편집기에 덮어쓰기 후 [배포 → 배포 관리 → 새 버전]을 눌러주세요.');
+                }}
+                className="px-3 py-2 rounded-xl bg-[#1B64DA] hover:bg-[#1554B8] text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>새 연동코드 복사</span>
+              </button>
+              <a
+                href="https://script.google.com/d/1Ml70Tuv4joYDxoR-3EsfC2mMMc5PD9Qa7oqtjY6XfBUlzAOU9AaAvzsP/edit"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[#191F28] dark:text-slate-100 text-xs font-black inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                <span>Apps Script 열기</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            </div>
+          </SurfaceCard>
+        )}
+
         {/* ==================== 1. 월별 관리 선택 바 ==================== */}
         <SurfaceCard
           padded={false}
@@ -1927,6 +2011,9 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
           ctx={{
             bulkHandoverTarget,
             cardSurface,
+            channelCounts,
+            channelFilter,
+            setChannelFilter,
             contractSellerBreakdown,
             contractSellerTab,
             findLinkedCrmCustomer,
