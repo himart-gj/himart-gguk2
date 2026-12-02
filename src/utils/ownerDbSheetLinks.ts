@@ -131,3 +131,11 @@ const ENCODED_MASTER_CLOUD_SHEET_ID: readonly number[] = [107, 15, 16, 40, 34, 2
 export function resolveBuiltInMasterCloudSheetId(): string {
   return decodeBytes(ENCODED_MASTER_CLOUD_SHEET_ID);
 }
+
+export function getMasterCloudSheetUrl(
+  isOwnerDbUnlocked: boolean,
+  isFriendMode: boolean
+): string {
+  if (!isOwnerDbUnlocked || isFriendMode) return '';
+  return `https://docs.google.com/spreadsheets/d/${resolveBuiltInMasterCloudSheetId()}/edit`;
+}

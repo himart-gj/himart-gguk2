@@ -22,6 +22,8 @@ const INTERNAL_STAFF_VERIFIED_V2_KEY = 'himart_staff_verified_gate_v2';
 const INTERNAL_STAFF_TRUSTED_DEVICE_KEY = 'himart_staff_trusted_device_v1';
 const INTERNAL_STAFF_CUSTOM_PIN_KEY = 'himart_staff_custom_pin_v1';
 const INTERNAL_OWNER_DB_PIN_KEY = 'himart_gj_owner_db_pin_v1';
+export const CLOUD_MASTER_ADMIN_PIN_KEY = 'himart_cloud_master_admin_pin_v1';
+const IDB_CLOUD_MASTER_PIN_KEY = 'himart_cloud_master_admin_pin_idb_v1';
 const INTERNAL_OWNER_DB_UNLOCKED_KEY = 'himart_gj_owner_db_unlocked_v1';
 const INTERNAL_ADMIN_UNLOCKED_KEY = 'himart_gj_admin_unlocked';
 const INTERNAL_CUSTOMER_VIEWER_ONLY_KEY = 'himart_customer_viewer_only_v1';
@@ -133,7 +135,7 @@ function decodeB64UrlUtf8(token: string): string {
   return new TextDecoder('utf-8').decode(bytes);
 }
 
-const V81_MASTER_CLOUD_HEAL_FLAG = 'himart_v81_master_cloud_healed_v1';
+const V81_MASTER_CLOUD_HEAL_FLAG = 'himart_v82_master_cloud_healed_v1';
 
 function readMarketingOnlyGasUrl(): string {
   if (typeof localStorage === 'undefined') return '';
@@ -144,6 +146,86 @@ function readMarketingOnlyGasUrl(): string {
     return isValidGasUrl(parsed?.config?.gasWebAppUrl);
   } catch {
     return '';
+  }
+}
+
+export async function persistCloudMasterPinToIdb(pin: string): Promise<void> {
+  const clean = String(pin || '').trim().replace(/^#(?:db)?/i, '').trim();
+  if (clean.length < 4) return;
+  const db = await openAuthTokenDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      try { db.close(); } catch {}
+      resolve();
+    };
+    const timer = setTimeout(finish, 1200);
+    try {
+      const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
+      tx.objectStore(IDB_STORE_NAME).put(clean, IDB_CLOUD_MASTER_PIN_KEY);
+      tx.oncomplete = () => { clearTimeout(timer); finish(); };
+      tx.onerror = () => { clearTimeout(timer); finish(); };
+    } catch {
+      clearTimeout(timer);
+      finish();
+    }
+  });
+}
+
+export async function hydrateCloudMasterPinFromIdb(): Promise<string> {
+  if (typeof localStorage === 'undefined' || localStorage.getItem(FRIEND_SESSION_STORAGE_KEY)) {
+    return '';
+  }
+  const existingMaster = String(localStorage.getItem(CLOUD_MASTER_ADMIN_PIN_KEY) || '').trim();
+  if (/^\d{8}$/.test(existingMaster)) return existingMaster;
+
+  const db = await openAuthTokenDb();
+  if (!db) return existingMaster;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val: string) => {
+      if (settled) return;
+      settled = true;
+      try { db.close(); } catch {}
+      resolve(val);
+    };
+    const timer = setTimeout(() => finish(existingMaster), 1200);
+    try {
+      const tx = db.transaction(IDB_STORE_NAME, 'readonly');
+      const req = tx.objectStore(IDB_STORE_NAME).get(IDB_CLOUD_MASTER_PIN_KEY);
+      req.onsuccess = () => {
+        clearTimeout(timer);
+        const val = typeof req.result === 'string' ? req.result.trim() : '';
+        if (val.length >= 4) {
+          try {
+            localStorage.setItem(CLOUD_MASTER_ADMIN_PIN_KEY, val);
+          } catch {}
+          finish(val);
+        } else {
+          finish(existingMaster);
+        }
+      };
+      req.onerror = () => { clearTimeout(timer); finish(existingMaster); };
+    } catch {
+      clearTimeout(timer);
+      finish(existingMaster);
+    }
+  });
+}
+
+async function fetchGasWithTimeout(url: string, init: RequestInit, timeoutMs = 14000): Promise<Response> {
+  if (typeof AbortController === 'undefined') {
+    return fetch(url, init);
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -169,6 +251,7 @@ export function ensureMasterCloudBindingHealedV81(): void {
 
     // 저장된 PIN 중 8자리 숫자 관리자 PIN이 있으면 복구 우선
     const pinPool = [
+      localStorage.getItem(CLOUD_MASTER_ADMIN_PIN_KEY) || '',
       curToken,
       localStorage.getItem(INTERNAL_STAFF_CUSTOM_PIN_KEY) || '',
       localStorage.getItem(INTERNAL_OWNER_DB_PIN_KEY) || '',
@@ -190,7 +273,8 @@ export function ensureMasterCloudBindingHealedV81(): void {
         })
       );
       if (eightDigitPin) {
-        localStorage.setItem(INTERNAL_STAFF_CUSTOM_PIN_KEY, eightDigitPin);
+        localStorage.setItem(CLOUD_MASTER_ADMIN_PIN_KEY, eightDigitPin);
+        void persistCloudMasterPinToIdb(eightDigitPin);
       }
     }
 
@@ -602,6 +686,7 @@ export function purgeLocalOwnerStateOnly(): void {
     localStorage.removeItem(INTERNAL_OWNER_DB_UNLOCKED_KEY);
     localStorage.removeItem(INTERNAL_ADMIN_UNLOCKED_KEY);
     localStorage.removeItem(INTERNAL_OWNER_DB_PIN_KEY);
+    localStorage.removeItem(CLOUD_MASTER_ADMIN_PIN_KEY);
   } catch {
     // ignore
   }
@@ -663,6 +748,7 @@ export function collectCandidateAdminPins(primaryPin?: string | null): string[] 
   add(explicitPrimary);
   if (typeof localStorage !== 'undefined') {
     try {
+      add(localStorage.getItem(CLOUD_MASTER_ADMIN_PIN_KEY));
       add(readStoredCloudRepo().token);
       add(localStorage.getItem(INTERNAL_STAFF_CUSTOM_PIN_KEY));
       add(localStorage.getItem(INTERNAL_OWNER_DB_PIN_KEY));
@@ -684,21 +770,17 @@ export function collectCandidateAdminPins(primaryPin?: string | null): string[] 
 
 export function buildCandidateGasUrls(primaryUrl?: string | null): string[] {
   const builtIn = resolveBuiltInDefaultRelayUrl();
-  const mdbOnlyUrl = readMarketingOnlyGasUrl();
   const seen = new Set<string>();
   const add = (raw?: string | null) => {
     const valid = isValidGasUrl(raw);
     if (!valid || seen.has(valid)) return;
-    // 마케팅 DB 시트 내부 컨테이너 스크립트 URL이 넘어온 경우 본체 공식 서버보다 뒤로 미룸
-    if (mdbOnlyUrl && valid === mdbOnlyUrl && valid !== builtIn) return;
     seen.add(valid);
   };
+  // 본체 공식 서버(스마트상담 통합 클라우드 DB 연결 스크립트)를 항상 1순위로 시도하여 잘못 붙여넣은 컨테이너 URL로 인한 실패·지연 원천 차단
+  add(builtIn);
   add(primaryUrl);
   add(readStoredCloudRepo().repo);
-  add(builtIn);
-  if (mdbOnlyUrl && !seen.has(mdbOnlyUrl)) {
-    seen.add(mdbOnlyUrl);
-  }
+  add(readMarketingOnlyGasUrl());
   return Array.from(seen);
 }
 
@@ -708,19 +790,27 @@ export function healStoredCloudAuth(verifiedUrl: string, verifiedPin?: string): 
   if (!cleanUrl) return;
   try {
     const prev = readStoredCloudRepo();
-    const cleanPin = sanitizeAdminPinInput(verifiedPin) || sanitizeAdminPinInput(prev.token);
-    if (prev.repo !== cleanUrl || (cleanPin && prev.token !== cleanPin)) {
+    const incomingPin = sanitizeAdminPinInput(verifiedPin);
+    const existingMasterPin = sanitizeAdminPinInput(localStorage.getItem(CLOUD_MASTER_ADMIN_PIN_KEY));
+    const bestPin =
+      incomingPin ||
+      (/^\d{8}$/.test(existingMasterPin) ? existingMasterPin : '') ||
+      sanitizeAdminPinInput(prev.token);
+
+    if (incomingPin) {
+      localStorage.setItem(CLOUD_MASTER_ADMIN_PIN_KEY, incomingPin);
+      void persistCloudMasterPinToIdb(incomingPin);
+    }
+
+    if (prev.repo !== cleanUrl || (bestPin && prev.token !== bestPin)) {
       localStorage.setItem(
         INTERNAL_CLOUD_CONFIG_KEY,
         JSON.stringify({
           repo: cleanUrl,
           branch: prev.branch || 'main',
-          token: cleanPin || prev.token || '',
+          token: bestPin || prev.token || '',
         })
       );
-      if (cleanPin) {
-        localStorage.setItem(INTERNAL_STAFF_CUSTOM_PIN_KEY, cleanPin);
-      }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent(INTERNAL_CLOUD_UPDATED_EVENT));
       }
@@ -1168,7 +1258,7 @@ export async function fetchFriendInviteList(
     for (let pIdx = 0; pIdx < pins.length; pIdx++) {
       const candidatePin = pins[pIdx];
       try {
-        const res = await fetch(gasUrl, {
+        const res = await fetchGasWithTimeout(gasUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
@@ -1262,7 +1352,7 @@ export async function issueNewFriendInvite(
   for (const gasUrl of urls) {
     for (const candidatePin of pins) {
       try {
-        const res = await fetch(gasUrl, {
+        const res = await fetchGasWithTimeout(gasUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
@@ -1340,7 +1430,7 @@ export async function mutateFriendInviteStatus(
   for (const gasUrl of urls) {
     for (const candidatePin of pins) {
       try {
-        const res = await fetch(gasUrl, {
+        const res = await fetchGasWithTimeout(gasUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
