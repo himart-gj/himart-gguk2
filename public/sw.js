@@ -1,5 +1,5 @@
-const CACHE_NAME = 'himart-shell-v77';
-const DATA_CACHE_NAME = 'himart-data-v77';
+const CACHE_NAME = 'himart-shell-v78';
+const DATA_CACHE_NAME = 'himart-data-v78';
 const APP_SHELL = ['./', './index.html', './app-manifest.json'];
 
 self.addEventListener('install', (event) => {
