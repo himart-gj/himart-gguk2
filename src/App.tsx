@@ -857,7 +857,7 @@ export function App() {
       return;
     }
     if (verifyAndUnlockOwnerDb(stealthPinInput)) {
-      persistVerifiedOwnerStaffPin(stealthPinInput.trim());
+      persistVerifiedOwnerStaffPin(stealthPinInput.trim().replace(/^#(?:db)?/i, ''));
       setIsOwnerDbUnlocked(true);
       setIsStealthPinOpen(false);
       setStealthPinInput('');
