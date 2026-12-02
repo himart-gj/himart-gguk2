@@ -37,6 +37,7 @@ import {
   buildLeadAutoSummary,
   copyBusinessCardImageToClipboard,
   DEFAULT_INSTA_SHEET_URL,
+  DEFAULT_SMS_TEMPLATES,
   getCanonicalPhoneDigits,
   getEffectiveBusinessCardDataUri,
   getOwnerDbPin,
@@ -529,13 +530,33 @@ export const MarketingDbModals: React.FC<{ ctx: any }> = ({ ctx }) => {
               </div>
             </SurfaceCard>
 
-            <p className="text-xs text-[#4E5968] dark:text-slate-300 leading-relaxed">
-              • 카드 하단 <strong>[정해진 문자발송]</strong> 버튼을 누르면 아래에서 기본으로 지정한 문구가 자동으로 채워져 문자앱이 열립니다. (주고받은 내역만 볼 때는 전화번호 옆 <strong>[문자내역]</strong> 버튼을 누르세요!)
-              <br />• 사용 가능한 자동 치환어:{' '}
-              <code className="font-mono font-bold text-[#1B64DA] dark:text-blue-400">
-                {'{고객명}'} {'{플랫폼}'} {'{희망혜택}'} {'{안내방식}'} {'{요약}'}
-              </code>
-            </p>
+            <div className="flex items-start justify-between gap-2 flex-wrap">
+              <p className="text-xs text-[#4E5968] dark:text-slate-300 leading-relaxed flex-1 min-w-[220px]">
+                • 카드 하단 <strong>[명함+문자 발송]</strong> 시 예약 시트의 유입 채널과 선택 목적(웨딩·혼수/이사/입주/가전교체/일반/구독)이 자동으로 문장에 맞게 변환됩니다.
+                <br />• 자동 치환어:{' '}
+                <code className="font-mono font-bold text-[#1B64DA] dark:text-blue-400">
+                  {'{고객명}'} {'{담당자}'} {'{플랫폼}'} {'{목적}'} {'{선택품목}'}
+                </code>
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  commitStore((prev: MarketingDbStore) => ({
+                    ...prev,
+                    config: {
+                      ...prev.config,
+                      activeTemplateId: DEFAULT_SMS_TEMPLATES[0].id,
+                      smsTemplates: DEFAULT_SMS_TEMPLATES,
+                      smsTemplatesMigratedV3: true,
+                    },
+                  }));
+                  showToast('기본 저장 문구 5종이 최신 간결형 문구로 복원되었습니다.');
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-[#F2F4F6] hover:bg-[#E5E8EB] dark:bg-slate-800 dark:hover:bg-slate-700 border border-[#D1D6DB] dark:border-slate-700 text-[11.5px] font-black text-[#4E5968] dark:text-slate-200 cursor-pointer shrink-0"
+              >
+                기본 문구 복원
+              </button>
+            </div>
 
             {store.config.smsTemplates.map((tpl: MarketingSmsTemplate) => {
               const isDefault = store.config.activeTemplateId === tpl.id;
