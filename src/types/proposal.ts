@@ -1307,11 +1307,15 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   const totalMonthlyDiscountOverTerm =
     (cardDiscount + hiPlusMonthly) * representativePeriod;
   const totalTermBillingBeforeCashback =
-    billedPrincipal - totalMonthlyDiscountOverTerm;
+    isMixedPeriod && phaseSegments.length >= 2
+      ? phaseSegments.reduce(
+          (acc, seg) => acc + seg.rawFinalMonthly * seg.months,
+          0
+        )
+      : billedPrincipal - totalMonthlyDiscountOverTerm;
 
-  const totalSubBenefit =
-    totalMonthlyDiscountOverTerm + totalSubCashback + subLotteBillingDiscount;
-  const finalTotalFee = totalPrincipal - totalSubBenefit;
+  const finalTotalFee = totalTermBillingBeforeCashback - totalSubCashback;
+  const totalSubBenefit = totalPrincipal - finalTotalFee;
 
   const totalTermSurplus =
     finalTotalFee < 0

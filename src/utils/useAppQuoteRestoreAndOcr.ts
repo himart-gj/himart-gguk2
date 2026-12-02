@@ -295,12 +295,16 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
   const handleOpenCustomerInQuoteBuilder = useCallback(
     (customer: CustomerItem) => {
       const latestQuote = customer.quotes?.[0];
+      const fallbackMode =
+        customer.saleType === 'subscription' || customer.saleType === 'hybrid'
+          ? customer.saleType
+          : undefined;
       applyRestoredProposalState(
         customer,
         latestQuote?.proposalState,
         latestQuote?.itemSummary || customer.items,
         latestQuote?.paidAmount || customer.paidAmount,
-        latestQuote?.quoteMode
+        latestQuote?.quoteMode || fallbackMode
       );
     },
     [applyRestoredProposalState]
