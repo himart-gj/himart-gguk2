@@ -39,8 +39,21 @@ import {
   STORE_CLOUD_UPDATED_EVENT,
   UNCONFIGURED_PIN_SENTINEL,
 } from '../utils/storeCloudSync';
-import { ensureMasterCloudBindingHealedV81, fetchFriendInviteList, FriendInviteItem, sanitizeAdminPinInput } from '../utils/friendAccessGuard';
-import { isReservedLeadDbSheetId, resolveBuiltInMasterCloudSheetId } from '../utils/ownerDbSheetLinks';
+import {
+  CLOUD_MASTER_ADMIN_PIN_KEY,
+  collectCandidateAdminPins,
+  ensureMasterCloudBindingHealedV81,
+  fetchFriendInviteList,
+  FriendInviteItem,
+  healStoredCloudAuth,
+  hydrateCloudMasterPinFromIdb,
+  isFriendRestrictedMode,
+  persistCloudMasterPinToIdb,
+  resolveBuiltInDefaultRelayUrl,
+  sanitizeAdminPinInput,
+} from '../utils/friendAccessGuard';
+import { getMasterCloudSheetUrl, isReservedLeadDbSheetId, resolveBuiltInMasterCloudSheetId } from '../utils/ownerDbSheetLinks';
+import { APP_BUILD_VERSION, forceRefreshAppNow } from '../main';
 import {
   ADMIN_MODE_CHANGED_EVENT,
   ADMIN_PIN_CODE,
@@ -135,6 +148,8 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
     loadSavedSpreadsheetId()
   );
   const [showCloudPin, setShowCloudPin] = useState<boolean>(false);
+  const [quickReconnectPin, setQuickReconnectPin] = useState<string>('');
+  const [isReconnectingPin, setIsReconnectingPin] = useState<boolean>(false);
   const [isCheckingCloud, setIsCheckingCloud] = useState<boolean>(false);
   const [isPullingFromCloud, setIsPullingFromCloud] = useState<boolean>(false);
   const [cloudVerified, setCloudVerified] = useState<boolean | null>(null);
@@ -210,87 +225,65 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
   useEffect(() => {
     if (!isOpen) return;
     ensureMasterCloudBindingHealedV81();
-    const rawCfg = readRawSyncConfig();
-    const runtimePin = resolveRuntimeAdminPin();
-    const effectivePin =
-      sanitizeAdminPinInput(rawCfg.token) ||
-      (runtimePin !== UNCONFIGURED_PIN_SENTINEL ? sanitizeAdminPinInput(runtimePin) : '');
-    const cleanSid = loadSavedSpreadsheetId();
-    if (effectivePin && rawCfg.token !== effectivePin) {
-      saveGitHubSyncConfig({
-        repo: rawCfg.repo,
-        branch: rawCfg.branch || 'main',
-        token: effectivePin,
-      });
-    }
-    const validUrl = Boolean(normalizeGasWebAppUrl(rawCfg.repo));
-    setGasUrl(rawCfg.repo);
-    setCloudPin(effectivePin);
-    setSpreadsheetIdInput(cleanSid);
-    setIsAdmin(isOwnerMarketingDbUnlocked() && isAdminDevice());
+    const adminNow = isOwnerMarketingDbUnlocked() && isAdminDevice();
+    setIsAdmin(adminNow);
     setPinInput('');
     setPinError(null);
+    setQuickReconnectPin('');
     setIsVerifyingPin(false);
     setEditingProfileCodeId(null);
     setEditingNoticeCodeId(null);
     setNeedsSheetBinding(false);
-    setCloudVerified(validUrl ? null : false);
-    setActiveHubTab(!validUrl ? 'cloud' : 'datasets');
+    setActiveHubTab(initialFocus ? 'datasets' : 'invites');
     setDataTick((v) => v + 1);
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (isOpen && initialFocus) {
-      setActiveHubTab('datasets');
-    }
   }, [isOpen, initialFocus]);
 
   useEffect(() => {
     if (!isOpen || !isAdmin) return;
-    const rawCfg = readRawSyncConfig();
-    const runtimePin = resolveRuntimeAdminPin();
-    const targetUrl = normalizeGasWebAppUrl(gasUrl || rawCfg.repo);
-    const targetPin =
-      sanitizeAdminPinInput(cloudPin) ||
-      sanitizeAdminPinInput(rawCfg.token) ||
-      (runtimePin !== UNCONFIGURED_PIN_SENTINEL ? sanitizeAdminPinInput(runtimePin) : '');
-    const rawSid = extractGoogleSheetId(spreadsheetIdInput) || loadSavedSpreadsheetId();
-    const savedSid = isReservedLeadDbSheetId(rawSid)
-      ? resolveBuiltInMasterCloudSheetId()
-      : rawSid || resolveBuiltInMasterCloudSheetId();
-    if (rawSid !== savedSid) {
-      saveSpreadsheetId(savedSid);
-      setSpreadsheetIdInput(savedSid);
-    }
-    if (!targetUrl || targetPin.length < 4) {
-      setCloudVerified(false);
-      setFriendPanelError(
-        '[클라우드 설정] 탭에서 8자리 관리자 업로드 PIN을 1회 입력 후 [연결 저장 · 상태 점검]을 눌러주세요.'
-      );
-      return;
-    }
     let cancelled = false;
     setIsLoadingInvites(true);
     setFriendPanelError(null);
 
-    void healCloudCareItemsFromLocalIfEmpty(loadLocalCareDataset());
+    void (async () => {
+      await hydrateCloudMasterPinFromIdb();
+      ensureMasterCloudBindingHealedV81();
+      if (cancelled) return;
 
-    void Promise.all([
-      fetchFriendInviteList(targetUrl, targetPin, savedSid),
-      fetchAllFriendRemoteProfiles(targetUrl),
-      fetchFriendScheduleMap(targetUrl),
-      fetchFriendNoticesMap(targetUrl),
-      diagnoseStoreCloudConnection(targetUrl, targetPin, savedSid),
-    ])
-      .then(([res, remoteMap, schedMap, noticesMap, diag]) => {
+      const builtInUrl = resolveBuiltInDefaultRelayUrl();
+      const masterSid = resolveBuiltInMasterCloudSheetId();
+      const rawCfg = readRawSyncConfig();
+      const targetUrl = normalizeGasWebAppUrl(rawCfg.repo) || builtInUrl;
+      const candidatePins = collectCandidateAdminPins();
+      const targetPin = candidatePins[0] || '';
+      const savedSid = saveSpreadsheetId(loadSavedSpreadsheetId() || masterSid);
+
+      setGasUrl(targetUrl);
+      setCloudPin(targetPin);
+      setSpreadsheetIdInput(savedSid);
+
+      if (!targetUrl || targetPin.length < 4) {
+        setCloudVerified(false);
+        setFriendPanelError(
+          '본체 구글 시트(00_연동가이드 B3 셀)의 8자리 관리자 PIN을 상단 입력칸에 1회 입력해 주세요.'
+        );
+        setIsLoadingInvites(false);
+        return;
+      }
+
+      void healCloudCareItemsFromLocalIfEmpty(loadLocalCareDataset());
+
+      try {
+        const [res, remoteMap, schedMap, noticesMap, diag] = await Promise.all([
+          fetchFriendInviteList(builtInUrl, targetPin, masterSid),
+          fetchAllFriendRemoteProfiles(builtInUrl),
+          fetchFriendScheduleMap(builtInUrl),
+          fetchFriendNoticesMap(builtInUrl),
+          diagnoseStoreCloudConnection(builtInUrl, targetPin, masterSid),
+        ]);
         if (cancelled) return;
         const healedCfg = readRawSyncConfig();
-        if (healedCfg.repo && healedCfg.repo !== gasUrl) {
-          setGasUrl(healedCfg.repo);
-        }
-        if (healedCfg.token && healedCfg.token !== cloudPin) {
-          setCloudPin(healedCfg.token);
-        }
+        if (healedCfg.repo) setGasUrl(healedCfg.repo);
+        if (healedCfg.token) setCloudPin(healedCfg.token);
         setFriendRemoteProfiles(remoteMap || {});
         setFriendScheduleMap(schedMap || {});
         setFriendNoticesMap(noticesMap || {});
@@ -298,7 +291,7 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
         if (diag.ok) {
           setCloudVerified(true);
           setNeedsSheetBinding(false);
-          if (diag.spreadsheetId && !spreadsheetIdInput && !isReservedLeadDbSheetId(diag.spreadsheetId)) {
+          if (diag.spreadsheetId && !isReservedLeadDbSheetId(diag.spreadsheetId)) {
             setSpreadsheetIdInput(diag.spreadsheetId);
           }
           if (diag.sharedAi) setSharedAiState(diag.sharedAi);
@@ -306,7 +299,6 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
           setCloudVerified(false);
           if (diag.needsSpreadsheetId) {
             setNeedsSheetBinding(true);
-            setActiveHubTab('cloud');
           }
         }
         if (res.ok) {
@@ -316,14 +308,14 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
         } else {
           if (res.needsSpreadsheetId) {
             setNeedsSheetBinding(true);
-            setActiveHubTab('cloud');
           }
-          setFriendPanelError(res.error || diag.error || null);
+          setFriendPanelError(res.error || diag.error || '본체 시트 관리자 PIN 확인이 필요합니다.');
         }
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setIsLoadingInvites(false);
-      });
+      }
+    })();
+
     return () => {
       cancelled = true;
     };
@@ -442,26 +434,60 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
     const knownPins = [savedToken, ownerSaved, ADMIN_PIN_CODE].filter(
       (p) => p && p !== UNCONFIGURED_PIN_SENTINEL && p.length >= 4
     );
-    if (knownPins.length > 0) {
-      if (knownPins.includes(cleanedPin)) {
-        if (!savedToken) {
-          saveGitHubSyncConfig({
-            repo: rawCfg.repo || '',
-            branch: rawCfg.branch || 'main',
-            token: cleanedPin,
-          });
-          setCloudPin(cleanedPin);
-        }
+    if (knownPins.length > 0 && knownPins.includes(cleanedPin)) {
+      if (!savedToken) {
+        saveGitHubSyncConfig({
+          repo: rawCfg.repo || resolveBuiltInDefaultRelayUrl(),
+          branch: rawCfg.branch || 'main',
+          token: cleanedPin,
+        });
+        setCloudPin(cleanedPin);
+      }
+      refreshAdminPinBinding();
+      setAdminDeviceUnlocked(true);
+      setIsAdmin(true);
+      setPinInput('');
+      setPinError(null);
+      showToastMessage('success', '관리자 인증이 완료되었습니다.');
+      return;
+    }
+
+    // 로컬에 4자리 번호만 남아 있더라도 본체 구글 시트 8자리 관리자 PIN을 입력하면 즉시 서버 검증 후 통과!
+    setIsVerifyingPin(true);
+    setPinError(null);
+    try {
+      const builtInUrl = resolveBuiltInDefaultRelayUrl();
+      const masterSid = resolveBuiltInMasterCloudSheetId();
+      const diagVerify = await diagnoseStoreCloudConnection(builtInUrl, cleanedPin, masterSid);
+      if (diagVerify.ok) {
+        healStoredCloudAuth(builtInUrl, cleanedPin);
+        try {
+          localStorage.setItem(CLOUD_MASTER_ADMIN_PIN_KEY, cleanedPin);
+        } catch {}
+        void persistCloudMasterPinToIdb(cleanedPin);
+        saveGitHubSyncConfig({ repo: builtInUrl, branch: 'main', token: cleanedPin });
         refreshAdminPinBinding();
         setAdminDeviceUnlocked(true);
+        setGasUrl(builtInUrl);
+        setCloudPin(cleanedPin);
+        setSpreadsheetIdInput(masterSid);
         setIsAdmin(true);
         setPinInput('');
         setPinError(null);
-        showToastMessage('success', '관리자 인증이 완료되었습니다.');
-      } else {
-        setPinError('관리자 비밀번호(PIN)가 일치하지 않습니다.');
+        showToastMessage('success', '본체 시트 관리자 PIN 인증 및 자동 복구가 완료되었습니다!');
+        return;
       }
-      return;
+      if (knownPins.length > 0) {
+        setPinError('관리자 비밀번호(PIN)가 일치하지 않습니다.');
+        return;
+      }
+    } catch {
+      if (knownPins.length > 0) {
+        setPinError('관리자 비밀번호(PIN)가 일치하지 않습니다.');
+        return;
+      }
+    } finally {
+      setIsVerifyingPin(false);
     }
     const normalizedUrl = normalizeGasWebAppUrl(rawCfg.repo);
     if (!normalizedUrl) {
@@ -514,6 +540,64 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
       setPinError('클라우드 서버 연결에 실패했습니다.');
     } finally {
       setIsVerifyingPin(false);
+    }
+  };
+
+  const handleQuickPinReconnect = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleaned = sanitizeAdminPinInput(quickReconnectPin);
+    if (cleaned.length < 4 || isReconnectingPin) {
+      showToastMessage('error', '본체 시트 B3 셀에 적힌 8자리 관리자 PIN을 입력해 주세요.');
+      return;
+    }
+    setIsReconnectingPin(true);
+    const builtInUrl = resolveBuiltInDefaultRelayUrl();
+    const masterSid = resolveBuiltInMasterCloudSheetId();
+    try {
+      const [diag, invRes, remoteMap, schedMap, noticesMap] = await Promise.all([
+        diagnoseStoreCloudConnection(builtInUrl, cleaned, masterSid),
+        fetchFriendInviteList(builtInUrl, cleaned, masterSid),
+        fetchAllFriendRemoteProfiles(builtInUrl),
+        fetchFriendScheduleMap(builtInUrl),
+        fetchFriendNoticesMap(builtInUrl),
+      ]);
+      if (invRes.ok || diag.ok) {
+        healStoredCloudAuth(builtInUrl, cleaned);
+        try {
+          localStorage.setItem(CLOUD_MASTER_ADMIN_PIN_KEY, cleaned);
+        } catch {}
+        await persistCloudMasterPinToIdb(cleaned);
+        saveGitHubSyncConfig({ repo: builtInUrl, branch: 'main', token: cleaned });
+        saveSpreadsheetId(masterSid);
+        refreshAdminPinBinding();
+        clearStoreCloudMicroCache();
+        setGasUrl(builtInUrl);
+        setCloudPin(cleaned);
+        setSpreadsheetIdInput(masterSid);
+        setQuickReconnectPin('');
+        setCloudDiag(diag);
+        setCloudVerified(true);
+        setNeedsSheetBinding(false);
+        setFriendPanelError(null);
+        setFriendRemoteProfiles(remoteMap || {});
+        setFriendScheduleMap(schedMap || {});
+        setFriendNoticesMap(noticesMap || {});
+        if (invRes.ok) {
+          setFriendInvites(invRes.items);
+          if (invRes.sharedAi) setSharedAiState(invRes.sharedAi);
+        }
+        if (diag.sharedAi) setSharedAiState(diag.sharedAi);
+        showToastMessage(
+          'success',
+          `본체 시트 연동 복구 완료! 기존 친구 ${invRes.items.length}명이 즉시 복원되었습니다.`
+        );
+      } else {
+        const msg = invRes.error || diag.error || '입력하신 PIN이 본체 시트(B3 셀)의 8자리 번호와 일치하지 않습니다.';
+        setFriendPanelError(msg);
+        showToastMessage('error', msg);
+      }
+    } finally {
+      setIsReconnectingPin(false);
     }
   };
 
@@ -880,6 +964,14 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
                 <h2 className="text-[15px] sm:text-[17px] font-extrabold tracking-tight truncate">
                   매장 자료 · 초대 관리
                 </h2>
+                <button
+                  type="button"
+                  onClick={() => void forceRefreshAppNow()}
+                  title="캐시 강제 초기화 및 최신 버전 새로고침"
+                  className="px-1.5 py-0.5 rounded-md bg-slate-500/15 text-[10px] font-mono font-bold text-[#4E5968] dark:text-slate-300 cursor-pointer hover:bg-slate-500/25"
+                >
+                  {APP_BUILD_VERSION} ↻
+                </button>
                 {isAdmin && (
                   <button
                     type="button"
@@ -1028,6 +1120,50 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
+        )}
+
+        {isAdmin && !isLoadingInvites && (cloudVerified === false || Boolean(friendPanelError)) && (
+          <form
+            onSubmit={(e) => void handleQuickPinReconnect(e)}
+            className={`px-4 sm:px-6 py-3 border-b shrink-0 space-y-2 ${
+              isDark
+                ? 'bg-amber-950/35 border-amber-500/35 text-amber-100'
+                : 'bg-amber-50 border-amber-200 text-[#191F28]'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-extrabold text-[#D97706] dark:text-amber-300">
+                ⚡ 본체 클라우드 시트 8자리 관리자 PIN 1회 재연결 (입력 즉시 영구 고정)
+              </span>
+              {getMasterCloudSheetUrl(true, isFriendRestrictedMode()) && (
+                <a
+                  href={getMasterCloudSheetUrl(true, isFriendRestrictedMode())}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline font-extrabold text-[#1B64DA] dark:text-blue-300"
+                >
+                  본체 시트 열기 (00_연동가이드 B3 셀 확인) ↗
+                </a>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                inputMode="numeric"
+                value={quickReconnectPin}
+                onChange={(e) => setQuickReconnectPin(e.target.value)}
+                placeholder="본체 시트 B3 셀의 8자리 숫자 PIN 입력"
+                className={`flex-1 px-3 py-2 rounded-xl border text-base sm:text-xs font-mono font-extrabold focus:outline-none focus:border-[#1B64DA] ${inputCls}`}
+              />
+              <button
+                type="submit"
+                disabled={isReconnectingPin}
+                className="px-3.5 py-2 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] disabled:opacity-60 text-white text-xs font-extrabold shrink-0 cursor-pointer transition"
+              >
+                {isReconnectingPin ? '복구 중...' : '저장 · 친구 4명 즉시 불러오기'}
+              </button>
+            </div>
+          </form>
         )}
 
         <div
@@ -1186,7 +1322,6 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
                 setNewFriendNameInput,
                 setNewFriendPhoneInput,
                 setNewFriendStoreInput,
-                setSharedAiState,
                 setSharedKeyDraft,
                 sharedAiState,
                 sharedKeyDraft,
