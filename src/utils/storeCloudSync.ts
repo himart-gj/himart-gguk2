@@ -10,6 +10,7 @@ import {
   buildCandidateGasUrls,
   canAccessStoreSchedule,
   collectCandidateAdminPins,
+  ensureMasterCloudBindingHealedV81,
   healStoredCloudAuth,
   isFriendRestrictedMode,
   readFriendSession,
@@ -18,7 +19,7 @@ import {
   sanitizeAdminPinInput,
   syncFriendSchedulePermission,
 } from './friendAccessGuard';
-import { isReservedLeadDbSheetId } from './ownerDbSheetLinks';
+import { isReservedLeadDbSheetId, resolveBuiltInMasterCloudSheetId } from './ownerDbSheetLinks';
 import {
   createFriendOneTimeNotice,
   evaluateAndEmitFriendNoticeFromCareData,
@@ -106,33 +107,32 @@ export function extractGoogleSheetId(raw?: string | null): string {
 }
 
 export function loadSavedSpreadsheetId(): string {
-  if (typeof localStorage === 'undefined') return '';
+  const masterDefault = resolveBuiltInMasterCloudSheetId();
+  if (typeof localStorage === 'undefined') return masterDefault;
+  ensureMasterCloudBindingHealedV81();
   try {
     const raw = localStorage.getItem(TARGET_SPREADSHEET_ID_STORAGE_KEY);
     const clean = extractGoogleSheetId(raw);
-    if (clean && (isReservedLeadDbSheetId(clean) || clean === loadSavedInstaSpreadsheetId())) {
-      localStorage.removeItem(TARGET_SPREADSHEET_ID_STORAGE_KEY);
-      return '';
+    if (!clean || isReservedLeadDbSheetId(clean) || clean === loadSavedInstaSpreadsheetId()) {
+      localStorage.setItem(TARGET_SPREADSHEET_ID_STORAGE_KEY, masterDefault);
+      return masterDefault;
     }
     return clean;
   } catch {
-    return '';
+    return masterDefault;
   }
 }
 
 export function saveSpreadsheetId(raw?: string | null): string {
+  const masterDefault = resolveBuiltInMasterCloudSheetId();
   const candidate = extractGoogleSheetId(raw);
   const clean =
-    candidate && (isReservedLeadDbSheetId(candidate) || candidate === loadSavedInstaSpreadsheetId())
-      ? ''
-      : candidate;
+    candidate && !isReservedLeadDbSheetId(candidate) && candidate !== loadSavedInstaSpreadsheetId()
+      ? candidate
+      : masterDefault;
   if (typeof localStorage !== 'undefined') {
     try {
-      if (clean) {
-        localStorage.setItem(TARGET_SPREADSHEET_ID_STORAGE_KEY, clean);
-      } else {
-        localStorage.removeItem(TARGET_SPREADSHEET_ID_STORAGE_KEY);
-      }
+      localStorage.setItem(TARGET_SPREADSHEET_ID_STORAGE_KEY, clean);
     } catch {
       // ignore storage errors
     }
@@ -244,6 +244,7 @@ export function readRawSyncConfig(): StoreCloudRawConfig {
   if (typeof localStorage === 'undefined') {
     return { repo: fallbackRelay, branch: 'main', token: '' };
   }
+  ensureMasterCloudBindingHealedV81();
   try {
     const raw = localStorage.getItem(STORE_CLOUD_CONFIG_KEY);
     if (raw) {
@@ -472,7 +473,10 @@ export async function fetchStoreCloudDataset<T = unknown>(
           return null;
         }
         if (!json?.ok || json.data === null || json.data === undefined) {
-          if (json?.needsSpreadsheetId) continue;
+          // 비기본 URL에서 데이터가 비어 있으면(예: 인스타DB 컨테이너 스크립트) 본체 공식 서버로 계속 폴백
+          if (json?.needsSpreadsheetId || activeGasUrl !== candidateUrls[candidateUrls.length - 1]) {
+            continue;
+          }
           if (isDefaultTarget) {
             datasetMicroCache.set(kind, { fetchedAtMs: Date.now(), data: null });
           }
@@ -850,16 +854,25 @@ export async function diagnoseStoreCloudConnection(
         }
         const json = await res.json();
         if (json?.ok) {
+          const returnedSid = String(json.spreadsheetId || '').trim();
+          const builtInUrl = resolveBuiltInDefaultRelayUrl();
+          if (returnedSid && isReservedLeadDbSheetId(returnedSid) && gasUrl !== builtInUrl) {
+            break; // 인스타/구독 예약DB에 바인딩된 스크립트 URL이므로 본체 공식 서버로 전환
+          }
+          const invCount = Math.max(0, Number(json.inviteCount) || 0);
+          if (invCount === 0 && gasUrl !== builtInUrl && urls.includes(builtInUrl)) {
+            break; // 비기본 URL에 초대 목록이 0명이면 본체 공식 서버 우선 점검
+          }
           healStoredCloudAuth(gasUrl, cleanPin);
-          if (json.spreadsheetId) {
-            saveSpreadsheetId(String(json.spreadsheetId));
+          if (returnedSid && !isReservedLeadDbSheetId(returnedSid)) {
+            saveSpreadsheetId(returnedSid);
           }
           return {
             ok: true,
             bindingMode: json.bindingMode === 'standalone_id' ? 'standalone_id' : 'container',
-            spreadsheetId: String(json.spreadsheetId || ''),
+            spreadsheetId: returnedSid || resolveBuiltInMasterCloudSheetId(),
             spreadsheetTitle: String(json.spreadsheetTitle || '비공개 구글 시트'),
-            inviteCount: Math.max(0, Number(json.inviteCount) || 0),
+            inviteCount: invCount,
             boundInviteCount: Math.max(0, Number(json.boundInviteCount) || 0),
             sharedAi: normalizeSharedGeminiAdminState(json.sharedAi),
             datasets: json.datasets || undefined,
@@ -1036,6 +1049,7 @@ export async function fetchFriendSharedGeminiKeyFromCloud(
         action: 'getFriendSharedGeminiKey',
         deviceToken: session.deviceToken,
         codeId: session.codeId || '',
+        spreadsheetId: resolveBuiltInMasterCloudSheetId(),
       }),
     });
     if (!res.ok) {

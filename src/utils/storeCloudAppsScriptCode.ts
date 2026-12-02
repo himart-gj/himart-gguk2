@@ -1,3 +1,4 @@
+import { resolveBuiltInMasterCloudSheetId } from './ownerDbSheetLinks';
 import {
   extractGoogleSheetId,
   loadSavedInstaSpreadsheetId,
@@ -10,9 +11,9 @@ export function getStoreCloudAppsScriptCode(
   defaultSubSpreadsheetId?: string,
   defaultStoreSpreadsheetId?: string
 ): string {
-  const bakedSheetId = extractGoogleSheetId(
-    defaultSpreadsheetId ?? loadSavedSpreadsheetId()
-  );
+  const bakedSheetId =
+    extractGoogleSheetId(defaultSpreadsheetId ?? loadSavedSpreadsheetId()) ||
+    resolveBuiltInMasterCloudSheetId();
   const bakedInstaSheetId = extractGoogleSheetId(
     defaultInstaSpreadsheetId ?? loadSavedInstaSpreadsheetId()
   );
@@ -119,7 +120,7 @@ function resolveSpreadsheetContext(reqSheetId, allowPersist) {
 
   try {
     const active = SpreadsheetApp.getActiveSpreadsheet();
-    if (active) {
+    if (active && !isLeadIntakeSheetId(active.getId())) {
       return { ss: active, mode: 'container' };
     }
   } catch (e) {}
