@@ -1029,7 +1029,7 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
       store.config.smsTemplates.find((t) => t.id === 'tpl-sub-4') ||
       DEFAULT_SMS_TEMPLATES.find((t) => t.id === 'tpl-sub-4');
     const chosenTpl =
-      lead.platform?.includes('구독') &&
+      lead.platform === '구독예약' &&
       store.config.activeTemplateId === 'tpl-default-1' &&
       subTpl
         ? subTpl
@@ -1143,7 +1143,7 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
       store.config.smsTemplates.find((t) => t.id === 'tpl-sub-4') ||
       DEFAULT_SMS_TEMPLATES.find((t) => t.id === 'tpl-sub-4');
     const chosenTpl =
-      lead.platform?.includes('구독') &&
+      lead.platform === '구독예약' &&
       store.config.activeTemplateId === 'tpl-default-1' &&
       subTpl
         ? subTpl
