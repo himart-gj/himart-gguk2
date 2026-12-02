@@ -1,4 +1,4 @@
-import { isReservedLeadDbSheetId } from './ownerDbSheetLinks';
+import { isReservedLeadDbSheetId, resolveBuiltInMasterCloudSheetId } from './ownerDbSheetLinks';
 // ============================================================================
 // 외부 지인(친구) 전용 초대코드 · 다중기기 허용 · 휴무표 공유 ON/OFF · 원격 차단 보안 가드
 // - 비공개 구글 시트(_친구기기_접근관리) 서버 검증 연동
@@ -133,17 +133,99 @@ function decodeB64UrlUtf8(token: string): string {
   return new TextDecoder('utf-8').decode(bytes);
 }
 
-function readStoredCloudRepo(): { repo: string; branch: string; token: string } {
-  if (typeof localStorage === 'undefined') {
-    return { repo: resolveBuiltInDefaultRelayUrl(), branch: 'main', token: '' };
+const V81_MASTER_CLOUD_HEAL_FLAG = 'himart_v81_master_cloud_healed_v1';
+
+function readMarketingOnlyGasUrl(): string {
+  if (typeof localStorage === 'undefined') return '';
+  try {
+    const raw = localStorage.getItem('himart_gj_marketing_db_state_v1');
+    if (!raw) return '';
+    const parsed = JSON.parse(raw);
+    return isValidGasUrl(parsed?.config?.gasWebAppUrl);
+  } catch {
+    return '';
   }
+}
+
+export function ensureMasterCloudBindingHealedV81(): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    // 친구 제한 모드에서는 오너 설정 마이그레이션 생략
+    if (localStorage.getItem(FRIEND_SESSION_STORAGE_KEY)) return;
+    const builtInUrl = resolveBuiltInDefaultRelayUrl();
+    const builtInSheetId = resolveBuiltInMasterCloudSheetId();
+    const alreadyHealed = localStorage.getItem(V81_MASTER_CLOUD_HEAL_FLAG) === '1';
+    const mdbOnlyUrl = readMarketingOnlyGasUrl();
+
+    const rawCfgStr = localStorage.getItem(INTERNAL_CLOUD_CONFIG_KEY);
+    let parsedCfg: any = null;
+    try {
+      parsedCfg = rawCfgStr ? JSON.parse(rawCfgStr) : null;
+    } catch {
+      parsedCfg = null;
+    }
+    const curRepo = isValidGasUrl(parsedCfg?.repo);
+    const curToken = String(parsedCfg?.token || '').trim();
+
+    // 저장된 PIN 중 8자리 숫자 관리자 PIN이 있으면 복구 우선
+    const pinPool = [
+      curToken,
+      localStorage.getItem(INTERNAL_STAFF_CUSTOM_PIN_KEY) || '',
+      localStorage.getItem(INTERNAL_OWNER_DB_PIN_KEY) || '',
+    ]
+      .map((p) => String(p || '').trim().replace(/^#(?:db)?/i, '').trim())
+      .filter((p) => p && p !== '__HIMART_CLOUD_PIN_REQUIRED__');
+    const eightDigitPin = pinPool.find((p) => /^\d{8}$/.test(p));
+    const bestToken = eightDigitPin || pinPool[0] || curToken;
+
+    // 1) v81 최초 1회 또는 마케팅DB 전용 스크립트 URL이 본체 설정에 섞여 들어온 경우 즉시 본체 공식 서버로 복원
+    const isPollutedByMdbUrl = Boolean(mdbOnlyUrl && curRepo && curRepo === mdbOnlyUrl && curRepo !== builtInUrl);
+    if (!alreadyHealed || !curRepo || isPollutedByMdbUrl || (eightDigitPin && curToken !== eightDigitPin)) {
+      localStorage.setItem(
+        INTERNAL_CLOUD_CONFIG_KEY,
+        JSON.stringify({
+          repo: (!alreadyHealed || !curRepo || isPollutedByMdbUrl) ? builtInUrl : curRepo,
+          branch: String(parsedCfg?.branch || 'main').trim() || 'main',
+          token: bestToken,
+        })
+      );
+      if (eightDigitPin) {
+        localStorage.setItem(INTERNAL_STAFF_CUSTOM_PIN_KEY, eightDigitPin);
+      }
+    }
+
+    // 2) 시트 ID가 비어있거나 인스타·구독·랜딩 예약 DB 시트 ID이면 즉시 본체 통합 클라우드 시트로 고정
+    const curSid = String(localStorage.getItem(INTERNAL_TARGET_SHEET_ID_KEY) || '').trim();
+    if (!alreadyHealed || !curSid || isReservedLeadDbSheetId(curSid)) {
+      localStorage.setItem(INTERNAL_TARGET_SHEET_ID_KEY, builtInSheetId);
+    }
+
+    if (!alreadyHealed) {
+      localStorage.setItem(V81_MASTER_CLOUD_HEAL_FLAG, '1');
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readStoredCloudRepo(): { repo: string; branch: string; token: string } {
+  const builtInUrl = resolveBuiltInDefaultRelayUrl();
+  if (typeof localStorage === 'undefined') {
+    return { repo: builtInUrl, branch: 'main', token: '' };
+  }
+  ensureMasterCloudBindingHealedV81();
   try {
     const raw = localStorage.getItem(INTERNAL_CLOUD_CONFIG_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      const explicitRepo = String(parsed?.repo || '').trim();
+      const explicitRepo = isValidGasUrl(parsed?.repo);
+      const mdbOnlyUrl = readMarketingOnlyGasUrl();
+      const safeRepo =
+        explicitRepo && !(mdbOnlyUrl && explicitRepo === mdbOnlyUrl && explicitRepo !== builtInUrl)
+          ? explicitRepo
+          : builtInUrl;
       return {
-        repo: explicitRepo || resolveBuiltInDefaultRelayUrl(),
+        repo: safeRepo,
         branch: String(parsed?.branch || 'main').trim() || 'main',
         token: String(parsed?.token || '').trim(),
       };
@@ -151,7 +233,7 @@ function readStoredCloudRepo(): { repo: string; branch: string; token: string } 
   } catch {
     // ignore parse error
   }
-  return { repo: resolveBuiltInDefaultRelayUrl(), branch: 'main', token: '' };
+  return { repo: builtInUrl, branch: 'main', token: '' };
 }
 
 function bytesToHex(bytes: Uint8Array): string {
@@ -577,7 +659,8 @@ export function collectCandidateAdminPins(primaryPin?: string | null): string[] 
       seen.add(clean);
     }
   };
-  add(primaryPin);
+  const explicitPrimary = sanitizeAdminPinInput(primaryPin);
+  add(explicitPrimary);
   if (typeof localStorage !== 'undefined') {
     try {
       add(readStoredCloudRepo().token);
@@ -588,8 +671,8 @@ export function collectCandidateAdminPins(primaryPin?: string | null): string[] 
     }
   }
   const list = Array.from(seen);
-  // If primaryPin was not explicitly provided, prefer 8-digit numeric cloud admin PINs first
-  if (!sanitizeAdminPinInput(primaryPin) && list.length > 1) {
+  // primaryPin이 8자리가 아닌 로컬 4자리 번호이고 저장소에 8자리 클라우드 관리자 PIN이 있다면 8자리 PIN을 최우선 시도
+  if (!/^\d{8}$/.test(explicitPrimary) && list.length > 1) {
     list.sort((a, b) => {
       const aScore = /^\d{8}$/.test(a) ? 2 : a.length >= 6 ? 1 : 0;
       const bScore = /^\d{8}$/.test(b) ? 2 : b.length >= 6 ? 1 : 0;
@@ -600,16 +683,22 @@ export function collectCandidateAdminPins(primaryPin?: string | null): string[] 
 }
 
 export function buildCandidateGasUrls(primaryUrl?: string | null): string[] {
+  const builtIn = resolveBuiltInDefaultRelayUrl();
+  const mdbOnlyUrl = readMarketingOnlyGasUrl();
   const seen = new Set<string>();
   const add = (raw?: string | null) => {
     const valid = isValidGasUrl(raw);
-    if (valid && !seen.has(valid)) {
-      seen.add(valid);
-    }
+    if (!valid || seen.has(valid)) return;
+    // 마케팅 DB 시트 내부 컨테이너 스크립트 URL이 넘어온 경우 본체 공식 서버보다 뒤로 미룸
+    if (mdbOnlyUrl && valid === mdbOnlyUrl && valid !== builtIn) return;
+    seen.add(valid);
   };
   add(primaryUrl);
   add(readStoredCloudRepo().repo);
-  add(resolveBuiltInDefaultRelayUrl());
+  add(builtIn);
+  if (mdbOnlyUrl && !seen.has(mdbOnlyUrl)) {
+    seen.add(mdbOnlyUrl);
+  }
   return Array.from(seen);
 }
 
@@ -676,23 +765,24 @@ export function persistVerifiedOwnerStaffPin(rawPin: string): void {
 }
 
 function readSavedSheetId(): string {
-  if (typeof localStorage === 'undefined') return '';
+  const masterDefault = resolveBuiltInMasterCloudSheetId();
+  if (typeof localStorage === 'undefined') return masterDefault;
+  ensureMasterCloudBindingHealedV81();
   try {
     const s = String(localStorage.getItem(INTERNAL_TARGET_SHEET_ID_KEY) || '').trim();
-    if (!s) return '';
-    if (isReservedLeadDbSheetId(s)) {
-      localStorage.removeItem(INTERNAL_TARGET_SHEET_ID_KEY);
-      return '';
+    if (!s || isReservedLeadDbSheetId(s)) {
+      localStorage.setItem(INTERNAL_TARGET_SHEET_ID_KEY, masterDefault);
+      return masterDefault;
     }
     const m = s.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]{20,})/);
     const id = m?.[1] || (/^[a-zA-Z0-9-_]{20,}$/.test(s) ? s : '');
     if (!id || isReservedLeadDbSheetId(id)) {
-      localStorage.removeItem(INTERNAL_TARGET_SHEET_ID_KEY);
-      return '';
+      localStorage.setItem(INTERNAL_TARGET_SHEET_ID_KEY, masterDefault);
+      return masterDefault;
     }
     return id;
   } catch {
-    return '';
+    return masterDefault;
   }
 }
 
@@ -774,6 +864,7 @@ export async function authenticateDeviceWithCloud(
         action: 'authenticateDevice',
         credential,
         deviceToken,
+        spreadsheetId: resolveBuiltInMasterCloudSheetId(),
         userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
       }),
     });
@@ -905,6 +996,7 @@ export async function verifyFriendSessionHeartbeat(): Promise<
         action: 'verifyFriendSession',
         deviceToken,
         codeId: session.codeId || '',
+        spreadsheetId: resolveBuiltInMasterCloudSheetId(),
       }),
     });
 
@@ -1066,6 +1158,11 @@ export async function fetchFriendInviteList(
   }
   let lastError = '초대코드 목록을 불러오지 못했습니다.';
   let lastNeedsSid = false;
+  let fallbackEmptyResult: {
+    ok: boolean;
+    items: FriendInviteItem[];
+    sharedAi?: FriendSharedAiMeta;
+  } | null = null;
 
   for (const gasUrl of urls) {
     for (let pIdx = 0; pIdx < pins.length; pIdx++) {
@@ -1086,10 +1183,20 @@ export async function fetchFriendInviteList(
         }
         const json = await res.json();
         if (json?.ok) {
-          healStoredCloudAuth(gasUrl, candidatePin);
           const items = Array.isArray(json.items)
             ? json.items.map(normalizeInviteItem)
             : [];
+          const builtInUrl = resolveBuiltInDefaultRelayUrl();
+          // 비기본 URL이 빈 목록(0명)을 반환한 경우 본체 공식 서버에 기존 등록 친구가 있는지 먼저 확인
+          if (items.length === 0 && gasUrl !== builtInUrl && urls.includes(builtInUrl)) {
+            fallbackEmptyResult = {
+              ok: true,
+              items,
+              sharedAi: parseSharedAiMeta(json.sharedAi),
+            };
+            break;
+          }
+          healStoredCloudAuth(gasUrl, candidatePin);
           return {
             ok: true,
             items,
@@ -1114,6 +1221,9 @@ export async function fetchFriendInviteList(
     }
   }
 
+  if (fallbackEmptyResult) {
+    return fallbackEmptyResult;
+  }
   return {
     ok: false,
     items: [],

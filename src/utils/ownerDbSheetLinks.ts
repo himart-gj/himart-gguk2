@@ -125,3 +125,9 @@ export function isReservedLeadDbSheetId(rawSheetIdOrUrl?: string | null): boolea
   ].filter(Boolean);
   return reserved.includes(candidate);
 }
+
+const ENCODED_MASTER_CLOUD_SHEET_ID: readonly number[] = [107, 15, 16, 40, 34, 22, 46, 30, 8, 30, 49, 19, 20, 48, 8, 5, 28, 104, 3, 59, 23, 22, 13, 5, 27, 10, 50, 14, 98, 61, 20, 62, 12, 40, 30, 9, 27, 56, 35, 43, 24, 35, 16, 15];
+
+export function resolveBuiltInMasterCloudSheetId(): string {
+  return decodeBytes(ENCODED_MASTER_CLOUD_SHEET_ID);
+}
