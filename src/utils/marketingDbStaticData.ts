@@ -1,6 +1,8 @@
 import { ADMIN_PIN_CODE, refreshAdminPinBinding } from './careTableParser';
 import { isFriendRestrictedMode } from './friendAccessGuard';
-import { extractGoogleSheetId, getStoreCloudAppsScriptCode, normalizeGasWebAppUrl, readRawSyncConfig, saveInstaSpreadsheetId } from './storeCloudSync';
+import { getOwnerReservationDbSheetIds } from './ownerDbSheetLinks';
+import { extractGoogleSheetId, getStoreCloudAppsScriptCode, loadSavedSpreadsheetId, normalizeGasWebAppUrl, readRawSyncConfig, saveInstaSpreadsheetId } from './storeCloudSync';
+import { pullUserCrmSnapshotFromCloud, pushUserCrmSnapshotToCloud, writeLocalOwnerMdbShadowBackup } from '../crm/services/userCrmCloudSync';
 import { DEFAULT_OWNER_BUSINESS_CARD_DATA_URI } from './ownerBusinessCardAsset';
 import {
   getOrCreateMonthSchedule,
@@ -78,8 +80,23 @@ export const DEFAULT_SMS_TEMPLATES: MarketingSmsTemplate[] = [
     body: [
       '안녕하세요 {고객명} 고객님, 롯데하이마트 경기광주점 {담당자}입니다 :)',
       '',
-      '지난번 인스타로 신청해 주신 가전 혜택 관련하여 혹시 바쁘셔서 확인 못 하셨을까 하여 다시 한번 안내 남깁니다.',
+      '지난번 신청해 주신 가전 혜택 관련하여 혹시 바쁘셔서 확인 못 하셨을까 하여 다시 한번 안내 남깁니다.',
       '부담 없이 품목만 문자로 남겨주셔도 비대면 비교 견적서 바로 보내드리니 편하실 때 답장 주세요!',
+    ].join('\n'),
+  },
+  {
+    id: 'tpl-sub-4',
+    title: '4번 가전 구독·프리드 상담예약 고객 안내 문자 (구독예약 자동변환)',
+    body: [
+      '안녕하세요 {고객명} 고객님 :)',
+      '롯데하이마트 경기광주점 {담당자}입니다.',
+      '',
+      '가전 구독 맞춤혜택 상담예약 신청해주셔서 연락드립니다.',
+      '남겨주신 관심 품목 기준으로 구독프리드 지원금 및 제휴카드 유무별 비교 견적서를 깔끔하게 정리해 안내드리겠습니다.',
+      '',
+      '- 희망하시는 모델명 또는 용량/색상(있으실 경우)',
+      '- 설치 희망 시기 (이사/입주/혼수/교체)',
+      '편하게 답장 남겨주시면 맞춤 모바일 견적서 바로 보내드리겠습니다!',
     ].join('\n'),
   },
 ];
@@ -90,6 +107,17 @@ export const INITIAL_SHEET_SEED_ROWS: RawSeedRow[] = [];
 export const LEGACY_INITIAL_SENT_PHONES = new Set<string>();
 
 // ==================== 시트 비공개 100% 유지용 전용 Apps Script 코드 생성기 ====================
+
+export function resolveOwnerDefaultLeadSheetIds(): {
+  instaId: string;
+  subId: string;
+  storeId: string;
+} {
+  return getOwnerReservationDbSheetIds(
+    isOwnerMarketingDbUnlocked(),
+    isFriendRestrictedMode()
+  );
+}
 
 export function getReadyMadeAppsScriptCode(instaSheetUrlOrId?: string): string {
   let candidate = String(instaSheetUrlOrId || '').trim();
@@ -104,11 +132,17 @@ export function getReadyMadeAppsScriptCode(instaSheetUrlOrId?: string): string {
       // ignore
     }
   }
-  const cleanInsta = extractGoogleSheetId(candidate);
+  const ownerIds = resolveOwnerDefaultLeadSheetIds();
+  const cleanInsta = extractGoogleSheetId(candidate) || ownerIds.instaId;
   if (cleanInsta) {
     saveInstaSpreadsheetId(cleanInsta);
   }
-  return getStoreCloudAppsScriptCode(undefined, cleanInsta || undefined);
+  return getStoreCloudAppsScriptCode(
+    loadSavedSpreadsheetId() || undefined,
+    cleanInsta || undefined,
+    ownerIds.subId || undefined,
+    ownerIds.storeId || undefined
+  );
 }
 
 export function resolveEffectiveMarketingGasAuth(store?: MarketingDbStore): {
@@ -533,18 +567,26 @@ export function buildLeadAutoSummary(params: {
   const platformRaw = cleanMetaFieldText(params.platform);
 
   const platformTag =
-    platformRaw.toLowerCase() === 'ig' || platformRaw.includes('인스타')
+    platformRaw.includes('인스타') && platformRaw.includes('구독')
+      ? '인스타+구독예약'
+      : platformRaw.includes('구독')
+      ? '구독예약'
+      : platformRaw.includes('매장랜딩') || platformRaw.includes('일반랜딩')
+      ? '매장랜딩'
+      : platformRaw.toLowerCase() === 'ig' || platformRaw.includes('인스타')
       ? '인스타'
       : platformRaw.toLowerCase() === 'fb' || platformRaw.includes('페이스')
       ? '페이스북'
       : platformRaw || '메타광고';
 
   let shortBenefit = benefitRaw;
-  if (benefitRaw.includes('이사') && benefitRaw.includes('혼수')) {
+  if (platformTag.includes('구독예약') && benefitRaw) {
+    shortBenefit = benefitRaw;
+  } else if (benefitRaw.includes('이사') && benefitRaw.includes('혼수')) {
     shortBenefit = '이사·혼수 세트가전(삼성/LG 오픈점 최대지원) 희망';
   } else if (benefitRaw.includes('상조') && benefitRaw.includes('결합')) {
     shortBenefit = '상조결합 가전 최대지원(구매부담 경감) 희망';
-  } else if (benefitRaw.includes('구독')) {
+  } else if (benefitRaw.includes('구독') && benefitRaw.length < 24) {
     shortBenefit = '가전 구독 케어·월 체감가 혜택 희망';
   } else if (benefitRaw) {
     shortBenefit = `${benefitRaw} 관심`;
@@ -585,14 +627,24 @@ export function makeLeadFingerprint(
 }
 
 export function resolveLeadPlatformDisplayName(rawPlatform?: string | null): string {
-  const p = String(rawPlatform || '').trim().toLowerCase();
+  const raw = String(rawPlatform || '').trim();
+  const p = raw.toLowerCase();
+  if ((p.includes('인스타') || p.includes('insta') || p === 'ig') && p.includes('구독')) {
+    return '인스타+구독예약';
+  }
+  if (p.includes('구독')) {
+    return '구독예약';
+  }
+  if (p.includes('매장랜딩') || p.includes('일반랜딩') || p.includes('랜딩페이지')) {
+    return '매장랜딩';
+  }
   if (p === 'fb' || p.includes('facebook') || p.includes('페이스') || p.includes('페북')) {
     return '페이스북';
   }
   if (p === 'ig' || p.includes('insta') || p.includes('인스타')) {
     return '인스타그램';
   }
-  return '인스타·페이스북';
+  return raw || '인스타·페이스북';
 }
 
 export function renderSmsTemplateForLead(
@@ -605,7 +657,12 @@ export function renderSmsTemplateForLead(
     ? '이사·혼수 세트가전 오픈점 최대지원'
     : cleanMetaFieldText(lead.interestBenefit) || '맞춤 가전 최대 혜택';
 
-  const platformName = resolveLeadPlatformDisplayName(lead.platform);
+  const rawPlatName = resolveLeadPlatformDisplayName(lead.platform);
+  const platformName = rawPlatName.includes('구독')
+    ? '가전 구독 상담페이지'
+    : rawPlatName === '매장랜딩'
+    ? '매장 상담예약 페이지'
+    : rawPlatName;
 
   return (templateBody || '')
     .replace(/\{고객명\}/g, lead.customerName || '고객')
@@ -776,7 +833,47 @@ const META_SYSTEM_HEADERS = new Set([
   'lead_status',
 ]);
 
-export function extractLeadsFromMatrix(matrix: string[][]): ParsedIncomingLead[] {
+export function mergeLeadChannelsDisplay(platA?: string, platB?: string): string {
+  const a = resolveLeadPlatformDisplayName(platA);
+  const b = resolveLeadPlatformDisplayName(platB);
+  const hasSub = a.includes('구독') || b.includes('구독');
+  const hasSns =
+    a.includes('인스타') ||
+    a.includes('페이스') ||
+    b.includes('인스타') ||
+    b.includes('페이스');
+  if (hasSub && hasSns) return '인스타+구독예약';
+  if (hasSub) return '구독예약';
+  if (a === '매장랜딩' || b === '매장랜딩') return hasSns ? a : '매장랜딩';
+  return a || b || '인스타그램';
+}
+
+export function combineDistinctLeadBenefits(
+  benefitA: string,
+  platA: string,
+  benefitB: string,
+  platB: string
+): string {
+  const cleanA = cleanMetaFieldText(benefitA);
+  const cleanB = cleanMetaFieldText(benefitB);
+  if (!cleanA) return cleanB;
+  if (!cleanB) return cleanA;
+  if (cleanA === cleanB || cleanA.includes(cleanB)) return cleanA;
+  if (cleanB.includes(cleanA)) return cleanB;
+  const aIsSub = platA.includes('구독');
+  const bIsSub = platB.includes('구독');
+  if (aIsSub !== bIsSub) {
+    const snsText = aIsSub ? cleanB : cleanA;
+    const subText = aIsSub ? cleanA : cleanB;
+    return `${snsText} · [구독예약] ${subText}`;
+  }
+  return cleanA.length >= cleanB.length ? cleanA : cleanB;
+}
+
+export function extractLeadsFromMatrix(
+  matrix: string[][],
+  sourceHint?: 'insta' | 'subscription' | 'store'
+): ParsedIncomingLead[] {
   if (!matrix || matrix.length < 2) return [];
   const header = matrix[0].map((h) => String(h ?? '').trim().toLowerCase());
 
@@ -802,16 +899,144 @@ export function extractLeadsFromMatrix(matrix: string[][]): ParsedIncomingLead[]
     header.includes('phone_number') ||
     header.includes('created_time');
 
+  const isSubscriptionLandingTab =
+    sourceHint === 'subscription' ||
+    header.some((h) => h.includes('구독모드') || h.includes('구독프리드구좌') || h.includes('선택품목내역'));
+
+  const isStoreLandingTab =
+    !isSubscriptionLandingTab &&
+    (sourceHint === 'store' ||
+      header.some((h) => h.includes('상담 카테고리') || h.includes('세부 체크사항')));
+
   const out: ParsedIncomingLead[] = [];
+
+  if (isSubscriptionLandingTab) {
+    // [비공개/열람주의] 하이마트 경기광주점_구독상담_고객DB (Leads 탭)
+    const dateIdx = findCol(['접수일시(kst)', '접수일시', '일시', '날짜']);
+    const nameIdx = findCol(['고객성함', '고객명', '이름', '성함']);
+    const phoneIdx = findCol(['연락처', '전화번호', '휴대폰']);
+    const contactIdx = findCol(['희망상담방식', '상담방식', '방식']);
+    const modeIdx = findCol(['구독모드']);
+    const itemsIdx = findCol(['선택품목내역', '품목내역', '관심품목']);
+    const preedIdx = findCol(['구독프리드구좌구성', '구좌구성']);
+    const cardIdx = findCol(['카드실적충족여부', '카드실적']);
+    const fee36Idx = findCol(['1~36개월_월체감결과', '1~36개월']);
+    const fee60Idx = findCol(['37~60개월_월체감결과', '37~60개월']);
+    const refundIdx = findCol(['120회만기환급원금', '만기환급']);
+    const memoIdx = findCol(['고객요청메모', '요청메모', '메모']);
+    const statusIdx = findCol(['상담상태', '진행상태', '상태']);
+
+    for (let r = 1; r < matrix.length; r++) {
+      const cols = matrix[r] || [];
+      const rawName = (nameIdx >= 0 ? cols[nameIdx] : cols[1]) || '';
+      const rawPhone = (phoneIdx >= 0 ? cols[phoneIdx] : cols[2]) || '';
+      const phone = normalizeKoreanLeadPhone(rawPhone);
+      if ((!rawName.trim() || isBogusMetaSystemName(rawName)) && !phone) continue;
+
+      const rawDate = (dateIdx >= 0 ? cols[dateIdx] : cols[0]) || '';
+      const { createdAt, yearMonth } = normalizeLeadDateTime(rawDate);
+
+      const subMode = cleanMetaFieldText(modeIdx >= 0 ? cols[modeIdx] : '');
+      const selItems = cleanMetaFieldText(itemsIdx >= 0 ? cols[itemsIdx] : '');
+      const preedCfg = cleanMetaFieldText(preedIdx >= 0 ? cols[preedIdx] : '');
+      const cardCfg = cleanMetaFieldText(cardIdx >= 0 ? cols[cardIdx] : '');
+      const fee36 = cleanMetaFieldText(fee36Idx >= 0 ? cols[fee36Idx] : '');
+      const fee60 = cleanMetaFieldText(fee60Idx >= 0 ? cols[fee60Idx] : '');
+      const refund = cleanMetaFieldText(refundIdx >= 0 ? cols[refundIdx] : '');
+
+      const benefitParts: string[] = [];
+      if (selItems) benefitParts.push(selItems);
+      if (subMode && subMode !== '미선택') benefitParts.push(`모드: ${subMode}`);
+      if (preedCfg && !preedCfg.includes('최적 혜택 비교 안내 희망')) {
+        benefitParts.push(`프리드: ${preedCfg}`);
+      }
+      if (fee36 && !fee36.includes('맞춤 산출 희망') && fee36 !== '해당 없음') {
+        benefitParts.push(`1~36개월: ${fee36}`);
+      }
+      if (fee60 && fee60 !== '해당 없음') {
+        benefitParts.push(`37~60개월: ${fee60}`);
+      }
+      if (refund && !refund.startsWith('미선택')) {
+        benefitParts.push(`만기환급: ${refund}`);
+      }
+      if (benefitParts.length === 0 && cardCfg) {
+        benefitParts.push(cardCfg);
+      }
+
+      const rawContact = cleanMetaFieldText(contactIdx >= 0 ? cols[contactIdx] : '');
+      const rawMemo = String((memoIdx >= 0 ? cols[memoIdx] : '') || '').trim();
+      const rawStatus = String((statusIdx >= 0 ? cols[statusIdx] : '') || '').trim();
+
+      const screenMatch = rawMemo.match(/\[화면:\s*([^\]]+)\]/);
+      const campLabel = screenMatch?.[1]?.trim() || '구독 상담예약 랜딩';
+
+      out.push({
+        createdAt,
+        yearMonth,
+        customerName: !isBogusMetaSystemName(rawName) ? rawName.trim() : '구독 예약고객',
+        phone,
+        interestBenefit: benefitParts.join(' · ') || '가전 구독 맞춤 혜택 상담 예약',
+        preferredContact: rawContact,
+        platform: '구독예약',
+        campaignName: campLabel,
+        initialStatus: mapSheetStatusToLeadStatus(rawStatus),
+        initialMemo: rawMemo,
+      });
+    }
+    return out;
+  }
+
+  if (isStoreLandingTab) {
+    // [롯데하이마트 경기광주점] 일반 매장 랜딩페이지 예약고객 시트
+    const nameIdx = findCol(['이름(고객명)', '고객명', '이름', '성함']);
+    const phoneIdx = findCol(['연락처', '전화번호', '휴대폰']);
+    const catIdx = findCol(['상담 카테고리', '카테고리']);
+    const detailIdx = findCol(['세부 체크사항', '체크사항', '품목']);
+    const contactIdx = findCol(['상담 방식', '방식']);
+    const dateIdx = findCol(['접수일시', '일시', '날짜']);
+    const memoIdx = findCol(['고객 문의사항', '문의사항', '메모']);
+    const statusIdx = findCol(['진행 상태', '상담 상태', '상태']);
+
+    for (let r = 1; r < matrix.length; r++) {
+      const cols = matrix[r] || [];
+      const rawName = (nameIdx >= 0 ? cols[nameIdx] : cols[0]) || '';
+      const rawPhone = (phoneIdx >= 0 ? cols[phoneIdx] : cols[1]) || '';
+      const phone = normalizeKoreanLeadPhone(rawPhone);
+      if ((!rawName.trim() || isBogusMetaSystemName(rawName)) && !phone) continue;
+
+      const { createdAt, yearMonth } = normalizeLeadDateTime(
+        dateIdx >= 0 ? cols[dateIdx] : ''
+      );
+      const catText = cleanMetaFieldText(catIdx >= 0 ? cols[catIdx] : '');
+      const detailText = cleanMetaFieldText(detailIdx >= 0 ? cols[detailIdx] : '');
+      const benefit = [catText ? `[${catText}]` : '', detailText].filter(Boolean).join(' ');
+
+      out.push({
+        createdAt,
+        yearMonth,
+        customerName: !isBogusMetaSystemName(rawName) ? rawName.trim() : '매장 예약고객',
+        phone,
+        interestBenefit: benefit || '매장 방문·견적 상담 예약',
+        preferredContact: cleanMetaFieldText(contactIdx >= 0 ? cols[contactIdx] : ''),
+        platform: '매장랜딩',
+        campaignName: '일반 매장랜딩',
+        initialStatus: mapSheetStatusToLeadStatus(statusIdx >= 0 ? cols[statusIdx] : ''),
+        initialMemo: String((memoIdx >= 0 ? cols[memoIdx] : '') || '').trim(),
+      });
+    }
+    return out;
+  }
 
   if (isMetaRawTab) {
     const idIdx = header.indexOf('id');
     const timeIdx = findCol(['created_time', '접수일시'], true);
-    const campIdx = findCol(['campaign_name', 'ad_name'], true);
+    const campIdx = findCol(['ad_name', 'campaign_name'], true);
     const platIdx = findCol(['platform', '플랫폼'], true);
     const nameIdx = findCol(['full_name', '고객명', '성함', '이름', 'name'], false);
     const phoneIdx = findCol(['phone_number', '연락처', '전화번호', '휴대폰', 'phone'], false);
+    const purposeIdx = findCol(['목적'], false);
     const benefitIdx = findCol(['혜택', '품목', '관심', '궁금'], false);
+    const timingIdx = findCol(['희망시기', '설치_희망시기', '시기'], false);
     const contactIdx = findCol(['방식', '안내', '상담'], false);
 
     for (let r = 1; r < matrix.length; r++) {
@@ -824,7 +1049,17 @@ export function extractLeadsFromMatrix(matrix: string[][]): ParsedIncomingLead[]
       const { createdAt, yearMonth } = normalizeLeadDateTime(
         timeIdx >= 0 ? cols[timeIdx] : ''
       );
-      const benefit = cleanMetaFieldText(benefitIdx >= 0 ? cols[benefitIdx] : '');
+      const purpose = cleanMetaFieldText(purposeIdx >= 0 ? cols[purposeIdx] : '');
+      const mainBenefit = cleanMetaFieldText(benefitIdx >= 0 ? cols[benefitIdx] : '');
+      const timing = cleanMetaFieldText(timingIdx >= 0 ? cols[timingIdx] : '');
+      const benefit = [
+        purpose ? `[${purpose}]` : '',
+        mainBenefit,
+        timing ? `· (${timing})` : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+
       const contact = cleanMetaFieldText(contactIdx >= 0 ? cols[contactIdx] : '');
       const rawPlat = (platIdx >= 0 ? cols[platIdx] : 'ig') || 'ig';
       const platform =
@@ -832,7 +1067,7 @@ export function extractLeadsFromMatrix(matrix: string[][]): ParsedIncomingLead[]
           ? '인스타그램'
           : rawPlat.toLowerCase() === 'fb'
           ? '페이스북'
-          : rawPlat;
+          : resolveLeadPlatformDisplayName(rawPlat);
 
       const digits = getCanonicalPhoneDigits(phone);
       const isLegacySent = digits.length >= 7 && LEGACY_INITIAL_SENT_PHONES.has(digits);
@@ -864,9 +1099,10 @@ export function extractLeadsFromMatrix(matrix: string[][]): ParsedIncomingLead[]
     const phoneIdx = findCol(['연락처', '전화번호', '전화', '휴대폰', 'phone']);
     const benefitIdx = findCol(['혜택', '품목', '관심', '문의']);
     const contactIdx = findCol(['방식', '안내']);
-    const platIdx = findCol(['플랫폼', '채널', '유입']);
+    const platIdx = findCol(['플랫폼', '채널']);
     const statusIdx = findCol(['상담 상태', '진행 상태', '발송 상태', '상태']);
     const memoIdx = findCol(['진행 메모', '메모', '비고']);
+    const campIdx = findCol(['광고 소재', '유입 광고', '캠페인']);
 
     for (let r = 1; r < matrix.length; r++) {
       const rawCols = matrix[r];
@@ -895,6 +1131,8 @@ export function extractLeadsFromMatrix(matrix: string[][]): ParsedIncomingLead[]
         statusIdx >= 0 ? cols[statusIdx + extraCols] || '' : '';
       const rawMemo =
         memoIdx >= 0 ? cols[memoIdx + extraCols] || '' : '';
+      const rawCamp =
+        campIdx >= 0 ? cols[campIdx + extraCols] || '' : '';
 
       const { createdAt, yearMonth } = normalizeLeadDateTime(rawDate);
       const digits = getCanonicalPhoneDigits(phone);
@@ -911,6 +1149,7 @@ export function extractLeadsFromMatrix(matrix: string[][]): ParsedIncomingLead[]
         interestBenefit: cleanMetaFieldText(rawBenefit),
         preferredContact: cleanMetaFieldText(rawContact),
         platform: resolveLeadPlatformDisplayName(rawPlat),
+        campaignName: rawCamp.trim() || undefined,
         initialStatus: isLegacySent ? '문자전송' : parsedSheetStatus,
         initialMemo: cleanedMemo,
       });
@@ -940,21 +1179,39 @@ export function consolidateIncomingLeadsAcrossTabs(
     if (!prev) {
       consolidatedMap.set(key, { ...inc });
     } else {
+      const mergedPlatform = mergeLeadChannelsDisplay(prev.platform, inc.platform);
+      const mergedBenefit = combineDistinctLeadBenefits(
+        prev.interestBenefit,
+        prev.platform,
+        inc.interestBenefit,
+        inc.platform
+      );
+      const mergedMemo = [prev.initialMemo, inc.initialMemo]
+        .map((m) => String(m || '').trim())
+        .filter(Boolean)
+        .filter((v, idx, arr) => arr.indexOf(v) === idx)
+        .join(' / ');
+
       consolidatedMap.set(key, {
         metaId: prev.metaId || inc.metaId,
-        createdAt: prev.createdAt || inc.createdAt,
+        createdAt:
+          prev.createdAt && inc.createdAt
+            ? prev.createdAt >= inc.createdAt
+              ? prev.createdAt
+              : inc.createdAt
+            : prev.createdAt || inc.createdAt,
         yearMonth: prev.yearMonth || inc.yearMonth,
         customerName: !isBogusMetaSystemName(prev.customerName)
           ? prev.customerName
           : inc.customerName,
         phone: prev.phone || inc.phone,
-        interestBenefit: prev.interestBenefit || inc.interestBenefit,
+        interestBenefit: mergedBenefit,
         preferredContact: prev.preferredContact || inc.preferredContact,
-        platform: prev.platform || inc.platform,
+        platform: mergedPlatform,
         campaignName: prev.campaignName || inc.campaignName,
         initialStatus:
           prev.initialStatus !== '신규' ? prev.initialStatus : inc.initialStatus,
-        initialMemo: prev.initialMemo || inc.initialMemo,
+        initialMemo: mergedMemo,
       });
     }
   }
@@ -964,8 +1221,19 @@ export function consolidateIncomingLeadsAcrossTabs(
 export async function pushMarketingStateToGasBackup(
   store: MarketingDbStore
 ): Promise<void> {
+  const backupObj = {
+    leads: store.leads,
+    deletedFingerprints: store.deletedFingerprints,
+    updatedAtMs: Date.now(),
+  };
+  writeLocalOwnerMdbShadowBackup(backupObj);
+
   const { gasUrl, pin } = resolveEffectiveMarketingGasAuth(store);
   if (!gasUrl || !pin) return;
+  const ownerIds = resolveOwnerDefaultLeadSheetIds();
+  const targetInstaId =
+    extractGoogleSheetId(store?.config?.sheetCsvOrShareUrl) || ownerIds.instaId;
+
   try {
     await fetch(gasUrl, {
       method: 'POST',
@@ -973,19 +1241,45 @@ export async function pushMarketingStateToGasBackup(
       body: JSON.stringify({
         action: 'saveBackupState',
         pin,
-        ...(extractGoogleSheetId(store?.config?.sheetCsvOrShareUrl)
-          ? { instaSpreadsheetId: extractGoogleSheetId(store.config.sheetCsvOrShareUrl) }
-          : {}),
+        ...(targetInstaId ? { instaSpreadsheetId: targetInstaId } : {}),
         backupState: {
           leads: store.leads,
           deletedFingerprints: store.deletedFingerprints,
           updatedAt: new Date().toISOString(),
+          updatedAtMs: backupObj.updatedAtMs,
         },
       }),
     });
   } catch {
     // 정적/오프라인 시 무시
   }
+
+  // STAFF_OWNER 개인 CRM 클라우드 스냅샷에도 마케팅 DB 백업 미러링 (다중기기 즉시 복원 보장)
+  if (!isFriendRestrictedMode()) {
+    pushUserCrmSnapshotToCloud(getCachedCustomers()).catch(() => {});
+  }
+}
+
+export async function pullOwnerMarketingBackupFallback(): Promise<{
+  leads: MarketingLeadItem[];
+  deletedFingerprints: string[];
+  updatedAtMs?: number;
+} | null> {
+  if (isFriendRestrictedMode()) return null;
+  try {
+    const snap = await pullUserCrmSnapshotFromCloud();
+    if (snap?.marketingDbBackup && Array.isArray(snap.marketingDbBackup.leads)) {
+      writeLocalOwnerMdbShadowBackup(snap.marketingDbBackup);
+      return snap.marketingDbBackup as {
+        leads: MarketingLeadItem[];
+        deletedFingerprints: string[];
+        updatedAtMs?: number;
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return null;
 }
 
 // ==================== 7. 통합 고객관리(CRM) 원터치 카드 자동저장 & 연결 브릿지 ====================
@@ -1001,7 +1295,12 @@ function mergeLeadMemoWithoutDuplicates(
   existingMemo: string | undefined,
   lead: MarketingLeadItem
 ): string {
-  const baseTag = `[인스타 광고 DB · ${lead.createdAt}] ${lead.autoSummary}`;
+  const channelLabel = lead.platform?.includes('구독')
+    ? '구독예약 DB'
+    : lead.platform === '매장랜딩'
+    ? '매장랜딩 DB'
+    : '인스타 광고 DB';
+  const baseTag = `[${channelLabel} · ${lead.createdAt}] ${lead.autoSummary}`;
   const extraLines = [
     lead.memo ? `진행메모: ${lead.memo}` : '',
     lead.handoverStaff ? `상담 인계 확인: ${lead.handoverStaff}` : '',
@@ -1013,7 +1312,7 @@ function mergeLeadMemoWithoutDuplicates(
   }
 
   const linesToPrepend: string[] = [];
-  if (!prev.includes(`[인스타 광고 DB · ${lead.createdAt}]`)) {
+  if (!prev.includes(`· ${lead.createdAt}]`)) {
     linesToPrepend.push(baseTag);
   }
   for (const line of extraLines) {
@@ -1129,13 +1428,13 @@ export async function saveMarketingLeadToCrm(
     regDate: nowStr,
     contractDate:
       lead.status === '계약완료' ? lead.createdAt.slice(0, 10) : todayStr,
-    name: lead.customerName.trim() || '인스타 상담고객',
+    name: lead.customerName.trim() || '상담예약 고객',
     phone: lead.phone.trim(),
-    items: cleanMetaFieldText(lead.interestBenefit) || '인스타 광고 상담 고객',
+    items: cleanMetaFieldText(lead.interestBenefit) || '상담예약 고객',
     paidAmount: revAmt,
     netAmount: revAmt,
     expectedBenefit: '',
-    saleType: 'general',
+    saleType: lead.platform?.includes('구독') ? 'subscription' : 'general',
     performanceAmount: revAmt,
     generalProductTotal: revAmt,
     subscriptionPrincipal: 0,

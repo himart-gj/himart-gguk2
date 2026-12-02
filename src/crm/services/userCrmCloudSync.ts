@@ -27,12 +27,48 @@ export interface EncryptedVaultEnvelope {
   ct: string;
 }
 
+export interface OwnerMarketingDbCloudBackup {
+  leads: any[];
+  deletedFingerprints: string[];
+  updatedAtMs: number;
+}
+
 export interface UserCrmCloudSnapshot {
   version: 'himart-user-crm-cloud-v1';
   updatedAtMs: number;
   customers: CustomerItem[];
   monthlyAllCareCounts?: Record<string, number>;
   allCareQuarterOverrides?: Record<string, number>;
+  marketingDbBackup?: OwnerMarketingDbCloudBackup;
+}
+
+const OWNER_MDB_CLOUD_SHADOW_KEY = 'himart_owner_mdb_cloud_shadow_v1';
+
+export function readLocalOwnerMdbShadowBackup(): OwnerMarketingDbCloudBackup | undefined {
+  if (typeof localStorage === 'undefined') return undefined;
+  try {
+    const raw = localStorage.getItem(OWNER_MDB_CLOUD_SHADOW_KEY);
+    if (!raw) return undefined;
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.leads)) {
+      return parsed as OwnerMarketingDbCloudBackup;
+    }
+  } catch {
+    // ignore
+  }
+  return undefined;
+}
+
+export function writeLocalOwnerMdbShadowBackup(backup?: OwnerMarketingDbCloudBackup): void {
+  if (typeof localStorage === 'undefined' || !backup || !Array.isArray(backup.leads)) return;
+  try {
+    const prev = readLocalOwnerMdbShadowBackup();
+    if (!prev || (backup.updatedAtMs || 0) >= (prev.updatedAtMs || 0)) {
+      localStorage.setItem(OWNER_MDB_CLOUD_SHADOW_KEY, JSON.stringify(backup));
+    }
+  } catch {
+    // ignore
+  }
 }
 
 export const USER_CRM_CLOUD_SYNCED_EVENT = 'himart_user_crm_cloud_synced';
@@ -373,12 +409,16 @@ export async function pushUserCrmSnapshotToCloud(
   );
   if (!gasUrl) return { ok: false, message: '클라우드 연결 주소 없음' };
 
+  const mdbShadow = !isFriendRestrictedMode()
+    ? readLocalOwnerMdbShadowBackup()
+    : undefined;
   const snapshot: UserCrmCloudSnapshot = {
     version: 'himart-user-crm-cloud-v1',
     updatedAtMs: Date.now(),
     customers,
     monthlyAllCareCounts: readLocalMonthlyAllCare(),
     allCareQuarterOverrides: readLocalAllCareQuarterOverrides(),
+    ...(mdbShadow ? { marketingDbBackup: mdbShadow } : {}),
   };
 
   if (isFriendRestrictedMode()) {
@@ -541,6 +581,9 @@ export async function pullUserCrmSnapshotFromCloud(): Promise<UserCrmCloudSnapsh
         nativeSupported = true;
         if (json.data && Array.isArray(json.data.customers)) {
           nativeSnapshot = json.data as UserCrmCloudSnapshot;
+          if (nativeSnapshot.marketingDbBackup?.leads) {
+            writeLocalOwnerMdbShadowBackup(nativeSnapshot.marketingDbBackup);
+          }
         }
       }
     }
