@@ -1,3 +1,4 @@
+import { buildCandidateGasUrls, collectCandidateAdminPins, healStoredCloudAuth } from './friendAccessGuard';
 import * as XLSX from 'xlsx';
 import { ADMIN_PIN_CODE } from './careTableParser';
 import { extractGoogleSheetId, saveInstaSpreadsheetId } from './storeCloudSync';
@@ -1185,24 +1186,62 @@ export async function syncLeadsFromGoogleSheet(
       extractGoogleSheetId(initialStore?.config?.sheetCsvOrShareUrl) ||
       ownerSheetIds.instaId;
 
-    // 1순위: 비공개 구글시트 PIN 인증 Apps Script Web App (인스타DB + 구독예약DB + 매장랜딩DB 동시 연동)
-    if (gasUrl && gasPin && /^https?:\/\//i.test(gasUrl)) {
-      try {
-        const res = await fetch(gasUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'syncLeads',
-            pin: gasPin,
-            ...(resolvedInstaId
-              ? { instaSpreadsheetId: saveInstaSpreadsheetId(resolvedInstaId) }
-              : {}),
-            ...(ownerSheetIds.subId ? { subSpreadsheetId: ownerSheetIds.subId } : {}),
-            ...(ownerSheetIds.storeId ? { storeSpreadsheetId: ownerSheetIds.storeId } : {}),
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json();
+    // 1순위: 비공개 구글시트 PIN 인증 Apps Script Web App (인스타DB + 구독예약DB + 매장랜딩DB 동시 연동 + URL/PIN 자동복구)
+    const syncCandidateUrls = Array.from(
+      new Set([gasUrl, ...buildCandidateGasUrls(gasUrl)].filter((u) => u && /^https?:\/\//i.test(u)))
+    );
+    const syncCandidatePins = collectCandidateAdminPins(gasPin);
+    if (syncCandidateUrls.length > 0 && syncCandidatePins.length > 0) {
+      let resolvedGasPayload: any = null;
+      let resolvedWorkingGasUrl = '';
+      let resolvedWorkingPin = '';
+      let lastGasErrData: any = null;
+
+      outerSyncLoop: for (const candidateUrl of syncCandidateUrls) {
+        for (const candidatePin of syncCandidatePins) {
+          try {
+            const res = await fetch(candidateUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'syncLeads',
+                pin: candidatePin,
+                ...(resolvedInstaId
+                  ? { instaSpreadsheetId: saveInstaSpreadsheetId(resolvedInstaId) }
+                  : {}),
+                ...(ownerSheetIds.subId ? { subSpreadsheetId: ownerSheetIds.subId } : {}),
+                ...(ownerSheetIds.storeId ? { storeSpreadsheetId: ownerSheetIds.storeId } : {}),
+              }),
+            });
+            if (!res.ok) break; // try next URL
+            const parsed = await res.json();
+            if (parsed?.ok !== false) {
+              resolvedGasPayload = parsed;
+              resolvedWorkingGasUrl = candidateUrl;
+              resolvedWorkingPin = candidatePin;
+              break outerSyncLoop;
+            }
+            lastGasErrData = parsed;
+            const errStr = String(parsed?.error || '');
+            if (errStr.includes('getDisplayValues')) {
+              resolvedGasPayload = parsed;
+              break outerSyncLoop;
+            }
+            if (!errStr.includes('비밀번호') && !errStr.includes('PIN')) {
+              break;
+            }
+          } catch {
+            break; // CORS/network error on candidateUrl -> try fallback default relay URL
+          }
+        }
+      }
+
+      const data = resolvedGasPayload || lastGasErrData;
+      if (data) {
+        if (resolvedWorkingGasUrl && resolvedWorkingPin) {
+          healStoredCloudAuth(resolvedWorkingGasUrl, resolvedWorkingPin);
+        }
+        try {
           if (data?.ok === false) {
             const errStr = String(data?.error || '');
             const isLegacyDisplayValuesBug = errStr.includes('getDisplayValues');
@@ -1441,9 +1480,9 @@ export async function syncLeadsFromGoogleSheet(
                 ? `신규 상담예약 DB(인스타·구독) ${merged.addedCount}건이 자동 요약되어 추가되었습니다!`
                 : '인스타 · 구독예약 시트와 최신 상태로 동기화되었습니다 (신규 추가 0건).',
           };
+        } catch {
+          // 폴백으로 진행
         }
-      } catch {
-        // 폴백으로 진행
       }
     }
 
