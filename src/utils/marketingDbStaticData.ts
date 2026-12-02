@@ -44,59 +44,76 @@ export interface RawSeedRow {
 export const DEFAULT_SMS_TEMPLATES: MarketingSmsTemplate[] = [
   {
     id: 'tpl-default-1',
-    title: '1번 기본 1차 상담예약 안내 문자 (인스타·페북 자동변환)',
+    title: '1번 기본 예약고객 안내 문자 (플랫폼·목적 자동변환)',
     body: [
-      '안녕하세요 {고객명} 고객님 :)',
+      '안녕하세요 {고객명} 고객님',
       '롯데하이마트 경기광주점 {담당자}입니다.',
       '',
-      '{플랫폼}으로 상담예약 신청해주셔서 연락드립니다.',
-      '하단 내용을 남겨주시면 견적진행하여 안내해드리겠습니다.',
+      '{플랫폼}으로 상담예약 신청해주셔서 감사합니다.',
       '',
-      '- 이사/입주/웨딩/일반 중 택1',
-      '- 상담희망 품목 or 견적서 공유',
-      '- 희망하는 브랜드',
-      '- 배송예정일',
-    ].join('\n'),
-  },
-  {
-    id: 'tpl-sangjo-2',
-    title: '2번 상조(라이프케어) 결합 상담예약 안내 문자 (인스타·페북 자동변환)',
-    body: [
-      '안녕하세요 {고객명} 고객님 :)',
-      '롯데하이마트 경기광주점 {담당자}입니다.',
-      '',
-      '{플랫폼}으로 라이프케어 결합 가전 상담예약 신청해주셔서 연락드립니다.',
-      '하단 내용을 남겨주시면 결합 지원 혜택 포함하여 견적진행 후 안내해드리겠습니다.',
-      '',
-      '- 이사/입주/웨딩/일반 중 택1',
-      '- 상담희망 품목 or 견적서 공유',
-      '- 희망하는 브랜드',
-      '- 배송예정일',
-    ].join('\n'),
-  },
-  {
-    id: 'tpl-followup-3',
-    title: '3번 무응답 고객 2차 리마인드 안부 문자',
-    body: [
-      '안녕하세요 {고객명} 고객님, 롯데하이마트 경기광주점 {담당자}입니다 :)',
-      '',
-      '지난번 신청해 주신 가전 혜택 관련하여 혹시 바쁘셔서 확인 못 하셨을까 하여 다시 한번 안내 남깁니다.',
-      '부담 없이 품목만 문자로 남겨주셔도 비대면 비교 견적서 바로 보내드리니 편하실 때 답장 주세요!',
+      '{목적}으로 남겨주셨고,',
+      '희망 브랜드, 품목, 배송일,',
+      '타 견적(있을 시)을 공유해주시면',
+      '안내 도와드리겠습니다.',
     ].join('\n'),
   },
   {
     id: 'tpl-sub-4',
-    title: '4번 가전 구독·프리드 상담예약 고객 안내 문자 (구독예약 자동변환)',
+    title: '2번 가전 구독 예약고객 안내 문자 (구독 자동변환)',
     body: [
-      '안녕하세요 {고객명} 고객님 :)',
+      '안녕하세요 {고객명} 고객님',
       '롯데하이마트 경기광주점 {담당자}입니다.',
       '',
-      '가전 구독 맞춤혜택 상담예약 신청해주셔서 연락드립니다.',
-      '남겨주신 관심 품목 기준으로 구독프리드 지원금 및 제휴카드 유무별 비교 견적서를 깔끔하게 정리해 안내드리겠습니다.',
+      '{플랫폼}으로 상담예약 신청해주셔서 감사합니다.',
       '',
-      '- 희망하시는 모델명 또는 용량/색상(있으실 경우)',
-      '- 설치 희망 시기 (이사/입주/혼수/교체)',
-      '편하게 답장 남겨주시면 맞춤 모바일 견적서 바로 보내드리겠습니다!',
+      '{목적}으로 남겨주셨고,',
+      '희망 브랜드, 품목(모델명), 배송일,',
+      '타 견적(있을 시)을 공유해주시면',
+      '구독 혜택 비교해 안내 도와드리겠습니다.',
+    ].join('\n'),
+  },
+  {
+    id: 'tpl-sangjo-2',
+    title: '3번 상조(라이프케어) 결합 예약 안내 문자',
+    body: [
+      '안녕하세요 {고객명} 고객님',
+      '롯데하이마트 경기광주점 {담당자}입니다.',
+      '',
+      '{플랫폼}으로 상담예약 신청해주셔서 감사합니다.',
+      '',
+      '{목적}으로 남겨주셨고,',
+      '희망 브랜드, 품목, 배송일,',
+      '타 견적(있을 시)을 공유해주시면',
+      '결합 지원 혜택 포함해 안내 도와드리겠습니다.',
+    ].join('\n'),
+  },
+  {
+    id: 'tpl-followup-3',
+    title: '4번 무응답 고객 리마인드 문자',
+    body: [
+      '안녕하세요 {고객명} 고객님',
+      '롯데하이마트 경기광주점 {담당자}입니다.',
+      '',
+      '지난번 예약해주신 {목적} 관련하여',
+      '확인 못 하셨을까 해 다시 문자 남깁니다.',
+      '',
+      '희망 브랜드, 품목, 배송일,',
+      '타 견적(있을 시)을 편하실 때 공유해주시면',
+      '안내 도와드리겠습니다.',
+    ].join('\n'),
+  },
+  {
+    id: 'tpl-missedcall-5',
+    title: '5번 전화상담 요청 고객 부재 시 문자',
+    body: [
+      '안녕하세요 {고객명} 고객님',
+      '롯데하이마트 경기광주점 {담당자}입니다.',
+      '',
+      '{플랫폼}으로 {목적} 예약주셔서 연락드렸으나',
+      '통화가 어려우신 듯해 문자 남깁니다.',
+      '',
+      '통화 편하신 시간이나 희망 브랜드, 품목, 배송일,',
+      '타 견적(있을 시)을 남겨주시면 안내 도와드리겠습니다.',
     ].join('\n'),
   },
 ];
@@ -647,6 +664,156 @@ export function resolveLeadPlatformDisplayName(rawPlatform?: string | null): str
   return raw || '인스타·페이스북';
 }
 
+export function attachKoreanRo(word: string): string {
+  const clean = String(word || '').trim();
+  if (!clean) return '';
+  const stripped = clean.replace(/[)\]\s]+$/g, '');
+  if (!stripped) return `${clean}로`;
+  const lastChar = stripped.charCodeAt(stripped.length - 1);
+  if (lastChar >= 0xac00 && lastChar <= 0xd7a3) {
+    const jong = (lastChar - 0xac00) % 28;
+    return jong === 0 || jong === 8 ? `${clean}로` : `${clean}으로`;
+  }
+  const ch = stripped[stripped.length - 1];
+  if ('013678lmnLMN'.includes(ch)) {
+    return `${clean}으로`;
+  }
+  return `${clean}로`;
+}
+
+export function extractLeadPurposeLabel(
+  lead: Pick<MarketingLeadItem, 'interestBenefit' | 'platform' | 'memo'>
+): string {
+  const rawBenefit = String(lead.interestBenefit || '').trim();
+  const rawPlat = String(lead.platform || '').trim();
+  const rawMemo = String(lead.memo || '').trim();
+
+  // [사용 중인 가전 교체 준비] ... · (2~3개월 이내(입주,예식 일정있음)) 형태에서
+  // 뒤쪽 희망시기 괄호 안의 '입주,예식' 문구가 구매목적을 덮어쓰지 않도록 [대괄호 목적]을 최우선 판독
+  const leadingBracket = rawBenefit.match(/^\[([^\]]+)\]/);
+  const withoutTimingParens = rawBenefit
+    .replace(/·?\s*\([^()]*(?:\([^()]*\)[^()]*)*\)/g, ' ')
+    .replace(/\[구독예약\].*$/g, ' ')
+    .trim();
+  const primaryPurposeSrc = cleanMetaFieldText(
+    leadingBracket ? leadingBracket[1] : withoutTimingParens
+  );
+
+  const isPureSubChannel = rawPlat === '구독예약';
+  const hasExplicitSubMode =
+    rawBenefit.includes('모드:') ||
+    primaryPurposeSrc.includes('구독') ||
+    (!leadingBracket && isPureSubChannel);
+  const isSangjo =
+    primaryPurposeSrc.includes('상조') ||
+    primaryPurposeSrc.includes('라이프케어') ||
+    primaryPurposeSrc.includes('프리드') ||
+    rawBenefit.includes('상조 결합');
+
+  const hasMove = primaryPurposeSrc.includes('이사');
+  const hasWedding =
+    primaryPurposeSrc.includes('웨딩') ||
+    primaryPurposeSrc.includes('결혼') ||
+    primaryPurposeSrc.includes('신혼') ||
+    primaryPurposeSrc.includes('혼수') ||
+    primaryPurposeSrc.includes('예식');
+  const hasMoveIn =
+    primaryPurposeSrc.includes('입주') ||
+    primaryPurposeSrc.includes('신축') ||
+    primaryPurposeSrc.includes('분양');
+  const hasReplace =
+    primaryPurposeSrc.includes('교체') ||
+    primaryPurposeSrc.includes('사용 중') ||
+    primaryPurposeSrc.includes('사용중') ||
+    primaryPurposeSrc.includes('노후') ||
+    primaryPurposeSrc.includes('고장');
+
+  let base = '';
+  if (hasMove && hasWedding) {
+    base = '이사·혼수 가전';
+  } else if (hasMove && hasMoveIn) {
+    base = '이사·입주 가전';
+  } else if (hasWedding) {
+    base = '웨딩·혼수 가전';
+  } else if (hasMoveIn) {
+    base = '입주 가전';
+  } else if (hasMove) {
+    base = '이사 가전';
+  } else if (hasReplace) {
+    base = '사용 중인 가전 교체';
+  } else if (isSangjo) {
+    base = '상조 결합 가전';
+  } else if (hasExplicitSubMode || isPureSubChannel) {
+    if (rawMemo.includes('혼수') || rawMemo.includes('웨딩') || rawMemo.includes('결혼')) {
+      base = '웨딩·혼수 가전 구독';
+    } else if (rawMemo.includes('입주')) {
+      base = '입주 가전 구독';
+    } else if (rawMemo.includes('이사')) {
+      base = '이사 가전 구독';
+    } else {
+      base = '가전 구독';
+    }
+  } else if (
+    primaryPurposeSrc.includes('단품') ||
+    primaryPurposeSrc.includes('일반') ||
+    withoutTimingParens.includes('단품')
+  ) {
+    base = '일반 가전 구매';
+  } else if (
+    withoutTimingParens.includes('다품목') ||
+    withoutTimingParens.includes('패키지') ||
+    withoutTimingParens.includes('세트')
+  ) {
+    base = '다품목 가전 구매';
+  } else {
+    base = '가전 상담';
+  }
+
+  if (
+    hasExplicitSubMode &&
+    !base.includes('구독') &&
+    (hasWedding || hasMoveIn || hasMove)
+  ) {
+    base = `${base} 구독`;
+  }
+
+  return base;
+}
+
+export function extractLeadSelectedItemsLabel(
+  lead: Pick<MarketingLeadItem, 'interestBenefit'>
+): string {
+  const raw = String(lead.interestBenefit || '')
+    .replace(/^\[[^\]]+\]\s*/, '')
+    .replace(/·?\s*\([^()]*(?:\([^()]*\)[^()]*)*\)/g, '')
+    .replace(/·?\s*\[구독예약\].*$/, '')
+    .replace(/^관심\s*품목:\s*/, '')
+    .trim();
+  if (!raw || raw.includes('다품목패키지') || raw.includes('상담 받기') || raw.includes('맞춤 산출')) {
+    return '';
+  }
+  return cleanMetaFieldText(raw);
+}
+
+export function resolveSmsPlatformLabel(
+  lead: Pick<MarketingLeadItem, 'platform' | 'memo'>
+): string {
+  const rawPlatName = resolveLeadPlatformDisplayName(lead.platform);
+  const memo = String(lead.memo || '').toLowerCase();
+  if (rawPlatName === '인스타+구독예약') {
+    return '인스타그램';
+  }
+  if (rawPlatName === '구독예약') {
+    if (memo.includes('유입: ig') || memo.includes('인스타')) return '인스타그램';
+    if (memo.includes('유입: fb') || memo.includes('페이스')) return '페이스북';
+    return '가전 구독 페이지';
+  }
+  if (rawPlatName === '매장랜딩') {
+    return '매장 상담 페이지';
+  }
+  return rawPlatName || '인스타그램';
+}
+
 export function renderSmsTemplateForLead(
   templateBody: string,
   lead: MarketingLeadItem
@@ -657,21 +824,23 @@ export function renderSmsTemplateForLead(
     ? '이사·혼수 세트가전 오픈점 최대지원'
     : cleanMetaFieldText(lead.interestBenefit) || '맞춤 가전 최대 혜택';
 
-  const rawPlatName = resolveLeadPlatformDisplayName(lead.platform);
-  const platformName = rawPlatName.includes('구독')
-    ? '가전 구독 상담페이지'
-    : rawPlatName === '매장랜딩'
-    ? '매장 상담예약 페이지'
-    : rawPlatName;
+  const platformName = resolveSmsPlatformLabel(lead);
+  const purposeLabel = extractLeadPurposeLabel(lead);
+  const selectedItems = extractLeadSelectedItemsLabel(lead);
+  const consultantName = loadSavedUserName() || '국지현';
 
   return (templateBody || '')
-    .replace(/\{고객명\}/g, lead.customerName || '고객')
+    .replace(/\{플랫폼\}(?:\(으\)로|으로|로)/g, attachKoreanRo(platformName))
     .replace(/\{플랫폼\}/g, platformName)
+    .replace(/\{목적\}(?:\(으\)로|으로|로)/g, attachKoreanRo(purposeLabel))
+    .replace(/\{목적\}/g, purposeLabel)
+    .replace(/\{선택품목\}/g, selectedItems || '맞춤 가전')
+    .replace(/\{고객명\}/g, lead.customerName || '고객')
     .replace(/\{연락처\}/g, lead.phone || '')
     .replace(/\{희망혜택\}/g, shortBenefit)
     .replace(/\{안내방식\}/g, cleanMetaFieldText(lead.preferredContact) || '비대면 견적')
     .replace(/\{요약\}/g, lead.autoSummary || shortBenefit)
-    .replace(/\{담당자\}/g, loadSavedUserName() || '담당자');
+    .replace(/\{담당자\}/g, consultantName);
 }
 
 
@@ -1035,7 +1204,14 @@ export function extractLeadsFromMatrix(
     const nameIdx = findCol(['full_name', '고객명', '성함', '이름', 'name'], false);
     const phoneIdx = findCol(['phone_number', '연락처', '전화번호', '휴대폰', 'phone'], false);
     const purposeIdx = findCol(['목적'], false);
-    const benefitIdx = findCol(['혜택', '품목', '관심', '궁금'], false);
+    const benefitIdx = header.findIndex(
+      (h) =>
+        Boolean(h) &&
+        !META_SYSTEM_HEADERS.has(h) &&
+        !h.includes('방식') &&
+        !h.includes('받아보실') &&
+        (h.includes('품목') || h.includes('관심') || h.includes('혜택') || h.includes('궁금'))
+    );
     const timingIdx = findCol(['희망시기', '설치_희망시기', '시기'], false);
     const contactIdx = findCol(['방식', '안내', '상담'], false);
 
