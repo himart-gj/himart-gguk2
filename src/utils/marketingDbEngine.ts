@@ -11,7 +11,11 @@ import {
   ParsedIncomingLead,
   buildLeadAutoSummary,
   cleanMetaFieldText,
+  combineDistinctLeadBenefits,
   consolidateIncomingLeadsAcrossTabs,
+  mergeLeadChannelsDisplay,
+  pullOwnerMarketingBackupFallback,
+  resolveOwnerDefaultLeadSheetIds,
   copyBusinessCardImageToClipboard,
   dataUriToBlob,
   dataUriToPngBlob,
@@ -191,6 +195,8 @@ export interface MarketingDbConfig {
   lastSyncedAt?: string;
   /** 마지막 실시간 자동연동 성공 상태 ('connected' | 'locked' | 'idle') */
   lastSyncStatus?: 'connected' | 'locked' | 'idle';
+  /** 구버전 GAS 스크립트(getDisplayValues 오류) 감지 시 1클릭 업데이트 배너 표시 플래그 */
+  needsGasScriptUpgrade?: boolean;
 }
 
 export interface MarketingDbStore {
@@ -978,10 +984,34 @@ export function mergeIncomingLeadsIntoStore(
           nextItem.customerName = inc.customerName;
           changed = true;
         }
-        if (!nextItem.interestBenefit && inc.interestBenefit) {
-          nextItem.interestBenefit = inc.interestBenefit;
-          nextItem.autoSummary = freshSummary;
+        const mergedPlat = mergeLeadChannelsDisplay(nextItem.platform, inc.platform);
+        if (mergedPlat !== nextItem.platform) {
+          nextItem.platform = mergedPlat;
           changed = true;
+        }
+        const combinedBenefit = combineDistinctLeadBenefits(
+          nextItem.interestBenefit,
+          mergedList[idx].platform || '',
+          inc.interestBenefit,
+          inc.platform || ''
+        );
+        if (combinedBenefit && combinedBenefit !== nextItem.interestBenefit) {
+          nextItem.interestBenefit = combinedBenefit;
+          changed = true;
+        }
+        if (inc.initialMemo && !String(nextItem.memo || '').includes(inc.initialMemo)) {
+          nextItem.memo = nextItem.memo
+            ? `${nextItem.memo} / ${inc.initialMemo}`
+            : inc.initialMemo;
+          changed = true;
+        }
+        if (changed) {
+          nextItem.autoSummary = buildLeadAutoSummary({
+            interestBenefit: nextItem.interestBenefit,
+            preferredContact: nextItem.preferredContact || inc.preferredContact,
+            platform: nextItem.platform,
+            campaignName: nextItem.campaignName || inc.campaignName,
+          });
         }
         if (!nextItem.campaignName && inc.campaignName) {
           nextItem.campaignName = inc.campaignName;
@@ -1114,7 +1144,12 @@ export async function syncLeadsFromGoogleSheet(
 
     const { gasUrl, pin: gasPin } = resolveEffectiveMarketingGasAuth(initialStore);
 
-    // 1순위: 비공개 구글시트 PIN 인증 Apps Script Web App (POST 전용 · 무인증 조회 차단)
+    const ownerSheetIds = resolveOwnerDefaultLeadSheetIds();
+    const resolvedInstaId =
+      extractGoogleSheetId(initialStore?.config?.sheetCsvOrShareUrl) ||
+      ownerSheetIds.instaId;
+
+    // 1순위: 비공개 구글시트 PIN 인증 Apps Script Web App (인스타DB + 구독예약DB + 매장랜딩DB 동시 연동)
     if (gasUrl && gasPin && /^https?:\/\//i.test(gasUrl)) {
       try {
         const res = await fetch(gasUrl, {
@@ -1123,18 +1158,118 @@ export async function syncLeadsFromGoogleSheet(
           body: JSON.stringify({
             action: 'syncLeads',
             pin: gasPin,
-            ...(extractGoogleSheetId(initialStore?.config?.sheetCsvOrShareUrl)
-              ? {
-                  instaSpreadsheetId: saveInstaSpreadsheetId(
-                    initialStore?.config?.sheetCsvOrShareUrl
-                  ),
-                }
+            ...(resolvedInstaId
+              ? { instaSpreadsheetId: saveInstaSpreadsheetId(resolvedInstaId) }
               : {}),
+            ...(ownerSheetIds.subId ? { subSpreadsheetId: ownerSheetIds.subId } : {}),
+            ...(ownerSheetIds.storeId ? { storeSpreadsheetId: ownerSheetIds.storeId } : {}),
           }),
         });
         if (res.ok) {
           const data = await res.json();
           if (data?.ok === false) {
+            const errStr = String(data?.error || '');
+            const isLegacyDisplayValuesBug = errStr.includes('getDisplayValues');
+            if (isLegacyDisplayValuesBug) {
+              // 구버전 Apps Script 배포 상태일 때도 STAFF_OWNER 클라우드 백업에서 신규 리드를 즉시 복원!
+              const fallbackBackup = await pullOwnerMarketingBackupFallback();
+              let working = loadMarketingDbStore();
+              let recoveredCount = 0;
+              if (fallbackBackup && Array.isArray(fallbackBackup.leads)) {
+                const combinedDel = Array.from(
+                  new Set([
+                    ...(working.deletedFingerprints || []),
+                    ...(fallbackBackup.deletedFingerprints || []),
+                  ])
+                );
+                const cloudTomb = buildExpandedTombstoneSet(combinedDel, [
+                  ...working.leads.filter((l) => Boolean(l.deletedAt)),
+                  ...fallbackBackup.leads.filter((l) => Boolean(l?.deletedAt)),
+                ]);
+                const existingPhones = new Set(
+                  working.leads
+                    .filter((l) => !l.deletedAt)
+                    .map((l) => getCanonicalPhoneDigits(l.phone))
+                    .filter(Boolean)
+                );
+                const existingFps = new Set(
+                  working.leads.map((l) => l.fingerprint).filter(Boolean)
+                );
+                const nextLeads = [...working.leads];
+                for (const cl of fallbackBackup.leads) {
+                  if (!cl) continue;
+                  const cd = getCanonicalPhoneDigits(cl.phone);
+                  const keys = buildAllLeadTombstoneKeys(cl);
+                  if (!cl.deletedAt && keys.some((k) => cloudTomb.has(k))) continue;
+                  if (existingFps.has(cl.fingerprint) || (cd.length >= 7 && existingPhones.has(cd))) {
+                    const existIdx = nextLeads.findIndex(
+                      (x) =>
+                        !x.deletedAt &&
+                        (x.fingerprint === cl.fingerprint ||
+                          (cd.length >= 7 && getCanonicalPhoneDigits(x.phone) === cd))
+                    );
+                    if (existIdx >= 0 && !cl.deletedAt) {
+                      const prevItem = nextLeads[existIdx];
+                      const nextPlat = mergeLeadChannelsDisplay(prevItem.platform, cl.platform);
+                      const nextBen = combineDistinctLeadBenefits(
+                        prevItem.interestBenefit,
+                        prevItem.platform || '',
+                        cl.interestBenefit || '',
+                        cl.platform || ''
+                      );
+                      if (nextPlat !== prevItem.platform || nextBen !== prevItem.interestBenefit) {
+                        nextLeads[existIdx] = {
+                          ...prevItem,
+                          platform: nextPlat,
+                          interestBenefit: nextBen,
+                          memo: prevItem.memo || cl.memo || '',
+                          autoSummary: buildLeadAutoSummary({
+                            interestBenefit: nextBen,
+                            preferredContact: prevItem.preferredContact || cl.preferredContact,
+                            platform: nextPlat,
+                            campaignName: prevItem.campaignName || cl.campaignName,
+                          }),
+                        };
+                        recoveredCount++;
+                      }
+                    }
+                    continue;
+                  }
+                  nextLeads.push(cl);
+                  if (!cl.deletedAt) {
+                    recoveredCount++;
+                    if (cd.length >= 7) existingPhones.add(cd);
+                  }
+                  if (cl.fingerprint) existingFps.add(cl.fingerprint);
+                }
+                const now = new Date();
+                const syncStamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+                working = sanitizeMarketingDbStore({
+                  ...working,
+                  leads: nextLeads,
+                  deletedFingerprints: Array.from(cloudTomb),
+                  config: {
+                    ...working.config,
+                    lastSyncedAt: syncStamp,
+                    lastSyncStatus: 'connected',
+                    needsGasScriptUpgrade: true,
+                  },
+                });
+                const savedFallback = saveMarketingDbStore(working, {
+                  preserveTimestamp: recoveredCount === 0,
+                });
+                return {
+                  ok: true,
+                  nextStore: savedFallback,
+                  addedCount: recoveredCount,
+                  updatedCount: 0,
+                  message:
+                    recoveredCount > 0
+                      ? `인스타·구독예약 DB ${recoveredCount}건을 클라우드에서 즉시 불러왔습니다! (상단 [연동 코드 업데이트]를 1회 적용하시면 향후 새 예약도 실시간 자동 유입됩니다)`
+                      : '현재 클라우드 최신 DB가 반영되어 있습니다. 실시간 시트 감지를 위해 상단 [연동 코드 1클릭 복사]를 Apps Script에 붙여넣어 새 버전으로 배포해 주세요.',
+                };
+              }
+            }
             return {
               ok: false,
               nextStore: loadMarketingDbStore(),
@@ -1150,7 +1285,11 @@ export async function syncLeadsFromGoogleSheet(
                 const strMatrix = sh.rows.map((r: any[]) =>
                   r.map((cell) => String(cell ?? ''))
                 );
-                allIncoming = allIncoming.concat(extractLeadsFromMatrix(strMatrix));
+                const hint =
+                  sh?.sourceKind === 'subscription' || sh?.sourceKind === 'store' || sh?.sourceKind === 'insta'
+                    ? sh.sourceKind
+                    : undefined;
+                allIncoming = allIncoming.concat(extractLeadsFromMatrix(strMatrix, hint));
               }
             }
           } else if (Array.isArray(data?.rows)) {
@@ -1223,21 +1362,48 @@ export async function syncLeadsFromGoogleSheet(
             });
           }
 
+          // 또한 클라우드 백업에만 존재하는 리드(타 기기 등록 등)도 무손실 통합
+          if (data?.backupState && Array.isArray(data.backupState.leads)) {
+            const existingPh = new Set(
+              workingStore.leads.map((l) => getCanonicalPhoneDigits(l.phone)).filter(Boolean)
+            );
+            const existingFp = new Set(
+              workingStore.leads.map((l) => l.fingerprint).filter(Boolean)
+            );
+            const extraFromBackup = (data.backupState.leads as MarketingLeadItem[]).filter((cl) => {
+              if (!cl) return false;
+              const cd = getCanonicalPhoneDigits(cl.phone);
+              if (cl.fingerprint && existingFp.has(cl.fingerprint)) return false;
+              if (cd.length >= 7 && existingPh.has(cd)) return false;
+              return true;
+            });
+            if (extraFromBackup.length > 0) {
+              workingStore = sanitizeMarketingDbStore({
+                ...workingStore,
+                leads: [...workingStore.leads, ...extraFromBackup],
+              });
+            }
+          }
+
           const merged = mergeIncomingLeadsIntoStore(workingStore, allIncoming, {
             allowReviveManual: false,
           });
           merged.nextStore.config.lastSyncStatus = 'connected';
+          merged.nextStore.config.needsGasScriptUpgrade = !data?.scriptSyncVersion;
           const saved = saveMarketingDbStore(merged.nextStore, {
             preserveTimestamp: merged.addedCount === 0 && merged.updatedCount === 0,
           });
+          if (merged.addedCount > 0 || merged.updatedCount > 0) {
+            pushMarketingStateToGasBackup(saved).catch(() => {});
+          }
           return {
             ok: true,
             ...merged,
             nextStore: saved,
             message:
               merged.addedCount > 0
-                ? `신규 인스타 DB ${merged.addedCount}건이 자동 요약되어 추가되었습니다!`
-                : '시트와 최신 상태로 동기화되었습니다 (신규 추가 0건).',
+                ? `신규 상담예약 DB(인스타·구독) ${merged.addedCount}건이 자동 요약되어 추가되었습니다!`
+                : '인스타 · 구독예약 시트와 최신 상태로 동기화되었습니다 (신규 추가 0건).',
           };
         }
       } catch {
