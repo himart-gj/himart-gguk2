@@ -1,4 +1,4 @@
-import { buildCandidateGasUrls, collectCandidateAdminPins, healStoredCloudAuth } from './friendAccessGuard';
+import { buildCandidateGasUrls, collectCandidateAdminPins } from './friendAccessGuard';
 import * as XLSX from 'xlsx';
 import { ADMIN_PIN_CODE } from './careTableParser';
 import { extractGoogleSheetId, saveInstaSpreadsheetId } from './storeCloudSync';
@@ -1238,9 +1238,7 @@ export async function syncLeadsFromGoogleSheet(
 
       const data = resolvedGasPayload || lastGasErrData;
       if (data) {
-        if (resolvedWorkingGasUrl && resolvedWorkingPin) {
-          healStoredCloudAuth(resolvedWorkingGasUrl, resolvedWorkingPin);
-        }
+        // 중요: 마케팅 DB 전용 웹앱 URL(컨테이너 스크립트 등)이 본체 매장자료·친구초대 클라우드 설정(himart_care_gh_sync_config_v1)을 절대 덮어쓰지 않도록 격리
         try {
           if (data?.ok === false) {
             const errStr = String(data?.error || '');
