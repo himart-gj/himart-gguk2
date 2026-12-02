@@ -7,13 +7,18 @@
 
 import {
   bootstrapInviteFromUrl,
+  buildCandidateGasUrls,
   canAccessStoreSchedule,
+  collectCandidateAdminPins,
+  healStoredCloudAuth,
   isFriendRestrictedMode,
   readFriendSession,
   resolveBuiltInDefaultRelayUrl,
   revokeLocalFriendAccess,
+  sanitizeAdminPinInput,
   syncFriendSchedulePermission,
 } from './friendAccessGuard';
+import { isReservedLeadDbSheetId } from './ownerDbSheetLinks';
 import {
   createFriendOneTimeNotice,
   evaluateAndEmitFriendNoticeFromCareData,
@@ -103,16 +108,24 @@ export function extractGoogleSheetId(raw?: string | null): string {
 export function loadSavedSpreadsheetId(): string {
   if (typeof localStorage === 'undefined') return '';
   try {
-    return extractGoogleSheetId(
-      localStorage.getItem(TARGET_SPREADSHEET_ID_STORAGE_KEY)
-    );
+    const raw = localStorage.getItem(TARGET_SPREADSHEET_ID_STORAGE_KEY);
+    const clean = extractGoogleSheetId(raw);
+    if (clean && (isReservedLeadDbSheetId(clean) || clean === loadSavedInstaSpreadsheetId())) {
+      localStorage.removeItem(TARGET_SPREADSHEET_ID_STORAGE_KEY);
+      return '';
+    }
+    return clean;
   } catch {
     return '';
   }
 }
 
 export function saveSpreadsheetId(raw?: string | null): string {
-  const clean = extractGoogleSheetId(raw);
+  const candidate = extractGoogleSheetId(raw);
+  const clean =
+    candidate && (isReservedLeadDbSheetId(candidate) || candidate === loadSavedInstaSpreadsheetId())
+      ? ''
+      : candidate;
   if (typeof localStorage !== 'undefined') {
     try {
       if (clean) {
@@ -250,17 +263,8 @@ export function readRawSyncConfig(): StoreCloudRawConfig {
 
 export function resolveRuntimeAdminPin(): string {
   if (typeof localStorage === 'undefined') return UNCONFIGURED_PIN_SENTINEL;
-  try {
-    const syncToken = readRawSyncConfig().token.trim();
-    if (syncToken.length >= 4) return syncToken;
-    const ownerCustom = String(localStorage.getItem(OWNER_CUSTOM_PIN_STORAGE_KEY) || '').trim();
-    if (ownerCustom.length >= 4) return ownerCustom;
-    const staffCustom = String(localStorage.getItem('himart_staff_custom_pin_v1') || '').trim();
-    if (staffCustom.length >= 4) return staffCustom;
-  } catch {
-    // ignore
-  }
-  return UNCONFIGURED_PIN_SENTINEL;
+  const candidates = collectCandidateAdminPins();
+  return candidates[0] || UNCONFIGURED_PIN_SENTINEL;
 }
 
 export function bootstrapCloudConfigFromUrl(): boolean {
@@ -444,43 +448,51 @@ export async function fetchStoreCloudDataset<T = unknown>(
   }
 
   const runner = (async (): Promise<unknown> => {
-    try {
-      const friendSession = isFriendRestrictedMode() ? readFriendSession() : null;
-      const includeFriendRoleParam =
-        friendSession &&
-        friendSession.deviceToken &&
-        !(kind === 'schedule' && canAccessStoreSchedule());
-      const friendQuery = includeFriendRoleParam
-        ? `&role=friend&dt=${encodeURIComponent(friendSession.deviceToken)}`
-        : '';
-      const sep = gasUrl.includes('?') ? '&' : '?';
-      const targetUrl = `${gasUrl}${sep}action=getDataset&kind=${encodeURIComponent(
-        kind
-      )}${friendQuery}&_t=${Date.now()}`;
-      const res = await getNativeFetch()(targetUrl, { cache: 'no-store' });
-      if (!res.ok) return null;
-      const json = await res.json();
-      if (json?.revoked === true) {
-        revokeLocalFriendAccess();
-        datasetMicroCache.delete(kind);
-        return null;
-      }
-      if (!json?.ok || json.data === null || json.data === undefined) {
-        if (isDefaultTarget) {
-          datasetMicroCache.set(kind, { fetchedAtMs: Date.now(), data: null });
+    const candidateUrls = buildCandidateGasUrls(options?.gasUrlOverride ?? gasUrl);
+    for (const activeGasUrl of candidateUrls) {
+      try {
+        const friendSession = isFriendRestrictedMode() ? readFriendSession() : null;
+        const includeFriendRoleParam =
+          friendSession &&
+          friendSession.deviceToken &&
+          !(kind === 'schedule' && canAccessStoreSchedule());
+        const friendQuery = includeFriendRoleParam
+          ? `&role=friend&dt=${encodeURIComponent(friendSession.deviceToken)}`
+          : '';
+        const sep = activeGasUrl.includes('?') ? '&' : '?';
+        const targetUrl = `${activeGasUrl}${sep}action=getDataset&kind=${encodeURIComponent(
+          kind
+        )}${friendQuery}&_t=${Date.now()}`;
+        const res = await getNativeFetch()(targetUrl, { cache: 'no-store' });
+        if (!res.ok) continue;
+        const json = await res.json();
+        if (json?.revoked === true) {
+          revokeLocalFriendAccess();
+          datasetMicroCache.delete(kind);
+          return null;
         }
-        return null;
+        if (!json?.ok || json.data === null || json.data === undefined) {
+          if (json?.needsSpreadsheetId) continue;
+          if (isDefaultTarget) {
+            datasetMicroCache.set(kind, { fetchedAtMs: Date.now(), data: null });
+          }
+          return null;
+        }
+        if (!isFriendRestrictedMode() && activeGasUrl !== gasUrl) {
+          healStoredCloudAuth(activeGasUrl);
+        }
+        if (kind === 'care') {
+          syncCurrentFriendScheduleAccessFromCareData(json.data);
+        }
+        if (isDefaultTarget) {
+          datasetMicroCache.set(kind, { fetchedAtMs: Date.now(), data: json.data });
+        }
+        return json.data;
+      } catch {
+        continue;
       }
-      if (kind === 'care') {
-        syncCurrentFriendScheduleAccessFromCareData(json.data);
-      }
-      if (isDefaultTarget) {
-        datasetMicroCache.set(kind, { fetchedAtMs: Date.now(), data: json.data });
-      }
-      return json.data;
-    } catch {
-      return null;
     }
+    return null;
   })();
 
   inFlightReads.set(flightKey, runner);
@@ -512,8 +524,8 @@ export async function saveStoreCloudDataset(
   const saved = readRawSyncConfig();
   const rawRepo = (configOverride?.repo ?? saved.repo ?? '').trim();
   const gasUrl = normalizeGasWebAppUrl(rawRepo);
-  const pin = (configOverride?.token ?? saved.token ?? '').trim();
-  const spreadsheetId = extractGoogleSheetId(
+  const pin = sanitizeAdminPinInput(configOverride?.token) || collectCandidateAdminPins()[0] || '';
+  const spreadsheetId = saveSpreadsheetId(
     configOverride?.spreadsheetId ?? loadSavedSpreadsheetId()
   );
 
@@ -805,117 +817,123 @@ export async function diagnoseStoreCloudConnection(
   pin: string,
   sheetIdOverride?: string
 ): Promise<CloudDiagnosticsReport> {
-  const gasUrl = normalizeGasWebAppUrl(rawGasUrl || readRawSyncConfig().repo);
-  const cleanPin = String(pin || '').trim();
-  const spreadsheetId = extractGoogleSheetId(
+  const urls = buildCandidateGasUrls(rawGasUrl);
+  const pins = collectCandidateAdminPins(pin);
+  const spreadsheetId = saveSpreadsheetId(
     sheetIdOverride ?? loadSavedSpreadsheetId()
   );
-  if (spreadsheetId) {
-    saveSpreadsheetId(spreadsheetId);
-  }
-  if (!gasUrl || cleanPin.length < 4) {
+  if (!urls.length || !pins.length) {
     return {
       ok: false,
-      error: '구글 Apps Script 웹앱 URL과 관리자 PIN(4자리 이상)을 먼저 입력해 주세요.',
+      error: '[클라우드 설정] 탭에서 8자리 관리자 업로드 PIN을 먼저 입력 후 저장해 주세요.',
     };
   }
 
-  try {
-    const res = await getNativeFetch()(gasUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'diagnoseCloudSync',
-        pin: cleanPin,
-        ...(spreadsheetId ? { spreadsheetId } : {}),
-      }),
-    });
-    if (!res.ok) {
-      return {
-        ok: false,
-        error: `구글 시트 웹앱 응답 오류 (${res.status}): 배포 권한이 [모든 사용자]인지 확인해 주세요.`,
-      };
-    }
-    const json = await res.json();
-    if (json?.ok) {
-      if (json.spreadsheetId) {
-        saveSpreadsheetId(String(json.spreadsheetId));
-      }
-      return {
-        ok: true,
-        bindingMode: json.bindingMode === 'standalone_id' ? 'standalone_id' : 'container',
-        spreadsheetId: String(json.spreadsheetId || ''),
-        spreadsheetTitle: String(json.spreadsheetTitle || '비공개 구글 시트'),
-        inviteCount: Math.max(0, Number(json.inviteCount) || 0),
-        boundInviteCount: Math.max(0, Number(json.boundInviteCount) || 0),
-        sharedAi: normalizeSharedGeminiAdminState(json.sharedAi),
-        datasets: json.datasets || undefined,
-      };
-    }
+  let lastError = '시트 연동 진단에 실패했습니다.';
+  let lastNeedsSid = false;
 
-    const rawErr = String(json?.error || '');
-    if (json?.needsSpreadsheetId || rawErr.includes('getSheetByName')) {
-      return {
-        ok: false,
-        needsSpreadsheetId: true,
-        error: rawErr.includes('getSheetByName')
-          ? '현재 Apps Script에 구버전 단독 코드가 배포되어 시트를 찾지 못했습니다! [연동할 구글 시트 주소(URL)] 칸에 기존 시트 주소를 입력한 뒤 [Apps Script 코드 복사] → Code.gs 붙여넣기·배포를 1회 진행해 주세요.'
-          : rawErr,
-      };
-    }
-
-    if (rawErr.includes('diagnoseCloudSync')) {
-      const sep = gasUrl.includes('?') ? '&' : '?';
-      const getRes = await getNativeFetch()(`${gasUrl}${sep}action=getAll&_t=${Date.now()}`, {
-        cache: 'no-store',
-      });
-      if (getRes.ok) {
-        const getJson = await getRes.json();
-        if (getJson?.ok && getJson.datasets) {
-          const ds: Record<StoreCloudKind, CloudKindDiagnostic> = {
-            schedule: { exists: false, updatedAt: '', chunks: 0, bytes: 0, validJson: true, itemCount: 0 },
-            incentive: { exists: false, updatedAt: '', chunks: 0, bytes: 0, validJson: true, itemCount: 0 },
-            care: { exists: false, updatedAt: '', chunks: 0, bytes: 0, validJson: true, itemCount: 0 },
-            installment: { exists: false, updatedAt: '', chunks: 0, bytes: 0, validJson: true, itemCount: 0 },
-          };
-          (['schedule', 'incentive', 'care', 'installment'] as StoreCloudKind[]).forEach((k) => {
-            const entry = getJson.datasets?.[k];
-            const d = entry?.data;
-            const exists = d !== null && d !== undefined;
-            let count = 0;
-            if (exists && typeof d === 'object') {
-              if (k === 'care' && Array.isArray((d as any).items)) count = (d as any).items.length;
-              else if (k === 'installment' && Array.isArray((d as any).columns)) count = (d as any).columns.length;
-              else count = Object.keys(d as object).length;
-            }
-            ds[k] = {
-              exists,
-              updatedAt: String(entry?.updatedAt || ''),
-              chunks: exists ? 1 : 0,
-              bytes: exists ? JSON.stringify(d).length : 0,
-              validJson: !entry?.parseError,
-              itemCount: count,
-            };
-          });
+  for (const gasUrl of urls) {
+    for (const cleanPin of pins) {
+      try {
+        const res = await getNativeFetch()(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'diagnoseCloudSync',
+            pin: cleanPin,
+            ...(spreadsheetId ? { spreadsheetId } : {}),
+          }),
+        });
+        if (!res.ok) {
+          lastError = `구글 시트 웹앱 응답 오류 (${res.status}): 배포 권한이 [모든 사용자]인지 확인해 주세요.`;
+          break;
+        }
+        const json = await res.json();
+        if (json?.ok) {
+          healStoredCloudAuth(gasUrl, cleanPin);
+          if (json.spreadsheetId) {
+            saveSpreadsheetId(String(json.spreadsheetId));
+          }
           return {
             ok: true,
-            spreadsheetTitle: '비공개 구글 시트 (구버전 스크립트 — 코드 업데이트 권장)',
-            datasets: ds,
+            bindingMode: json.bindingMode === 'standalone_id' ? 'standalone_id' : 'container',
+            spreadsheetId: String(json.spreadsheetId || ''),
+            spreadsheetTitle: String(json.spreadsheetTitle || '비공개 구글 시트'),
+            inviteCount: Math.max(0, Number(json.inviteCount) || 0),
+            boundInviteCount: Math.max(0, Number(json.boundInviteCount) || 0),
+            sharedAi: normalizeSharedGeminiAdminState(json.sharedAi),
+            datasets: json.datasets || undefined,
           };
         }
+
+        const rawErr = String(json?.error || '');
+        if (json?.needsSpreadsheetId || rawErr.includes('getSheetByName')) {
+          lastNeedsSid = true;
+          lastError = rawErr.includes('getSheetByName')
+            ? '현재 Apps Script에 구버전 단독 코드가 배포되어 시트를 찾지 못했습니다! [연동할 구글 시트 주소(URL)] 칸에 기존 시트 주소를 입력한 뒤 [Apps Script 코드 복사] → Code.gs 붙여넣기·배포를 1회 진행해 주세요.'
+            : rawErr;
+          break;
+        }
+
+        if (rawErr.includes('diagnoseCloudSync')) {
+          const sep = gasUrl.includes('?') ? '&' : '?';
+          const getRes = await getNativeFetch()(`${gasUrl}${sep}action=getAll&_t=${Date.now()}`, {
+            cache: 'no-store',
+          });
+          if (getRes.ok) {
+            const getJson = await getRes.json();
+            if (getJson?.ok && getJson.datasets) {
+              healStoredCloudAuth(gasUrl, cleanPin);
+              const ds: Record<StoreCloudKind, CloudKindDiagnostic> = {
+                schedule: { exists: false, updatedAt: '', chunks: 0, bytes: 0, validJson: true, itemCount: 0 },
+                incentive: { exists: false, updatedAt: '', chunks: 0, bytes: 0, validJson: true, itemCount: 0 },
+                care: { exists: false, updatedAt: '', chunks: 0, bytes: 0, validJson: true, itemCount: 0 },
+                installment: { exists: false, updatedAt: '', chunks: 0, bytes: 0, validJson: true, itemCount: 0 },
+              };
+              (['schedule', 'incentive', 'care', 'installment'] as StoreCloudKind[]).forEach((k) => {
+                const entry = getJson.datasets?.[k];
+                const d = entry?.data;
+                const exists = d !== null && d !== undefined;
+                let count = 0;
+                if (exists && typeof d === 'object') {
+                  if (k === 'care' && Array.isArray((d as any).items)) count = (d as any).items.length;
+                  else if (k === 'installment' && Array.isArray((d as any).columns)) count = (d as any).columns.length;
+                  else count = Object.keys(d as object).length;
+                }
+                ds[k] = {
+                  exists,
+                  updatedAt: String(entry?.updatedAt || ''),
+                  chunks: exists ? 1 : 0,
+                  bytes: exists ? JSON.stringify(d).length : 0,
+                  validJson: !entry?.parseError,
+                  itemCount: count,
+                };
+              });
+              return {
+                ok: true,
+                spreadsheetTitle: '비공개 구글 시트 (구버전 스크립트 — 코드 업데이트 권장)',
+                datasets: ds,
+              };
+            }
+          }
+        }
+
+        lastError = rawErr || '시트 연동 진단에 실패했습니다.';
+        if (!rawErr.includes('비밀번호') && !rawErr.includes('PIN')) {
+          break;
+        }
+      } catch (err: any) {
+        lastError = `구글 시트 통신 오류 (${err?.message || '인터넷 또는 배포 권한 확인'})`;
+        break;
       }
     }
-
-    return {
-      ok: false,
-      error: rawErr || '시트 연동 진단에 실패했습니다.',
-    };
-  } catch (err: any) {
-    return {
-      ok: false,
-      error: `구글 시트 통신 오류 (${err?.message || '인터넷 또는 배포 권한 확인'})`,
-    };
   }
+
+  return {
+    ok: false,
+    needsSpreadsheetId: lastNeedsSid,
+    error: lastError,
+  };
 }
 
 export async function saveCloudSharedGeminiConfig(
@@ -935,8 +953,8 @@ export async function saveCloudSharedGeminiConfig(
   error?: string;
 }> {
   const gasUrl = normalizeGasWebAppUrl(rawGasUrl || readRawSyncConfig().repo);
-  const cleanPin = String(pin || '').trim();
-  const spreadsheetId = extractGoogleSheetId(
+  const cleanPin = sanitizeAdminPinInput(pin) || collectCandidateAdminPins()[0] || '';
+  const spreadsheetId = saveSpreadsheetId(
     patch.spreadsheetId ?? loadSavedSpreadsheetId()
   );
   if (!gasUrl || cleanPin.length < 4) {
