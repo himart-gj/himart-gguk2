@@ -34,11 +34,13 @@ import {
   normalizeGasWebAppUrl,
   OWNER_CUSTOM_PIN_STORAGE_KEY,
   readRawSyncConfig,
+  resolveRuntimeAdminPin,
   saveStoreCloudDataset,
   STORE_CLOUD_UPDATED_EVENT,
   UNCONFIGURED_PIN_SENTINEL,
 } from '../utils/storeCloudSync';
-import { fetchFriendInviteList, FriendInviteItem } from '../utils/friendAccessGuard';
+import { fetchFriendInviteList, FriendInviteItem, sanitizeAdminPinInput } from '../utils/friendAccessGuard';
+import { isReservedLeadDbSheetId } from '../utils/ownerDbSheetLinks';
 import {
   ADMIN_MODE_CHANGED_EVENT,
   ADMIN_PIN_CODE,
@@ -208,10 +210,22 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
   useEffect(() => {
     if (!isOpen) return;
     const rawCfg = readRawSyncConfig();
+    const runtimePin = resolveRuntimeAdminPin();
+    const effectivePin =
+      sanitizeAdminPinInput(rawCfg.token) ||
+      (runtimePin !== UNCONFIGURED_PIN_SENTINEL ? sanitizeAdminPinInput(runtimePin) : '');
+    const cleanSid = loadSavedSpreadsheetId();
+    if (effectivePin && rawCfg.token !== effectivePin) {
+      saveGitHubSyncConfig({
+        repo: rawCfg.repo,
+        branch: rawCfg.branch || 'main',
+        token: effectivePin,
+      });
+    }
     const validUrl = Boolean(normalizeGasWebAppUrl(rawCfg.repo));
     setGasUrl(rawCfg.repo);
-    setCloudPin(rawCfg.token);
-    setSpreadsheetIdInput(loadSavedSpreadsheetId());
+    setCloudPin(effectivePin);
+    setSpreadsheetIdInput(cleanSid);
     setIsAdmin(isOwnerMarketingDbUnlocked() && isAdminDevice());
     setPinInput('');
     setPinError(null);
@@ -233,10 +247,25 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
   useEffect(() => {
     if (!isOpen || !isAdmin) return;
     const rawCfg = readRawSyncConfig();
+    const runtimePin = resolveRuntimeAdminPin();
     const targetUrl = normalizeGasWebAppUrl(gasUrl || rawCfg.repo);
-    const targetPin = (cloudPin || rawCfg.token).trim();
-    const savedSid = spreadsheetIdInput || loadSavedSpreadsheetId();
-    if (!targetUrl || targetPin.length < 4) return;
+    const targetPin =
+      sanitizeAdminPinInput(cloudPin) ||
+      sanitizeAdminPinInput(rawCfg.token) ||
+      (runtimePin !== UNCONFIGURED_PIN_SENTINEL ? sanitizeAdminPinInput(runtimePin) : '');
+    const rawSid = spreadsheetIdInput || loadSavedSpreadsheetId();
+    const savedSid = isReservedLeadDbSheetId(rawSid) ? '' : rawSid;
+    if (rawSid && !savedSid) {
+      saveSpreadsheetId('');
+      setSpreadsheetIdInput('');
+    }
+    if (!targetUrl || targetPin.length < 4) {
+      setCloudVerified(false);
+      setFriendPanelError(
+        '[클라우드 설정] 탭에서 8자리 관리자 업로드 PIN을 1회 입력 후 [연결 저장 · 상태 점검]을 눌러주세요.'
+      );
+      return;
+    }
     let cancelled = false;
     setIsLoadingInvites(true);
     setFriendPanelError(null);
@@ -252,6 +281,13 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
     ])
       .then(([res, remoteMap, schedMap, noticesMap, diag]) => {
         if (cancelled) return;
+        const healedCfg = readRawSyncConfig();
+        if (healedCfg.repo && healedCfg.repo !== gasUrl) {
+          setGasUrl(healedCfg.repo);
+        }
+        if (healedCfg.token && healedCfg.token !== cloudPin) {
+          setCloudPin(healedCfg.token);
+        }
         setFriendRemoteProfiles(remoteMap || {});
         setFriendScheduleMap(schedMap || {});
         setFriendNoticesMap(noticesMap || {});
@@ -259,24 +295,27 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
         if (diag.ok) {
           setCloudVerified(true);
           setNeedsSheetBinding(false);
-          if (diag.spreadsheetId && !spreadsheetIdInput) {
+          if (diag.spreadsheetId && !spreadsheetIdInput && !isReservedLeadDbSheetId(diag.spreadsheetId)) {
             setSpreadsheetIdInput(diag.spreadsheetId);
           }
           if (diag.sharedAi) setSharedAiState(diag.sharedAi);
-        } else if (diag.needsSpreadsheetId) {
-          setNeedsSheetBinding(true);
+        } else {
           setCloudVerified(false);
-          setActiveHubTab('cloud');
+          if (diag.needsSpreadsheetId) {
+            setNeedsSheetBinding(true);
+            setActiveHubTab('cloud');
+          }
         }
         if (res.ok) {
           setFriendInvites(res.items);
           if (res.sharedAi) setSharedAiState(res.sharedAi);
+          setFriendPanelError(null);
         } else {
           if (res.needsSpreadsheetId) {
             setNeedsSheetBinding(true);
             setActiveHubTab('cloud');
           }
-          setFriendPanelError(res.error || null);
+          setFriendPanelError(res.error || diag.error || null);
         }
       })
       .finally(() => {
@@ -477,9 +516,9 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
 
   const handleSaveAndCheckCloud = async () => {
     const normalized = normalizeGasWebAppUrl(gasUrl.trim());
-    const cleanPin = cloudPin.trim();
+    const cleanPin = sanitizeAdminPinInput(cloudPin);
     const extractedSid = saveSpreadsheetId(spreadsheetIdInput);
-    if (extractedSid) setSpreadsheetIdInput(extractedSid);
+    setSpreadsheetIdInput(extractedSid);
     if (!normalized) {
       showToastMessage(
         'error',
@@ -544,9 +583,14 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
 
   const resolveActiveCloudAuth = (): { url: string; pin: string; sid: string } | null => {
     const rawCfg = readRawSyncConfig();
+    const runtimePin = resolveRuntimeAdminPin();
     const url = normalizeGasWebAppUrl(gasUrl.trim() || rawCfg.repo);
-    const pin = (cloudPin.trim() || rawCfg.token).trim();
-    const sid = extractGoogleSheetId(spreadsheetIdInput) || loadSavedSpreadsheetId();
+    const pin =
+      sanitizeAdminPinInput(cloudPin) ||
+      sanitizeAdminPinInput(rawCfg.token) ||
+      (runtimePin !== UNCONFIGURED_PIN_SENTINEL ? sanitizeAdminPinInput(runtimePin) : '');
+    const rawSid = extractGoogleSheetId(spreadsheetIdInput) || loadSavedSpreadsheetId();
+    const sid = isReservedLeadDbSheetId(rawSid) ? '' : rawSid;
     if (!url || pin.length < 4) {
       setActiveHubTab('cloud');
       showToastMessage('error', '[클라우드 설정] 탭에서 웹앱 주소와 관리자 PIN을 먼저 저장해 주세요.');
