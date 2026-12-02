@@ -191,6 +191,8 @@ export interface MarketingDbConfig {
   businessCardSendMethod?: 'sms-clipboard' | 'share-sheet';
   /** v2 기본값('share-sheet' 실제 파일 첨부) 자동 마이그레이션 완료 플래그 */
   businessCardSendMethodMigratedV2?: boolean;
+  /** v3 간결형 플랫폼·목적 자동변환 기본 문자 템플릿 마이그레이션 완료 플래그 */
+  smsTemplatesMigratedV3?: boolean;
   /** 마지막 시트 동기화 시각 */
   lastSyncedAt?: string;
   /** 마지막 실시간 자동연동 성공 상태 ('connected' | 'locked' | 'idle') */
@@ -259,6 +261,7 @@ function createInitialMarketingDbStore(): MarketingDbStore {
       businessCardDataUri: DEFAULT_OWNER_BUSINESS_CARD_DATA_URI,
       businessCardSendMethod: 'share-sheet',
       businessCardSendMethodMigratedV2: true,
+      smsTemplatesMigratedV3: true,
       lastSyncedAt: '2026-11-04 18:25 (시트 최신 13건 반영됨)',
       lastSyncStatus: 'idle',
     },
@@ -449,6 +452,35 @@ function mergeTwoActiveLeads(a: MarketingLeadItem, b: MarketingLeadItem): Market
  * 3) 영구삭제된 차단 목록(deletedFingerprints)에 해당하는 부활 카드 100% 제거
  * 4) 동일 전화번호 중복 카드를 진행단계·매출·인계정보 손실 없이 단일 카드로 통합
  */
+const BUILTIN_TEMPLATE_IDS = new Set([
+  'tpl-default-1',
+  'tpl-sub-4',
+  'tpl-sangjo-2',
+  'tpl-followup-3',
+  'tpl-missedcall-5',
+]);
+
+function ensureV3SmsTemplates(config?: MarketingDbConfig): MarketingDbConfig | undefined {
+  if (!config) return config;
+  if (config.smsTemplatesMigratedV3 && Array.isArray(config.smsTemplates) && config.smsTemplates.length > 0) {
+    return config;
+  }
+  const customExtra = (config.smsTemplates || []).filter(
+    (t) => t && t.id && !BUILTIN_TEMPLATE_IDS.has(t.id)
+  );
+  return {
+    ...config,
+    activeTemplateId:
+      config.activeTemplateId &&
+      (BUILTIN_TEMPLATE_IDS.has(config.activeTemplateId) ||
+        customExtra.some((t) => t.id === config.activeTemplateId))
+        ? config.activeTemplateId
+        : DEFAULT_SMS_TEMPLATES[0].id,
+    smsTemplates: [...DEFAULT_SMS_TEMPLATES, ...customExtra],
+    smsTemplatesMigratedV3: true,
+  };
+}
+
 export function sanitizeMarketingDbStore(rawStore: MarketingDbStore): MarketingDbStore {
   const seedLookupByPhone = new Map<string, RawSeedRow>();
   for (const sr of INITIAL_SHEET_SEED_ROWS) {
@@ -539,8 +571,10 @@ export function sanitizeMarketingDbStore(rawStore: MarketingDbStore): MarketingD
     (a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')
   );
 
+  const upgradedConfig = ensureV3SmsTemplates(rawStore.config);
   return {
     ...rawStore,
+    ...(upgradedConfig ? { config: upgradedConfig } : {}),
     version: 1,
     leads: combinedLeads,
     deletedFingerprints: Array.from(expandedTombstones),
@@ -591,6 +625,7 @@ export function loadMarketingDbStore(): MarketingDbStore {
           ? parsed.config?.businessCardSendMethod || 'share-sheet'
           : 'share-sheet',
         businessCardSendMethodMigratedV2: true,
+        smsTemplatesMigratedV3: Boolean(parsed.config?.smsTemplatesMigratedV3),
         smsTemplates:
           Array.isArray(parsed.config?.smsTemplates) &&
           parsed.config.smsTemplates.length > 0
@@ -671,6 +706,7 @@ export function loadMarketingDbStore(): MarketingDbStore {
     });
     inMemoryMarketingDbStore = sanitized;
     if (
+      !parsed.config?.smsTemplatesMigratedV3 ||
       sanitized.leads.length !== parsed.leads.length ||
       parsed.leads.some((l) => isBogusMetaSystemName(l?.customerName))
     ) {
