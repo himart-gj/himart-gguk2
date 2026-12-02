@@ -39,8 +39,8 @@ import {
   STORE_CLOUD_UPDATED_EVENT,
   UNCONFIGURED_PIN_SENTINEL,
 } from '../utils/storeCloudSync';
-import { fetchFriendInviteList, FriendInviteItem, sanitizeAdminPinInput } from '../utils/friendAccessGuard';
-import { isReservedLeadDbSheetId } from '../utils/ownerDbSheetLinks';
+import { ensureMasterCloudBindingHealedV81, fetchFriendInviteList, FriendInviteItem, sanitizeAdminPinInput } from '../utils/friendAccessGuard';
+import { isReservedLeadDbSheetId, resolveBuiltInMasterCloudSheetId } from '../utils/ownerDbSheetLinks';
 import {
   ADMIN_MODE_CHANGED_EVENT,
   ADMIN_PIN_CODE,
@@ -209,6 +209,7 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
 
   useEffect(() => {
     if (!isOpen) return;
+    ensureMasterCloudBindingHealedV81();
     const rawCfg = readRawSyncConfig();
     const runtimePin = resolveRuntimeAdminPin();
     const effectivePin =
@@ -253,11 +254,13 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
       sanitizeAdminPinInput(cloudPin) ||
       sanitizeAdminPinInput(rawCfg.token) ||
       (runtimePin !== UNCONFIGURED_PIN_SENTINEL ? sanitizeAdminPinInput(runtimePin) : '');
-    const rawSid = spreadsheetIdInput || loadSavedSpreadsheetId();
-    const savedSid = isReservedLeadDbSheetId(rawSid) ? '' : rawSid;
-    if (rawSid && !savedSid) {
-      saveSpreadsheetId('');
-      setSpreadsheetIdInput('');
+    const rawSid = extractGoogleSheetId(spreadsheetIdInput) || loadSavedSpreadsheetId();
+    const savedSid = isReservedLeadDbSheetId(rawSid)
+      ? resolveBuiltInMasterCloudSheetId()
+      : rawSid || resolveBuiltInMasterCloudSheetId();
+    if (rawSid !== savedSid) {
+      saveSpreadsheetId(savedSid);
+      setSpreadsheetIdInput(savedSid);
     }
     if (!targetUrl || targetPin.length < 4) {
       setCloudVerified(false);
@@ -545,6 +548,13 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
         fetchFriendScheduleMap(normalized),
         fetchFriendNoticesMap(normalized),
       ]);
+      const healedAfterCheck = readRawSyncConfig();
+      if (healedAfterCheck.repo && healedAfterCheck.repo !== normalized) {
+        setGasUrl(healedAfterCheck.repo);
+      }
+      if (healedAfterCheck.token && healedAfterCheck.token !== cleanPin) {
+        setCloudPin(healedAfterCheck.token);
+      }
       setCloudDiag(diag);
       setFriendRemoteProfiles(remoteMap || {});
       setFriendScheduleMap(schedMap || {});
@@ -590,7 +600,9 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
       sanitizeAdminPinInput(rawCfg.token) ||
       (runtimePin !== UNCONFIGURED_PIN_SENTINEL ? sanitizeAdminPinInput(runtimePin) : '');
     const rawSid = extractGoogleSheetId(spreadsheetIdInput) || loadSavedSpreadsheetId();
-    const sid = isReservedLeadDbSheetId(rawSid) ? '' : rawSid;
+    const sid = isReservedLeadDbSheetId(rawSid)
+      ? resolveBuiltInMasterCloudSheetId()
+      : rawSid || resolveBuiltInMasterCloudSheetId();
     if (!url || pin.length < 4) {
       setActiveHubTab('cloud');
       showToastMessage('error', '[클라우드 설정] 탭에서 웹앱 주소와 관리자 PIN을 먼저 저장해 주세요.');
@@ -1174,6 +1186,7 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
                 setNewFriendNameInput,
                 setNewFriendPhoneInput,
                 setNewFriendStoreInput,
+                setSharedAiState,
                 setSharedKeyDraft,
                 sharedAiState,
                 sharedKeyDraft,
