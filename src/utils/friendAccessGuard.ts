@@ -1,3 +1,4 @@
+import { isReservedLeadDbSheetId } from './ownerDbSheetLinks';
 // ============================================================================
 // 외부 지인(친구) 전용 초대코드 · 다중기기 허용 · 휴무표 공유 ON/OFF · 원격 차단 보안 가드
 // - 비공개 구글 시트(_친구기기_접근관리) 서버 검증 연동
@@ -562,19 +563,106 @@ export function syncFriendSchedulePermission(allowed: boolean): void {
   }
 }
 
-export function persistVerifiedOwnerStaffPin(cleanPin: string): void {
-  if (typeof localStorage === 'undefined' || !cleanPin || cleanPin.length < 4) return;
+export function sanitizeAdminPinInput(rawPin?: string | null): string {
+  const s = String(rawPin || '').trim().replace(/^#(?:db)?/i, '').trim();
+  if (!s || s === '__HIMART_CLOUD_PIN_REQUIRED__') return '';
+  return s;
+}
+
+export function collectCandidateAdminPins(primaryPin?: string | null): string[] {
+  const seen = new Set<string>();
+  const add = (val?: string | null) => {
+    const clean = sanitizeAdminPinInput(val);
+    if (clean.length >= 4 && !seen.has(clean)) {
+      seen.add(clean);
+    }
+  };
+  add(primaryPin);
+  if (typeof localStorage !== 'undefined') {
+    try {
+      add(readStoredCloudRepo().token);
+      add(localStorage.getItem(INTERNAL_STAFF_CUSTOM_PIN_KEY));
+      add(localStorage.getItem(INTERNAL_OWNER_DB_PIN_KEY));
+    } catch {
+      // ignore
+    }
+  }
+  const list = Array.from(seen);
+  // If primaryPin was not explicitly provided, prefer 8-digit numeric cloud admin PINs first
+  if (!sanitizeAdminPinInput(primaryPin) && list.length > 1) {
+    list.sort((a, b) => {
+      const aScore = /^\d{8}$/.test(a) ? 2 : a.length >= 6 ? 1 : 0;
+      const bScore = /^\d{8}$/.test(b) ? 2 : b.length >= 6 ? 1 : 0;
+      return bScore - aScore;
+    });
+  }
+  return list;
+}
+
+export function buildCandidateGasUrls(primaryUrl?: string | null): string[] {
+  const seen = new Set<string>();
+  const add = (raw?: string | null) => {
+    const valid = isValidGasUrl(raw);
+    if (valid && !seen.has(valid)) {
+      seen.add(valid);
+    }
+  };
+  add(primaryUrl);
+  add(readStoredCloudRepo().repo);
+  add(resolveBuiltInDefaultRelayUrl());
+  return Array.from(seen);
+}
+
+export function healStoredCloudAuth(verifiedUrl: string, verifiedPin?: string): void {
+  if (typeof localStorage === 'undefined') return;
+  const cleanUrl = isValidGasUrl(verifiedUrl);
+  if (!cleanUrl) return;
   try {
     const prev = readStoredCloudRepo();
+    const cleanPin = sanitizeAdminPinInput(verifiedPin) || sanitizeAdminPinInput(prev.token);
+    if (prev.repo !== cleanUrl || (cleanPin && prev.token !== cleanPin)) {
+      localStorage.setItem(
+        INTERNAL_CLOUD_CONFIG_KEY,
+        JSON.stringify({
+          repo: cleanUrl,
+          branch: prev.branch || 'main',
+          token: cleanPin || prev.token || '',
+        })
+      );
+      if (cleanPin) {
+        localStorage.setItem(INTERNAL_STAFF_CUSTOM_PIN_KEY, cleanPin);
+      }
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(INTERNAL_CLOUD_UPDATED_EVENT));
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
+export function persistVerifiedOwnerStaffPin(rawPin: string): void {
+  const cleanPin = sanitizeAdminPinInput(rawPin);
+  if (typeof localStorage === 'undefined' || cleanPin.length < 4) return;
+  try {
+    const prev = readStoredCloudRepo();
+    const existingCloudPin = sanitizeAdminPinInput(prev.token);
+    // 기존에 8자리 클라우드 시트 PIN이 저장되어 있는데 4자리 로컬 DB 잠금 번호로 해제한 경우 클라우드 시트 PIN 덮어쓰기 방지
+    const shouldUpdateCloudToken =
+      !existingCloudPin ||
+      cleanPin.length >= existingCloudPin.length ||
+      !/^\d{8}$/.test(existingCloudPin);
     localStorage.setItem(
       INTERNAL_CLOUD_CONFIG_KEY,
       JSON.stringify({
-        repo: prev.repo || resolveBuiltInDefaultRelayUrl(),
+        repo: isValidGasUrl(prev.repo) || resolveBuiltInDefaultRelayUrl(),
         branch: prev.branch || 'main',
-        token: cleanPin,
+        token: shouldUpdateCloudToken ? cleanPin : existingCloudPin,
       })
     );
-    localStorage.setItem(INTERNAL_STAFF_CUSTOM_PIN_KEY, cleanPin);
+    if (shouldUpdateCloudToken) {
+      localStorage.setItem(INTERNAL_STAFF_CUSTOM_PIN_KEY, cleanPin);
+    }
     localStorage.setItem(INTERNAL_OWNER_DB_PIN_KEY, cleanPin);
     localStorage.setItem(INTERNAL_OWNER_DB_UNLOCKED_KEY, '1');
     localStorage.setItem(INTERNAL_ADMIN_UNLOCKED_KEY, 'true');
@@ -592,10 +680,17 @@ function readSavedSheetId(): string {
   try {
     const s = String(localStorage.getItem(INTERNAL_TARGET_SHEET_ID_KEY) || '').trim();
     if (!s) return '';
+    if (isReservedLeadDbSheetId(s)) {
+      localStorage.removeItem(INTERNAL_TARGET_SHEET_ID_KEY);
+      return '';
+    }
     const m = s.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]{20,})/);
-    if (m?.[1]) return m[1];
-    if (/^[a-zA-Z0-9-_]{20,}$/.test(s)) return s;
-    return '';
+    const id = m?.[1] || (/^[a-zA-Z0-9-_]{20,}$/.test(s) ? s : '');
+    if (!id || isReservedLeadDbSheetId(id)) {
+      localStorage.removeItem(INTERNAL_TARGET_SHEET_ID_KEY);
+      return '';
+    }
+    return id;
   } catch {
     return '';
   }
@@ -940,11 +1035,11 @@ function formatFriendlyGasError(rawError: unknown, fallback: string): {
 
 function normalizeSheetIdCandidate(raw?: string | null): string {
   const s = String(raw || '').trim();
-  if (!s) return '';
+  if (!s || isReservedLeadDbSheetId(s)) return '';
   const m = s.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]{20,})/);
-  if (m?.[1]) return m[1];
-  if (/^[a-zA-Z0-9-_]{20,}$/.test(s)) return s;
-  return '';
+  const id = m?.[1] || (/^[a-zA-Z0-9-_]{20,}$/.test(s) ? s : '');
+  if (!id || isReservedLeadDbSheetId(id)) return '';
+  return id;
 }
 
 export async function fetchFriendInviteList(
@@ -958,63 +1053,73 @@ export async function fetchFriendInviteList(
   needsSpreadsheetId?: boolean;
   error?: string;
 }> {
-  const gasUrl = isValidGasUrl(rawGasUrl || resolveBuiltInDefaultRelayUrl());
-  const cleanPin = String(pin || '').trim();
+  const urls = buildCandidateGasUrls(rawGasUrl);
+  const pins = collectCandidateAdminPins(pin);
   const spreadsheetId =
     normalizeSheetIdCandidate(spreadsheetIdOverride) || readSavedSheetId();
-  if (!gasUrl || !cleanPin) {
+  if (!urls.length || !pins.length) {
     return {
       ok: false,
       items: [],
-      error: '구글 시트 Apps Script URL과 관리자 PIN을 먼저 저장해 주세요.',
+      error: '[클라우드 설정] 탭에서 8자리 관리자 업로드 PIN을 1회 입력 후 저장해 주세요.',
     };
   }
-  try {
-    const res = await fetch(gasUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'listFriendInvites',
-        pin: cleanPin,
-        ...(spreadsheetId ? { spreadsheetId } : {}),
-      }),
-    });
-    if (!res.ok) {
-      return {
-        ok: false,
-        items: [],
-        error: `구글 시트 응답 오류 (${res.status})`,
-      };
+  let lastError = '초대코드 목록을 불러오지 못했습니다.';
+  let lastNeedsSid = false;
+
+  for (const gasUrl of urls) {
+    for (let pIdx = 0; pIdx < pins.length; pIdx++) {
+      const candidatePin = pins[pIdx];
+      try {
+        const res = await fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'listFriendInvites',
+            pin: candidatePin,
+            ...(spreadsheetId ? { spreadsheetId } : {}),
+          }),
+        });
+        if (!res.ok) {
+          lastError = `구글 시트 응답 오류 (${res.status})`;
+          break; // try next URL
+        }
+        const json = await res.json();
+        if (json?.ok) {
+          healStoredCloudAuth(gasUrl, candidatePin);
+          const items = Array.isArray(json.items)
+            ? json.items.map(normalizeInviteItem)
+            : [];
+          return {
+            ok: true,
+            items,
+            sharedAi: parseSharedAiMeta(json.sharedAi),
+          };
+        }
+        const rawErr = String(json?.error || '');
+        const formatted = formatFriendlyGasError(
+          rawErr,
+          '초대코드 목록을 불러오지 못했습니다. 최신 Apps Script 코드로 업데이트되었는지 확인해 주세요.'
+        );
+        lastError = formatted.message;
+        lastNeedsSid = Boolean(json?.needsSpreadsheetId) || formatted.needsSpreadsheetId;
+        // PIN 불일치가 아니면 같은 URL에서 다른 PIN을 더 시도할 필요 없음
+        if (!rawErr.includes('비밀번호') && !rawErr.includes('PIN')) {
+          break;
+        }
+      } catch (err: any) {
+        lastError = `구글 시트 통신 오류 (${err?.message || '연결 확인'})`;
+        break; // network/CORS error on this URL -> try fallback default relay URL
+      }
     }
-    const json = await res.json();
-    if (!json?.ok) {
-      const formatted = formatFriendlyGasError(
-        json?.error,
-        '초대코드 목록을 불러오지 못했습니다. 최신 Apps Script 코드로 업데이트되었는지 확인해 주세요.'
-      );
-      return {
-        ok: false,
-        items: [],
-        needsSpreadsheetId:
-          Boolean(json?.needsSpreadsheetId) || formatted.needsSpreadsheetId,
-        error: formatted.message,
-      };
-    }
-    const items = Array.isArray(json.items)
-      ? json.items.map(normalizeInviteItem)
-      : [];
-    return {
-      ok: true,
-      items,
-      sharedAi: parseSharedAiMeta(json.sharedAi),
-    };
-  } catch (err: any) {
-    return {
-      ok: false,
-      items: [],
-      error: `구글 시트 통신 오류 (${err?.message || '연결 확인'})`,
-    };
   }
+
+  return {
+    ok: false,
+    items: [],
+    needsSpreadsheetId: lastNeedsSid,
+    error: lastError,
+  };
 }
 
 export async function issueNewFriendInvite(
@@ -1031,61 +1136,68 @@ export async function issueNewFriendInvite(
   needsSpreadsheetId?: boolean;
   error?: string;
 }> {
-  const gasUrl = isValidGasUrl(rawGasUrl || resolveBuiltInDefaultRelayUrl());
-  const cleanPin = String(pin || '').trim();
+  const urls = buildCandidateGasUrls(rawGasUrl);
+  const pins = collectCandidateAdminPins(pin);
   const spreadsheetId =
     normalizeSheetIdCandidate(spreadsheetIdOverride) || readSavedSheetId();
-  if (!gasUrl || !cleanPin) {
+  if (!urls.length || !pins.length) {
     return {
       ok: false,
-      error: '구글 시트 Apps Script URL과 관리자 PIN을 먼저 저장해 주세요.',
+      error: '[클라우드 설정] 탭에서 관리자 PIN을 먼저 저장해 주세요.',
     };
   }
-  try {
-    const res = await fetch(gasUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'issueFriendInvite',
-        pin: cleanPin,
-        label: String(label || '').trim() || '친구1',
-        maxDevices: Math.max(1, Math.min(5, Math.floor(Number(maxDevices) || 3))),
-        ...(spreadsheetId ? { spreadsheetId } : {}),
-      }),
-    });
-    if (!res.ok) {
-      return {
-        ok: false,
-        error: `구글 시트 응답 오류 (${res.status})`,
-      };
+  let lastError = '초대코드 발급에 실패했습니다.';
+  let lastNeedsSid = false;
+
+  for (const gasUrl of urls) {
+    for (const candidatePin of pins) {
+      try {
+        const res = await fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'issueFriendInvite',
+            pin: candidatePin,
+            label: String(label || '').trim() || '친구1',
+            maxDevices: Math.max(1, Math.min(5, Math.floor(Number(maxDevices) || 3))),
+            ...(spreadsheetId ? { spreadsheetId } : {}),
+          }),
+        });
+        if (!res.ok) {
+          lastError = `구글 시트 응답 오류 (${res.status})`;
+          break;
+        }
+        const json = await res.json();
+        if (json?.ok) {
+          healStoredCloudAuth(gasUrl, candidatePin);
+          return {
+            ok: true,
+            item: json.item ? normalizeInviteItem(json.item) : undefined,
+            items: Array.isArray(json.items)
+              ? json.items.map(normalizeInviteItem)
+              : undefined,
+            sharedAi: parseSharedAiMeta(json.sharedAi),
+          };
+        }
+        const rawErr = String(json?.error || '');
+        const formatted = formatFriendlyGasError(
+          rawErr,
+          '초대코드 발급에 실패했습니다. 구글 시트의 Apps Script 코드를 최신 버전으로 배포해 주세요.'
+        );
+        lastError = formatted.message;
+        lastNeedsSid = Boolean(json?.needsSpreadsheetId) || formatted.needsSpreadsheetId;
+        if (!rawErr.includes('비밀번호') && !rawErr.includes('PIN')) break;
+      } catch (err: any) {
+        lastError = `구글 시트 통신 오류 (${err?.message || '연결 확인'})`;
+        break;
+      }
     }
-    const json = await res.json();
-    if (!json?.ok) {
-      const formatted = formatFriendlyGasError(
-        json?.error,
-        '초대코드 발급에 실패했습니다. 구글 시트의 Apps Script 코드를 최신 버전으로 배포해 주세요.'
-      );
-      return {
-        ok: false,
-        needsSpreadsheetId:
-          Boolean(json?.needsSpreadsheetId) || formatted.needsSpreadsheetId,
-        error: formatted.message,
-      };
-    }
-    return {
-      ok: true,
-      item: json.item ? normalizeInviteItem(json.item) : undefined,
-      items: Array.isArray(json.items)
-        ? json.items.map(normalizeInviteItem)
-        : undefined,
-      sharedAi: parseSharedAiMeta(json.sharedAi),
-    };
-  } catch (err: any) {
-    return {
-      ok: false,
-      error: `구글 시트 통신 오류 (${err?.message || '연결 확인'})`,
-    };
   }
+  return {
+    ok: false,
+    needsSpreadsheetId: lastNeedsSid,
+    error: lastError,
+  };
 }
 
 export async function mutateFriendInviteStatus(
@@ -1102,62 +1214,67 @@ export async function mutateFriendInviteStatus(
   message?: string;
   error?: string;
 }> {
-  const gasUrl = isValidGasUrl(rawGasUrl || resolveBuiltInDefaultRelayUrl());
-  const cleanPin = String(pin || '').trim();
+  const urls = buildCandidateGasUrls(rawGasUrl);
+  const pins = collectCandidateAdminPins(pin);
   const spreadsheetId =
     normalizeSheetIdCandidate(options?.spreadsheetId) || readSavedSheetId();
-  if (!gasUrl || !cleanPin || !codeId) {
+  if (!urls.length || !pins.length || !codeId) {
     return {
       ok: false,
       error: '필수 요청 정보(URL · PIN · 코드ID)가 누락되었습니다.',
     };
   }
-  try {
-    const res = await fetch(gasUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'updateFriendInviteStatus',
-        pin: cleanPin,
-        codeId,
-        mode,
-        ...(typeof options?.maxDevices === 'number'
-          ? { maxDevices: options.maxDevices }
-          : {}),
-        ...(spreadsheetId ? { spreadsheetId } : {}),
-      }),
-    });
-    if (!res.ok) {
-      return {
-        ok: false,
-        error: `구글 시트 응답 오류 (${res.status})`,
-      };
+  let lastError = '상태 변경에 실패했습니다.';
+  let lastNeedsSid = false;
+
+  for (const gasUrl of urls) {
+    for (const candidatePin of pins) {
+      try {
+        const res = await fetch(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'updateFriendInviteStatus',
+            pin: candidatePin,
+            codeId,
+            mode,
+            ...(typeof options?.maxDevices === 'number'
+              ? { maxDevices: options.maxDevices }
+              : {}),
+            ...(spreadsheetId ? { spreadsheetId } : {}),
+          }),
+        });
+        if (!res.ok) {
+          lastError = `구글 시트 응답 오류 (${res.status})`;
+          break;
+        }
+        const json = await res.json();
+        if (json?.ok) {
+          healStoredCloudAuth(gasUrl, candidatePin);
+          return {
+            ok: true,
+            message: json.message ? String(json.message) : undefined,
+            items: Array.isArray(json.items)
+              ? json.items.map(normalizeInviteItem)
+              : undefined,
+            sharedAi: parseSharedAiMeta(json.sharedAi),
+          };
+        }
+        const rawErr = String(json?.error || '');
+        const formatted = formatFriendlyGasError(rawErr, '상태 변경에 실패했습니다.');
+        lastError = formatted.message;
+        lastNeedsSid = Boolean(json?.needsSpreadsheetId) || formatted.needsSpreadsheetId;
+        if (!rawErr.includes('비밀번호') && !rawErr.includes('PIN')) break;
+      } catch (err: any) {
+        lastError = `구글 시트 통신 오류 (${err?.message || '연결 확인'})`;
+        break;
+      }
     }
-    const json = await res.json();
-    if (!json?.ok) {
-      const formatted = formatFriendlyGasError(
-        json?.error,
-        '상태 변경에 실패했습니다.'
-      );
-      return {
-        ok: false,
-        needsSpreadsheetId:
-          Boolean(json?.needsSpreadsheetId) || formatted.needsSpreadsheetId,
-        error: formatted.message,
-      };
-    }
-    return {
-      ok: true,
-      message: json.message ? String(json.message) : undefined,
-      items: Array.isArray(json.items)
-        ? json.items.map(normalizeInviteItem)
-        : undefined,
-      sharedAi: parseSharedAiMeta(json.sharedAi),
-    };
-  } catch (err: any) {
-    return {
-      ok: false,
-      error: `구글 시트 통신 오류 (${err?.message || '연결 확인'})`,
-    };
   }
+
+  return {
+    ok: false,
+    needsSpreadsheetId: lastNeedsSid,
+    error: lastError,
+  };
 }

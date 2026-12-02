@@ -18,7 +18,7 @@ export function getStoreCloudAppsScriptCode(
   );
   const bakedSubSheetId = extractGoogleSheetId(defaultSubSpreadsheetId);
   const bakedStoreSheetId = extractGoogleSheetId(defaultStoreSpreadsheetId);
-  return `// ============================================================================
+  const rawScript = `// ============================================================================
 // [하이마트 스마트 상담앱 — 비공개 구글 시트 1-STOP 클라우드 · 초대 · 휴무공유 · 다중기기CRM · 인스타+구독예약 통합 브릿지]
 // - 4대 매장 공유 자료 + 초대직원 AI공유/휴무표공유 ON/OFF + 개인별 코드 다중기기 CRM 동기화 + 인스타·구독예약·매장랜딩 DB 통합 지원
 // ============================================================================
@@ -86,9 +86,19 @@ function extractSheetId(raw) {
   return '';
 }
 
+function isLeadIntakeSheetId(id) {
+  if (!id) return false;
+  return (
+    id === extractSheetId(DEFAULT_INSTA_SPREADSHEET_ID) ||
+    id === extractSheetId(DEFAULT_SUB_SPREADSHEET_ID) ||
+    id === extractSheetId(DEFAULT_STORE_SPREADSHEET_ID)
+  );
+}
+
 function resolveSpreadsheetContext(reqSheetId, allowPersist) {
   const props = PropertiesService.getScriptProperties();
-  const incomingId = extractSheetId(reqSheetId);
+  const rawIncoming = extractSheetId(reqSheetId);
+  const incomingId = isLeadIntakeSheetId(rawIncoming) ? '' : rawIncoming;
   if (incomingId) {
     try {
       const opened = SpreadsheetApp.openById(incomingId);
@@ -114,7 +124,9 @@ function resolveSpreadsheetContext(reqSheetId, allowPersist) {
     }
   } catch (e) {}
 
-  const savedId = extractSheetId(props.getProperty('TARGET_SPREADSHEET_ID')) || extractSheetId(DEFAULT_SPREADSHEET_ID);
+  const rawSaved = extractSheetId(props.getProperty('TARGET_SPREADSHEET_ID'));
+  const cleanSaved = isLeadIntakeSheetId(rawSaved) ? '' : rawSaved;
+  const savedId = cleanSaved || extractSheetId(DEFAULT_SPREADSHEET_ID);
   if (savedId) {
     try {
       const openedSaved = SpreadsheetApp.openById(savedId);
@@ -1041,4 +1053,5 @@ function doPost(e) {
     lock.releaseLock();
   }
 }`;
+  return rawScript.split('\n').map((line) => line.trimStart()).join('\n');
 }

@@ -112,3 +112,16 @@ export function getOwnerReservationDbSheetIds(
     storeId: parseSheetIdFromUrl(decodeBytes(ENCODED_SHEET_STORE_LANDING)),
   };
 }
+
+export function isReservedLeadDbSheetId(rawSheetIdOrUrl?: string | null): boolean {
+  const s = String(rawSheetIdOrUrl || '').trim();
+  if (!s) return false;
+  const candidate = parseSheetIdFromUrl(s) || (/^[a-zA-Z0-9-_]{20,}$/.test(s) ? s : '');
+  if (!candidate) return false;
+  const reserved = [
+    parseSheetIdFromUrl(decodeBytes(ENCODED_SHEET_INSTA)),
+    parseSheetIdFromUrl(decodeBytes(ENCODED_SHEET_SUBSCRIPTION)),
+    parseSheetIdFromUrl(decodeBytes(ENCODED_SHEET_STORE_LANDING)),
+  ].filter(Boolean);
+  return reserved.includes(candidate);
+}
