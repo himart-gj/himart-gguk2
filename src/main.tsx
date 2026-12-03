@@ -32,7 +32,7 @@ if (INITIAL_BOOT_MODE === 'staff-app' && isFriendRestrictedMode()) {
   purgeLocalScheduleAndOwnerState();
 }
 
-export const APP_BUILD_VERSION = 'v82';
+export const APP_BUILD_VERSION = 'v83';
 
 export async function forceRefreshAppNow(): Promise<void> {
   try {
@@ -126,7 +126,7 @@ const RootDispatcher: React.FC = () => {
     };
   }, [mode]);
 
-  // 프로덕션 빌드에서 PWA 서비스워커 등록 및 포그라운드·주기적 자동 업데이트 점검 (v77 즉시 반영)
+  // 프로덕션 빌드에서 PWA 서비스워커 등록 및 포그라운드·주기적 자동 업데이트 점검
   useEffect(() => {
     if ('serviceWorker' in navigator && import.meta.env.PROD) {
       let refreshing = false;
@@ -158,7 +158,7 @@ const RootDispatcher: React.FC = () => {
 
       if (mode !== 'customer-quote') {
         navigator.serviceWorker
-          .register('./sw.js?v=82', { updateViaCache: 'none' })
+          .register('./sw.js?v=83', { updateViaCache: 'none' })
           .then(attachAndActivate)
           .catch(() => {});
       } else {
