@@ -798,25 +798,25 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                 );
                 const monthlyText = sSurplus.isSurplusZone
                   ? sSurplus.monthlySurplus > 0
-                    ? `월 0원 (${sSurplus.surplusStickyText})`
-                    : '월 0원'
-                  : `월 ${sSum.finalMonthlyFee.toLocaleString()}원`;
+                    ? `월\u00A00원 (${sSurplus.surplusStickyText})`
+                    : '월\u00A00원'
+                  : `월\u00A0${sSum.finalMonthlyFee.toLocaleString()}원`;
                 const mainPrice =
                   simState.quoteMode === 'subscription'
                     ? monthlyText
                     : simState.quoteMode === 'hybrid'
-                    ? `일시불 ${gSum.rawNet.toLocaleString()}원 + ${monthlyText}`
+                    ? `일시불\u00A0${gSum.rawNet.toLocaleString()}원 + ${monthlyText}`
                     : `${gSum.rawNet.toLocaleString()}원`;
                 const subPrice =
                   simState.quoteMode === 'subscription'
                     ? sSurplus.isSurplusZone || sSum.finalTotalFee <= 0
                       ? sSum.totalTermSurplus > 0
-                        ? `총 +${sSum.totalTermSurplus.toLocaleString()}원 초과 입금분`
-                        : '총 체감 0원'
-                      : `총 체감 ${sSum.finalTotalFee.toLocaleString()}원`
+                        ? `총\u00A0+${sSum.totalTermSurplus.toLocaleString()}원 초과 입금분`
+                        : '총 체감\u00A00원'
+                      : `총 체감\u00A0${sSum.finalTotalFee.toLocaleString()}원`
                     : simState.quoteMode === 'hybrid'
-                    ? `통합 체감 ${(gSum.rawNet + sSum.finalTotalFee).toLocaleString()}원 · 실결제 ${gSum.payPrice.toLocaleString()}원`
-                    : `실결제 ${gSum.payPrice.toLocaleString()}원`;
+                    ? `통합 체감\u00A0${(gSum.rawNet + sSum.finalTotalFee).toLocaleString()}원 · 실결제\u00A0${gSum.payPrice.toLocaleString()}원`
+                    : `실결제\u00A0${gSum.payPrice.toLocaleString()}원`;
                 return (
                   <button
                     key={pNum}
@@ -1063,8 +1063,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                         isNoCardPresetActive
                           ? 'bg-[#111827] dark:bg-slate-700 text-white border-[#111827]'
                           : 'bg-[#F8FAFC] dark:bg-slate-800/70 text-[#374151] dark:text-slate-300 border-[#D1D5DB] dark:border-slate-700'
-                      }`}
-                    >
+                    }`}
+                  >
                       {isNoCardPresetActive && <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />}
                       <span>프리드만 (카드X)</span>
                     </button>
@@ -1666,23 +1666,23 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
         </div>
       )}
 
-      {/* 하단 고정 컨시어지 액션 독 */}
+      {/* 하단 고정 컨시어지 액션 독 (소형 스마트폰에서도 지점명과 월요금·총액 충돌 없이 2줄 정렬) */}
       <div className="safe-bottom-dock no-print fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#131C2E]/95 backdrop-blur-md border-t border-[#D1D6DB] dark:border-white/10 px-3.5 sm:px-5 pt-2 shadow-[0_-4px_16px_rgba(25,31,40,0.06)]">
         <div
-          className={`${containerMaxW} mx-auto flex flex-col min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between gap-2 min-[480px]:gap-3`}
+          className={`${containerMaxW} mx-auto flex flex-col min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between gap-1.5 min-[480px]:gap-3`}
         >
-          <div className="flex items-baseline justify-between min-[480px]:block gap-x-2 min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#8B95A1] dark:text-slate-400">
-              <span>
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#8B95A1] dark:text-slate-400 min-w-0">
+              <span className="truncate">
                 {payload.consultant.storeName} · {payload.consultant.name}
               </span>
               {isModifiedFromOriginal && (
-                <span className="px-1.5 py-0.5 rounded bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1B64DA] dark:text-[#93C5FD] text-[10.5px] font-black">
+                <span className="px-1.5 py-0.5 rounded bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1B64DA] dark:text-[#93C5FD] text-[10.5px] font-black whitespace-nowrap shrink-0">
                   시뮬레이션 중
                 </span>
               )}
             </div>
-            <div className="text-sm sm:text-lg font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep ml-auto min-[480px]:ml-0 leading-snug flex flex-wrap items-center gap-1">
+            <div className="text-sm sm:text-lg font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep leading-snug flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
               {simState.quoteMode === 'subscription' ? (
                 subSurplus.isSurplusZone ? (
                   <>
@@ -1737,7 +1737,9 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                   </span>
                 </>
               ) : (
-                <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
+                <span className="whitespace-nowrap">
+                  <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
+                </span>
               )}
             </div>
           </div>

@@ -272,7 +272,7 @@ export const MultiModeTabSwitcherBanner: React.FC<
         badge: planBadge,
         title: '일반 구매 설계안',
         price: `${genSum.rawNet.toLocaleString()}원`,
-        sub: `매장 실결제 ${genSum.payPrice.toLocaleString()}원`,
+        sub: `매장 실결제\u00A0${genSum.payPrice.toLocaleString()}원`,
       };
     }
     if (m === 'subscription') {
@@ -281,28 +281,28 @@ export const MultiModeTabSwitcherBanner: React.FC<
         title: `구독 구매 (${subSum.periodLabel})`,
         price: subSurplus.isSurplusZone
           ? subSurplus.monthlySurplus > 0
-            ? `월 0원 (${subSurplus.surplusStickyText})`
-            : '월 0원'
-          : `월 ${subSum.finalMonthlyFee.toLocaleString()}원`,
+            ? `월\u00A00원 (${subSurplus.surplusStickyText})`
+            : '월\u00A00원'
+          : `월\u00A0${subSum.finalMonthlyFee.toLocaleString()}원`,
         sub:
           subSurplus.isSurplusZone || subSum.finalTotalFee <= 0
             ? subSum.totalTermSurplus > 0
-              ? `총 +${subSum.totalTermSurplus.toLocaleString()}원 초과 입금분`
-              : '총 체감 0원'
-            : `총 체감 ${subSum.finalTotalFee.toLocaleString()}원`,
+              ? `총\u00A0+${subSum.totalTermSurplus.toLocaleString()}원 초과 입금분`
+              : '총 체감\u00A00원'
+            : `총 체감\u00A0${subSum.finalTotalFee.toLocaleString()}원`,
       };
     }
     return {
       badge: planBadge,
       title: '일반 + 구독 혼합',
-      price: `일시불 ${Math.round(hybGenSum.rawNet / 10000).toLocaleString()}만 + ${
+      price: `일시불\u00A0${Math.round(hybGenSum.rawNet / 10000).toLocaleString()}만 + ${
         hybSubSurplus.isSurplusZone
           ? hybSubSurplus.monthlySurplus > 0
-            ? `월 0원 (${hybSubSurplus.surplusStickyText})`
-            : '월 0원'
-          : `월 ${hybSubSum.finalMonthlyFee.toLocaleString()}원`
+            ? `월\u00A00원 (${hybSubSurplus.surplusStickyText})`
+            : '월\u00A00원'
+          : `월\u00A0${hybSubSum.finalMonthlyFee.toLocaleString()}원`
       }`,
-      sub: `통합 총 체감 ${hybCombinedNet.toLocaleString()}원`,
+      sub: `통합 총 체감\u00A0${hybCombinedNet.toLocaleString()}원`,
     };
   };
 
@@ -324,7 +324,7 @@ export const MultiModeTabSwitcherBanner: React.FC<
       <div
         className={`grid ${
           compareModes.length === 3
-            ? 'grid-cols-1 min-[420px]:grid-cols-3'
+            ? 'grid-cols-1 min-[520px]:grid-cols-3'
             : 'grid-cols-1 min-[380px]:grid-cols-2'
         } gap-2`}
       >
