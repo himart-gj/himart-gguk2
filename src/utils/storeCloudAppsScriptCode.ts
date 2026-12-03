@@ -1012,6 +1012,33 @@ function doPost(e) {
       });
     }
 
+    if (action === 'sendPreedContractEmail') {
+      const pinCheck = verifyOrInitPin(ss, body.pin);
+      if (!pinCheck.ok) {
+        return jsonResponse({ ok: false, error: pinCheck.error });
+      }
+      const toAddr = String(body.to || 'hipreed@preed.co.kr').trim();
+      if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(toAddr)) {
+        return jsonResponse({ ok: false, error: '수신 이메일 주소 형식이 올바르지 않습니다: ' + toAddr });
+      }
+      const subjectStr = String(body.subject || '').trim().slice(0, 160);
+      const mailBodyStr = String(body.mailBody || '').trim().slice(0, 8000);
+      if (!subjectStr || !mailBodyStr) {
+        return jsonResponse({ ok: false, error: '메일 제목 또는 본문이 비어 있습니다.' });
+      }
+      MailApp.sendEmail({
+        to: toAddr,
+        subject: subjectStr,
+        body: mailBodyStr
+      });
+      return jsonResponse({
+        ok: true,
+        to: toAddr,
+        subject: subjectStr,
+        sentAt: nowKstLabel()
+      });
+    }
+
     if (action !== 'saveDataset') {
       return jsonResponse({ ok: false, error: '지원하지 않는 action입니다: ' + action });
     }

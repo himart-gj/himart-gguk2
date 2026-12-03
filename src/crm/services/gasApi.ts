@@ -1,5 +1,6 @@
 import { CustomerFreedCounts, CustomerItem, CustomerSaleType, CustomerStatus, MAX_QUOTES_PER_CUSTOMER, QuoteRecord, SlipDeliveryStatus } from '../types/crm';
 import { getTodayStr } from '../utils/date';
+import { mergePreedOrderNos } from '../utils/preedContractMail';
 import { aggregateSlipUnitsToProfile, buildConfirmedSlipUnitProfiles, createEmptyFreedCounts, extractPerformanceFromProposalState, getConfirmedSlipQuotes, parsePurchasedModelsFromItemsText, sanitizeFreedCounts } from '../utils/settlementEngine';
 import { calculateGeneralPurchaseSummary, calculateSubscriptionSummary, getGeneralPlan1And2Summaries, ProposalState } from '../../types/proposal';
 import { evaluateCustomerAutoArchive, evaluateCustomerListAutoArchive, stampCustomerCompletionTransitions } from '../utils/autoArchiveEngine';
@@ -394,6 +395,12 @@ export function deduplicateCustomers(list: CustomerItem[]): CustomerItem[] {
     purchasedModels: primary.purchasedModels ?? secondary.purchasedModels,
     orderNo: primary.orderNo ?? secondary.orderNo ?? '',
     giftItems: mergedGifts,
+    preedOrderNos: Array.isArray(primary.preedOrderNos)
+     ? (primary.preedOrderNos.length > 0 ? mergePreedOrderNos(primary.preedOrderNos, secondary.preedOrderNos) : [])
+     : (Array.isArray(secondary.preedOrderNos) ? mergePreedOrderNos(secondary.preedOrderNos) : undefined),
+    preedMailPlanType: primary.preedMailPlanType ?? secondary.preedMailPlanType,
+    preedMailSentAt: primary.preedMailSentAt ?? secondary.preedMailSentAt,
+    preedSubscriberName: primary.preedSubscriberName ?? secondary.preedSubscriberName,
     giftSent: Boolean(primary.giftSent ?? secondary.giftSent),
     giftSentAtMs: primary.giftSentAtMs ?? secondary.giftSentAtMs ?? undefined,
     logisticsConfirmed: Boolean(primary.logisticsConfirmed ?? secondary.logisticsConfirmed),

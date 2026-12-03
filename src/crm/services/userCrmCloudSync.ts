@@ -1,4 +1,5 @@
 import { CustomerItem } from '../types/crm';
+import { mergePreedOrderNos } from '../utils/preedContractMail';
 import { evaluateCustomerListAutoArchive } from '../utils/autoArchiveEngine';
 import {
   FRIEND_INVITE_CREDENTIAL_CACHE_KEY,
@@ -287,6 +288,16 @@ export function mergeCustomerListsForCloudSync(
       id: existing.id || raw.id,
       memo: mergedMemo,
       giftItems: mergedGifts,
+      preedOrderNos: Array.isArray(primary.preedOrderNos)
+        ? primary.preedOrderNos.length > 0
+          ? mergePreedOrderNos(primary.preedOrderNos, secondary.preedOrderNos)
+          : []
+        : Array.isArray(secondary.preedOrderNos)
+        ? mergePreedOrderNos(secondary.preedOrderNos)
+        : undefined,
+      preedMailPlanType: primary.preedMailPlanType ?? secondary.preedMailPlanType,
+      preedMailSentAt: primary.preedMailSentAt ?? secondary.preedMailSentAt,
+      preedSubscriberName: primary.preedSubscriberName ?? secondary.preedSubscriberName,
       quotes: mergedQuotes.slice(0, 30),
       deletedAt: primary.deletedAt,
       giftSentAtMs: primary.giftSent

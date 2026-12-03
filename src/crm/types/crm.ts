@@ -30,6 +30,8 @@ export const MAX_QUOTES_PER_CUSTOMER = 30;
 
 export type CustomerSaleType = 'general' | 'subscription' | 'hybrid';
 
+export type PreedMailPlanType = '36m' | '60m_from_36m';
+
 export interface CustomerFreedCounts {
   // 플러스 구독 (종류 무관 건당 90,000원 수당)
   hi72: number;
@@ -141,6 +143,12 @@ export interface CustomerItem {
   giftSent?: boolean; // 사은품 지급 완료 여부
   giftSentAtMs?: number; // 사은품 지급 완료 처리 시각(ms)
   logisticsConfirmed?: boolean; // 물류/기사 배정 확인 여부
+
+  // 하이프리드 / 구독프리드 주문번호 영구 보관 및 자동 메일 발송 이력
+  preedOrderNos?: string[]; // 정규화된 가입번호 배열 (예: ['HI1043200', 'HI1043201'])
+  preedMailPlanType?: PreedMailPlanType; // '36m' | '60m_from_36m'
+  preedMailSentAt?: string; // 최근 발송/요청 시각 (YYYY-MM-DD HH:mm)
+  preedSubscriberName?: string; // 상조 실가입자명 (고객명과 다를 때 보존)
 
   // 미결/고민 고객 재연락 예정일 (YYYY-MM-DD)
   followUpDate?: string;
