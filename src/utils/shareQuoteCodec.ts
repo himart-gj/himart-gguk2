@@ -534,7 +534,7 @@ function packPlanTuple(plan: GeneralPlanData): any[] {
     packMoney(plan.instantDiscount),
     packMoney(plan.earnedPoints),
     packMoney(plan.pointUsed),
-    plan.autoTierCashback === false ? 0 : 1,
+    plan.autoTierCashback === false ? 2 : 1,
     packMoney(plan.manualTierCashback),
     packMoney(plan.extraCashback),
     extTuples.length > 0 ? extTuples : 0,
@@ -546,7 +546,7 @@ function packPlanTuple(plan: GeneralPlanData): any[] {
     subCardPacked,
     plan.selectedCardTierId || '',
     hiPlusArr,
-    plan.subAutoTierCashback === false ? 0 : 1,
+    plan.subAutoTierCashback === false ? 2 : 1,
     packMoney(plan.subManualTierCashback),
     packMoney(plan.subExtraCashback),
     warrantyStr,
@@ -666,7 +666,7 @@ function unpackPlanTuple(tuple: any[], prefix: string): GeneralPlanData {
     instantDiscount: unpackMoney(arr[3]),
     earnedPoints: unpackMoney(arr[4]),
     pointUsed: unpackMoney(arr[5]),
-    autoTierCashback: arr[6] === 0 ? false : true,
+    autoTierCashback: arr[6] === 0 || arr[6] === 2 ? false : true,
     manualTierCashback: unpackMoney(arr[7]),
     extraCashback: unpackMoney(arr[8]),
     extraBenefits,
@@ -694,7 +694,7 @@ function unpackPlanTuple(tuple: any[], prefix: string): GeneralPlanData {
     hideSubPreed: Boolean(hidePreedMask & 2),
     hiPlusPayoutMethod,
     countPreedTowardCardSpend,
-    subAutoTierCashback: arr[18] === 0 ? false : true,
+    subAutoTierCashback: arr[18] === 0 || arr[18] === 2 ? false : true,
     subManualTierCashback: unpackMoney(arr[19]),
     subExtraCashback: unpackMoney(arr[20]),
     subLotteBilling5p: Boolean(arr[25]),
@@ -780,12 +780,15 @@ export function packCompactQuoteV2(payload: SharedQuotePayload): any[] {
         ]
       : 0;
 
-  const effectiveActiveSlot =
-    packedActivePlan >= 3 && Array.isArray(extraPlanTuples)
-      ? packedActivePlan
-      : packedActivePlan === 2 && p2Tuple !== 0
-      ? 2
-      : 1;
+  const hasMultiplePackedPlans =
+    compareMask === 0 && (p2Tuple !== 0 || Array.isArray(extraPlanTuples));
+  const effectiveActiveSlot = hasMultiplePackedPlans
+    ? 1
+    : packedActivePlan >= 3 && Array.isArray(extraPlanTuples)
+    ? packedActivePlan
+    : packedActivePlan === 2 && p2Tuple !== 0
+    ? 2
+    : 1;
 
   return trimTrailingZeros([
     2,
@@ -846,14 +849,16 @@ export function unpackCompactQuoteV2(arr: any[]): SharedQuotePayload | null {
       ? [extractGeneralPlanData(plan1), extractGeneralPlanData(plan2)]
       : [extractGeneralPlanData(plan1)];
 
+  const compareMask = Number(arr[8]) || 0;
   const rawActiveNum = Math.floor(Number(arr[5]) || 1);
   const activeGeneralPlan =
-    rawActiveNum >= 1 && rawActiveNum <= generalPlans.length
+    generalPlans.length >= 2 && compareMask === 0
+      ? 1
+      : rawActiveNum >= 1 && rawActiveNum <= generalPlans.length
       ? rawActiveNum
       : 1;
   const activeFields = generalPlans[activeGeneralPlan - 1] || generalPlans[0];
 
-  const compareMask = Number(arr[8]) || 0;
   const compareModes: QuoteMode[] = [];
   if (compareMask & 1) compareModes.push('general');
   if (compareMask & 2) compareModes.push('subscription');

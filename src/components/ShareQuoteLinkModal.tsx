@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { openGlobalSettingsModal } from './GlobalSettingsModal';
 import {
+  AFFILIATE_CARDS,
   calculateGeneralHiPreedSummary,
   calculateGeneralPurchaseSummary,
   calculateHiPlusSummary,
@@ -13,6 +14,7 @@ import {
   getSubscriptionSurplusMeta,
   hasMeaningfulGeneralItems,
   hasMeaningfulSubItems,
+  isAffiliateGeneralCardType,
   ProposalState,
   QuoteMode,
   resolveComparisonModePlanData,
@@ -272,6 +274,45 @@ export interface SharedQuotePreedMeta {
   kakaoGuideLine: string;
 }
 
+function resolveInitialShareModes(st: ProposalState): QuoteMode[] {
+  const validPlans = getAllGeneralPlanSummaries(st).filter((p) => p.hasData);
+  if (validPlans.length >= 2) {
+    return [st.quoteMode];
+  }
+  return getActiveCompareModes(st);
+}
+
+function describePlanBenefitShort(plan: GeneralPlanData, mode: QuoteMode): string {
+  if (mode === 'subscription') {
+    const sCnt = !plan.hideSubPreed
+      ? (plan.hiPlusCounts?.hi72 || 0) +
+        (plan.hiPlusCounts?.hi90 || 0) +
+        (plan.hiPlusCounts?.hi108 || 0)
+      : 0;
+    const cardObj =
+      plan.selectedCardId && plan.selectedCardId !== 'none'
+        ? AFFILIATE_CARDS.find((c) => c.id === plan.selectedCardId) || null
+        : null;
+    if (sCnt > 0 && cardObj) return `구독프리드 ${sCnt}구좌 + ${cardObj.shortName}`;
+    if (sCnt > 0) return `구독프리드 ${sCnt}구좌`;
+    if (cardObj) return `${cardObj.shortName} 단독`;
+    return '기본 구독';
+  }
+  if (mode === 'general') {
+    const gCnt = !plan.hideHiPreed
+      ? (plan.generalHiPreedCounts?.hf75 || 0) +
+        (plan.generalHiPreedCounts?.hf150 || 0) +
+        (plan.generalHiPreedCounts?.hf225 || 0) +
+        (plan.generalHiPreedCounts?.hf300 || 0)
+      : 0;
+    const hasCard = isAffiliateGeneralCardType(plan.generalCardType);
+    if (gCnt > 0 && hasCard) return `하이프리드 ${gCnt}건 + ${plan.generalCardType}`;
+    if (gCnt > 0) return `하이프리드 ${gCnt}건`;
+    if (hasCard) return plan.generalCardType;
+  }
+  return '';
+}
+
 export function detectSharedQuotePreedMeta(
   state: ProposalState,
   compareModes?: QuoteMode[]
@@ -323,13 +364,12 @@ export function detectSharedQuotePreedMeta(
     const validPlans = getAllGeneralPlanSummaries(state).filter((p) => p.hasData);
     if (validPlans.length > 0) {
       validPlans.forEach((p) => {
-        const switched = switchGeneralPlanInState(state, p.planNum);
-        inspectPlan(switched, m);
+        inspectPlan(p.data, m);
       });
     } else {
       inspectPlan(state, m);
     }
-  };
+  }
 
   const hasAnyPreed = hasGenPreed || hasSubPreed;
   const guideLabel =
@@ -551,22 +591,27 @@ export function composeCustomerShareMessages(params: {
           hasMultipleGeneralPlans ? '맞춤 비교 견적서' : '공식 맞춤 견적서'
         }`,
         `상담 품목: ${itemLine}`,
-        `핵심 혜택: ${priceHighlight}`,
+        ...(hasMultipleGeneralPlans ? [] : [`핵심 혜택: ${priceHighlight}`]),
         ...(hasMultipleGeneralPlans
           ? validSharePlans.map((p) => {
+              const bTag = describePlanBenefitShort(
+                p.data,
+                effectiveShareState.quoteMode
+              );
+              const tagPrefix = bTag ? `${bTag} · ` : '';
               if (effectiveShareState.quoteMode === 'subscription') {
-                return `• [${p.planNum}안] ${formatSubMonthlyShort(p.subSummary)} (${p.subSummary.periodLabel} 총 ${formatSubTotalShort(p.subSummary)})`;
+                return `• [${p.planNum}안] ${tagPrefix}${formatSubMonthlyShort(p.subSummary)} (${p.subSummary.periodLabel} 총 ${formatSubTotalShort(p.subSummary)})`;
               }
               if (effectiveShareState.quoteMode === 'hybrid') {
                 return `• [${p.planNum}안] 일시불 ${p.genSummary.rawNet.toLocaleString()}원 + 구독 ${formatSubMonthlyShort(p.subSummary)}`;
               }
-              return `• [${p.planNum}안] 실결제 ${p.genSummary.payPrice.toLocaleString()}원 / 최종 체감 ${p.genSummary.rawNet.toLocaleString()}원`;
+              return `• [${p.planNum}안] ${tagPrefix}실결제 ${p.genSummary.payPrice.toLocaleString()}원 / 최종 체감 ${p.genSummary.rawNet.toLocaleString()}원`;
             })
           : []),
         ...(preedMeta.hasAnyPreed ? [preedMeta.kakaoGuideLine] : []),
         ``,
         hasMultipleGeneralPlans
-          ? `아래 전용 링크에서 [${planRangeText}] 및 제휴카드·구좌별 체감가를 직접 비교하실 수 있습니다.`
+          ? `아래 전용 링크에서 [${planRangeText}] 조건별 체감가를 직접 전환 비교하실 수 있습니다.`
           : `아래 전용 링크에서 상세 혜택과 제휴카드·구좌별 조건을 확인하실 수 있습니다.`,
         ``,
         cleanUrl,
@@ -609,7 +654,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
     initialMaskModels
   );
   const [selectedCompareModes, setSelectedCompareModes] = useState<QuoteMode[]>(
-    () => getActiveCompareModes(state)
+    () => resolveInitialShareModes(state)
   );
   const [includeIphoneTip, setIncludeIphoneTip] = useState<boolean>(false);
 
@@ -645,7 +690,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
     setCustInput(customerName || '');
     setCustPhoneInput(customerPhone || '');
     setMaskSharedModels(Boolean(initialMaskModels));
-    setSelectedCompareModes(getActiveCompareModes(state));
+    setSelectedCompareModes(resolveInitialShareModes(state));
     setCopiedType(null);
     setCardActionNotice(null);
 
@@ -718,6 +763,12 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
     saveConsultantCardAutoInclude(next);
   };
 
+  const validMultiPlans = useMemo(
+    () => getAllGeneralPlanSummaries(state).filter((p) => p.hasData),
+    [state]
+  );
+  const isMultiPlanQuote = validMultiPlans.length >= 2;
+
   const isModeDataValid = (targetState: ProposalState, m: QuoteMode): boolean => {
     const planData = resolveComparisonModePlanData(targetState, m);
     if (m === 'general') return hasMeaningfulGeneralItems(planData);
@@ -726,6 +777,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
   };
 
   const handleToggleShareMode = (modeId: QuoteMode) => {
+    if (isMultiPlanQuote) return;
     setCopiedType(null);
     setSelectedCompareModes((prev) => {
       const exists = prev.includes(modeId);
@@ -750,9 +802,12 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
   };
 
   const activeCompareList = useMemo<QuoteMode[]>(() => {
+    if (isMultiPlanQuote) {
+      return [state.quoteMode];
+    }
     const ordered = MODE_ORDER.filter((m) => selectedCompareModes.includes(m));
     return ordered.length > 0 ? ordered : [state.quoteMode];
-  }, [selectedCompareModes, state.quoteMode]);
+  }, [isMultiPlanQuote, selectedCompareModes, state.quoteMode]);
 
   const emptyModeWarnings = useMemo<string[]>(() => {
     const warnings: string[] = [];
@@ -787,8 +842,16 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
         ? switchQuoteModeInState(state, firstMode)
         : { ...state };
     if (activeCompareList.length < 2) {
+      const validPlans = getAllGeneralPlanSummaries(switched).filter(
+        (p) => p.hasData
+      );
+      const normalized =
+        validPlans.length >= 2 &&
+        switched.activeGeneralPlan !== validPlans[0].planNum
+          ? switchGeneralPlanInState(switched, validPlans[0].planNum)
+          : switched;
       return {
-        ...switched,
+        ...normalized,
         compareModes: undefined,
       };
     }
@@ -919,7 +982,6 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
     if (isGenerating || !activeUrl || hasEmptyModeWarning || !cardDataUri) return;
     const bodyText =
       channelTab === 'kakao' ? buildKakaoShareMessage() : buildSmsShareMessage();
-    // User Activation 보존을 위해 동기 호출
     shareConsultantBusinessCardWithText({
       dataUri: cardDataUri,
       bodyText,
@@ -1103,7 +1165,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
             </div>
           </div>
 
-          {/* STEP 2: 함께 보낼 구매방식 탭 선택 */}
+          {/* STEP 2: 함께 보낼 견적탭 구성 */}
           <div
             className={`rounded-xl border p-3.5 space-y-2.5 ${
               isDark ? 'bg-[#0B1120] border-white/10' : 'bg-[#F8FAFC] border-[#E5E8EB]'
@@ -1112,48 +1174,78 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-black flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-[#1B64DA]" />
-                <span>STEP 2 · 함께 보낼 견적탭 구성 (복수 선택 시 고객 비교탭 생성)</span>
+                <span>
+                  {isMultiPlanQuote
+                    ? `STEP 2 · 다중 설계안 자동 동봉 (${validMultiPlans
+                        .map((p) => `${p.planNum}안`)
+                        .join(' · ')})`
+                    : 'STEP 2 · 함께 보낼 견적탭 구성 (복수 선택 시 고객 비교탭 생성)'}
+                </span>
               </span>
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-              {(
-                [
-                  { id: 'general' as QuoteMode, label: '일반구매' },
-                  { id: 'subscription' as QuoteMode, label: '구독구매' },
-                  { id: 'hybrid' as QuoteMode, label: '혼합구매' },
-                ]
-              ).map((m) => {
-                const checked = activeCompareList.includes(m.id);
-                const orderIdx = activeCompareList.indexOf(m.id);
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => handleToggleShareMode(m.id)}
-                    className={`min-h-[42px] px-2.5 py-2 rounded-lg border text-xs font-extrabold flex items-center justify-between gap-1 transition cursor-pointer ${
-                      checked
-                        ? isDark
-                          ? 'bg-[#60A5FA] text-[#0B1120] border-[#60A5FA]'
-                          : 'bg-[#191F28] text-white border-[#191F28]'
-                        : isDark
-                        ? 'bg-[#131C2E] text-slate-400 border-white/10 hover:text-white'
-                        : 'bg-white text-[#4E5968] border-[#D1D6DB] hover:text-[#191F28]'
-                    }`}
-                  >
-                    <span className="whitespace-nowrap">
-                      {checked ? '✓ ' : ''}
-                      {m.label}
-                    </span>
-                    {checked && isMultiModeShare && orderIdx >= 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#E60012] text-white text-[11.5px] font-black whitespace-nowrap">
-                        {orderIdx + 1}안
+            {isMultiPlanQuote ? (
+              <div className="rounded-lg bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#BFDBFE] dark:border-blue-800 px-3 py-2.5 text-xs font-bold text-[#1E3A8A] dark:text-blue-200 space-y-1.5">
+                <div className="flex items-center gap-1.5 font-extrabold text-[#1B64DA] dark:text-blue-300 break-keep">
+                  <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />
+                  <span>
+                    설계하신 {validMultiPlans.map((p) => `${p.planNum}안`).join(' · ')}이 하나의 링크에 독립 탭으로 모두 동봉됩니다 (1안부터 시작)
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {validMultiPlans.map((p) => {
+                    const desc = describePlanBenefitShort(p.data, state.quoteMode);
+                    return (
+                      <span
+                        key={p.planNum}
+                        className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-[#BFDBFE] dark:border-blue-700 text-[11px] font-extrabold text-[#191F28] dark:text-slate-100"
+                      >
+                        {p.planNum}안{desc ? ` · ${desc}` : ''}
                       </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                {(
+                  [
+                    { id: 'general' as QuoteMode, label: '일반구매' },
+                    { id: 'subscription' as QuoteMode, label: '구독구매' },
+                    { id: 'hybrid' as QuoteMode, label: '혼합구매' },
+                  ]
+                ).map((m) => {
+                  const checked = activeCompareList.includes(m.id);
+                  const orderIdx = activeCompareList.indexOf(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => handleToggleShareMode(m.id)}
+                      className={`min-h-[42px] px-2.5 py-2 rounded-lg border text-xs font-extrabold flex items-center justify-between gap-1 transition cursor-pointer ${
+                        checked
+                          ? isDark
+                            ? 'bg-[#60A5FA] text-[#0B1120] border-[#60A5FA]'
+                            : 'bg-[#191F28] text-white border-[#191F28]'
+                          : isDark
+                          ? 'bg-[#131C2E] text-slate-400 border-white/10 hover:text-white'
+                          : 'bg-white text-[#4E5968] border-[#D1D6DB] hover:text-[#191F28]'
+                      }`}
+                    >
+                      <span className="whitespace-nowrap">
+                        {checked ? '✓ ' : ''}
+                        {m.label}
+                      </span>
+                      {checked && isMultiModeShare && orderIdx >= 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#E60012] text-white text-[11.5px] font-black whitespace-nowrap">
+                          {orderIdx + 1}안
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {emptyModeWarnings.length > 0 && (
               <div className="space-y-1.5 pt-1">
@@ -1200,7 +1292,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
               </div>
             </div>
 
-            {/* 발신 담당자 · 명함 · 뷰어 설정 접이식 요약 바 (1회 설정 후 간결 유지) */}
+            {/* 발신 담당자 · 명함 · 뷰어 설정 접이식 요약 바 */}
             <div
               className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 flex-wrap ${
                 isDark
@@ -1247,142 +1339,141 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
                     <label className="block text-[11.5px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1">
                       소속 지점명 (자동저장 · 고객 견적서 및 카톡 상단 표기)
                     </label>
-                <input
-                  type="text"
-                  value={profile.storeName}
-                  onChange={(e) =>
-                    setProfile((p) => ({
-                      ...p,
-                      storeName: e.target.value,
-                      storeCustomized: true,
-                    }))
-                  }
-                  placeholder="예: 롯데하이마트 수원점"
-                  className={`w-full px-3 py-2 rounded-lg border text-base sm:text-xs font-bold focus:outline-none ${inputCls}`}
-                />
-                {isFriendMode &&
-                  profile.storeName.trim() === FRIEND_NEUTRAL_STORE_NAME && (
-                    <p className="mt-1 text-[11px] font-bold text-[#1B64DA] dark:text-blue-300 break-keep">
-                      💡 본인 소속 지점명(예: 롯데하이마트 OO점)을 한 번 입력해 두면 다음부터 자동 저장됩니다.
-                    </p>
-                  )}
-              </div>
-              <div>
-                <label className="block text-[11.5px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1">
-                  담당 컨설턴트 (자동저장)
-                </label>
-                <input
-                  type="text"
-                  value={profile.name}
-                  onChange={(e) =>
-                    setProfile((p) => ({ ...p, name: e.target.value }))
-                  }
-                  placeholder="예: 홍길동"
-                  className={`w-full px-3 py-2 rounded-lg border text-base sm:text-xs font-bold focus:outline-none ${inputCls}`}
-                />
-              </div>
-              <div>
-                <label className="block text-[11.5px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1">
-                  담당자 직통 번호 (통화·문자 연동)
-                </label>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  value={profile.phone}
-                  onChange={(e) =>
-                    setProfile((p) => ({ ...p, phone: e.target.value }))
-                  }
-                  placeholder="010-0000-0000"
-                  className={`w-full px-3 py-2 rounded-lg border text-base sm:text-xs font-bold font-mono focus:outline-none ${inputCls}`}
-                />
-              </div>
-            </div>
+                    <input
+                      type="text"
+                      value={profile.storeName}
+                      onChange={(e) =>
+                        setProfile((p) => ({
+                          ...p,
+                          storeName: e.target.value,
+                          storeCustomized: true,
+                        }))
+                      }
+                      placeholder="예: 롯데하이마트 수원점"
+                      className={`w-full px-3 py-2 rounded-lg border text-base sm:text-xs font-bold focus:outline-none ${inputCls}`}
+                    />
+                    {isFriendMode &&
+                      profile.storeName.trim() === FRIEND_NEUTRAL_STORE_NAME && (
+                        <p className="mt-1 text-[11px] font-bold text-[#1B64DA] dark:text-blue-300 break-keep">
+                          💡 본인 소속 지점명(예: 롯데하이마트 OO점)을 한 번 입력해 두면 다음부터 자동 저장됩니다.
+                        </p>
+                      )}
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1">
+                      담당 컨설턴트 (자동저장)
+                    </label>
+                    <input
+                      type="text"
+                      value={profile.name}
+                      onChange={(e) =>
+                        setProfile((p) => ({ ...p, name: e.target.value }))
+                      }
+                      placeholder="예: 홍길동"
+                      className={`w-full px-3 py-2 rounded-lg border text-base sm:text-xs font-bold focus:outline-none ${inputCls}`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1">
+                      담당자 직통 번호 (통화·문자 연동)
+                    </label>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      value={profile.phone}
+                      onChange={(e) =>
+                        setProfile((p) => ({ ...p, phone: e.target.value }))
+                      }
+                      placeholder="010-0000-0000"
+                      className={`w-full px-3 py-2 rounded-lg border text-base sm:text-xs font-bold font-mono focus:outline-none ${inputCls}`}
+                    />
+                  </div>
+                </div>
 
-          {/* STEP 4: 본인 명함 사진 업로드 & 자동 동봉 설정 (전 사용자 기기별 영구 저장) */}
-          <div
-            className={`rounded-xl border p-3.5 space-y-2.5 ${
-              cardDataUri && includeBusinessCard
-                ? isDark
-                  ? 'bg-blue-950/35 border-blue-500/40'
-                  : 'bg-[#EFF6FF] border-[#BFDBFE]'
-                : isDark
-                ? 'bg-[#0B1120] border-white/10'
-                : 'bg-[#F8FAFC] border-[#E5E8EB]'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <ImageIcon className="w-4 h-4 text-[#1B64DA] dark:text-blue-400 shrink-0" />
-                <span className="text-xs font-black break-keep">
-                  내 명함 사진 함께 보내기 (1회 등록 시 자동 유지)
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => cardInputRef.current?.click()}
-                  className={`px-2.5 py-1 rounded-lg text-[11.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer border ${
-                    isDark
-                      ? 'bg-[#1E293B] border-white/15 text-slate-100 hover:bg-slate-700'
-                      : 'bg-white border-[#D1D6DB] text-[#191F28] hover:bg-[#F2F4F6]'
+                {/* STEP 4: 본인 명함 사진 업로드 & 자동 동봉 설정 */}
+                <div
+                  className={`rounded-xl border p-3.5 space-y-2.5 ${
+                    cardDataUri && includeBusinessCard
+                      ? isDark
+                        ? 'bg-blue-950/35 border-blue-500/40'
+                        : 'bg-[#EFF6FF] border-[#BFDBFE]'
+                      : isDark
+                      ? 'bg-[#0B1120] border-white/10'
+                      : 'bg-[#F8FAFC] border-[#E5E8EB]'
                   }`}
                 >
-                  <Upload className="w-3 h-3" />
-                  <span>{cardDataUri ? '명함 교체' : '명함 등록'}</span>
-                </button>
-                {cardDataUri && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleToggleIncludeCard}
-                      className={`px-2.5 py-1 rounded-lg text-[11.5px] font-black cursor-pointer transition ${
-                        includeBusinessCard
-                          ? 'bg-[#1B64DA] text-white'
-                          : isDark
-                          ? 'bg-slate-800 text-slate-300 border border-white/10'
-                          : 'bg-white text-[#4E5968] border border-[#D1D6DB]'
-                      }`}
-                    >
-                      {includeBusinessCard ? '동봉 ON' : '동봉 OFF'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleRemoveBusinessCard}
-                      title="등록된 명함 사진 삭제"
-                      className="p-1.5 rounded-lg text-[#8B95A1] hover:text-[#E60012] cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <ImageIcon className="w-4 h-4 text-[#1B64DA] dark:text-blue-400 shrink-0" />
+                      <span className="text-xs font-black break-keep">
+                        내 명함 사진 함께 보내기 (1회 등록 시 자동 유지)
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => cardInputRef.current?.click()}
+                        className={`px-2.5 py-1 rounded-lg text-[11.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer border ${
+                          isDark
+                            ? 'bg-[#1E293B] border-white/15 text-slate-100 hover:bg-slate-700'
+                            : 'bg-white border-[#D1D6DB] text-[#191F28] hover:bg-[#F2F4F6]'
+                        }`}
+                      >
+                        <Upload className="w-3 h-3" />
+                        <span>{cardDataUri ? '명함 교체' : '명함 등록'}</span>
+                      </button>
+                      {cardDataUri && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={handleToggleIncludeCard}
+                            className={`px-2.5 py-1 rounded-lg text-[11.5px] font-black cursor-pointer transition ${
+                              includeBusinessCard
+                                ? 'bg-[#1B64DA] text-white'
+                                : isDark
+                                ? 'bg-slate-800 text-slate-300 border border-white/10'
+                                : 'bg-white text-[#4E5968] border border-[#D1D6DB]'
+                            }`}
+                          >
+                            {includeBusinessCard ? '동봉 ON' : '동봉 OFF'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleRemoveBusinessCard}
+                            title="등록된 명함 사진 삭제"
+                            className="p-1.5 rounded-lg text-[#8B95A1] hover:text-[#E60012] cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
 
-            {cardDataUri ? (
-              <div className="flex items-center gap-3">
-                <img
-                  src={cardDataUri}
-                  alt="등록된 내 명함"
-                  className="w-20 max-h-14 object-contain rounded-lg border border-[#BFDBFE] dark:border-white/15 bg-white shrink-0"
-                />
-                <p className="text-[11.5px] font-semibold text-[#4E5968] dark:text-slate-300 leading-snug break-keep">
-                  하단 파란색 <strong>[명함사진 함께 보내기]</strong> 버튼을 누르면 명함 이미지와 제안서 문구가 함께 전송됩니다.
-                </p>
-              </div>
-            ) : (
-              <p className="text-[11.5px] font-medium text-[#8B95A1] leading-snug break-keep">
-                본인 명함 사진을 한 번 등록해 두면 앞으로 고객 제안서 문자·카톡 발송 시 명함을 함께 보낼 수 있습니다.
-              </p>
-            )}
+                  {cardDataUri ? (
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={cardDataUri}
+                        alt="등록된 내 명함"
+                        className="w-20 max-h-14 object-contain rounded-lg border border-[#BFDBFE] dark:border-white/15 bg-white shrink-0"
+                      />
+                      <p className="text-[11.5px] font-semibold text-[#4E5968] dark:text-slate-300 leading-snug break-keep">
+                        하단 파란색 <strong>[명함사진 함께 보내기]</strong> 버튼을 누르면 명함 이미지와 제안서 문구가 함께 전송됩니다.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-[11.5px] font-medium text-[#8B95A1] leading-snug break-keep">
+                      본인 명함 사진을 한 번 등록해 두면 앞으로 고객 제안서 문자·카톡 발송 시 명함을 함께 보낼 수 있습니다.
+                    </p>
+                  )}
 
-            {cardActionNotice && (
-              <div className="rounded-lg bg-white/90 dark:bg-[#0B1120] border border-[#BFDBFE] dark:border-blue-500/35 px-3 py-2 text-[11.5px] font-extrabold text-[#1B64DA] dark:text-blue-300 leading-snug break-keep">
-                {cardActionNotice}
-              </div>
-            )}
-          </div>
+                  {cardActionNotice && (
+                    <div className="rounded-lg bg-white/90 dark:bg-[#0B1120] border border-[#BFDBFE] dark:border-blue-500/35 px-3 py-2 text-[11.5px] font-extrabold text-[#1B64DA] dark:text-blue-300 leading-snug break-keep">
+                      {cardActionNotice}
+                    </div>
+                  )}
+                </div>
 
-                {/* 미니 뷰어 도메인 연결 설정 (오너/내부 직원 기기 전용) */}
                 {!isFriendMode && (
                   <SecurityDomainConfigBox
                     isDark={isDark}
@@ -1395,7 +1486,6 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
             )}
           </div>
 
-          {/* 프리드 포함 시 안내서 자동 동봉 배너 (차분한 중립 안내) */}
           {preedMeta.hasAnyPreed && (
             <div
               className={`rounded-xl border px-3 py-2 flex items-center gap-2 ${
@@ -1406,7 +1496,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
             >
               <BookOpen className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400 shrink-0" />
               <span className="text-[11.5px] font-semibold text-[#4E5968] dark:text-slate-300 break-keep">
-                고객 뷰어 상단에 <strong>[프리드 안내서]</strong> 팝업 버튼이 함께 포함됩니다.
+                프리드가 적용된 안을 선택할 때만 고객 뷰어에 <strong>[프리드 100% 환급 안내]</strong> 탭이 노출됩니다.
               </span>
             </div>
           )}
@@ -1531,7 +1621,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
             </div>
           </div>
 
-          {/* 하단 발송 실행 버튼: 명함 동봉 활성 시 파란 단일 버튼만 깔끔하게 노출 */}
+          {/* 하단 발송 실행 버튼 */}
           {hasActiveCard ? (
             <button
               type="button"

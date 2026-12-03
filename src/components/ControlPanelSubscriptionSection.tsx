@@ -1,7 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
   AFFILIATE_CARDS,
-  applyAllGeneralPlansPatch,
   getHiPlusUnitMonthlySupport,
   getSubscriptionItemPrincipal,
   getSubscriptionPeriodSummary,
@@ -14,6 +13,7 @@ import {
   recommendCardSpendHiPlusCounts,
   SUB_CARE_OPTIONS,
   SubscriptionPeriod,
+  syncActivePlanIntoGeneralPlans,
 } from '../types/proposal';
 import { inferCategoryFromModelCode } from '../utils/aiImageParser';
 import {
@@ -99,13 +99,12 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
   >({});
 
   const handleToggleHideSubPreed = () => {
-    onChange((prev: any) => {
-      const nextHidden = !prev.hideSubPreed;
-      return applyAllGeneralPlansPatch(prev, (plan) => ({
-        ...plan,
-        hideSubPreed: nextHidden,
-      }));
-    });
+    onChange((prev: any) =>
+      syncActivePlanIntoGeneralPlans({
+        ...prev,
+        hideSubPreed: !prev.hideSubPreed,
+      })
+    );
   };
 
   // 일괄 약정기간 변경 (품목별 개별 36/60 설정도 그대로 가능)
@@ -742,8 +741,8 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
 
           <div className="p-4 space-y-3.5">
             {state.hideSubPreed ? (
-              <div className="rounded-xl bg-[#F9FAFB] dark:bg-slate-900/60 border border-[#D1D5DB] px-4 py-3 flex items-center justify-between gap-2 text-xs text-[#374151]">
-                <span>구독프리드 영역이 제안서 및 고객 공유 화면에서 숨김 처리되어 있습니다.</span>
+              <div className="rounded-xl bg-[#F9FAFB] dark:bg-slate-900/60 border border-[#D1D5DB] px-4 py-3 flex items-center justify-between gap-2 text-xs text-[#374151] dark:text-slate-300">
+                <span>현재 안({state.activeGeneralPlan}안)에서 구독프리드 영역이 숨김 처리되어 있습니다.</span>
                 <button
                   type="button"
                   onClick={handleToggleHideSubPreed}
@@ -861,39 +860,41 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 </div>
 
                 {/* 프리드 단독 적용 시 1차 결론 바 */}
-                <div className="rounded-xl bg-[#EFF6FF]/75 dark:bg-blue-950/35 border border-[#BFDBFE] dark:border-blue-800 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-extrabold text-[#1E40AF] dark:text-blue-300">
-                      카드 조건 없이 확정되는 1차 기본 체감가
+                {activePreedMonthly > 0 && (
+                  <div className="rounded-xl bg-[#EFF6FF]/75 dark:bg-blue-950/35 border border-[#BFDBFE] dark:border-blue-800 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-extrabold text-[#1E40AF] dark:text-blue-300">
+                        카드 조건 없이 확정되는 1차 기본 체감가
+                      </div>
+                      <div className="text-xs text-[#4B5563] dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+                        원 구독료 월 {effectiveBaseMonthly.toLocaleString()}원 - 프리드 지원 월 {activePreedMonthly.toLocaleString()}원
+                      </div>
                     </div>
-                    <div className="text-xs text-[#4B5563] dark:text-slate-300 mt-0.5 font-mono tabular-nums">
-                      원 구독료 월 {effectiveBaseMonthly.toLocaleString()}원 - 프리드 지원 월 {activePreedMonthly.toLocaleString()}원
+                    <div className="text-right ml-auto">
+                      <span className="text-xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+                        {afterPreedMeta.isSurplusZone
+                          ? afterPreedMeta.monthlySurplus > 0
+                            ? `월 0원 (+월 ${afterPreedMeta.monthlySurplus.toLocaleString()}원 입금)`
+                            : '월 0원'
+                          : `월 ${afterPreedMeta.displayNetMonthly.toLocaleString()}원`}
+                      </span>
                     </div>
                   </div>
-                  <div className="text-right ml-auto">
-                    <span className="text-xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
-                      {afterPreedMeta.isSurplusZone
-                        ? afterPreedMeta.monthlySurplus > 0
-                          ? `월 0원 (+월 ${afterPreedMeta.monthlySurplus.toLocaleString()}원 입금)`
-                          : '월 0원'
-                        : `월 ${afterPreedMeta.displayNetMonthly.toLocaleString()}원`}
-                    </span>
-                  </div>
-                </div>
+                )}
               </>
             )}
           </div>
         </section>
 
-        {/* STEP 3: 제휴카드 '덤(보너스)' 추가 혜택 */}
+        {/* STEP 3: 제휴카드 추가 혜택 */}
         <section className="bg-white dark:bg-[#131C2E] rounded-2xl border border-[#D1D5DB] dark:border-slate-800 overflow-hidden">
           <div className="px-4 py-3 bg-[#F9FAFB] dark:bg-slate-900/60 border-b border-[#E5E7EB] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="px-2 py-0.5 rounded bg-[#374151] text-white text-xs font-extrabold shrink-0">
-                STEP 3 · 보너스 덤
+                {activePreedMonthly > 0 ? 'STEP 3 · 보너스 덤' : 'STEP 3 · 카드 혜택'}
               </span>
               <h2 className="text-sm sm:text-base font-extrabold text-[#111827] dark:text-slate-100 break-keep">
-                제휴카드 사용 시 추가 혜택 (선택)
+                제휴카드 사용 시 할인 혜택 (선택)
               </h2>
             </div>
             <span className="text-xs font-extrabold text-[#374151] dark:text-slate-300 font-mono tabular-nums">
@@ -1053,11 +1054,11 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 )
               ) : currentCard && liveSubSummary.currentCardTier ? (
                 <>
-                  {currentCard.name} 전월 실적 {liveSubSummary.currentCardTier.minSpendShort} 이상 사용 시 월 -{cardDiscount.toLocaleString()}원 혜택이 적용됩니다.
+                  {currentCard.name} 전월 실적 {liveSubSummary.currentCardTier.minSpendShort} 이상 사용 시 월 -{cardDiscount.toLocaleString()}원 혜택이 단독 적용됩니다.
                 </>
               ) : (
                 <>
-                  제휴카드 미적용 상태입니다. STEP 2 구독프리드 혜택만으로 조건 없는 기본 체감가가 설계됩니다.
+                  제휴카드 미적용 상태입니다. {activePreedMonthly > 0 ? 'STEP 2 구독프리드 혜택만으로 조건 없는 기본 체감가가 설계됩니다.' : '필요 시 제휴카드 또는 구독프리드 혜택을 선택해 보세요.'}
                 </>
               )}
             </div>
@@ -1162,7 +1163,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
         </section>
       </div>
 
-      {/* ==================== 우측 실시간 요약 & 화면 이동 패널 (상담사 실시간 체감 브리핑 보드 — 미리보기 VIEW 1 100% 동일) ==================== */}
+      {/* ==================== 우측 실시간 요약 & 화면 이동 패널 (상담사 실시간 체감 브리핑 보드 — 안별 혜택 적응형) ==================== */}
       <div
         className={
           useTwoColStudio
@@ -1174,10 +1175,16 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
           <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] dark:border-slate-800 pb-3">
             <div>
               <span className="text-xs font-extrabold text-[#6B7280] dark:text-slate-400">
-                상담사 실시간 체감 브리핑 보드
+                상담사 실시간 체감 브리핑 보드 ({state.activeGeneralPlan}안)
               </span>
               <h3 className="text-base font-black text-[#111827] dark:text-white mt-0.5 break-keep">
-                프리드 우선 → 카드 보너스 3단 결론
+                {activePreedMonthly > 0 && cardDiscount > 0
+                  ? '프리드 우선 → 카드 보너스 3단 결론'
+                  : cardDiscount > 0
+                  ? '제휴카드 할인 단독 적용 요약'
+                  : activePreedMonthly > 0
+                  ? '구독프리드 현금지원 적용 요약'
+                  : '구독 요금 실시간 요약'}
               </h3>
             </div>
             <span className="px-2.5 py-1 rounded-lg bg-[#F3F4F6] dark:bg-slate-800 text-[#1F2937] dark:text-slate-200 text-xs font-extrabold font-mono tabular-nums shrink-0">
@@ -1185,44 +1192,62 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
             </span>
           </div>
 
-          {/* 3단 요약 줄 */}
+          {/* 혜택 요약 줄 (선택된 혜택만 정확히 표시) */}
           <div className="space-y-2.5 text-sm">
             <div className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-[#F9FAFB] dark:bg-slate-900/60">
               <span className="font-semibold text-[#4B5563] dark:text-slate-300">
                 기준 · 가전 원 구독료
               </span>
-              <span className="font-bold text-[#6B7280] line-through font-mono tabular-nums">
+              <span
+                className={`font-bold font-mono tabular-nums ${
+                  activePreedMonthly > 0 || cardDiscount > 0
+                    ? 'text-[#6B7280] line-through'
+                    : 'text-[#111827] dark:text-white'
+                }`}
+              >
                 월 {rawBaseSum.toLocaleString()}원
               </span>
             </div>
 
-            <div className="flex items-center justify-between gap-2 py-2.5 px-3 rounded-lg bg-[#F9FAFB] dark:bg-slate-900/60 border border-[#D1D5DB] dark:border-slate-700">
-              <div className="min-w-0">
-                <span className="text-xs font-extrabold text-[#111827] dark:text-white block">
-                  1단계 · 구독프리드만 적용 시
-                </span>
-                <span className="text-xs text-[#4B5563] dark:text-slate-300 font-mono tabular-nums break-keep">
-                  월 -{activePreedMonthly.toLocaleString()}원 현금지원 (카드 조건 없음)
+            {activePreedMonthly > 0 && (
+              <div className="flex items-center justify-between gap-2 py-2.5 px-3 rounded-lg bg-[#F9FAFB] dark:bg-slate-900/60 border border-[#D1D5DB] dark:border-slate-700">
+                <div className="min-w-0">
+                  <span className="text-xs font-extrabold text-[#111827] dark:text-white block">
+                    {cardDiscount > 0
+                      ? '1단계 · 구독프리드만 적용 시'
+                      : '구독프리드 현금지원 적용 시'}
+                  </span>
+                  <span className="text-xs text-[#4B5563] dark:text-slate-300 font-mono tabular-nums break-keep">
+                    월 -{activePreedMonthly.toLocaleString()}원 현금지원 ({hiSummary.totalAccounts}구좌 · 카드 조건 없음)
+                  </span>
+                </div>
+                <span className="text-lg font-black text-[#111827] dark:text-white font-mono tabular-nums whitespace-nowrap shrink-0">
+                  {afterPreedMeta.isSurplusZone
+                    ? afterPreedMeta.monthlySurplus > 0
+                      ? `월 0원 (+${afterPreedMeta.monthlySurplus.toLocaleString()}원)`
+                      : '월 0원'
+                    : `월 ${afterPreedMeta.displayNetMonthly.toLocaleString()}원`}
                 </span>
               </div>
-              <span className="text-lg font-black text-[#111827] dark:text-white font-mono tabular-nums whitespace-nowrap shrink-0">
-                {afterPreedMeta.isSurplusZone
-                  ? afterPreedMeta.monthlySurplus > 0
-                    ? `월 0원 (+${afterPreedMeta.monthlySurplus.toLocaleString()}원)`
-                    : '월 0원'
-                  : `월 ${afterPreedMeta.displayNetMonthly.toLocaleString()}원`}
-              </span>
-            </div>
+            )}
 
             <div className="flex items-center justify-between gap-2 py-3 px-3.5 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/40 border-2 border-[#1D4ED8] dark:border-blue-500">
               <div className="min-w-0">
                 <span className="text-xs font-extrabold text-[#1E40AF] dark:text-blue-300 block">
-                  2단계 · 제휴카드 &apos;덤&apos; 추가 시
+                  {activePreedMonthly > 0 && cardDiscount > 0
+                    ? '2단계 · 제휴카드 추가 시 최종'
+                    : cardDiscount > 0
+                    ? '제휴카드 할인 반영 월 체감가'
+                    : activePreedMonthly > 0
+                    ? '최종 확정 월 체감 구독료'
+                    : '약정 기간 기본 월 구독료'}
                 </span>
                 <span className="text-xs text-[#1E3A8A]/85 dark:text-blue-200 font-mono tabular-nums break-keep">
                   {currentCard && cardDiscount > 0
-                    ? `${currentCard.shortName} 월 -${cardDiscount.toLocaleString()}원 보너스 반영`
-                    : '카드 추가 혜택 미선택 (프리드 단독과 동일)'}
+                    ? `${currentCard.shortName} 월 -${cardDiscount.toLocaleString()}원 할인 반영`
+                    : activePreedMonthly > 0
+                    ? '제휴카드 미선택 (프리드 단독 혜택)'
+                    : '제휴카드 · 구독프리드 미선택'}
                 </span>
               </div>
               <div className="text-right shrink-0">
@@ -1249,33 +1274,35 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
             )}
           </div>
 
-          {/* 프리드 별도 납입 & 환급 요약 */}
-          <div className="rounded-xl bg-[#F9FAFB] dark:bg-slate-900/60 border border-[#E5E7EB] dark:border-slate-800 p-3.5 space-y-1.5 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-[#374151] dark:text-slate-300">
-                프리드 월 정액 납입금 (1~90회)
-              </span>
-              <strong className="text-sm font-black text-[#111827] dark:text-white font-mono tabular-nums">
-                월 {(!state.hideSubPreed ? hiSummary.totalMonthlyDeposit : 0).toLocaleString()}원
-              </strong>
+          {/* 프리드 별도 납입 & 환급 요약 (구독프리드 구좌가 설정된 안일 때만 표시) */}
+          {activePreedMonthly > 0 && (
+            <div className="rounded-xl bg-[#F9FAFB] dark:bg-slate-900/60 border border-[#E5E7EB] dark:border-slate-800 p-3.5 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#374151] dark:text-slate-300">
+                  프리드 월 정액 납입금 (1~90회)
+                </span>
+                <strong className="text-sm font-black text-[#111827] dark:text-white font-mono tabular-nums">
+                  월 {hiSummary.totalMonthlyDeposit.toLocaleString()}원
+                </strong>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#374151] dark:text-slate-300">
+                  91~120회(30개월) 거치 기간
+                </span>
+                <strong className="text-[#111827] dark:text-white font-extrabold font-mono tabular-nums">
+                  월 0원
+                </strong>
+              </div>
+              <div className="flex items-center justify-between pt-1.5 border-t border-[#E5E7EB] dark:border-slate-700">
+                <span className="font-extrabold text-[#115E59] dark:text-teal-300">
+                  120개월 만기 미이용 시 원금 환급
+                </span>
+                <strong className="text-sm font-black text-[#0F766E] dark:text-teal-300 font-mono tabular-nums">
+                  {hiSummary.totalMaturityRefund.toLocaleString()}원 (100%)
+                </strong>
+              </div>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-[#374151] dark:text-slate-300">
-                91~120회(30개월) 거치 기간
-              </span>
-              <strong className="text-[#111827] dark:text-white font-extrabold font-mono tabular-nums">
-                월 0원
-              </strong>
-            </div>
-            <div className="flex items-center justify-between pt-1.5 border-t border-[#E5E7EB] dark:border-slate-700">
-              <span className="font-extrabold text-[#115E59] dark:text-teal-300">
-                120개월 만기 미이용 시 원금 환급
-              </span>
-              <strong className="text-sm font-black text-[#0F766E] dark:text-teal-300 font-mono tabular-nums">
-                {(!state.hideSubPreed ? hiSummary.totalMaturityRefund : 0).toLocaleString()}원 (100%)
-              </strong>
-            </div>
-          </div>
+          )}
 
           {bothSubPlansHavePrice && Array.isArray(validSubPlans) && validSubPlans.length >= 2 && (
             <div className="rounded-xl bg-[#F9FAFB] dark:bg-slate-900/60 border border-[#E5E7EB] px-3 py-2 text-[11.5px] font-bold text-[#374151] flex flex-wrap items-center justify-between gap-1">
@@ -1291,9 +1318,15 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
             </div>
           )}
 
-          {/* 화면 바로가기 3버튼 (미리보기 VIEW 1 동일) */}
+          {/* 화면 바로가기 버튼 */}
           {!embeddedSplitMode && state.quoteMode === 'subscription' && (
-            <div className="grid grid-cols-1 @min-[380px]:grid-cols-3 gap-2 pt-1">
+            <div
+              className={`grid grid-cols-1 ${
+                activePreedMonthly > 0
+                  ? '@min-[380px]:grid-cols-3'
+                  : '@min-[380px]:grid-cols-2'
+              } gap-2 pt-1`}
+            >
               <button
                 type="button"
                 onClick={() => handleShortcutClick('proposal')}
@@ -1308,13 +1341,15 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
               >
                 모바일 뷰어 공유 →
               </button>
-              <button
-                type="button"
-                onClick={() => handleShortcutClick('guide-sub')}
-                className="py-2.5 px-3 rounded-xl bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827] border border-[#D1D5DB] text-xs font-extrabold cursor-pointer whitespace-nowrap"
-              >
-                프리드 안내서 →
-              </button>
+              {activePreedMonthly > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleShortcutClick('guide-sub')}
+                  className="py-2.5 px-3 rounded-xl bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827] border border-[#D1D5DB] text-xs font-extrabold cursor-pointer whitespace-nowrap"
+                >
+                  프리드 안내서 →
+                </button>
+              )}
             </div>
           )}
         </div>

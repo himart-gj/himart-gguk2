@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { addEmptyGeneralPlanInState, AFFILIATE_CARDS, AffiliateCardId, AFFILIATE_GENERAL_CARD_OPTIONS, applyAllGeneralPlansPatch, calculateGeneralHiPreedSummary, calculateGeneralPurchaseSummary, calculateHiPlusSummary, calculateSubscriptionSummary, confirmActiveGeneralPlanInState, deleteGeneralPlanInState, duplicateActiveGeneralPlanInState, GENERAL_CATEGORY_PRESETS, GENERAL_HIPREED_PLANS, GeneralExtraBenefitItem, GeneralExtraBenefitType, GeneralHiPreedKey, GeneralPurchaseItem, getGeneralPlan1And2Summaries, getSubscriptionPeriodSummary, getSubscriptionSurplusMeta, HiPlusKey, isAffiliateGeneralCardType, MAX_FREED_ACCOUNTS, MAX_QUOTE_PLANS, normalizeSubscriptionPeriod, ProposalState, QuoteMode, SUB_CARE_OPTIONS, SubscriptionItem, SubscriptionPeriod, switchGeneralPlanInState } from '../types/proposal';
+import { addEmptyGeneralPlanInState, AFFILIATE_CARDS, AffiliateCardId, AFFILIATE_GENERAL_CARD_OPTIONS, calculateGeneralHiPreedSummary, calculateGeneralPurchaseSummary, calculateHiPlusSummary, calculateSubscriptionSummary, confirmActiveGeneralPlanInState, deleteGeneralPlanInState, duplicateActiveGeneralPlanInState, GENERAL_CATEGORY_PRESETS, GENERAL_HIPREED_PLANS, GeneralExtraBenefitItem, GeneralExtraBenefitType, GeneralHiPreedKey, GeneralPurchaseItem, getGeneralPlan1And2Summaries, getSubscriptionPeriodSummary, getSubscriptionSurplusMeta, HiPlusKey, isAffiliateGeneralCardType, MAX_FREED_ACCOUNTS, MAX_QUOTE_PLANS, normalizeSubscriptionPeriod, ProposalState, QuoteMode, SUB_CARE_OPTIONS, SubscriptionItem, SubscriptionPeriod, switchGeneralPlanInState, syncActivePlanIntoGeneralPlans } from '../types/proposal';
 import { SpringNumberFlow } from './SpringNumberFlow';
 import {
   getStoredGeminiApiKey,
@@ -432,13 +432,12 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   };
 
   const handleToggleHideHiPreed = () => {
-    onChange((prev) => {
-      const nextHidden = !prev.hideHiPreed;
-      return applyAllGeneralPlansPatch(prev, (plan) => ({
-        ...plan,
-        hideHiPreed: nextHidden,
-      }));
-    });
+    onChange((prev) =>
+      syncActivePlanIntoGeneralPlans({
+        ...prev,
+        hideHiPreed: !prev.hideHiPreed,
+      })
+    );
   };
 
   // ==================== 구독구매 핸들러 ====================
@@ -1335,7 +1334,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
 
               {state.hideHiPreed ? (
                 <div className="rounded-xl bg-[#F8FAFC] dark:bg-slate-900/60 border border-[#E5E8EB] dark:border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-[#4E5968] dark:text-slate-300">
-                  <span>일반 하이프리드 영역이 제안서 및 고객 공유 화면에서 비노출 처리됩니다.</span>
+                  <span>현재 안({state.activeGeneralPlan}안)에서 일반 하이프리드 영역이 숨김 처리되어 있습니다.</span>
                   <button
                     type="button"
                     onClick={handleToggleHideHiPreed}

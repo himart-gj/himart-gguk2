@@ -606,19 +606,20 @@ export function addEmptyGeneralPlanInState(prev: ProposalState): ProposalState {
   const newPlanNum = plans.length + 1;
   const freshPlan: GeneralPlanData = {
     ...createEmptyGeneralPlanData(mode, newPlanNum),
-    hideHiPreed: Boolean(prev.hideHiPreed),
-    hideSubPreed: Boolean(prev.hideSubPreed),
+    hideHiPreed: false,
+    hideSubPreed: false,
   };
   const nextPlans = [...plans, freshPlan];
   const fallbackPlan2: GeneralPlanData = {
     ...createEmptyGeneralPlanData(mode, 2),
-    hideHiPreed: Boolean(freshPlan.hideHiPreed),
-    hideSubPreed: Boolean(freshPlan.hideSubPreed),
+    hideHiPreed: false,
+    hideSubPreed: false,
   };
 
   return {
     ...prev,
     ...freshPlan,
+    compareModes: undefined,
     activeGeneralPlan: newPlanNum,
     generalPlans: nextPlans,
     generalPlan1: nextPlans[0],
@@ -640,7 +641,20 @@ export function duplicateActiveGeneralPlanInState(
     ) - 1;
   const sourcePlan = plans[activeIdx];
   const newPlanNum = plans.length + 1;
-  const clonedPlan = cloneGeneralPlanData(sourcePlan, `plan${newPlanNum}`);
+  const srcSubAcc =
+    (sourcePlan.hiPlusCounts?.hi72 || 0) +
+    (sourcePlan.hiPlusCounts?.hi90 || 0) +
+    (sourcePlan.hiPlusCounts?.hi108 || 0);
+  const srcGenAcc =
+    (sourcePlan.generalHiPreedCounts?.hf75 || 0) +
+    (sourcePlan.generalHiPreedCounts?.hf150 || 0) +
+    (sourcePlan.generalHiPreedCounts?.hf225 || 0) +
+    (sourcePlan.generalHiPreedCounts?.hf300 || 0);
+  const clonedPlan: GeneralPlanData = {
+    ...cloneGeneralPlanData(sourcePlan, `plan${newPlanNum}`),
+    hideSubPreed: srcSubAcc > 0 ? Boolean(sourcePlan.hideSubPreed) : false,
+    hideHiPreed: srcGenAcc > 0 ? Boolean(sourcePlan.hideHiPreed) : false,
+  };
   const nextPlans = [...plans, extractGeneralPlanData(clonedPlan)];
   const fallbackPlan2: GeneralPlanData = {
     ...createEmptyGeneralPlanData(mode, 2),
@@ -651,6 +665,7 @@ export function duplicateActiveGeneralPlanInState(
   return {
     ...prev,
     ...clonedPlan,
+    compareModes: undefined,
     activeGeneralPlan: newPlanNum,
     generalPlans: nextPlans,
     generalPlan1: nextPlans[0],
@@ -1812,6 +1827,10 @@ export function calculateHiPlusSummary(
 }
 
 export function getActiveCompareModes(state: ProposalState): QuoteMode[] {
+  // 1안 / 2안 등 다중 설계안이 존재하는 경우 교차 구매방식(compareModes)보다 다중 안 비교를 우선하여 덮어쓰기 방지
+  if (Array.isArray(state.generalPlans) && state.generalPlans.length >= 2) {
+    return [state.quoteMode];
+  }
   const raw = Array.isArray(state.compareModes) ? state.compareModes : [];
   const valid = raw.filter(
     (m): m is QuoteMode =>

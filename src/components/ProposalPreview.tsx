@@ -1,6 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  applyAllGeneralPlansPatch,
   calculateGeneralHiPreedSummary,
   calculateGeneralPurchaseSummary,
   calculateHiPlusSummary,
@@ -13,6 +12,7 @@ import {
   QuoteMode,
   switchGeneralPlanInState,
   switchQuoteModeInState,
+  syncActivePlanIntoGeneralPlans,
 } from '../types/proposal';
 import {
   BookOpen,
@@ -216,10 +216,10 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       setActiveTab('proposal');
     }
     onChange((prev) =>
-      applyAllGeneralPlansPatch(prev, (plan) => ({
-        ...plan,
+      syncActivePlanIntoGeneralPlans({
+        ...prev,
         hideHiPreed: nextHidden,
-      }))
+      })
     );
   };
 
@@ -229,10 +229,10 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       setActiveTab('proposal');
     }
     onChange((prev) =>
-      applyAllGeneralPlansPatch(prev, (plan) => ({
-        ...plan,
+      syncActivePlanIntoGeneralPlans({
+        ...prev,
         hideSubPreed: nextHidden,
-      }))
+      })
     );
   };
 
@@ -552,7 +552,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
         isDark ? 'bg-[#0B1120]' : 'bg-[#E9EDF2]'
       } select-none`}
     >
-      {/* ==================== 상단 엔터프라이즈 액션바 (중복 뒤로가기·중복 좌우 분할 버튼 제거) ==================== */}
+      {/* ==================== 상단 엔터프라이즈 액션바 ==================== */}
       <header
         style={embeddedSplitMode ? { top: 0 } : { top: 'var(--app-header-h, 54px)' }}
         className={`no-print sticky z-30 shrink-0 w-full backdrop-blur-md border-b px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 ${
@@ -675,10 +675,8 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
             )}
           </div>
 
-          {/* 좌우 동시 보기(embeddedSplitMode)에서는 바로 왼쪽 패널에 동일한 컨트롤이 있으므로 중복 노출하지 않고 전체화면 제안서에서만 표시 */}
           {!embeddedSplitMode && (
             <>
-              {/* 다중 안(1안 ~ N안) 전환 세그먼트 + 선택안 확정 버튼 (2안 이상일 때만 노출) */}
               {allPlans.length >= 2 && (
                 <>
                   <div
@@ -718,12 +716,11 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                 </>
               )}
 
-              {/* 프리드 표시/숨김 컴팩트 토글 */}
               {(state.quoteMode === 'general' || state.quoteMode === 'hybrid') && (
                 <button
                   type="button"
                   onClick={handleToggleHideHiPreed}
-                  title="일반 하이프리드 영역 표시/숨김"
+                  title="현재 보고 있는 안의 일반 하이프리드 영역 표시/숨김"
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11.5px] font-bold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                     state.hideHiPreed
                       ? 'bg-[#191F28] border-[#191F28] text-white dark:bg-blue-600 dark:border-blue-500'
@@ -745,7 +742,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                 <button
                   type="button"
                   onClick={handleToggleHideSubPreed}
-                  title="구독프리드 영역 표시/숨김"
+                  title="현재 보고 있는 안의 구독프리드 영역 표시/숨김"
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11.5px] font-bold border transition cursor-pointer whitespace-nowrap shrink-0 ${
                     state.hideSubPreed
                       ? 'bg-[#191F28] border-[#191F28] text-white dark:bg-blue-600 dark:border-blue-500'
@@ -1112,8 +1109,8 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
         </div>
       </header>
 
-      {/* ==================== 복수 구매방식 비교 탭 전환 바 ==================== */}
-      {activeCompareModes.length >= 2 && activeTab === 'proposal' && (
+      {/* ==================== 복수 구매방식 비교 탭 전환 바 (단독 1안일 때만 노출) ==================== */}
+      {!hasBothPlans && activeCompareModes.length >= 2 && activeTab === 'proposal' && (
         <div className="no-print w-full max-w-[920px] mx-auto px-2.5 sm:px-4 pt-3">
           <MultiModeTabSwitcherBanner
             state={state}
@@ -1149,7 +1146,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
           }`}
         >
           {/* ===================================================================== */}
-          {/* TAB 1: 고객 맞춤 스토리 제안서 (#sheet-proposal) — Lotte Himart Flagship */}
+          {/* TAB 1: 고객 맞춤 스토리 제안서 (#sheet-proposal) */}
           {/* ===================================================================== */}
           {activeTab === 'proposal' && (
             <div
@@ -1173,7 +1170,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
               {/* -------------------- CASE A: 일반구매 단독 스토리 제안서 -------------------- */}
               {state.quoteMode === 'general' && (
                 <div className="space-y-5">
-                  {/* 공식 문서 마스트헤드 */}
                   <div className="border-b border-[#E5E8EB] pb-4 flex flex-wrap items-end justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1214,7 +1210,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     </div>
                   </div>
 
-                  {/* 한 줄 스토리 브리핑 배너 — 고객이 읽자마자 3초 만에 이해하는 요약 */}
                   <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E8EB] px-4 py-3.5 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs sm:text-[13.5px] font-semibold text-[#4E5968] leading-relaxed break-keep">
                       {generalSummary.totalDiscountAndBenefit > 0 && generalSummary.sum > 0 ? (
@@ -1239,7 +1234,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     </p>
                   </div>
 
-                  {/* 3-Beat Visual Price Story Flow (① 매장 결제 ➔ ② 사후 환급 ➔ ③ 최종 체감가) */}
                   <div
                     className={`grid gap-2.5 @min-[820px]:gap-3 ${
                       useMobileFluid
@@ -1247,7 +1241,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                         : 'grid-cols-3 mobile-keep-grid'
                     }`}
                   >
-                    {/* Beat 1: 오늘 매장 카드 실결제가 */}
                     <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E8EB] text-[#191F28] p-3.5 @min-[820px]:p-4 flex flex-col justify-between min-w-0 overflow-hidden">
                       <div className="flex items-center justify-between gap-1.5">
                         <span className="text-[11.5px] font-extrabold text-[#4E5968] break-keep">
@@ -1281,7 +1274,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                       </div>
                     </div>
 
-                    {/* Beat 2: 결제 후 돌려받는 캐시백·포인트 */}
                     <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E8EB] p-3.5 @min-[820px]:p-4 flex flex-col justify-between min-w-0 overflow-hidden">
                       <div className="flex items-center justify-between gap-1.5">
                         <span className="text-[11.5px] font-extrabold text-[#4E5968] break-keep">
@@ -1308,7 +1300,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                       </div>
                     </div>
 
-                    {/* Beat 3: 모든 혜택 반영 최종 체감 구매가 */}
                     <div className="rounded-2xl bg-[#FFF8F8] border-[1.5px] border-[#E60012] p-3.5 @min-[820px]:p-4 flex flex-col justify-between min-w-0 overflow-hidden">
                       <div className="flex items-center justify-between gap-1.5 flex-wrap">
                         <span className="inline-flex items-center gap-1 text-[11.5px] font-black text-[#E60012] whitespace-nowrap">
@@ -1338,7 +1329,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     </div>
                   </div>
 
-                  {/* STEP 1: 선택하신 가전 패키지 구성 */}
                   <section className="rounded-2xl border border-[#E5E8EB] overflow-hidden bg-white">
                     <div className="px-4 sm:px-5 py-3 bg-[#F8FAFC] border-b border-[#E5E8EB] flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -1402,7 +1392,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     </div>
                   </section>
 
-                  {/* STEP 2: 혜택이 적용되는 순서 (워터폴 스토리 원장) */}
                   <section className="rounded-2xl border border-[#E5E8EB] overflow-hidden bg-white">
                     <div className="px-4 sm:px-5 py-3 bg-[#F8FAFC] border-b border-[#E5E8EB] flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
@@ -1421,7 +1410,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     </div>
 
                     <div className="divide-y divide-[#E5E8EB]">
-                      {/* 1단계 차감 항목들 */}
                       {step1DiscountRows.map((row) => (
                         <div key={row.key} className="ledger-row px-4 sm:px-5 py-2.5">
                           <div className="ledger-row-label flex items-center gap-2">
@@ -1457,7 +1445,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                         </div>
                       )}
 
-                      {/* 중간 소계: ① 오늘 매장 카드 실결제가 */}
                       <div className="ledger-row px-4 sm:px-5 py-3 bg-[#F8FAFC]">
                         <div className="ledger-row-label">
                           <span className="text-xs sm:text-sm font-black text-[#191F28]">
@@ -1469,7 +1456,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                         </span>
                       </div>
 
-                      {/* 2단계 환급/추가 혜택 항목들 */}
                       {step2CashbackRows.map((row) => (
                         <div key={row.key} className="ledger-row px-4 sm:px-5 py-2.5">
                           <div className="ledger-row-label flex items-center gap-2">
@@ -1502,7 +1488,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                         </div>
                       ))}
 
-                      {/* 최종 합계: ③ 최종 혜택 체감가 */}
                       <div className="ledger-row px-4 sm:px-5 py-4 bg-[#FFF1F2] border-t-2 border-[#E60012]">
                         <div className="ledger-row-label space-y-0.5">
                           <div className="text-sm sm:text-base font-black text-[#E60012]">
@@ -1526,7 +1511,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     </div>
                   </section>
 
-                  {/* STEP 3: 하이프리드 만기 원금 100% 환급 안심 보증 */}
                   {!state.hideHiPreed && generalHiPreedSummary.totalAccounts > 0 && (
                     <div className="rounded-2xl bg-emerald-50/80 border border-emerald-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="flex items-center gap-2 font-bold text-[#191F28] break-keep">
@@ -1553,7 +1537,6 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     hasGeneralHiPreed={!state.hideHiPreed && generalHiPreedSummary.totalAccounts > 0}
                   />
 
-                  {/* 하단 공식 푸터 */}
                   <div className="pt-2 border-t border-[#E5E8EB] flex flex-wrap items-center justify-between gap-2 text-[11.5px] font-medium text-[#8B95A1]">
                     <span>{previewFullStoreName} · 고객 맞춤 가전 컨설팅 공식 견적서</span>
                     <span>본 제안서는 상담일 기준 프로모션 및 카드사 정책 기준이며 변동될 수 있습니다.</span>

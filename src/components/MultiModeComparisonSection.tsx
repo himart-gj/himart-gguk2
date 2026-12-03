@@ -21,6 +21,8 @@ export interface QuoteModeComparisonControlBarProps {
 export const QuoteModeComparisonControlBar: React.FC<
   QuoteModeComparisonControlBarProps
 > = ({ state, onChange, onSwitchMode, onShowProposal }) => {
+  const isMultiPlanActive =
+    Array.isArray(state.generalPlans) && state.generalPlans.length >= 2;
   const activeCompare = getActiveCompareModes(state);
   return (
     <div className="space-y-2">
@@ -56,76 +58,85 @@ export const QuoteModeComparisonControlBar: React.FC<
           })}
         </div>
 
-        {/* Multi-mode Share Inclusion Selector */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11.5px] font-bold text-[#4E5968] dark:text-slate-300 whitespace-nowrap mr-0.5">
-            고객 비교탭 포함:
-          </span>
-          {([
-            { id: 'general' as QuoteMode, label: '일반' },
-            { id: 'subscription' as QuoteMode, label: '구독' },
-            { id: 'hybrid' as QuoteMode, label: '혼합' },
-          ]).map((m) => {
-            const checked = activeCompare.includes(m.id);
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => {
-                  onChange((prev) => {
-                    const curList = getActiveCompareModes(prev);
-                    const exists = curList.includes(m.id);
-                    let nextList: QuoteMode[];
-                    if (exists) {
-                      nextList = curList.filter((x) => x !== m.id);
-                      if (nextList.length === 0) nextList = [prev.quoteMode];
-                    } else {
-                      const order: QuoteMode[] = ['general', 'subscription', 'hybrid'];
-                      nextList = order.filter((x) => curList.includes(x) || x === m.id);
-                    }
-                    return {
-                      ...prev,
-                      compareModes: nextList.length >= 2 ? nextList : undefined,
-                    };
-                  });
-                }}
-                className={`px-2.5 py-1 rounded-lg text-[11.5px] font-bold border inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
-                  checked
-                    ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1B64DA] dark:text-[#93C5FD] border-[#BFDBFE] dark:border-[#3B82F6]/40'
-                    : 'bg-white dark:bg-[#131C2E] text-[#8B95A1] dark:text-slate-400 border-[#E5E8EB] dark:border-white/10 hover:border-[#CBD5E1] hover:text-[#191F28] dark:hover:text-white'
-                }`}
-              >
-                <span className="font-mono text-[11.5px]">{checked ? '✓' : '+'}</span>
-                <span>{m.label}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => {
-              onChange((prev) => {
-                const curList = getActiveCompareModes(prev);
-                const isAll3 = curList.length === 3;
-                return {
-                  ...prev,
-                  compareModes: isAll3
-                    ? undefined
-                    : ['general', 'subscription', 'hybrid'],
-                };
-              });
-            }}
-            className={`px-2.5 py-1 rounded-lg text-[11.5px] font-extrabold transition cursor-pointer whitespace-nowrap border ${
-              activeCompare.length === 3
-                ? 'bg-[#191F28] dark:bg-[#60A5FA] text-white dark:text-[#0B1120] border-[#191F28] dark:border-[#60A5FA]'
-                : 'bg-[#F2F4F6] dark:bg-[#1E293B] text-[#4E5968] dark:text-slate-300 border-[#E5E8EB] dark:border-white/10 hover:text-[#191F28] dark:hover:text-white'
-            }`}
-          >
-            {activeCompare.length === 3 ? '✓ 3종 모두 포함' : '3종 비교'}
-          </button>
-        </div>
+        {/* Multi-mode Share Inclusion Selector (단독 1안일 때만 교차 방식 비교 활성화) */}
+        {isMultiPlanActive ? (
+          <div className="px-3 py-1.5 rounded-lg bg-[#EFF6FF]/75 dark:bg-blue-950/35 border border-[#BFDBFE] dark:border-blue-800/60 text-[11.5px] font-bold text-[#1B64DA] dark:text-blue-300 flex items-center gap-1.5 break-keep">
+            <Layers className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              현재 1안~{state.generalPlans!.length}안 다중 설계 중 · 고객 공유 시 각 안이 독립 비교 탭으로 함께 발송됩니다
+            </span>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11.5px] font-bold text-[#4E5968] dark:text-slate-300 whitespace-nowrap mr-0.5">
+              고객 비교탭 포함:
+            </span>
+            {([
+              { id: 'general' as QuoteMode, label: '일반' },
+              { id: 'subscription' as QuoteMode, label: '구독' },
+              { id: 'hybrid' as QuoteMode, label: '혼합' },
+            ]).map((m) => {
+              const checked = activeCompare.includes(m.id);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    onChange((prev) => {
+                      const curList = getActiveCompareModes(prev);
+                      const exists = curList.includes(m.id);
+                      let nextList: QuoteMode[];
+                      if (exists) {
+                        nextList = curList.filter((x) => x !== m.id);
+                        if (nextList.length === 0) nextList = [prev.quoteMode];
+                      } else {
+                        const order: QuoteMode[] = ['general', 'subscription', 'hybrid'];
+                        nextList = order.filter((x) => curList.includes(x) || x === m.id);
+                      }
+                      return {
+                        ...prev,
+                        compareModes: nextList.length >= 2 ? nextList : undefined,
+                      };
+                    });
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11.5px] font-bold border inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap ${
+                    checked
+                      ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1B64DA] dark:text-[#93C5FD] border-[#BFDBFE] dark:border-[#3B82F6]/40'
+                      : 'bg-white dark:bg-[#131C2E] text-[#8B95A1] dark:text-slate-400 border-[#E5E8EB] dark:border-white/10 hover:border-[#CBD5E1] hover:text-[#191F28] dark:hover:text-white'
+                  }`}
+                >
+                  <span className="font-mono text-[11.5px]">{checked ? '✓' : '+'}</span>
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                onChange((prev) => {
+                  const curList = getActiveCompareModes(prev);
+                  const isAll3 = curList.length === 3;
+                  return {
+                    ...prev,
+                    compareModes: isAll3
+                      ? undefined
+                      : ['general', 'subscription', 'hybrid'],
+                  };
+                });
+              }}
+              className={`px-2.5 py-1 rounded-lg text-[11.5px] font-extrabold transition cursor-pointer whitespace-nowrap border ${
+                activeCompare.length === 3
+                  ? 'bg-[#191F28] dark:bg-[#60A5FA] text-white dark:text-[#0B1120] border-[#191F28] dark:border-[#60A5FA]'
+                  : 'bg-[#F2F4F6] dark:bg-[#1E293B] text-[#4E5968] dark:text-slate-300 border-[#E5E8EB] dark:border-white/10 hover:text-[#191F28] dark:hover:text-white'
+              }`}
+            >
+              {activeCompare.length === 3 ? '✓ 3종 모두 포함' : '3종 비교'}
+            </button>
+          </div>
+        )}
       </div>
 
-      {activeCompare.length >= 2 && (
+      {!isMultiPlanActive && activeCompare.length >= 2 && (
         <div className="px-3.5 py-2 rounded-xl bg-[#EFF6FF] dark:bg-[#1E3A8A]/35 border border-[#BFDBFE] dark:border-[#3B82F6]/40 text-xs font-medium text-[#1E3A8A] dark:text-blue-100 flex flex-wrap items-center justify-between gap-2">
           <span className="break-keep">
             <strong className="text-[#1B64DA] dark:text-[#93C5FD] font-extrabold">
@@ -160,6 +171,8 @@ export interface PreviewModeComparisonBarProps {
 export const PreviewModeComparisonBar: React.FC<
   PreviewModeComparisonBarProps
 > = ({ state, onChange, onSwitchMode, onEnsureProposalTab }) => {
+  const isMultiPlanActive =
+    Array.isArray(state.generalPlans) && state.generalPlans.length >= 2;
   const curList = getActiveCompareModes(state);
   const handleSelectOrViewMode = (modeId: QuoteMode) => {
     if (onSwitchMode) {
@@ -172,6 +185,7 @@ export const PreviewModeComparisonBar: React.FC<
 
   const handleToggleIncludeMode = (e: React.MouseEvent, modeId: QuoteMode) => {
     e.stopPropagation();
+    if (isMultiPlanActive) return;
     onChange((prev) => {
       const prevList = getActiveCompareModes(prev);
       const exists = prevList.includes(modeId);
@@ -211,19 +225,23 @@ export const PreviewModeComparisonBar: React.FC<
                 : 'text-[#8B95A1] hover:text-[#191F28] dark:hover:text-white'
             }`}
           >
-            <button
-              type="button"
-              onClick={(e) => handleToggleIncludeMode(e, m.id)}
-              title={`${m.label} 견적을 고객 공유 탭에 포함/제외`}
-              className="pl-1.5 pr-0.5 py-1 text-[11.5px] font-mono font-bold cursor-pointer opacity-80 hover:opacity-100"
-            >
-              {checked ? '☑' : '☐'}
-            </button>
+            {!isMultiPlanActive && (
+              <button
+                type="button"
+                onClick={(e) => handleToggleIncludeMode(e, m.id)}
+                title={`${m.label} 견적을 고객 공유 탭에 포함/제외`}
+                className="pl-1.5 pr-0.5 py-1 text-[11.5px] font-mono font-bold cursor-pointer opacity-80 hover:opacity-100"
+              >
+                {checked ? '☑' : '☐'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleSelectOrViewMode(m.id)}
               title={`${m.label} 제안서 화면으로 전환`}
-              className="pr-2 pl-0.5 py-1 font-bold text-xs cursor-pointer whitespace-nowrap"
+              className={`${
+                isMultiPlanActive ? 'px-2.5' : 'pr-2 pl-0.5'
+              } py-1 font-bold text-xs cursor-pointer whitespace-nowrap`}
             >
               {m.label}
             </button>
@@ -272,7 +290,7 @@ export const MultiModeTabSwitcherBanner: React.FC<
         badge: planBadge,
         title: '일반 구매 설계안',
         price: `${genSum.rawNet.toLocaleString()}원`,
-        sub: `매장 실결제\u00A0${genSum.payPrice.toLocaleString()}원`,
+        sub: `매장 실결제 ${genSum.payPrice.toLocaleString()}원`,
       };
     }
     if (m === 'subscription') {
@@ -281,28 +299,28 @@ export const MultiModeTabSwitcherBanner: React.FC<
         title: `구독 구매 (${subSum.periodLabel})`,
         price: subSurplus.isSurplusZone
           ? subSurplus.monthlySurplus > 0
-            ? `월\u00A00원 (${subSurplus.surplusStickyText})`
-            : '월\u00A00원'
-          : `월\u00A0${subSum.finalMonthlyFee.toLocaleString()}원`,
+            ? `월 0원 (${subSurplus.surplusStickyText})`
+            : '월 0원'
+          : `월 ${subSum.finalMonthlyFee.toLocaleString()}원`,
         sub:
           subSurplus.isSurplusZone || subSum.finalTotalFee <= 0
             ? subSum.totalTermSurplus > 0
-              ? `총\u00A0+${subSum.totalTermSurplus.toLocaleString()}원 초과 입금분`
-              : '총 체감\u00A00원'
-            : `총 체감\u00A0${subSum.finalTotalFee.toLocaleString()}원`,
+              ? `총 +${subSum.totalTermSurplus.toLocaleString()}원 초과 입금분`
+              : '총 체감 0원'
+            : `총 체감 ${subSum.finalTotalFee.toLocaleString()}원`,
       };
     }
     return {
       badge: planBadge,
       title: '일반 + 구독 혼합',
-      price: `일시불\u00A0${Math.round(hybGenSum.rawNet / 10000).toLocaleString()}만 + ${
+      price: `일시불 ${Math.round(hybGenSum.rawNet / 10000).toLocaleString()}만 + ${
         hybSubSurplus.isSurplusZone
           ? hybSubSurplus.monthlySurplus > 0
-            ? `월\u00A00원 (${hybSubSurplus.surplusStickyText})`
-            : '월\u00A00원'
-          : `월\u00A0${hybSubSum.finalMonthlyFee.toLocaleString()}원`
+            ? `월 0원 (${hybSubSurplus.surplusStickyText})`
+            : '월 0원'
+          : `월 ${hybSubSum.finalMonthlyFee.toLocaleString()}원`
       }`,
-      sub: `통합 총 체감\u00A0${hybCombinedNet.toLocaleString()}원`,
+      sub: `통합 총 체감 ${hybCombinedNet.toLocaleString()}원`,
     };
   };
 
@@ -324,7 +342,7 @@ export const MultiModeTabSwitcherBanner: React.FC<
       <div
         className={`grid ${
           compareModes.length === 3
-            ? 'grid-cols-1 min-[520px]:grid-cols-3'
+            ? 'grid-cols-1 min-[420px]:grid-cols-3'
             : 'grid-cols-1 min-[380px]:grid-cols-2'
         } gap-2`}
       >
