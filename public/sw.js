@@ -1,5 +1,5 @@
-const CACHE_NAME = 'himart-shell-v85';
-const DATA_CACHE_NAME = 'himart-data-v85';
+const CACHE_NAME = 'himart-shell-v86';
+const DATA_CACHE_NAME = 'himart-data-v86';
 const APP_SHELL = ['./', './index.html', './app-manifest.json'];
 
 self.addEventListener('install', (event) => {
@@ -87,6 +87,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Subresources (.js, .css, images, fonts): never fall back to index.html (prevents MIME module errors)
   event.respondWith(
     fetch(request)
       .then((response) => {
@@ -96,6 +97,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(request).then((res) => res || caches.match('./index.html')))
+      .catch(() => caches.match(request))
   );
 });

@@ -1,5 +1,5 @@
 import { CustomerItem } from '../types/crm';
-import { mergePreedOrderNos } from '../utils/preedContractMail';
+import { mergePreedOrderNos } from '../utils/preedOrderNo';
 import { evaluateCustomerListAutoArchive } from '../utils/autoArchiveEngine';
 import {
   FRIEND_INVITE_CREDENTIAL_CACHE_KEY,

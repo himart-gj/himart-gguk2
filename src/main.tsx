@@ -21,6 +21,12 @@ import {
 } from './components/CustomerShareQuoteView';
 import './index.css';
 
+declare global {
+  interface Window {
+    __HIMART_BOOT_OK__?: boolean;
+  }
+}
+
 installGlobalPwaInstallListeners();
 
 const INITIAL_BOOT_MODE: BootEntryMode = resolveBootEntryMode();
@@ -28,7 +34,7 @@ if (INITIAL_BOOT_MODE === 'staff-app' && isFriendRestrictedMode()) {
   purgeLocalScheduleAndOwnerState();
 }
 
-export const APP_BUILD_VERSION = 'v85';
+export const APP_BUILD_VERSION = 'v86';
 
 export async function forceRefreshAppNow(): Promise<void> {
   try {
@@ -54,6 +60,16 @@ const RootDispatcher: React.FC = () => {
   const [mode, setMode] = useState<BootEntryMode>(INITIAL_BOOT_MODE);
 
   useEffect(() => {
+    window.__HIMART_BOOT_OK__ = true;
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('_boot')) {
+        url.searchParams.delete('_boot');
+        window.history.replaceState(window.history.state, '', url.toString());
+      }
+    } catch {
+      // ignore
+    }
     const cleanupViewportGuard = installMobileViewportAndKeyboardGuard();
     if (!import.meta.env.PROD && 'serviceWorker' in navigator) {
       navigator.serviceWorker
@@ -70,7 +86,7 @@ const RootDispatcher: React.FC = () => {
     const syncEntryGate = () => {
       try {
         if (localStorage.getItem(FRIEND_DEVICE_REVOKED_KEY) === '1') {
-          setMode((prev) => (prev === 'customer-quote') ? prev : 'public-gate');
+          setMode((prev) => (prev === 'customer-quote' ? prev : 'public-gate'));
           return;
         }
       } catch {
@@ -150,7 +166,7 @@ const RootDispatcher: React.FC = () => {
 
       if (mode !== 'customer-quote') {
         navigator.serviceWorker
-          .register('./sw.js?v=85', { updateViaCache: 'none' })
+          .register('./sw.js?v=86', { updateViaCache: 'none' })
           .then(attachAndActivate)
           .catch(() => {});
       } else {
@@ -200,4 +216,6 @@ const RootDispatcher: React.FC = () => {
   return <StaffApp />;
 };
 
-createRoot(document.getElementById('root')!).render(<RootDispatcher />);
+const rootContainer = document.getElementById('root')!;
+createRoot(rootContainer).render(<RootDispatcher />);
+window.__HIMART_BOOT_OK__ = true;

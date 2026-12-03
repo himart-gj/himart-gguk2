@@ -25,10 +25,96 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        window.__HIMART_BOOT_OK__ = false;
+        var GUARD_KEY = 'himart_pwa_boot_autorecover_ts';
+        function purgeAndReload(forceManual) {
+          try {
+            if (!forceManual) {
+              var last = Number(sessionStorage.getItem(GUARD_KEY) || '0');
+              if (Date.now() - last < 25000) return false;
+              sessionStorage.setItem(GUARD_KEY, String(Date.now()));
+            } else {
+              sessionStorage.setItem(GUARD_KEY, String(Date.now()));
+            }
+          } catch (e) {}
+          var tasks = [];
+          try {
+            if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
+              tasks.push(
+                navigator.serviceWorker.getRegistrations().then(function (regs) {
+                  return Promise.all(
+                    regs.map(function (r) {
+                      return r.unregister().catch(function () {});
+                    })
+                  );
+                })
+              );
+            }
+            if ('caches' in window && caches.keys) {
+              tasks.push(
+                caches.keys().then(function (keys) {
+                  return Promise.all(
+                    keys.map(function (k) {
+                      return caches.delete(k).catch(function () {});
+                    })
+                  );
+                })
+              );
+            }
+          } catch (e) {}
+          Promise.all(tasks)
+            .catch(function () {})
+            .finally(function () {
+              var u = new URL(window.location.href);
+              u.searchParams.set('_boot', String(Date.now()));
+              window.location.replace(u.toString());
+            });
+          return true;
+        }
+        window.__HIMART_FORCE_RECOVER__ = function () {
+          purgeAndReload(true);
+        };
+        window.addEventListener('vite:preloadError', function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          purgeAndReload(false);
+        });
+        window.addEventListener(
+          'error',
+          function (ev) {
+            if (window.__HIMART_BOOT_OK__) return;
+            var t = ev && ev.target;
+            if (t && t.tagName === 'SCRIPT') {
+              purgeAndReload(false);
+              return;
+            }
+            if (ev && ev.error) {
+              purgeAndReload(false);
+            }
+          },
+          true
+        );
+        window.setTimeout(function () {
+          if (window.__HIMART_BOOT_OK__) return;
+          var root = document.getElementById('root');
+          if (root && root.childNodes && root.childNodes.length > 0) return;
+          if (navigator.onLine !== false && purgeAndReload(false)) return;
+          if (root && (!root.childNodes || root.childNodes.length === 0)) {
+            root.innerHTML =
+              '<div style="min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:24px;background:#F8FAFC;font-family:Pretendard,-apple-system,sans-serif;">' +
+              '<div style="max-width:360px;width:100%;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:20px;padding:28px 24px;text-align:center;box-shadow:0 10px 30px rgba(15,23,42,0.08);">' +
+              '<div style="font-size:18px;font-weight:800;color:#0F172A;margin-bottom:8px;">최신 버전 업데이트 적용 중</div>' +
+              '<p style="font-size:14px;line-height:1.55;color:#475569;margin:0 0 20px;">이전 캐시 정리 후 바로 실행됩니다.<br/>아래 버튼을 한 번 눌러주세요.</p>' +
+              '<button onclick="window.__HIMART_FORCE_RECOVER__()" style="width:100%;padding:14px 16px;border:0;border-radius:12px;background:#E11D48;color:#FFFFFF;font-size:15px;font-weight:700;cursor:pointer;">캐시 정리 후 앱 바로 열기</button>' +
+              '</div></div>';
+          }
+        }, 4500);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-
