@@ -9,6 +9,7 @@ import {
   extractGeneralPlanData,
   GENERAL_HIPREED_PLANS,
   GeneralHiPreedKey,
+  GeneralPlanData,
   getActiveCompareModes,
   getGeneralPlan1And2Summaries,
   getHiPlusUnitMonthlySupport,
@@ -21,8 +22,10 @@ import {
   isAffiliateGeneralCardType,
   MAX_FREED_ACCOUNTS,
   ProposalState,
+  QuoteMode,
   recommendCardSpendHiPlusCounts,
   resolveComparisonModePlanData,
+  resolveGeneralPlansFromState,
   switchGeneralPlanInState,
   switchQuoteModeInState,
 } from '../types/proposal';
@@ -89,6 +92,71 @@ import {
 export { ShareQuoteLinkModal } from './ShareQuoteLinkModal';
 export type { ShareQuoteLinkModalProps } from './ShareQuoteLinkModal';
 
+function buildInitialViewerSimState(rawState: ProposalState): ProposalState {
+  const cloned: ProposalState = JSON.parse(JSON.stringify(rawState));
+  const compareModes = getActiveCompareModes(cloned);
+  if (compareModes.length < 2) {
+    const { allPlans } = getGeneralPlan1And2Summaries(cloned);
+    const validPlans = allPlans.filter((p) => p.hasData);
+    if (validPlans.length >= 2 && cloned.activeGeneralPlan !== validPlans[0].planNum) {
+      return switchGeneralPlanInState(cloned, validPlans[0].planNum);
+    }
+  }
+  return cloned;
+}
+
+function describePlanBenefitBadge(
+  planData: GeneralPlanData | undefined,
+  mode: QuoteMode
+): string {
+  if (!planData) return '';
+  if (mode === 'subscription') {
+    const sCnt = !planData.hideSubPreed
+      ? (planData.hiPlusCounts?.hi72 || 0) +
+        (planData.hiPlusCounts?.hi90 || 0) +
+        (planData.hiPlusCounts?.hi108 || 0)
+      : 0;
+    const cardObj =
+      planData.selectedCardId && planData.selectedCardId !== 'none'
+        ? AFFILIATE_CARDS.find((c) => c.id === planData.selectedCardId) || null
+        : null;
+    const tierObj =
+      cardObj?.tiers.find((t) => t.id === planData.selectedCardTierId) ||
+      cardObj?.tiers[0];
+    const cardLabel = cardObj ? cardObj.shortName || cardObj.name : '';
+    if (sCnt > 0 && cardObj) {
+      return `구독프리드 ${sCnt}구좌 + ${cardLabel}`;
+    }
+    if (sCnt > 0) {
+      return `구독프리드 ${sCnt}구좌 단독`;
+    }
+    if (cardObj) {
+      return `${cardLabel}${tierObj?.minSpendShort ? `(${tierObj.minSpendShort})` : ''} 단독`;
+    }
+    return '기본 구독 설계';
+  }
+  if (mode === 'general') {
+    const gCnt = !planData.hideHiPreed
+      ? (planData.generalHiPreedCounts?.hf75 || 0) +
+        (planData.generalHiPreedCounts?.hf150 || 0) +
+        (planData.generalHiPreedCounts?.hf225 || 0) +
+        (planData.generalHiPreedCounts?.hf300 || 0)
+      : 0;
+    const hasCard = isAffiliateGeneralCardType(planData.generalCardType);
+    if (gCnt > 0 && hasCard) {
+      return `하이프리드 ${gCnt}건 + ${planData.generalCardType}`;
+    }
+    if (gCnt > 0) {
+      return `하이프리드 ${gCnt}건 결합`;
+    }
+    if (hasCard) {
+      return `${planData.generalCardType} 혜택`;
+    }
+    return '일반 구매 설계';
+  }
+  return '일반 + 구독 통합 설계';
+}
+
 export interface CustomerShareQuoteViewProps {
   payload: SharedQuotePayload;
 }
@@ -97,7 +165,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   payload,
 }) => {
   const [simState, setSimState] = useState<ProposalState>(() =>
-    JSON.parse(JSON.stringify(payload.state))
+    buildInitialViewerSimState(payload.state)
   );
   const [showCompliance, setShowCompliance] = useState<boolean>(false);
   const [showCustomControls, setShowCustomControls] = useState<boolean>(false);
@@ -106,6 +174,12 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   const [isFreedGuideModalOpen, setIsFreedGuideModalOpen] = useState<boolean>(false);
   const [hybridGuideTab, setHybridGuideTab] = useState<'guide-general' | 'guide-sub'>('guide-general');
   const [viewerDocTab, setViewerDocTab] = useState<'proposal' | 'freed-guide'>('proposal');
+
+  useEffect(() => {
+    setSimState(buildInitialViewerSimState(payload.state));
+    setViewerDocTab('proposal');
+    setShowCustomControls(false);
+  }, [payload]);
 
   useEffect(() => {
     if (!isFreedGuideModalOpen || typeof document === 'undefined') return;
@@ -148,12 +222,10 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
     }
   };
 
-  // 공유 링크 최초 진입 시 무조건 최상단(0px)부터 시작
   useLayoutEffect(() => {
     scrollToTopInstant();
   }, [payload]);
 
-  // 하단 시뮬레이터 버튼 조작 시 상단 제안서 높이 변동으로 화면이 튀지 않도록 동기 스크롤 앵커 보정
   useLayoutEffect(() => {
     const prevTop = pendingSimAnchorTopRef.current;
     if (prevTop === null) return;
@@ -177,24 +249,32 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
     }
   };
 
-  const isModifiedFromOriginal = useMemo(
-    () => JSON.stringify(simState) !== JSON.stringify(payload.state),
-    [simState, payload.state]
-  );
-
-  const handleResetToOriginal = () => {
-    setSimState(JSON.parse(JSON.stringify(payload.state)));
-  };
-
   const activePlan = simState.activeGeneralPlan || 1;
-  const {
-    allPlans,
-  } = getGeneralPlan1And2Summaries(simState);
-  const validSharePlans = useMemo(
-    () => allPlans.filter((p) => p.hasData),
-    [allPlans]
+
+  // 1안 ~ N안 상단 비교 카드는 항상 payload.state 원본 설계안을 기준으로 고정 (시뮬레이터 변형 오염 차단)
+  const originPlanList = useMemo(
+    () => resolveGeneralPlansFromState(payload.state),
+    [payload.state]
   );
-  const hasBothPlans = allPlans.length >= 2 && validSharePlans.length >= 2;
+  const originAllPlans = useMemo(
+    () => getGeneralPlan1And2Summaries(payload.state).allPlans,
+    [payload.state]
+  );
+  const validSharePlans = useMemo(
+    () => originAllPlans.filter((p) => p.hasData),
+    [originAllPlans]
+  );
+  const hasBothPlans = originAllPlans.length >= 2 && validSharePlans.length >= 2;
+
+  const handleSelectSharePlan = (targetPlanNum: number) => {
+    setShowCustomControls(false);
+    setViewerDocTab('proposal');
+    const cleanBase = switchGeneralPlanInState(
+      JSON.parse(JSON.stringify(payload.state)),
+      targetPlanNum
+    );
+    setSimState(cleanBase);
+  };
 
   const generalSummary = calculateGeneralPurchaseSummary(simState);
   const generalHiPreed = calculateGeneralHiPreedSummary(
@@ -227,11 +307,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
     if (payloadCompareModes.length >= 2) {
       return resolveComparisonModePlanData(payload.state, simState.quoteMode);
     }
-    if (
-      Array.isArray(payload.state.generalPlans) &&
-      payload.state.generalPlans[activePlan - 1]
-    ) {
-      return payload.state.generalPlans[activePlan - 1];
+    if (originPlanList[activePlan - 1]) {
+      return originPlanList[activePlan - 1];
     }
     if (activePlan === 2 && payload.state.generalPlan2) {
       return payload.state.generalPlan2;
@@ -240,7 +317,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
       return payload.state.generalPlan1;
     }
     return payload.state;
-  }, [payloadCompareModes, payload.state, simState.quoteMode, activePlan]);
+  }, [payloadCompareModes, payload.state, simState.quoteMode, activePlan, originPlanList]);
 
   const originGeneralAffiliateCard = isAffiliateGeneralCardType(
     originPlanData.generalCardType
@@ -380,8 +457,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
     (simState.generalHiPreedCounts?.hf300 || 0) ===
       (originCleanPlan.generalHiPreedCounts?.hf300 || 0);
 
-  const isOriginPresetActive =
-    !showCustomControls &&
+  const isOriginPlanUnchanged =
     isSameHiPlusAsOrigin &&
     isSameGenPreedAsOrigin &&
     (!showSub ||
@@ -390,6 +466,25 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
         Boolean(simState.subLotteBilling5p) ===
           Boolean(originCleanPlan.subLotteBilling5p))) &&
     (!showGeneral || simState.generalCardType === originCleanPlan.generalCardType);
+
+  const isOriginPresetActive = !showCustomControls && isOriginPlanUnchanged;
+  const isModifiedFromOriginal = !isOriginPlanUnchanged;
+
+  const handleResetToOriginal = () => {
+    setShowCustomControls(false);
+    if (payloadCompareModes.length >= 2) {
+      setSimState((prev) => ({
+        ...prev,
+        ...extractGeneralPlanData(originPlanData),
+      }));
+      return;
+    }
+    const cleanTarget = switchGeneralPlanInState(
+      JSON.parse(JSON.stringify(payload.state)),
+      activePlan
+    );
+    setSimState(cleanTarget);
+  };
 
   const isNoCardPresetActive =
     !showCustomControls &&
@@ -466,19 +561,21 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   const hasEverSubPreedInPlan =
     !simState.hideSubPreed &&
     (hiPlusSummary.totalAccounts > 0 ||
-      (originCleanPlan.hiPlusCounts.hi72 || 0) +
-        (originCleanPlan.hiPlusCounts.hi90 || 0) +
-        (originCleanPlan.hiPlusCounts.hi108 || 0) >
-        0);
+      (!originCleanPlan.hideSubPreed &&
+        (originCleanPlan.hiPlusCounts.hi72 || 0) +
+          (originCleanPlan.hiPlusCounts.hi90 || 0) +
+          (originCleanPlan.hiPlusCounts.hi108 || 0) >
+          0));
 
   const hasEverGenPreedInPlan =
     !simState.hideHiPreed &&
     (generalHiPreed.totalAccounts > 0 ||
-      (originCleanPlan.generalHiPreedCounts.hf75 || 0) +
-        (originCleanPlan.generalHiPreedCounts.hf150 || 0) +
-        (originCleanPlan.generalHiPreedCounts.hf225 || 0) +
-        (originCleanPlan.generalHiPreedCounts.hf300 || 0) >
-        0);
+      (!originCleanPlan.hideHiPreed &&
+        (originCleanPlan.generalHiPreedCounts.hf75 || 0) +
+          (originCleanPlan.generalHiPreedCounts.hf150 || 0) +
+          (originCleanPlan.generalHiPreedCounts.hf225 || 0) +
+          (originCleanPlan.generalHiPreedCounts.hf300 || 0) >
+          0));
 
   const displayRoleTitle = normalizeConsultantRoleTitle(
     payload.consultant.roleTitle
@@ -560,18 +657,14 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   const hasGeneralSim =
     !isLottePlanQuote &&
     showGeneral &&
-    (Boolean(originGeneralAffiliateCard) || !simState.hideHiPreed);
+    (Boolean(originGeneralAffiliateCard) || hasEverGenPreedInPlan);
   const hasSubSim =
-    showSub && (Boolean(originSubAffiliateCard) || !simState.hideSubPreed);
+    showSub && (Boolean(originSubAffiliateCard) || hasEverSubPreedInPlan);
   const showSimulatorSection = hasGeneralSim || hasSubSim;
 
   const hasActiveGenPreedGuide =
-    showGeneral &&
-    !simState.hideHiPreed &&
-    !isLottePlanQuote &&
-    generalHiPreed.totalAccounts > 0;
-  const hasActiveSubPreedGuide =
-    showSub && !simState.hideSubPreed && (hiPlusSummary.totalAccounts > 0 || hasEverSubPreedInPlan);
+    showGeneral && !isLottePlanQuote && hasEverGenPreedInPlan;
+  const hasActiveSubPreedGuide = showSub && hasEverSubPreedInPlan;
   const effectiveSubGuideSummary =
     hiPlusSummary.totalAccounts > 0
       ? hiPlusSummary
@@ -599,6 +692,12 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
       : hasActiveSubPreedGuide
       ? 'Hi구독 플러스 안내서'
       : '하이프리드 안내서';
+
+  useEffect(() => {
+    if (!hasAnyActivePreedGuide && viewerDocTab === 'freed-guide') {
+      setViewerDocTab('proposal');
+    }
+  }, [hasAnyActivePreedGuide, viewerDocTab]);
 
   const planCompareMetrics = useMemo(() => {
     if (validSharePlans.length < 2) {
@@ -640,8 +739,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   const containerMaxW = 'max-w-2xl min-[700px]:max-w-3xl lg:max-w-4xl';
 
   return (
-    <div className="min-h-[100dvh] bg-[#F2F4F6] dark:bg-[#0B1120] text-[#191F28] dark:text-[#F1F5F9] pb-32 min-[480px]:pb-24">
-      {/* 공식 롯데하이마트 플래그십 헤더 — 모바일 390px 첫 화면 압축 */}
+    <div className="min-h-[100dvh] bg-[#F2F4F6] dark:bg-[#0B1120] text-[#191F28] dark:text-[#F1F5F9] pb-36 min-[480px]:pb-28">
+      {/* 공식 롯데하이마트 플래그십 헤더 */}
       <header className="safe-top-header no-print sticky top-0 z-30 bg-white/95 dark:bg-[#131C2E]/95 backdrop-blur-md border-b border-[#E5E8EB] dark:border-white/10 border-t-[3px] border-t-[#111827] px-3 sm:px-5 py-1.5 sm:py-2 shadow-[0_1px_6px_rgba(25,31,40,0.03)]">
         <div className={`${containerMaxW} mx-auto flex items-center justify-between gap-2`}>
           <div className="min-w-0 flex-1">
@@ -690,7 +789,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
       </header>
 
       <main className={`${containerMaxW} mx-auto px-2.5 sm:px-5 pt-2 sm:pt-3 space-y-2.5 sm:space-y-3.5`}>
-        {/* 담당 컨설턴트 컨시어지 바 (직책·인사말 무잘림 반응형 배치) */}
+        {/* 담당 컨설턴트 컨시어지 바 */}
         <div className="no-print rounded-xl sm:rounded-2xl bg-white dark:bg-[#131C2E] border border-[#E5E8EB] dark:border-white/10 shadow-[0_1px_6px_rgba(25,31,40,0.03)] px-3 py-2 sm:px-4 sm:py-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-[180px] flex-1">
@@ -713,32 +812,32 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
             </div>
 
             <div className="no-print hidden sm:flex items-center gap-1 shrink-0">
-            {hasAnyActivePreedGuide && (
-              <button
-                type="button"
-                onClick={() => setViewerDocTab((prev) => (prev === 'freed-guide' ? 'proposal' : 'freed-guide'))}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#F2F4F6] border border-[#D1D6DB] dark:border-slate-700 text-[#191F28] dark:text-slate-100 text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer schedule-tactile"
-              >
-                <BookOpen className="w-3 h-3 shrink-0" />
-                <span>프리드 안내서</span>
-              </button>
-            )}
-            {showSimulatorSection && (
-              <button
-                type="button"
-                onClick={() => {
-                  simulatorRef.current?.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'start',
-                  });
-                }}
-                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 hover:bg-[#DBEAFE] border border-[#BFDBFE] dark:border-[#3B82F6]/40 text-[#1B64DA] dark:text-[#93C5FD] text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3 h-3 text-[#1B64DA] dark:text-[#60A5FA]" />
-                <span>조건 비교</span>
-                <ArrowDown className="w-3 h-3 text-[#1B64DA] dark:text-[#60A5FA]" />
-              </button>
-            )}
+              {hasAnyActivePreedGuide && (
+                <button
+                  type="button"
+                  onClick={() => setViewerDocTab((prev) => (prev === 'freed-guide' ? 'proposal' : 'freed-guide'))}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#F2F4F6] border border-[#D1D6DB] dark:border-slate-700 text-[#191F28] dark:text-slate-100 text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer schedule-tactile"
+                >
+                  <BookOpen className="w-3 h-3 shrink-0" />
+                  <span>프리드 안내서</span>
+                </button>
+              )}
+              {showSimulatorSection && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    simulatorRef.current?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'start',
+                    });
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 hover:bg-[#DBEAFE] border border-[#BFDBFE] dark:border-[#3B82F6]/40 text-[#1B64DA] dark:text-[#93C5FD] text-[11px] font-extrabold whitespace-nowrap shrink-0 transition cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3 h-3 text-[#1B64DA] dark:text-[#60A5FA]" />
+                  <span>조건 비교</span>
+                  <ArrowDown className="w-3 h-3 text-[#1B64DA] dark:text-[#60A5FA]" />
+                </button>
+              )}
             </div>
           </div>
           {payload.consultant.greeting && (
@@ -758,7 +857,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
           />
         )}
 
-        {/* 다중 안(1안 ~ N안) 실시간 비교 스위치 */}
+        {/* 다중 안(1안 ~ N안) 실시간 비교 스위치 (원본 설계안 기준 고정 + 안별 구성 배지 표기) */}
         {activeCompareModes.length < 2 && hasBothPlans && (
           <div className="no-print rounded-2xl bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-white/10 p-3 sm:p-4 space-y-2 shadow-[0_2px_10px_rgba(25,31,40,0.03)]">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -778,7 +877,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                 </span>
               ) : (
                 <span className="text-[11px] font-semibold text-[#8B95A1] dark:text-slate-400 whitespace-nowrap">
-                  탭하여 체감가 즉시 비교
+                  탭하여 설계안별 혜택 비교
                 </span>
               )}
             </div>
@@ -792,40 +891,41 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                 const isSelected = activePlan === pNum;
                 const gSum = pEntry.genSummary;
                 const sSum = pEntry.subSummary;
+                const rawPlanObj = originPlanList[pNum - 1];
+                const benefitDesc = describePlanBenefitBadge(
+                  rawPlanObj,
+                  simState.quoteMode
+                );
                 const sSurplus = getSubscriptionSurplusMeta(
                   sSum.finalMonthlyFee,
                   sSum.hiPlusPayoutMethod
                 );
                 const monthlyText = sSurplus.isSurplusZone
                   ? sSurplus.monthlySurplus > 0
-                    ? `월\u00A00원 (${sSurplus.surplusStickyText})`
-                    : '월\u00A00원'
-                  : `월\u00A0${sSum.finalMonthlyFee.toLocaleString()}원`;
+                    ? `월 0원 (${sSurplus.surplusStickyText})`
+                    : '월 0원'
+                  : `월 ${sSum.finalMonthlyFee.toLocaleString()}원`;
                 const mainPrice =
                   simState.quoteMode === 'subscription'
                     ? monthlyText
                     : simState.quoteMode === 'hybrid'
-                    ? `일시불\u00A0${gSum.rawNet.toLocaleString()}원 + ${monthlyText}`
+                    ? `일시불 ${gSum.rawNet.toLocaleString()}원 + ${monthlyText}`
                     : `${gSum.rawNet.toLocaleString()}원`;
                 const subPrice =
                   simState.quoteMode === 'subscription'
                     ? sSurplus.isSurplusZone || sSum.finalTotalFee <= 0
                       ? sSum.totalTermSurplus > 0
-                        ? `총\u00A0+${sSum.totalTermSurplus.toLocaleString()}원 초과 입금분`
-                        : '총 체감\u00A00원'
-                      : `총 체감\u00A0${sSum.finalTotalFee.toLocaleString()}원`
+                        ? `총 +${sSum.totalTermSurplus.toLocaleString()}원 초과 입금분`
+                        : '총 체감 0원'
+                      : `총 체감 ${sSum.finalTotalFee.toLocaleString()}원`
                     : simState.quoteMode === 'hybrid'
-                    ? `통합 체감\u00A0${(gSum.rawNet + sSum.finalTotalFee).toLocaleString()}원 · 실결제\u00A0${gSum.payPrice.toLocaleString()}원`
-                    : `실결제\u00A0${gSum.payPrice.toLocaleString()}원`;
+                    ? `통합 체감 ${(gSum.rawNet + sSum.finalTotalFee).toLocaleString()}원 · 실결제 ${gSum.payPrice.toLocaleString()}원`
+                    : `실결제 ${gSum.payPrice.toLocaleString()}원`;
                 return (
                   <button
                     key={pNum}
                     type="button"
-                    onClick={() =>
-                      setSimState((prev) =>
-                        switchGeneralPlanInState(prev, pNum)
-                      )
-                    }
+                    onClick={() => handleSelectSharePlan(pNum)}
                     className={`p-2.5 sm:p-3 rounded-xl text-left border-2 transition cursor-pointer schedule-tactile min-w-0 ${
                       isSelected
                         ? 'bg-[#191F28] dark:bg-[#1E293B] text-white border-[#191F28] dark:border-[#60A5FA] shadow-xs'
@@ -849,8 +949,19 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                         </span>
                       )}
                     </div>
+                    {benefitDesc && (
+                      <div
+                        className={`text-[11px] font-bold break-keep mt-0.5 ${
+                          isSelected
+                            ? 'text-blue-200 dark:text-blue-100'
+                            : 'text-[#4E5968] dark:text-slate-300'
+                        }`}
+                      >
+                        {benefitDesc}
+                      </div>
+                    )}
                     <div
-                      className={`text-sm sm:text-base font-black font-mono tabular-nums break-keep mt-1 ${
+                      className={`text-sm sm:text-base font-black font-mono tabular-nums break-keep leading-snug mt-0.5 ${
                         isSelected ? 'text-white' : 'text-[#1D4ED8] dark:text-blue-300'
                       }`}
                     >
@@ -870,7 +981,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
           </div>
         )}
 
-        {/* 프리드 결합 포함 시 자동 노출되는 상단 2탭 (미리보기 VIEW 3 동일 세그먼트 스위치) */}
+        {/* 프리드 결합이 실제로 적용된 안일 때만 노출되는 상단 2탭 */}
         {hasAnyActivePreedGuide && (
           <div className="no-print grid grid-cols-2 gap-1 bg-[#E5E7EB]/80 dark:bg-slate-800 p-1 rounded-xl border border-[#D1D5DB] dark:border-slate-700">
             <button
@@ -899,7 +1010,6 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
           </div>
         )}
 
-        {/* 탭 2 선택 시: 고객 선택 구좌가 자동 반영된 프리드 안내서 인라인 뷰 */}
         {hasAnyActivePreedGuide && viewerDocTab === 'freed-guide' ? (
           <div className="space-y-3">
             {hasActiveGenPreedGuide && hasActiveSubPreedGuide && (
@@ -977,6 +1087,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
             {simState.quoteMode === 'subscription' ? (
               <>
                 <SubscriptionMobileViewerBody
+                  key={`sub-mobile-${activePlan}-${simState.quoteMode}`}
                   simState={simState}
                   originCleanPlan={originCleanPlan}
                   originSubAffiliateCard={originSubAffiliateCard}
@@ -1028,547 +1139,554 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
               </>
             ) : (
               <>
-            {/* 스크롤 이동 없이 첫 화면에서 즉시 비교하는 상단 혜택 단계 스위치 */}
-            {showSimulatorSection && showSub && (
-              <div className="no-print rounded-2xl bg-white dark:bg-[#131C2E] border border-[#D1D5DB] dark:border-slate-700/80 p-2.5 sm:p-3 space-y-2 shadow-[0_1px_6px_rgba(17,24,39,0.03)]">
-                <div className="flex items-center justify-between gap-2 px-0.5">
-                  <span className="text-[11px] sm:text-xs font-extrabold text-[#374151] dark:text-slate-300 break-keep">
-                    버튼을 눌러 제휴카드 추가 전·후 요금을 바로 비교해 보세요
-                  </span>
-                  {isModifiedFromOriginal && (
-                    <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-blue-950/60 text-[#1D4ED8] dark:text-blue-300 text-[10.5px] font-extrabold shrink-0">
-                      비교 중
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleApplyOriginPlanPreset}
-                    className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold border inline-flex items-center justify-center gap-1 transition cursor-pointer schedule-tactile ${
-                      isOriginPresetActive
-                        ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
-                        : 'bg-[#F8FAFC] dark:bg-slate-800/70 text-[#374151] dark:text-slate-300 border-[#D1D5DB] dark:border-slate-700'
-                    }`}
-                  >
-                    {isOriginPresetActive && <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />}
-                    <span>프리드 + 카드 덤</span>
-                  </button>
+                {showSimulatorSection && showSub && (
+                  <div className="no-print rounded-2xl bg-white dark:bg-[#131C2E] border border-[#D1D5DB] dark:border-slate-700/80 p-2.5 sm:p-3 space-y-2 shadow-[0_1px_6px_rgba(17,24,39,0.03)]">
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                      <span className="text-[11px] sm:text-xs font-extrabold text-[#374151] dark:text-slate-300 break-keep">
+                        버튼을 눌러 혜택 적용 전·후 요금을 바로 비교해 보세요
+                      </span>
+                      {isModifiedFromOriginal && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-blue-950/60 text-[#1D4ED8] dark:text-blue-300 text-[10.5px] font-extrabold shrink-0">
+                          비교 중
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={handleApplyOriginPlanPreset}
+                        className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold border inline-flex items-center justify-center gap-1 transition cursor-pointer schedule-tactile ${
+                          isOriginPresetActive
+                            ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                            : 'bg-[#F8FAFC] dark:bg-slate-800/70 text-[#374151] dark:text-slate-300 border-[#D1D5DB] dark:border-slate-700'
+                        }`}
+                      >
+                        {isOriginPresetActive && <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />}
+                        <span>
+                          {hasEverSubPreedInPlan || hasEverGenPreedInPlan
+                            ? hasAnyOriginCard
+                              ? '프리드 + 카드 적용'
+                              : '프리드 혜택 적용'
+                            : '제휴카드 혜택 적용'}
+                        </span>
+                      </button>
 
-                  {hasAnyOriginCard && (
-                    <button
-                      type="button"
-                      onClick={handleApplyNoCardPreset}
-                      className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold border inline-flex items-center justify-center gap-1 transition cursor-pointer schedule-tactile ${
-                        isNoCardPresetActive
-                          ? 'bg-[#111827] dark:bg-slate-700 text-white border-[#111827]'
-                          : 'bg-[#F8FAFC] dark:bg-slate-800/70 text-[#374151] dark:text-slate-300 border-[#D1D5DB] dark:border-slate-700'
-                    }`}
-                  >
-                      {isNoCardPresetActive && <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />}
-                      <span>프리드만 (카드X)</span>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowCustomControls(true);
-                      setTimeout(() => {
-                        simulatorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }, 40);
-                    }}
-                    className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold border border-[#BFDBFE] dark:border-blue-800 bg-[#EFF6FF]/70 dark:bg-blue-950/40 text-[#1D4ED8] dark:text-blue-300 inline-flex items-center justify-center gap-1 transition cursor-pointer"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                    <span>구좌 직접 조절</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-        {/* 메인 고객 스토리 제안서 시트 */}
-        <CustomerProposalSheet
-          activePlan={effectivePlanNum}
-          currentCard={currentCard}
-          currentCardTier={currentCardTier}
-          embeddedInViewer={true}
-          generalHeaderTitle={generalHeaderTitle}
-          generalHiPreed={generalHiPreed}
-          generalSummary={generalSummary}
-          hasBothPlans={effectiveHasMultiplePlans}
-          hideInlineSafetyBox={true}
-          hiPlusSummary={hiPlusSummary}
-          hybridCombinedNetTotal={hybridCombinedNetTotal}
-          hybridTotalDiscountAndSupport={hybridTotalDiscountAndSupport}
-          onSelectPayoutMethod={handleSelectPayoutMethod}
-          simState={simState}
-          step1DiscountDetails={step1DiscountDetails}
-          step2CashbackDetails={step2CashbackDetails}
-          step2ExtraDetails={step2ExtraDetails}
-          subCardBenefitLabel={subCardBenefitLabel}
-          subCashbackDetailParts={subCashbackDetailParts}
-          subFormulaText={subFormulaText}
-          subHeaderTitle={subHeaderTitle}
-          subSummary={subSummary}
-        />
-
-        {/* [블록 4] 원클릭 조건 비교 시뮬레이터 */}
-        {showSimulatorSection && (
-          <section
-            id="benefit-simulator"
-            ref={simulatorRef}
-            onClickCapture={captureSimulatorAnchor}
-            className="no-print scroll-mt-16 rounded-2xl bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-white/10 p-3.5 sm:p-5 space-y-3.5 shadow-[0_2px_10px_rgba(25,31,40,0.03)]"
-          >
-            <div className="flex items-start justify-between gap-2 border-b border-[#E5E8EB] dark:border-white/10 pb-2.5">
-              <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
-                  <SlidersHorizontal className="w-4 h-4 text-[#1B64DA] dark:text-[#60A5FA] shrink-0" />
-                  <span>
-                    {showSub ? '원클릭 조건 비교 · 구좌 조절' : '조건 직접 비교 시뮬레이터'}
-                  </span>
-                </div>
-                <p className="text-[11px] font-medium text-[#8B95A1] dark:text-slate-400 mt-0.5 break-keep">
-                  {showSub
-                    ? '아래 모드를 터치하면 위 영수증 금액이 즉시 비교됩니다'
-                    : '제휴카드·라이프케어 구좌를 조절하면 위 제안서와 하단 체감가가 실시간 반영됩니다'}
-                </p>
-              </div>
-              {isModifiedFromOriginal && (
-                <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1B64DA] dark:text-[#93C5FD] border border-[#BFDBFE] dark:border-[#3B82F6]/40 text-[11px] font-extrabold shrink-0 whitespace-nowrap">
-                  시뮬레이션 중
-                </span>
-              )}
-            </div>
-
-            {/* 구독·통합 모드 원클릭 모드 칩 */}
-            {showSub && (
-              <div className="flex flex-wrap gap-1.5 sm:gap-2">
-                <button
-                  type="button"
-                  onClick={handleApplyOriginPlanPreset}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold border inline-flex items-center gap-1.5 transition cursor-pointer schedule-tactile ${
-                    isOriginPresetActive
-                      ? 'bg-[#191F28] dark:bg-[#1B64DA] text-white border-[#191F28] dark:border-[#60A5FA] shadow-2xs'
-                      : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10 hover:border-[#1B64DA]/50'
-                  }`}
-                >
-                  {isOriginPresetActive && (
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
-                  )}
-                  <span>상담사 추천안(원본)</span>
-                </button>
-
-                {hasAnyOriginCard && (
-                  <button
-                    type="button"
-                    onClick={handleApplyNoCardPreset}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold border inline-flex items-center gap-1.5 transition cursor-pointer schedule-tactile ${
-                      isNoCardPresetActive
-                        ? 'bg-[#191F28] dark:bg-[#1B64DA] text-white border-[#191F28] dark:border-[#60A5FA] shadow-2xs'
-                        : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10 hover:border-[#1B64DA]/50'
-                    }`}
-                  >
-                    {isNoCardPresetActive && (
-                      <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
-                    )}
-                    <span>제휴카드 미적용 시</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setShowCustomControls((v) => !v)}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold border inline-flex items-center gap-1.5 transition cursor-pointer schedule-tactile ${
-                    showCustomControls || (!isOriginPresetActive && !isNoCardPresetActive)
-                      ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/50 text-[#1B64DA] dark:text-[#93C5FD] border-[#1B64DA] dark:border-[#60A5FA]'
-                      : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10 hover:border-[#1B64DA]/50'
-                  }`}
-                >
-                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
-                  <span>구좌 직접 조절</span>
-                  {showCustomControls ? (
-                    <ChevronUp className="w-3.5 h-3.5 shrink-0" />
-                  ) : (
-                    <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                </button>
-              </div>
-            )}
-
-            {(!showSub ||
-              showCustomControls ||
-              (!isOriginPresetActive && !isNoCardPresetActive)) && (
-              <div
-                className={
-                  hasGeneralSim && hasSubSim
-                    ? 'grid grid-cols-1 min-[880px]:grid-cols-2 gap-3.5'
-                    : 'space-y-3.5'
-                }
-              >
-                {hasGeneralSim && (
-                  <div className="space-y-3">
-                    {originGeneralAffiliateCard && (
-                      <div className="rounded-xl border border-[#E5E8EB] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1120] p-3.5 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
-                            <CreditCard className="w-4 h-4 text-[#1B64DA] dark:text-[#60A5FA]" />
-                            <span>일반구매 제휴카드 적용 ON/OFF</span>
-                          </span>
-                          <span className="text-[11px] font-semibold text-[#8B95A1] dark:text-slate-400">
-                            터치 시 전환
-                          </span>
-                        </div>
+                      {hasAnyOriginCard && (
                         <button
                           type="button"
-                          onClick={() =>
-                            setSimState((prev) => ({
-                              ...prev,
-                              generalCardType:
-                                prev.generalCardType === originGeneralAffiliateCard
-                                  ? '미정'
-                                  : originGeneralAffiliateCard,
-                            }))
-                          }
-                          className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-extrabold border inline-flex items-center gap-1.5 cursor-pointer transition ${
-                            simState.generalCardType === originGeneralAffiliateCard
-                              ? 'bg-[#191F28] dark:bg-[#1E293B] text-white border-[#191F28] dark:border-[#60A5FA]'
-                              : 'bg-white dark:bg-[#131C2E] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10'
+                          onClick={handleApplyNoCardPreset}
+                          className={`min-h-[38px] px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold border inline-flex items-center justify-center gap-1 transition cursor-pointer schedule-tactile ${
+                            isNoCardPresetActive
+                              ? 'bg-[#111827] dark:bg-slate-700 text-white border-[#111827]'
+                              : 'bg-[#F8FAFC] dark:bg-slate-800/70 text-[#374151] dark:text-slate-300 border-[#D1D5DB] dark:border-slate-700'
                           }`}
                         >
-                          {simState.generalCardType === originGeneralAffiliateCard && (
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
-                          )}
-                          <span>{originGeneralAffiliateCard}</span>
-                        </button>
-                      </div>
-                    )}
-
-                    {!simState.hideHiPreed && (
-                      <div className="rounded-xl border border-[#E5E8EB] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1120] p-3.5 space-y-2.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="text-xs font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
-                              <ShieldCheck className="w-4 h-4 text-[#1B64DA] dark:text-[#60A5FA]" />
-                              <span>하이프리드 결합 구좌 조절</span>
-                            </div>
-                            <p className="text-[11px] font-medium text-[#8B95A1] dark:text-slate-400 mt-0.5">
-                              합산 최대 {MAX_FREED_ACCOUNTS}구좌까지 선택하여 선지원금을 비교해 보세요
-                            </p>
-                          </div>
-                          <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-white/10 text-[11.5px] font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap">
-                            {isHybrid && !simState.hideSubPreed
-                              ? `합산 ${combinedLifecareAccounts}/${MAX_FREED_ACCOUNTS}`
-                              : `${generalHiPreed.totalAccounts}/${MAX_FREED_ACCOUNTS}`}
+                          {isNoCardPresetActive && <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />}
+                          <span>
+                            {hasEverSubPreedInPlan || hasEverGenPreedInPlan
+                              ? '프리드만 (카드X)'
+                              : '카드 미적용 시'}
                           </span>
-                        </div>
+                        </button>
+                      )}
 
-                        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
-                          {GENERAL_HIPREED_PLANS.map((plan) => {
-                            const cnt = simState.generalHiPreedCounts[plan.id] || 0;
-                            return (
-                              <div
-                                key={plan.id}
-                                className={`rounded-lg border p-2.5 flex items-center justify-between gap-2 ${
-                                  cnt > 0
-                                    ? 'bg-white dark:bg-[#131C2E] border-[#1B64DA] dark:border-[#60A5FA] shadow-2xs'
-                                    : 'bg-white/80 dark:bg-[#131C2E]/70 border-[#E5E8EB] dark:border-white/10'
-                                }`}
-                              >
-                                <div className="min-w-0">
-                                  <div className="text-xs font-black text-[#191F28] dark:text-white">
-                                    {plan.name}
-                                  </div>
-                                  <div className="text-[11px] font-extrabold text-[#1B64DA] dark:text-[#60A5FA] font-mono tabular-nums whitespace-nowrap">
-                                    -{(plan.supportAmount / 10000).toLocaleString()}만원 지원
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <button
-                                    type="button"
-                                    disabled={cnt === 0}
-                                    onClick={() => handleAdjustHiPreed(plan.id, -1)}
-                                    aria-label={`${plan.name} 구좌 감소`}
-                                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#F2F4F6] dark:bg-[#1E293B] border border-[#E5E8EB] dark:border-white/10 font-black text-sm flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                                  >
-                                    −
-                                  </button>
-                                  <span className="text-xs font-black font-mono tabular-nums w-5 text-center">
-                                    {cnt}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={!canAddMoreLifecare}
-                                    onClick={() => handleAdjustHiPreed(plan.id, 1)}
-                                    aria-label={`${plan.name} 구좌 추가`}
-                                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#191F28] dark:bg-[#1B64DA] text-white font-black text-sm flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"
-                                  >
-                                    +
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-
-                        {!showSub && generalHiPreed.totalAccounts > 0 && (
-                          <p className="text-[11px] font-semibold text-[#4E5968] dark:text-slate-300 leading-relaxed break-keep">
-                            만기(150회[150개월] 납입 완료 · 거치 없음) 시 납입 원금{' '}
-                            <strong className="text-emerald-700 dark:text-emerald-400 font-black font-mono tabular-nums whitespace-nowrap">
-                              {generalHiPreed.totalMaturityRefund.toLocaleString()}원 100% 전액 환급
-                            </strong>{' '}
-                            (미이용 시 · 월 납입금{' '}
-                            <span className="font-mono tabular-nums whitespace-nowrap">
-                              {generalHiPreed.totalMonthlyDeposit.toLocaleString()}원
-                            </span>
-                            )
-                          </p>
-                        )}
-                      </div>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowCustomControls(true);
+                          setTimeout(() => {
+                            simulatorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                          }, 40);
+                        }}
+                        className="min-h-[38px] px-2.5 py-1.5 rounded-xl text-[11.5px] sm:text-xs font-extrabold border border-[#BFDBFE] dark:border-blue-800 bg-[#EFF6FF]/70 dark:bg-blue-950/40 text-[#1D4ED8] dark:text-blue-300 inline-flex items-center justify-center gap-1 transition cursor-pointer"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {hasEverSubPreedInPlan || hasEverGenPreedInPlan
+                            ? '구좌 직접 조절'
+                            : '실적 구간 변경'}
+                        </span>
+                      </button>
+                    </div>
                   </div>
                 )}
 
-                {hasSubSim && (
-                  <div className="space-y-3">
-                    {!simState.hideSubPreed && (
-                      <div className="rounded-xl border border-[#E5E8EB] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1120] p-3.5 space-y-2.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="text-xs font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
-                              <ShieldCheck className="w-4 h-4 text-[#1B64DA] dark:text-[#60A5FA]" />
-                              <span>Hi구독 플러스 구좌 조절</span>
-                            </div>
-                            <p className="text-[11px] font-medium text-[#8B95A1] dark:text-slate-400 mt-0.5">
-                              최대 {MAX_FREED_ACCOUNTS}구좌 범위에서 월 현금지원 규모를 조절합니다
-                            </p>
-                          </div>
-                          <span
-                            className={`px-2 py-0.5 rounded-full border text-[11.5px] font-black font-mono tabular-nums whitespace-nowrap ${
-                              !canAddMoreLifecare
-                                ? 'bg-[#FFF1F2] dark:bg-rose-950/60 border-[#FECDD3] dark:border-rose-700 text-[#E60012] dark:text-rose-300'
-                                : 'bg-white dark:bg-[#131C2E] border-[#D1D6DB] dark:border-white/10 text-[#191F28] dark:text-white'
+                <CustomerProposalSheet
+                  activePlan={effectivePlanNum}
+                  currentCard={currentCard}
+                  currentCardTier={currentCardTier}
+                  embeddedInViewer={true}
+                  generalHeaderTitle={generalHeaderTitle}
+                  generalHiPreed={generalHiPreed}
+                  generalSummary={generalSummary}
+                  hasBothPlans={effectiveHasMultiplePlans}
+                  hideInlineSafetyBox={true}
+                  hiPlusSummary={hiPlusSummary}
+                  hybridCombinedNetTotal={hybridCombinedNetTotal}
+                  hybridTotalDiscountAndSupport={hybridTotalDiscountAndSupport}
+                  onSelectPayoutMethod={handleSelectPayoutMethod}
+                  simState={simState}
+                  step1DiscountDetails={step1DiscountDetails}
+                  step2CashbackDetails={step2CashbackDetails}
+                  step2ExtraDetails={step2ExtraDetails}
+                  subCardBenefitLabel={subCardBenefitLabel}
+                  subCashbackDetailParts={subCashbackDetailParts}
+                  subFormulaText={subFormulaText}
+                  subHeaderTitle={subHeaderTitle}
+                  subSummary={subSummary}
+                />
+
+                {showSimulatorSection && (
+                  <section
+                    id="benefit-simulator"
+                    ref={simulatorRef}
+                    onClickCapture={captureSimulatorAnchor}
+                    className="no-print scroll-mt-16 rounded-2xl bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-white/10 p-3.5 sm:p-5 space-y-3.5 shadow-[0_2px_10px_rgba(25,31,40,0.03)]"
+                  >
+                    <div className="flex items-start justify-between gap-2 border-b border-[#E5E8EB] dark:border-white/10 pb-2.5">
+                      <div className="min-w-0">
+                        <div className="text-xs sm:text-sm font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
+                          <SlidersHorizontal className="w-4 h-4 text-[#1B64DA] dark:text-[#60A5FA] shrink-0" />
+                          <span>조건 직접 비교 시뮬레이터</span>
+                        </div>
+                        <p className="text-[11px] font-medium text-[#8B95A1] dark:text-slate-400 mt-0.5 break-keep">
+                          혜택 조건을 변경하면 위 제안서와 하단 체감가가 실시간 반영됩니다
+                        </p>
+                      </div>
+                      {isModifiedFromOriginal && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1B64DA] dark:text-[#93C5FD] border border-[#BFDBFE] dark:border-[#3B82F6]/40 text-[11px] font-extrabold shrink-0 whitespace-nowrap">
+                          시뮬레이션 중
+                        </span>
+                      )}
+                    </div>
+
+                    {showSub && (
+                      <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                        <button
+                          type="button"
+                          onClick={handleApplyOriginPlanPreset}
+                          className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold border inline-flex items-center gap-1.5 transition cursor-pointer schedule-tactile ${
+                            isOriginPresetActive
+                              ? 'bg-[#191F28] dark:bg-[#1B64DA] text-white border-[#191F28] dark:border-[#60A5FA] shadow-2xs'
+                              : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10 hover:border-[#1B64DA]/50'
+                          }`}
+                        >
+                          {isOriginPresetActive && (
+                            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
+                          )}
+                          <span>상담사 추천안(원본)</span>
+                        </button>
+
+                        {hasAnyOriginCard && (
+                          <button
+                            type="button"
+                            onClick={handleApplyNoCardPreset}
+                            className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold border inline-flex items-center gap-1.5 transition cursor-pointer schedule-tactile ${
+                              isNoCardPresetActive
+                                ? 'bg-[#191F28] dark:bg-[#1B64DA] text-white border-[#191F28] dark:border-[#60A5FA] shadow-2xs'
+                                : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10 hover:border-[#1B64DA]/50'
                             }`}
                           >
-                            {isHybrid && !simState.hideHiPreed
-                              ? `합산 ${combinedLifecareAccounts}/${MAX_FREED_ACCOUNTS}`
-                              : `${hiPlusSummary.totalAccounts}/${MAX_FREED_ACCOUNTS}`}
-                          </span>
-                        </div>
-
-                        {/* 원클릭 구좌 프리셋 칩 */}
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleSetHiPlusCounts({ hi72: 0, hi90: 0, hi108: 0 })
-                            }
-                            className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-white/10 text-[11px] font-bold text-[#4E5968] dark:text-slate-300 cursor-pointer"
-                          >
-                            초기화(0구좌)
+                            {isNoCardPresetActive && (
+                              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
+                            )}
+                            <span>제휴카드 미적용 시</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleSetHiPlusCounts(originCleanPlan.hiPlusCounts)
-                            }
-                            className="px-2.5 py-1 rounded-lg bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 border border-[#BFDBFE] dark:border-[#3B82F6]/40 text-[11px] font-extrabold text-[#1B64DA] dark:text-[#93C5FD] cursor-pointer"
-                          >
-                            추천 구좌 복원
-                          </button>
-                          {autoSpendHiPlusPreset && originSubAffiliateCard && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSimState((prev) => {
-                                  const preferredTier =
-                                    prev.selectedCardId === originSubAffiliateCard.id &&
-                                    prev.selectedCardTierId
-                                      ? prev.selectedCardTierId
-                                      : originCleanPlan.selectedCardTierId ||
-                                        originSubAffiliateCard.tiers[0]?.id ||
-                                        '';
-                                  return {
-                                    ...prev,
-                                    selectedCardId: originSubAffiliateCard.id,
-                                    selectedCardTierId: preferredTier,
-                                    hiPlusCounts: { ...autoSpendHiPlusPreset },
-                                  };
-                                });
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-700 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300 cursor-pointer"
-                            >
-                              카드실적 자동충족
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
-                          {HI_PLUS_PLANS.map((plan) => {
-                            const cnt = simState.hiPlusCounts[plan.id] || 0;
-                            const unitSupport = getHiPlusUnitMonthlySupport(
-                              plan,
-                              subSummary.representativePeriod
-                            );
-                            return (
-                              <div
-                                key={plan.id}
-                                className={`rounded-lg border p-2.5 flex flex-row min-[420px]:flex-col items-center min-[420px]:items-stretch justify-between gap-2 ${
-                                  cnt > 0
-                                    ? 'bg-white dark:bg-[#131C2E] border-[#1B64DA] dark:border-[#60A5FA] shadow-2xs'
-                                    : 'bg-white/80 dark:bg-[#131C2E]/70 border-[#E5E8EB] dark:border-white/10'
-                                }`}
-                              >
-                                <div className="min-w-0">
-                                  <div className="text-xs font-black text-[#191F28] dark:text-white leading-snug">
-                                    {plan.buttonLabel}
-                                  </div>
-                                  <div className="text-[11px] font-extrabold text-[#1B64DA] dark:text-[#60A5FA] font-mono tabular-nums whitespace-nowrap mt-0.5">
-                                    월 -{(unitSupport / 1000).toLocaleString()}천원
-                                  </div>
-                                </div>
-                                <div className="flex items-center justify-between gap-1.5 shrink-0">
-                                  <button
-                                    type="button"
-                                    disabled={cnt === 0}
-                                    onClick={() => handleAdjustHiPlus(plan.id, -1)}
-                                    aria-label={`${plan.buttonLabel} 구좌 감소`}
-                                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#F2F4F6] dark:bg-[#1E293B] border border-[#E5E8EB] dark:border-white/10 font-black text-sm flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
-                                  >
-                                    −
-                                  </button>
-                                  <span className="text-xs font-black font-mono tabular-nums min-w-[1.25rem] text-center">
-                                    {cnt}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={!canAddMoreLifecare}
-                                    onClick={() => handleAdjustHiPlus(plan.id, 1)}
-                                    aria-label={`${plan.buttonLabel} 구좌 추가`}
-                                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#191F28] dark:bg-[#1B64DA] text-white font-black text-sm flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"
-                                  >
-                                    +
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-
-                    {originSubAffiliateCard && (
-                      <div className="rounded-xl border border-[#E5E8EB] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1120] p-3.5 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
-                            <CreditCard className="w-4 h-4 text-[#1B64DA] dark:text-[#60A5FA]" />
-                            <span>구독 제휴카드 · 전월 실적 구간</span>
-                          </span>
-                        </div>
+                        )}
 
                         <button
                           type="button"
-                          onClick={() =>
-                            handleToggleSelectedSubCard(originSubAffiliateCard.id)
-                          }
-                          className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-extrabold border inline-flex items-center gap-1.5 cursor-pointer transition ${
-                            simState.selectedCardId === originSubAffiliateCard.id
-                              ? 'bg-[#191F28] dark:bg-[#1E293B] text-white border-[#191F28] dark:border-[#60A5FA]'
-                              : 'bg-white dark:bg-[#131C2E] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10'
+                          onClick={() => setShowCustomControls((v) => !v)}
+                          className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold border inline-flex items-center gap-1.5 transition cursor-pointer schedule-tactile ${
+                            showCustomControls || (!isOriginPresetActive && !isNoCardPresetActive)
+                              ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/50 text-[#1B64DA] dark:text-[#93C5FD] border-[#1B64DA] dark:border-[#60A5FA]'
+                              : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10 hover:border-[#1B64DA]/50'
                           }`}
                         >
-                          {simState.selectedCardId === originSubAffiliateCard.id && (
-                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {hasEverSubPreedInPlan || hasEverGenPreedInPlan
+                              ? '구좌 직접 조절'
+                              : '실적 구간 조절'}
+                          </span>
+                          {showCustomControls ? (
+                            <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5 shrink-0" />
                           )}
-                          <span>{originSubAffiliateCard.name}</span>
                         </button>
+                      </div>
+                    )}
 
-                        {currentCard && currentCard.id === originSubAffiliateCard.id && (
-                          <div className="grid grid-cols-1 min-[390px]:grid-cols-3 gap-1.5">
-                            {currentCard.tiers.map((tier) => {
-                              const active = simState.selectedCardTierId === tier.id;
-                              return (
+                    {(!showSub ||
+                      showCustomControls ||
+                      (!isOriginPresetActive && !isNoCardPresetActive)) && (
+                      <div
+                        className={
+                          hasGeneralSim && hasSubSim
+                            ? 'grid grid-cols-1 min-[880px]:grid-cols-2 gap-3.5'
+                            : 'space-y-3.5'
+                        }
+                      >
+                        {hasGeneralSim && (
+                          <div className="space-y-3">
+                            {originGeneralAffiliateCard && (
+                              <div className="rounded-xl border border-[#E5E8EB] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1120] p-3.5 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
+                                    <CreditCard className="w-4 h-4 text-[#1B64DA] dark:text-[#60A5FA]" />
+                                    <span>일반구매 제휴카드 적용 ON/OFF</span>
+                                  </span>
+                                  <span className="text-[11px] font-semibold text-[#8B95A1] dark:text-slate-400">
+                                    터치 시 전환
+                                  </span>
+                                </div>
                                 <button
-                                  key={tier.id}
                                   type="button"
                                   onClick={() =>
                                     setSimState((prev) => ({
                                       ...prev,
-                                      selectedCardTierId: tier.id,
+                                      generalCardType:
+                                        prev.generalCardType === originGeneralAffiliateCard
+                                          ? '미정'
+                                          : originGeneralAffiliateCard,
                                     }))
                                   }
-                                  className={`px-2.5 py-2 rounded-lg border flex min-[390px]:block items-center justify-between text-center cursor-pointer transition ${
-                                    active
-                                      ? 'bg-white dark:bg-[#131C2E] border-2 border-[#1B64DA] dark:border-[#60A5FA] shadow-2xs'
-                                      : 'bg-white/75 dark:bg-[#131C2E]/60 border-[#E5E8EB] dark:border-white/10'
+                                  className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-extrabold border inline-flex items-center gap-1.5 cursor-pointer transition ${
+                                    simState.generalCardType === originGeneralAffiliateCard
+                                      ? 'bg-[#191F28] dark:bg-[#1E293B] text-white border-[#191F28] dark:border-[#60A5FA]'
+                                      : 'bg-white dark:bg-[#131C2E] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10'
                                   }`}
                                 >
-                                  <div className="text-[11px] font-bold text-[#4E5968] dark:text-slate-300">
-                                    {tier.minSpendShort} 이상
-                                  </div>
-                                  <div className="text-xs font-black text-[#1B64DA] dark:text-[#60A5FA] font-mono tabular-nums whitespace-nowrap">
-                                    -{(tier.monthlyDiscount / 10000).toFixed(1)}만/월
-                                  </div>
+                                  {simState.generalCardType === originGeneralAffiliateCard && (
+                                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                  )}
+                                  <span>{originGeneralAffiliateCard}</span>
                                 </button>
-                              );
-                            })}
+                              </div>
+                            )}
+
+                            {hasEverGenPreedInPlan && (
+                              <div className="rounded-xl border border-[#E5E8EB] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1120] p-3.5 space-y-2.5">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div>
+                                    <div className="text-xs font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
+                                      <ShieldCheck className="w-4 h-4 text-[#1B64DA] dark:text-[#60A5FA]" />
+                                      <span>하이프리드 결합 구좌 조절</span>
+                                    </div>
+                                    <p className="text-[11px] font-medium text-[#8B95A1] dark:text-slate-400 mt-0.5">
+                                      합산 최대 {MAX_FREED_ACCOUNTS}구좌까지 선택하여 선지원금을 비교해 보세요
+                                    </p>
+                                  </div>
+                                  <span className="px-2 py-0.5 rounded-full bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-white/10 text-[11.5px] font-black text-[#191F28] dark:text-white font-mono tabular-nums whitespace-nowrap">
+                                    {isHybrid && hasEverSubPreedInPlan
+                                      ? `합산 ${combinedLifecareAccounts}/${MAX_FREED_ACCOUNTS}`
+                                      : `${generalHiPreed.totalAccounts}/${MAX_FREED_ACCOUNTS}`}
+                                  </span>
+                                </div>
+
+                                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+                                  {GENERAL_HIPREED_PLANS.map((plan) => {
+                                    const cnt = simState.generalHiPreedCounts[plan.id] || 0;
+                                    return (
+                                      <div
+                                        key={plan.id}
+                                        className={`rounded-lg border p-2.5 flex items-center justify-between gap-2 ${
+                                          cnt > 0
+                                            ? 'bg-white dark:bg-[#131C2E] border-[#1B64DA] dark:border-[#60A5FA] shadow-2xs'
+                                            : 'bg-white/80 dark:bg-[#131C2E]/70 border-[#E5E8EB] dark:border-white/10'
+                                        }`}
+                                      >
+                                        <div className="min-w-0">
+                                          <div className="text-xs font-black text-[#191F28] dark:text-white">
+                                            {plan.name}
+                                          </div>
+                                          <div className="text-[11px] font-extrabold text-[#1B64DA] dark:text-[#60A5FA] font-mono tabular-nums whitespace-nowrap">
+                                            -{(plan.supportAmount / 10000).toLocaleString()}만원 지원
+                                          </div>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          <button
+                                            type="button"
+                                            disabled={cnt === 0}
+                                            onClick={() => handleAdjustHiPreed(plan.id, -1)}
+                                            aria-label={`${plan.name} 구좌 감소`}
+                                            className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#F2F4F6] dark:bg-[#1E293B] border border-[#E5E8EB] dark:border-white/10 font-black text-sm flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                                          >
+                                            −
+                                          </button>
+                                          <span className="text-xs font-black font-mono tabular-nums w-5 text-center">
+                                            {cnt}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            disabled={!canAddMoreLifecare}
+                                            onClick={() => handleAdjustHiPreed(plan.id, 1)}
+                                            aria-label={`${plan.name} 구좌 추가`}
+                                            className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#191F28] dark:bg-[#1B64DA] text-white font-black text-sm flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"
+                                          >
+                                            +
+                                          </button>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+
+                                {!showSub && generalHiPreed.totalAccounts > 0 && (
+                                  <p className="text-[11px] font-semibold text-[#4E5968] dark:text-slate-300 leading-relaxed break-keep">
+                                    만기(150회[150개월] 납입 완료 · 거치 없음) 시 납입 원금{' '}
+                                    <strong className="text-emerald-700 dark:text-emerald-400 font-black font-mono tabular-nums whitespace-nowrap">
+                                      {generalHiPreed.totalMaturityRefund.toLocaleString()}원 100% 전액 환급
+                                    </strong>{' '}
+                                    (미이용 시 · 월 납입금{' '}
+                                    <span className="font-mono tabular-nums whitespace-nowrap">
+                                      {generalHiPreed.totalMonthlyDeposit.toLocaleString()}원
+                                    </span>
+                                    )
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {hasSubSim && (
+                          <div className="space-y-3">
+                            {hasEverSubPreedInPlan && (
+                              <div className="rounded-xl border border-[#E5E8EB] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1120] p-3.5 space-y-2.5">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div>
+                                    <div className="text-xs font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
+                                      <ShieldCheck className="w-4 h-4 text-[#1B64DA] dark:text-[#60A5FA]" />
+                                      <span>Hi구독 플러스 구좌 조절</span>
+                                    </div>
+                                    <p className="text-[11px] font-medium text-[#8B95A1] dark:text-slate-400 mt-0.5">
+                                      최대 {MAX_FREED_ACCOUNTS}구좌 범위에서 월 현금지원 규모를 조절합니다
+                                    </p>
+                                  </div>
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full border text-[11.5px] font-black font-mono tabular-nums whitespace-nowrap ${
+                                      !canAddMoreLifecare
+                                        ? 'bg-[#FFF1F2] dark:bg-rose-950/60 border-[#FECDD3] dark:border-rose-700 text-[#E60012] dark:text-rose-300'
+                                        : 'bg-white dark:bg-[#131C2E] border-[#D1D6DB] dark:border-white/10 text-[#191F28] dark:text-white'
+                                    }`}
+                                  >
+                                    {isHybrid && hasEverSubPreedInPlan && hasEverGenPreedInPlan
+                                      ? `합산 ${combinedLifecareAccounts}/${MAX_FREED_ACCOUNTS}`
+                                      : `${hiPlusSummary.totalAccounts}/${MAX_FREED_ACCOUNTS}`}
+                                  </span>
+                                </div>
+
+                                <div className="flex flex-wrap gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleSetHiPlusCounts({ hi72: 0, hi90: 0, hi108: 0 })
+                                    }
+                                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-white/10 text-[11px] font-bold text-[#4E5968] dark:text-slate-300 cursor-pointer"
+                                  >
+                                    초기화(0구좌)
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleSetHiPlusCounts(originCleanPlan.hiPlusCounts)
+                                    }
+                                    className="px-2.5 py-1 rounded-lg bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 border border-[#BFDBFE] dark:border-[#3B82F6]/40 text-[11px] font-extrabold text-[#1B64DA] dark:text-[#93C5FD] cursor-pointer"
+                                  >
+                                    추천 구좌 복원
+                                  </button>
+                                  {autoSpendHiPlusPreset && originSubAffiliateCard && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSimState((prev) => {
+                                          const preferredTier =
+                                            prev.selectedCardId === originSubAffiliateCard.id &&
+                                            prev.selectedCardTierId
+                                              ? prev.selectedCardTierId
+                                              : originCleanPlan.selectedCardTierId ||
+                                                originSubAffiliateCard.tiers[0]?.id ||
+                                                '';
+                                          return {
+                                            ...prev,
+                                            selectedCardId: originSubAffiliateCard.id,
+                                            selectedCardTierId: preferredTier,
+                                            hiPlusCounts: { ...autoSpendHiPlusPreset },
+                                          };
+                                        });
+                                      }}
+                                      className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-700 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300 cursor-pointer"
+                                    >
+                                      카드실적 자동충족
+                                    </button>
+                                  )}
+                                </div>
+
+                                <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
+                                  {HI_PLUS_PLANS.map((plan) => {
+                                    const cnt = simState.hiPlusCounts[plan.id] || 0;
+                                    const unitSupport = getHiPlusUnitMonthlySupport(
+                                      plan,
+                                      subSummary.representativePeriod
+                                    );
+                                    return (
+                                      <div
+                                        key={plan.id}
+                                        className={`rounded-lg border p-2.5 flex flex-row min-[420px]:flex-col items-center min-[420px]:items-stretch justify-between gap-2 ${
+                                          cnt > 0
+                                            ? 'bg-white dark:bg-[#131C2E] border-[#1B64DA] dark:border-[#60A5FA] shadow-2xs'
+                                            : 'bg-white/80 dark:bg-[#131C2E]/70 border-[#E5E8EB] dark:border-white/10'
+                                        }`}
+                                      >
+                                        <div className="min-w-0">
+                                          <div className="text-xs font-black text-[#191F28] dark:text-white leading-snug">
+                                            {plan.buttonLabel}
+                                          </div>
+                                          <div className="text-[11px] font-extrabold text-[#1B64DA] dark:text-[#60A5FA] font-mono tabular-nums whitespace-nowrap mt-0.5">
+                                            월 -{(unitSupport / 1000).toLocaleString()}천원
+                                          </div>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-1.5 shrink-0">
+                                          <button
+                                            type="button"
+                                            disabled={cnt === 0}
+                                            onClick={() => handleAdjustHiPlus(plan.id, -1)}
+                                            aria-label={`${plan.buttonLabel} 구좌 감소`}
+                                            className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#F2F4F6] dark:bg-[#1E293B] border border-[#E5E8EB] dark:border-white/10 font-black text-sm flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                                          >
+                                            −
+                                          </button>
+                                          <span className="text-xs font-black font-mono tabular-nums min-w-[1.25rem] text-center">
+                                            {cnt}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            disabled={!canAddMoreLifecare}
+                                            onClick={() => handleAdjustHiPlus(plan.id, 1)}
+                                            aria-label={`${plan.buttonLabel} 구좌 추가`}
+                                            className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#191F28] dark:bg-[#1B64DA] text-white font-black text-sm flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"
+                                          >
+                                            +
+                                          </button>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+
+                            {originSubAffiliateCard && (
+                              <div className="rounded-xl border border-[#E5E8EB] dark:border-white/10 bg-[#F8FAFC] dark:bg-[#0B1120] p-3.5 space-y-2.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
+                                    <CreditCard className="w-4 h-4 text-[#1B64DA] dark:text-[#60A5FA]" />
+                                    <span>구독 제휴카드 · 전월 실적 구간</span>
+                                  </span>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleToggleSelectedSubCard(originSubAffiliateCard.id)
+                                  }
+                                  className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-extrabold border inline-flex items-center gap-1.5 cursor-pointer transition ${
+                                    simState.selectedCardId === originSubAffiliateCard.id
+                                      ? 'bg-[#191F28] dark:bg-[#1E293B] text-white border-[#191F28] dark:border-[#60A5FA]'
+                                      : 'bg-white dark:bg-[#131C2E] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10'
+                                  }`}
+                                >
+                                  {simState.selectedCardId === originSubAffiliateCard.id && (
+                                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                  )}
+                                  <span>{originSubAffiliateCard.name}</span>
+                                </button>
+
+                                {currentCard && currentCard.id === originSubAffiliateCard.id && (
+                                  <div className="grid grid-cols-1 min-[390px]:grid-cols-3 gap-1.5">
+                                    {currentCard.tiers.map((tier) => {
+                                      const active = simState.selectedCardTierId === tier.id;
+                                      return (
+                                        <button
+                                          key={tier.id}
+                                          type="button"
+                                          onClick={() =>
+                                            setSimState((prev) => ({
+                                              ...prev,
+                                              selectedCardTierId: tier.id,
+                                            }))
+                                          }
+                                          className={`px-2.5 py-2 rounded-lg border flex min-[390px]:block items-center justify-between text-center cursor-pointer transition ${
+                                            active
+                                              ? 'bg-white dark:bg-[#131C2E] border-2 border-[#1B64DA] dark:border-[#60A5FA] shadow-2xs'
+                                              : 'bg-white/75 dark:bg-[#131C2E]/60 border-[#E5E8EB] dark:border-white/10'
+                                          }`}
+                                        >
+                                          <div className="text-[11px] font-bold text-[#4E5968] dark:text-slate-300">
+                                            {tier.minSpendShort} 이상
+                                          </div>
+                                          <div className="text-xs font-black text-[#1B64DA] dark:text-[#60A5FA] font-mono tabular-nums whitespace-nowrap">
+                                            -{(tier.monthlyDiscount / 10000).toFixed(1)}만/월
+                                          </div>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
                     )}
+                  </section>
+                )}
+
+                {showSub ? (
+                  <UnifiedComplianceAccordion
+                    open={showCompliance}
+                    onToggle={() => setShowCompliance((v) => !v)}
+                    hasHiPlus={hasEverSubPreedInPlan}
+                    hasGeneralHiPreed={isHybrid && hasEverGenPreedInPlan}
+                    chevronUpIcon={<ChevronUp className="w-4 h-4 shrink-0" />}
+                    chevronDownIcon={<ChevronDown className="w-4 h-4 shrink-0" />}
+                  />
+                ) : (
+                  <div className="rounded-2xl bg-white dark:bg-[#131C2E] border border-[#E5E8EB] dark:border-white/10 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setShowCompliance((v) => !v)}
+                      className="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-[#4E5968] dark:text-slate-300 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-[#8B95A1] dark:text-slate-400 shrink-0" />
+                        <span>제휴카드 · 구매 혜택 유의사항 안내</span>
+                      </span>
+                      {showCompliance ? (
+                        <ChevronUp className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 shrink-0" />
+                      )}
+                    </button>
+                    {showCompliance && (
+                      <div className="px-4 pb-3.5 text-xs text-[#8B95A1] dark:text-slate-400 space-y-1.5 leading-relaxed break-keep border-t border-[#E5E8EB] dark:border-white/10 pt-3">
+                        <p>
+                          • 본 제안서의 캐시백 및 제휴카드 월 캐시백/청구할인은 카드사 전월 실적 조건 충족 및 당월 행사 기준이며 결제일에 따라 일부 변동될 수 있습니다.
+                        </p>
+                        {hasEverGenPreedInPlan && (
+                          <p>
+                            • 하이프리드(거치기간 없이 150회[150개월] 납입 완료 시 만기)는 예·적금·보험 등 금융상품이 아닌 웅진프리드라이프의 선불식 할부거래 별도 계약 상품입니다. 상조·전환 서비스 미이용 및 만기 유지 시 납입 원금 100% 전액 환급이 적용되며, 중도 해지·3회 이상 연체 시 가전 지원금 지급 중단·환수가 발생하고 해약환급금은 공정거래위원회 고시에 따라 납입 원금보다 적거나 없을 수 있습니다. 계약서 수령일로부터 14일 이내 청약철회(할부거래법 제24조)가 가능하며, 할부거래법 제27조에 의거해 고객 납입금의 50%를 제1금융권 지급보증·예치 계약으로 안전하게 보전합니다.
+                          </p>
+                        )}
+                        <p>
+                          • 재고 확인 및 배송일 지정은 아래 담당 컨설턴트에게 문의해 주시면 신속히 안내해 드립니다.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* [블록 4] 단일 통합 유의사항 아코디언 (구독/통합 모드 시 법적 고지 100% 무중복 일원화) */}
-        {showSub ? (
-          <UnifiedComplianceAccordion
-            open={showCompliance}
-            onToggle={() => setShowCompliance((v) => !v)}
-            hasHiPlus={hasEverSubPreedInPlan}
-            hasGeneralHiPreed={isHybrid && hasEverGenPreedInPlan}
-            chevronUpIcon={<ChevronUp className="w-4 h-4 shrink-0" />}
-            chevronDownIcon={<ChevronDown className="w-4 h-4 shrink-0" />}
-          />
-        ) : (
-          <div className="rounded-2xl bg-white dark:bg-[#131C2E] border border-[#E5E8EB] dark:border-white/10 overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setShowCompliance((v) => !v)}
-              className="w-full px-4 py-3 flex items-center justify-between text-xs font-bold text-[#4E5968] dark:text-slate-300 cursor-pointer"
-            >
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#8B95A1] dark:text-slate-400 shrink-0" />
-                <span>제휴카드 · 결합상품 유의사항 안내</span>
-              </span>
-              {showCompliance ? (
-                <ChevronUp className="w-4 h-4 shrink-0" />
-              ) : (
-                <ChevronDown className="w-4 h-4 shrink-0" />
-              )}
-            </button>
-            {showCompliance && (
-              <div className="px-4 pb-3.5 text-xs text-[#8B95A1] dark:text-slate-400 space-y-1.5 leading-relaxed break-keep border-t border-[#E5E8EB] dark:border-white/10 pt-3">
-                <p>
-                  • 본 제안서의 캐시백 및 제휴카드 월 캐시백/청구할인은 카드사 전월 실적 조건 충족 및 당월 행사 기준이며 결제일에 따라 일부 변동될 수 있습니다.
-                </p>
-                {!simState.hideHiPreed && (
-                  <p>
-                    • 하이프리드(거치기간 없이 150회[150개월] 납입 완료 시 만기)는 예·적금·보험 등 금융상품이 아닌 웅진프리드라이프의 선불식 할부거래 별도 계약 상품입니다. 상조·전환 서비스 미이용 및 만기 유지 시 납입 원금 100% 전액 환급이 적용되며, 중도 해지·3회 이상 연체 시 가전 지원금 지급 중단·환수가 발생하고 해약환급금은 공정거래위원회 고시에 따라 납입 원금보다 적거나 없을 수 있습니다. 계약서 수령일로부터 14일 이내 청약철회(할부거래법 제24조)가 가능하며, 할부거래법 제27조에 의거해 고객 납입금의 50%를 제1금융권 지급보증·예치 계약으로 안전하게 보전합니다.
-                  </p>
-                )}
-                <p>
-                  • 재고 확인 및 배송일 지정은 아래 담당 컨설턴트에게 문의해 주시면 신속히 안내해 드립니다.
-                </p>
-              </div>
-            )}
-          </div>
-        )}
-
               </>
             )}
           </>
@@ -1666,27 +1784,27 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
         </div>
       )}
 
-      {/* 하단 고정 컨시어지 액션 독 (소형 스마트폰에서도 지점명과 월요금·총액 충돌 없이 2줄 정렬) */}
+      {/* 하단 고정 컨시어지 액션 독 */}
       <div className="safe-bottom-dock no-print fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#131C2E]/95 backdrop-blur-md border-t border-[#D1D6DB] dark:border-white/10 px-3.5 sm:px-5 pt-2 shadow-[0_-4px_16px_rgba(25,31,40,0.06)]">
         <div
-          className={`${containerMaxW} mx-auto flex flex-col min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between gap-1.5 min-[480px]:gap-3`}
+          className={`${containerMaxW} mx-auto flex flex-col min-[480px]:flex-row min-[480px]:items-center min-[480px]:justify-between gap-2 min-[480px]:gap-3`}
         >
-          <div className="flex flex-col gap-0.5 min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#8B95A1] dark:text-slate-400 min-w-0">
-              <span className="truncate">
+          <div className="flex flex-wrap items-baseline justify-between min-[480px]:block gap-x-2 min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#8B95A1] dark:text-slate-400">
+              <span>
                 {payload.consultant.storeName} · {payload.consultant.name}
               </span>
               {isModifiedFromOriginal && (
-                <span className="px-1.5 py-0.5 rounded bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1B64DA] dark:text-[#93C5FD] text-[10.5px] font-black whitespace-nowrap shrink-0">
+                <span className="px-1.5 py-0.5 rounded bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 text-[#1B64DA] dark:text-[#93C5FD] text-[10.5px] font-black">
                   시뮬레이션 중
                 </span>
               )}
             </div>
-            <div className="text-sm sm:text-lg font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep leading-snug flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+            <div className="text-sm sm:text-lg font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep ml-auto min-[480px]:ml-0 leading-snug flex flex-wrap items-center gap-1">
               {simState.quoteMode === 'subscription' ? (
                 subSurplus.isSurplusZone ? (
                   <>
-                    <span className="whitespace-nowrap">월 0원</span>
+                    <span className="whitespace-nowrap">월{'\u00A0'}0원</span>
                     {subSurplus.monthlySurplus > 0 && (
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0F766E] text-white text-xs sm:text-sm font-black whitespace-nowrap">
                         {subSurplus.surplusStickyText}
@@ -1701,7 +1819,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                 ) : (
                   <>
                     <span className="whitespace-nowrap">
-                      월 <SpringNumberFlow value={subSummary.finalMonthlyFee} suffix="원" />
+                      월{'\u00A0'}
+                      <SpringNumberFlow value={subSummary.finalMonthlyFee} suffix="원" />
                     </span>
                     <span className="text-[11px] text-[#4E5968] dark:text-slate-300 font-bold whitespace-nowrap">
                       {subSummary.finalTotalFee < 0
@@ -1719,7 +1838,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                   {subSurplus.isSurplusZone ? (
                     <>
                       <span className="text-[#1B64DA] dark:text-blue-400 whitespace-nowrap">
-                        월 0원
+                        월{'\u00A0'}0원
                       </span>
                       {subSurplus.monthlySurplus > 0 && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0F766E] text-white text-xs sm:text-sm font-black whitespace-nowrap">
@@ -1729,7 +1848,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                     </>
                   ) : (
                     <span className="text-[#1B64DA] dark:text-blue-400 whitespace-nowrap">
-                      월 <SpringNumberFlow value={subSummary.finalMonthlyFee} suffix="원" />
+                      월{'\u00A0'}
+                      <SpringNumberFlow value={subSummary.finalMonthlyFee} suffix="원" />
                     </span>
                   )}
                   <span className="text-[11px] text-[#4E5968] dark:text-slate-300 font-bold whitespace-nowrap">
@@ -1737,9 +1857,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                   </span>
                 </>
               ) : (
-                <span className="whitespace-nowrap">
-                  <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
-                </span>
+                <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
               )}
             </div>
           </div>
@@ -1895,7 +2013,6 @@ export const PublicZeroTrustGateRoot: React.FC<{
       }
       const p = new URLSearchParams(window.location.search);
       if ((p.get('invite') || '').trim()) return true;
-      // 아이폰 홈 화면 앱에서 첫 실행될 때 이미 GAS URL이 저장되어 있으면 초대 인증 모드로 인식
       if (
         getGlobalStandaloneState() &&
         Boolean(normalizeGasWebAppUrl(readRawSyncConfig().repo))
@@ -1978,7 +2095,6 @@ export const PublicZeroTrustGateRoot: React.FC<{
     });
   }, []);
 
-  // 삼성 갤럭시(안드로이드) 카카오톡/인앱브라우저에서 초대링크 진입 시 구글 크롬(Chrome)으로 즉시 자동 실행
   useEffect(() => {
     if (!isInviteEntry) return;
     if (!env.isAndroid || !env.isInAppBrowser) return;
@@ -2032,7 +2148,6 @@ export const PublicZeroTrustGateRoot: React.FC<{
       return;
     }
 
-    // 1차: 로컬 마스터 PIN이 설정되어 있고 일치하면 즉시 해제
     const localPin = getEffectiveStaffPin();
     if (
       localPin !== UNCONFIGURED_PIN_SENTINEL &&
@@ -2043,7 +2158,6 @@ export const PublicZeroTrustGateRoot: React.FC<{
       return;
     }
 
-    // 2차: 클라우드 GAS URL이 연결되어 있으면 서버 기기 인증(관리자 PIN 및 8자리 1회용 친구 초대코드) 검증
     const configuredGasUrl = normalizeGasWebAppUrl(readRawSyncConfig().repo);
     if (configuredGasUrl) {
       setIsSubmitting(true);
@@ -2070,13 +2184,11 @@ export const PublicZeroTrustGateRoot: React.FC<{
     setPinErrorMsg('보안 코드가 일치하지 않습니다.');
   };
 
-  // 카카오톡/인앱브라우저 또는 아이폰 비-Safari 브라우저에서는 1회용 코드가 오소진되지 않도록 코드 입력창을 안전 보호
   const blockCodeInputUntilProperBrowser =
     isInviteEntry &&
     !isStandaloneNow &&
     (env.isInAppBrowser || env.isIosNonSafariBrowser);
 
-  // 아이폰 Safari(설치 전)에서는 바탕화면 먼저 추가하도록 기본 안내하고, 원할 때만 코드창 열기 허용
   const isIosSafariPreInstall =
     isInviteEntry && env.isIosSafari && !isStandaloneNow;
 
@@ -2135,10 +2247,8 @@ export const PublicZeroTrustGateRoot: React.FC<{
           </p>
         </div>
 
-        {/* ==================== 초대 링크 접속자용 기기별 맞춤 앱 설치 · 브라우저 자동 유도 블록 ==================== */}
         {isInviteEntry && (
           <div className="space-y-3 text-left">
-            {/* CASE 1: 삼성/안드로이드 카카오톡 등 인앱브라우저 -> 크롬 자동 열기 + 원클릭 버튼 */}
             {env.isAndroid && env.isInAppBrowser && !isStandaloneNow && (
               <div className="rounded-xl border-2 border-[#1B64DA] bg-[#EFF6FF] dark:bg-blue-950/40 p-3.5 space-y-2.5">
                 <div className="text-xs sm:text-[13px] font-black text-[#1B64DA] dark:text-blue-300 leading-snug break-keep">
@@ -2177,7 +2287,6 @@ export const PublicZeroTrustGateRoot: React.FC<{
               </div>
             )}
 
-            {/* CASE 2: 아이폰 카카오톡/인앱브라우저 또는 비-Safari 브라우저 -> Safari 열기 안내 */}
             {env.isIos &&
               !isStandaloneNow &&
               (env.isInAppBrowser || env.isIosNonSafariBrowser) && (
@@ -2220,7 +2329,6 @@ export const PublicZeroTrustGateRoot: React.FC<{
                 </div>
               )}
 
-            {/* CASE 3: 아이폰 Safari 접속 완료 (바탕화면 설치 전) -> 앱 설치하기 버튼 + 1·2·3 초보자 친절 설명 */}
             {isIosSafariPreInstall && (
               <div className="rounded-xl border-2 border-[#1B64DA] bg-[#EFF6FF] dark:bg-blue-950/40 p-3.5 space-y-2.5">
                 <button
@@ -2279,7 +2387,6 @@ export const PublicZeroTrustGateRoot: React.FC<{
               </div>
             )}
 
-            {/* CASE 4: 삼성 인터넷으로 열었을 때 -> 크롬 전환 원클릭 버튼 + 삼성 인터넷 설치 안내 */}
             {env.isSamsungBrowser && !isStandaloneNow && (
               <div className="rounded-xl border-2 border-[#1B64DA] bg-[#EFF6FF] dark:bg-blue-950/40 p-3.5 space-y-2">
                 <div className="text-xs font-black text-[#1B64DA] dark:text-blue-300 break-keep">
@@ -2299,7 +2406,6 @@ export const PublicZeroTrustGateRoot: React.FC<{
               </div>
             )}
 
-            {/* CASE 5: 갤럭시 크롬 / PC 크롬·엣지 (설치 전) -> 큼직한 [📲 앱 설치하기] 버튼 + 초보자 가이드 */}
             {!env.isIos &&
               !env.isInAppBrowser &&
               !env.isSamsungBrowser &&
@@ -2335,7 +2441,6 @@ export const PublicZeroTrustGateRoot: React.FC<{
                 </div>
               )}
 
-            {/* CASE 6: 앱 설치 완료 / 바탕화면 앱으로 실행된 상태 */}
             {(isStandaloneNow || installDoneBanner) && (
               <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 flex items-center gap-2 text-xs font-extrabold text-[#059669] dark:text-emerald-300 break-keep">
                 <Smartphone className="w-4 h-4 shrink-0" />

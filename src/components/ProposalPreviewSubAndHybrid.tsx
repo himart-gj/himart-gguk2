@@ -52,7 +52,7 @@ const resolveMastheadCareSummary = (
   return '약정 기간 무상 A/S 및 전문 케어서비스 포함';
 };
 
-// 3단 계단식 카드 내부 월요금 자릿수·컨테이너 폭 반응형 크기 (십만원·백만원 단위 넘침 원천 차단)
+// 계단식 카드 내부 월요금 자릿수·컨테이너 폭 반응형 크기 (십만원·백만원 단위 넘침 원천 차단)
 const getSubStepBasePriceCls = (amount: number): string => {
   const abs = Math.abs(Math.round(Number(amount) || 0));
   if (abs >= 1_000_000) {
@@ -96,7 +96,6 @@ const SubscriptionItemsTableOrCards: React.FC<SubscriptionItemsTableOrCardsProps
 
   return (
     <div className="rounded-xl border border-[#D1D5DB] overflow-hidden bg-white">
-      {/* 데스크톱·태블릿 표준 4열 명세 테이블 (미리보기 VIEW 2 동일) */}
       <div className={compact ? 'hidden' : 'hidden @min-[580px]:block'}>
         <table className="w-full text-left border-collapse text-xs sm:text-sm">
           <thead>
@@ -152,7 +151,6 @@ const SubscriptionItemsTableOrCards: React.FC<SubscriptionItemsTableOrCardsProps
         </table>
       </div>
 
-      {/* 폴드 커버(320~344px)·모바일·분할 뷰 전용 무줄깨짐 카드형 리스트 */}
       <div className={compact ? 'divide-y divide-[#E5E7EB]' : '@min-[580px]:hidden divide-y divide-[#E5E7EB]'}>
         {list.map((it: any, idx: number) => {
           const itemPeriod = normalizeSubscriptionPeriod(it.period, fallbackPeriod);
@@ -293,7 +291,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
   );
   const previewFullStoreName = getEffectiveStoreDisplayName();
 
-  // 구독 단독 제안서(CASE B) 전용 파생 데이터
+  // 구독 단독 제안서(CASE B) 전용 파생 데이터 (카드 단독 2단 / 프리드 단독 2단 / 결합 3단 자동 적응)
   const hiSummary = subSummary.hiSummary || {
     totalAccounts: 0,
     totalHiPlusSupport: 0,
@@ -301,6 +299,10 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
     totalMaturityRefund: 0,
   };
   const hasPreedBenefit = hasSubPreedActive && hiPlusMonthlySupport > 0;
+  const isTwoStepSubLayout =
+    (hasPreedBenefit && !hasSubCardActive) || (!hasPreedBenefit && hasSubCardActive);
+  const isSingleBaseSubLayout = !hasPreedBenefit && !hasSubCardActive;
+
   const rawAfterPreed =
     typeof subSummary.baseMonthlyAfterPreed === 'number'
       ? subSummary.baseMonthlyAfterPreed
@@ -322,15 +324,6 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
       ? subSummary.rawTotalBaseMonthly
       : totalBaseMonthly;
   const totalOneTimeCb = Math.max(0, Number(subSummary.totalSubCashback) || 0);
-  void (
-    typeof subSummary.totalTermSurplus === 'number'
-      ? subSummary.totalTermSurplus
-      : finalTotal60Fee < 0
-      ? Math.abs(finalTotal60Fee)
-      : finalSurplus.monthlySurplus > 0
-      ? finalSurplus.monthlySurplus * representativePeriod
-      : 0
-  );
   const phaseSegments: SubscriptionPhaseSegment[] = Array.isArray(
     subSummary.phaseSegments
   )
@@ -346,7 +339,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
 
   return (
     <>
-      {/* ==================== CASE B: 고객 제시용 구독 제안서 (미리보기 VIEW 2 100% 일치 구조) ==================== */}
+      {/* ==================== CASE B: 고객 제시용 구독 제안서 (카드단독 2단 / 프리드단독 2단 / 결합 3단 적응형) ==================== */}
       {state.quoteMode === 'subscription' && (
         <div className="space-y-6">
           {/* 1. 공식 마스트헤드 */}
@@ -392,7 +385,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
             </div>
           </div>
 
-          {/* 2. [핵심 블록 1] 한눈에 끝나는 3단 계단식 월 체감가 결론 */}
+          {/* 2. [핵심 블록 1] 한눈에 보는 월 체감 구독료 */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
@@ -400,7 +393,9 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                   1
                 </span>
                 <h2 className="text-base font-extrabold text-[#111827] break-keep">
-                  한눈에 보는 단계별 월 체감 구독료
+                  {isSingleBaseSubLayout
+                    ? '한눈에 보는 약정 월 구독료'
+                    : '한눈에 보는 단계별 월 체감 구독료'}
                 </h2>
               </div>
               {subSummary.totalSubBenefit > 0 && (
@@ -410,16 +405,23 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
               )}
             </div>
 
-            {/* 3단 스텝 카드 (화살표 폭 낭비 제거: 1fr auto 1fr auto 1fr + 십만원 이상 자릿수 반응형 폰트) */}
-            <div className="grid grid-cols-1 @min-[660px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 @min-[820px]:gap-2.5 items-stretch">
-              {/* 칸 A: 원래 가전 구독료 */}
+            <div
+              className={`grid grid-cols-1 ${
+                isSingleBaseSubLayout
+                  ? ''
+                  : isTwoStepSubLayout
+                  ? '@min-[560px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]'
+                  : '@min-[660px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)]'
+              } gap-2 @min-[820px]:gap-2.5 items-stretch`}
+            >
+              {/* 기준 카드: 원래 가전 구독료 */}
               <div className="rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] p-3.5 @min-[820px]:p-4 flex flex-col justify-between min-w-0 overflow-hidden">
                 <div>
                   <span className="inline-block px-2 py-0.5 rounded bg-[#E5E7EB] text-[#374151] text-[11px] font-extrabold whitespace-nowrap">
-                    혜택 적용 전 기준
+                    {isSingleBaseSubLayout ? '기본 약정 설계' : '혜택 적용 전 기준'}
                   </span>
                   <div className="text-sm font-bold text-[#374151] mt-2 break-keep">
-                    원래 가전 구독료
+                    {isSingleBaseSubLayout ? '월 기본 구독료' : '원래 가전 구독료'}
                   </div>
                 </div>
                 <div className="mt-3">
@@ -451,156 +453,181 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                 </div>
               </div>
 
-              {/* 화살표 1 */}
-              <div className="hidden @min-[660px]:flex items-center justify-center px-0.5 text-[#9CA3AF]">
-                <ArrowRight className="w-4 h-4 @min-[820px]:w-5 @min-[820px]:h-5 shrink-0" />
-              </div>
+              {/* 1단계 구독프리드 카드 (구독프리드 혜택이 실제로 선택된 안일 때만 노출) */}
+              {hasPreedBenefit && (
+                <>
+                  <div
+                    className={`hidden ${
+                      isTwoStepSubLayout ? '@min-[560px]:flex' : '@min-[660px]:flex'
+                    } items-center justify-center px-0.5 text-[#9CA3AF]`}
+                  >
+                    <ArrowRight className="w-4 h-4 @min-[820px]:w-5 @min-[820px]:h-5 shrink-0" />
+                  </div>
 
-              {/* 칸 B: 1순위 구독프리드 적용 기본 확정가 */}
-              <div className="rounded-xl bg-white border-2 border-[#1F2937] p-3.5 @min-[820px]:p-4 flex flex-col justify-between min-w-0 overflow-hidden">
-                <div>
-                  <div className="flex items-center justify-between gap-1 flex-wrap">
-                    <span className="px-2 py-0.5 rounded bg-[#111827] text-white text-[11px] font-extrabold whitespace-nowrap shrink-0">
-                      1단계 · 기본 확정
-                    </span>
-                    <span className="text-[11px] font-bold text-[#4B5563] whitespace-nowrap">
-                      카드 실적 무관
-                    </span>
-                  </div>
-                  <div className="text-sm font-extrabold text-[#111827] mt-2 break-keep">
-                    구독프리드만 적용 시
-                  </div>
-                  <div className="text-xs font-bold text-[#1D4ED8] mt-0.5 font-mono tabular-nums break-keep leading-snug">
-                    {hasPreedBenefit ? (
-                      <>
+                  <div
+                    className={`rounded-xl p-3.5 @min-[820px]:p-4 flex flex-col justify-between min-w-0 overflow-hidden ${
+                      !hasSubCardActive
+                        ? 'bg-[#EFF6FF]/80 border-2 border-[#1D4ED8] shadow-2xs'
+                        : 'bg-white border-2 border-[#1F2937]'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-1 flex-wrap">
+                        <span
+                          className={`px-2 py-0.5 rounded text-white text-[11px] font-extrabold whitespace-nowrap shrink-0 ${
+                            !hasSubCardActive ? 'bg-[#1D4ED8]' : 'bg-[#111827]'
+                          }`}
+                        >
+                          {hasSubCardActive ? '1단계 · 기본 확정' : '구독프리드 혜택 적용'}
+                        </span>
+                        <span className="text-[11px] font-bold text-[#4B5563] whitespace-nowrap">
+                          카드 실적 무관
+                        </span>
+                      </div>
+                      <div className="text-sm font-extrabold text-[#111827] mt-2 break-keep">
+                        {hasSubCardActive ? '구독프리드만 적용 시' : '구독프리드 현금지원 반영 시'}
+                      </div>
+                      <div className="text-xs font-bold text-[#1D4ED8] mt-0.5 font-mono tabular-nums break-keep leading-snug">
                         <span className="whitespace-nowrap">
                           매월 -{hiPlusMonthlySupport.toLocaleString()}원
                         </span>{' '}
                         <span className="whitespace-nowrap">
                           현금지원 ({hiSummary.totalAccounts}구좌)
                         </span>
-                      </>
-                    ) : (
-                      '구독프리드 미선택 (0구좌)'
-                    )}
+                      </div>
+                    </div>
+                    <div
+                      className={`mt-3 pt-2.5 border-t ${
+                        !hasSubCardActive ? 'border-[#BFDBFE]' : 'border-[#E5E7EB]'
+                      }`}
+                    >
+                      <div
+                        className={`${
+                          !hasSubCardActive
+                            ? `${getSubStepHeroPriceCls(
+                                preedSurplus.displayNetMonthly
+                              )} text-[#1D4ED8]`
+                            : `${getSubStepBasePriceCls(
+                                preedSurplus.displayNetMonthly
+                              )} text-[#111827]`
+                        } font-black font-mono tabular-nums whitespace-nowrap leading-tight`}
+                      >
+                        {preedSurplus.isSurplusZone ? (
+                          '월 0원'
+                        ) : (
+                          <>
+                            월 <SpringNumberFlow value={preedSurplus.displayNetMonthly} suffix="원" />
+                          </>
+                        )}
+                      </div>
+                      <div className="text-xs font-semibold text-[#4B5563] mt-1 break-keep leading-snug">
+                        {preedSurplus.monthlySurplus > 0 ? (
+                          <>
+                            카드 안 써도{' '}
+                            <span className="whitespace-nowrap text-[#0F766E] font-extrabold">
+                              매월 +{preedSurplus.monthlySurplus.toLocaleString()}원 초과 입금
+                            </span>
+                          </>
+                        ) : (
+                          '카드 실적 없이 매월 동일 적용'
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="mt-3 pt-2.5 border-t border-[#E5E7EB]">
+                </>
+              )}
+
+              {/* 제휴카드 혜택 카드 (제휴카드가 실제로 선택된 안일 때만 노출) */}
+              {hasSubCardActive && currentCard && currentCardTier && (
+                <>
                   <div
-                    className={`${getSubStepBasePriceCls(
-                      preedSurplus.displayNetMonthly
-                    )} font-black text-[#111827] font-mono tabular-nums whitespace-nowrap leading-tight`}
+                    className={`hidden ${
+                      isTwoStepSubLayout ? '@min-[560px]:flex' : '@min-[660px]:flex'
+                    } items-center justify-center px-0.5 text-[#1D4ED8]`}
                   >
-                    {preedSurplus.isSurplusZone ? (
-                      '월 0원'
+                    {hasPreedBenefit ? (
+                      <PlusCircle className="w-4 h-4 @min-[820px]:w-5 @min-[820px]:h-5 shrink-0" />
                     ) : (
-                      <>
-                        월 <SpringNumberFlow value={preedSurplus.displayNetMonthly} suffix="원" />
-                      </>
+                      <ArrowRight className="w-4 h-4 @min-[820px]:w-5 @min-[820px]:h-5 shrink-0" />
                     )}
                   </div>
-                  <div className="text-xs font-semibold text-[#4B5563] mt-1 break-keep leading-snug">
-                    {preedSurplus.monthlySurplus > 0 ? (
-                      <>
-                        카드 안 써도{' '}
-                        <span className="whitespace-nowrap">
-                          매월 +{preedSurplus.monthlySurplus.toLocaleString()}원 초과 입금
+
+                  <div className="rounded-xl bg-[#EFF6FF]/80 border-2 border-[#1D4ED8] p-3.5 @min-[820px]:p-4 flex flex-col justify-between shadow-2xs min-w-0 overflow-hidden">
+                    <div>
+                      <div className="flex items-center justify-between gap-1 flex-wrap">
+                        <span className="px-2 py-0.5 rounded bg-[#1D4ED8] text-white text-[11px] font-extrabold whitespace-nowrap shrink-0">
+                          {hasPreedBenefit ? '2단계 · 추가 혜택' : '제휴카드 혜택 적용'}
                         </span>
-                      </>
-                    ) : (
-                      '카드 안 쓰는 달에도 동일 적용'
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* 화살표 2 (플러스) */}
-              <div className="hidden @min-[660px]:flex items-center justify-center px-0.5 text-[#1D4ED8]">
-                <PlusCircle className="w-4 h-4 @min-[820px]:w-5 @min-[820px]:h-5 shrink-0" />
-              </div>
-
-              {/* 칸 C: 2순위 제휴카드 '덤' 추가 시 최종 체감가 (주인공 카드) */}
-              <div className="rounded-xl bg-[#EFF6FF]/80 border-2 border-[#1D4ED8] p-3.5 @min-[820px]:p-4 flex flex-col justify-between shadow-2xs min-w-0 overflow-hidden">
-                <div>
-                  <div className="flex items-center justify-between gap-1 flex-wrap">
-                    <span className="px-2 py-0.5 rounded bg-[#1D4ED8] text-white text-[11px] font-extrabold whitespace-nowrap shrink-0">
-                      2단계 · 보너스 덤
-                    </span>
-                    <span className="text-[11px] font-extrabold text-[#1E40AF] whitespace-nowrap">
-                      {hasSubCardActive && currentCard
-                        ? `${currentCard.shortName || currentCard.name} 추가`
-                        : '카드 미적용'}
-                    </span>
-                  </div>
-                  <div className="text-sm font-extrabold text-[#111827] mt-2 break-keep">
-                    + 제휴카드 혜택 추가 시
-                  </div>
-                  <div className="text-xs font-bold text-[#1D4ED8] mt-0.5 font-mono tabular-nums break-keep leading-snug">
-                    {hasSubCardActive && currentCardTier ? (
-                      <>
+                        <span className="text-[11px] font-extrabold text-[#1E40AF] whitespace-nowrap">
+                          {currentCard.shortName || currentCard.name}
+                        </span>
+                      </div>
+                      <div className="text-sm font-extrabold text-[#111827] mt-2 break-keep">
+                        {hasPreedBenefit
+                          ? '+ 제휴카드 혜택 추가 시'
+                          : '제휴카드 할인 반영 시'}
+                      </div>
+                      <div className="text-xs font-bold text-[#1D4ED8] mt-0.5 font-mono tabular-nums break-keep leading-snug">
                         <span className="whitespace-nowrap">
-                          매월 -{cardMonthlyDiscount.toLocaleString()}원 추가
+                          매월 -{cardMonthlyDiscount.toLocaleString()}원 할인
                         </span>{' '}
                         <span className="whitespace-nowrap">
                           ({currentCardTier.minSpendShort} 구간)
                         </span>
-                      </>
-                    ) : (
-                      '제휴카드 추가 시 더 낮아집니다'
-                    )}
-                  </div>
-                </div>
-                <div className="mt-3 pt-2.5 border-t border-[#BFDBFE]">
-                  {isMixed && (
-                    <div className="text-[11px] font-extrabold text-[#1E40AF] font-mono tabular-nums mb-0.5">
-                      1~36개월 체감가
+                      </div>
                     </div>
-                  )}
-                  <div
-                    className={`${getSubStepHeroPriceCls(
-                      Math.max(0, finalMonthlyFee)
-                    )} font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap leading-tight`}
-                  >
-                    {finalSurplus.isSurplusZone ? (
-                      '월 0원'
-                    ) : (
-                      <>
-                        월 <SpringNumberFlow value={Math.max(0, finalMonthlyFee)} suffix="원" />
-                      </>
-                    )}
-                  </div>
-                  <div className="text-xs font-extrabold text-[#0F766E] mt-1 font-mono tabular-nums break-keep leading-snug">
-                    {isMixed && phaseSegments[1] ? (
-                      phaseSegments[1].surplusFinalMonthly > 0 ? (
-                        <>
-                          <span className="whitespace-nowrap">37~60개월 월 0원</span>{' '}
-                          <span className="whitespace-nowrap">
-                            (+월 {phaseSegments[1].surplusFinalMonthly.toLocaleString()}원 입금)
+                    <div className="mt-3 pt-2.5 border-t border-[#BFDBFE]">
+                      {isMixed && (
+                        <div className="text-[11px] font-extrabold text-[#1E40AF] font-mono tabular-nums mb-0.5">
+                          1~36개월 체감가
+                        </div>
+                      )}
+                      <div
+                        className={`${getSubStepHeroPriceCls(
+                          Math.max(0, finalMonthlyFee)
+                        )} font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap leading-tight`}
+                      >
+                        {finalSurplus.isSurplusZone ? (
+                          '월 0원'
+                        ) : (
+                          <>
+                            월 <SpringNumberFlow value={Math.max(0, finalMonthlyFee)} suffix="원" />
+                          </>
+                        )}
+                      </div>
+                      <div className="text-xs font-extrabold text-[#0F766E] mt-1 font-mono tabular-nums break-keep leading-snug">
+                        {isMixed && phaseSegments[1] ? (
+                          phaseSegments[1].surplusFinalMonthly > 0 ? (
+                            <>
+                              <span className="whitespace-nowrap">37~60개월 월 0원</span>{' '}
+                              <span className="whitespace-nowrap">
+                                (+월 {phaseSegments[1].surplusFinalMonthly.toLocaleString()}원 입금)
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-[#1E3A8A] whitespace-nowrap">
+                              37~60개월 월 {phaseSegments[1].effectiveFinalMonthly.toLocaleString()}원
+                            </span>
+                          )
+                        ) : finalSurplus.monthlySurplus > 0 ? (
+                          <>
+                            <span className="whitespace-nowrap">
+                              매월 +{finalSurplus.monthlySurplus.toLocaleString()}원씩
+                            </span>{' '}
+                            <span className="whitespace-nowrap">고객 통장 순입금</span>
+                          </>
+                        ) : (
+                          <span className="text-[#1E3A8A] whitespace-nowrap">
+                            {representativePeriod}개월 약정 월 체감가
                           </span>
-                        </>
-                      ) : (
-                        <span className="text-[#1E3A8A] whitespace-nowrap">
-                          37~60개월 월 {phaseSegments[1].effectiveFinalMonthly.toLocaleString()}원
-                        </span>
-                      )
-                    ) : finalSurplus.monthlySurplus > 0 ? (
-                      <>
-                        <span className="whitespace-nowrap">
-                          매월 +{finalSurplus.monthlySurplus.toLocaleString()}원씩
-                        </span>{' '}
-                        <span className="whitespace-nowrap">고객 통장 순입금</span>
-                      </>
-                    ) : (
-                      <span className="text-[#1E3A8A] whitespace-nowrap">
-                        {representativePeriod}개월 약정 월 체감가
-                      </span>
-                    )}
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
+                </>
+              )}
             </div>
 
-            {/* 혼합 개월수(36·60개월 혼재)일 때 구간별 월 체감 요금 및 구간 총액 변화 */}
             {isMixed && (
               <div className="rounded-xl bg-[#F9FAFB] border border-[#D1D5DB] p-3.5 space-y-2">
                 <div className="text-xs font-extrabold text-[#111827]">
@@ -666,7 +693,6 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
               </div>
             )}
 
-            {/* 최종 혜택가 합계 바 (그래서 총 얼마에 사는 건지 한눈에 표시) */}
             <div className="rounded-xl px-4 py-3 border-2 border-[#1D4ED8]/35 bg-[#EFF6FF]/75 text-[#111827] flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-xs sm:text-sm font-extrabold text-[#111827] break-keep">
@@ -698,167 +724,266 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
             </div>
           </div>
 
-          {/* 3. [핵심 블록 2] 매월 내 통장 입출금 구조 (사라지는 비용 vs 돌려받는 내 돈) */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-[#111827] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
-                  2
-                </span>
-                <h2 className="text-base font-extrabold text-[#111827] break-keep">
-                  매월 내 통장 입출금 구조 (사라지는 비용 vs 돌려받는 내 돈)
-                </h2>
-              </div>
-              <span className="text-xs font-semibold text-[#6B7280] break-keep">
-                왜 구독프리드를 먼저 결합하는지 한눈에 비교해 보세요
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-3.5 items-stretch">
-              {/* 좌측: 사라지는 가전 구독 지출 */}
-              <div className="rounded-xl border border-[#D1D5DB] bg-white p-4 flex flex-col justify-between space-y-3 min-w-0">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2 gap-2">
-                    <span className="text-sm font-extrabold text-[#111827] break-keep">
-                      A. 가전 구독 실부담 (소비 지출)
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-[#F3F4F6] text-[#374151] text-[11px] font-bold whitespace-nowrap shrink-0">
-                      {isMixed ? periodLabel : `1~${representativePeriod}개월`}
-                    </span>
-                  </div>
-                  <div className="space-y-1.5 text-xs sm:text-sm">
-                    <div className="flex items-baseline justify-between gap-2 text-[#374151]">
-                      <span className="break-keep min-w-0">하이마트 가전 구독료 청구</span>
-                      <span className="font-bold font-mono tabular-nums whitespace-nowrap shrink-0">
-                        월 {totalBaseMonthly.toLocaleString()}원
-                      </span>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2 text-[#1D4ED8] font-bold">
-                      <span className="break-keep min-w-0">(-) Hi구독플러스 매월 통장 현금입금</span>
-                      <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
-                        -{hasPreedBenefit ? hiPlusMonthlySupport.toLocaleString() : '0'}원
-                      </span>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2 text-[#1F2937] font-semibold">
-                      <span className="break-keep min-w-0">
-                        {hasSubCardActive && currentCard
-                          ? `(-) ${currentCard.name} 추가 혜택 (덤)`
-                          : '(-) 제휴카드 추가 혜택 (미선택)'}
-                      </span>
-                      <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
-                        -{hasSubCardActive ? cardMonthlyDiscount.toLocaleString() : '0'}원
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div className="pt-2.5 border-t border-[#E5E7EB] flex items-baseline justify-between gap-2 flex-wrap">
-                  <span className="text-xs font-extrabold text-[#111827] break-keep">
-                    매달 실제 가전 값으로 나가는 돈
+          {/* 3. [핵심 블록 2] 혜택 내역 구조 (프리드 포함 시 통장 입출금 / 카드 단독 시 청구·할인 요약) */}
+          {(hasPreedBenefit || hasSubCardActive) && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-[#111827] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
+                    2
                   </span>
-                  <span className="text-lg font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap ml-auto">
-                    {finalSurplus.isSurplusZone
-                      ? `월 0원 (+${finalSurplus.monthlySurplus.toLocaleString()}원 입금)`
-                      : `월 ${Math.max(0, finalMonthlyFee).toLocaleString()}원`}
-                  </span>
+                  <h2 className="text-base font-extrabold text-[#111827] break-keep">
+                    {hasPreedBenefit
+                      ? '매월 내 통장 입출금 구조 (사라지는 비용 vs 돌려받는 내 돈)'
+                      : '매월 구독료 청구 및 제휴카드 할인 구조'}
+                  </h2>
                 </div>
+                {hasPreedBenefit && (
+                  <span className="text-xs font-semibold text-[#6B7280] break-keep">
+                    왜 구독프리드를 먼저 결합하는지 한눈에 비교해 보세요
+                  </span>
+                )}
               </div>
 
-              {/* 우측: 100% 원금 돌려받는 프리드 정액 납입 + 카드실적 자동충족 */}
-              <div className="rounded-xl border border-[#0F766E]/40 bg-[#F0FDFA]/45 p-4 flex flex-col justify-between space-y-3 min-w-0">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between border-b border-[#0F766E]/20 pb-2 gap-2">
-                    <span className="text-sm font-extrabold text-[#111827] break-keep">
-                      B. Hi구독플러스 납입 (만기 100% 환급 원금)
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-white border border-[#0F766E]/30 text-[#115E59] text-[11px] font-extrabold font-mono tabular-nums whitespace-nowrap shrink-0">
-                      총 {hiSummary.totalAccounts}구좌
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5 text-center pt-0.5">
-                    <div className="bg-white rounded-lg p-2 border border-[#E5E7EB] min-w-0 overflow-hidden">
-                      <div className="text-[10.5px] sm:text-[11px] font-bold text-[#6B7280] whitespace-nowrap">
-                        1~90회 납입
+              {hasPreedBenefit ? (
+                <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-3.5 items-stretch">
+                  <div className="rounded-xl border border-[#D1D5DB] bg-white p-4 flex flex-col justify-between space-y-3 min-w-0">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2 gap-2">
+                        <span className="text-sm font-extrabold text-[#111827] break-keep">
+                          A. 가전 구독 실부담 (소비 지출)
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-[#F3F4F6] text-[#374151] text-[11px] font-bold whitespace-nowrap shrink-0">
+                          {isMixed ? periodLabel : `1~${representativePeriod}개월`}
+                        </span>
                       </div>
-                      <div className="text-[11.5px] @min-[760px]:text-sm font-black text-[#111827] mt-0.5 font-mono tabular-nums whitespace-nowrap tracking-tight">
-                        월 {hiSummary.totalMonthlyDeposit.toLocaleString()}원
-                      </div>
-                    </div>
-                    <div className="bg-white rounded-lg p-2 border border-[#E5E7EB] min-w-0 overflow-hidden">
-                      <div className="text-[10.5px] sm:text-[11px] font-bold text-[#6B7280] whitespace-nowrap">
-                        91~120회 거치
-                      </div>
-                      <div className="text-[11.5px] @min-[760px]:text-sm font-black text-[#111827] mt-0.5 font-mono tabular-nums whitespace-nowrap">
-                        30개월 0원
-                      </div>
-                    </div>
-                    <div className="bg-white rounded-lg p-2 border border-[#0D9488]/50 min-w-0 overflow-hidden">
-                      <div className="text-[10.5px] sm:text-[11px] font-extrabold text-[#115E59] whitespace-nowrap">
-                        120회 만기환급
-                      </div>
-                      <div className="text-[11.5px] @min-[760px]:text-sm font-black text-[#0F766E] mt-0.5 font-mono tabular-nums whitespace-nowrap">
-                        {Math.round(hiSummary.totalMaturityRefund / 10000).toLocaleString()}만원
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 카드 전월실적 자동 포함 브릿지 */}
-                <div className="rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 text-xs text-[#1F2937] flex flex-wrap items-center justify-between gap-2">
-                  {hasSubCardActive && hasPreedBenefit && targetCardMinSpend > 0 ? (
-                    additionalCardSpendNeeded === 0 ? (
-                      <>
-                        <span className="font-bold text-[#1F2937] break-keep">
-                          프리드 카드 자동납부(
-                          <span className="font-mono tabular-nums whitespace-nowrap">
-                            월 {recognizedPreedSpend.toLocaleString()}원
+                      <div className="space-y-1.5 text-xs sm:text-sm">
+                        <div className="flex items-baseline justify-between gap-2 text-[#374151]">
+                          <span className="break-keep min-w-0">하이마트 가전 구독료 청구</span>
+                          <span className="font-bold font-mono tabular-nums whitespace-nowrap shrink-0">
+                            월 {totalBaseMonthly.toLocaleString()}원
                           </span>
-                          )로 카드 전월실적 해결
-                        </span>
-                        <span className="px-2 py-0.5 rounded bg-[#0F766E] text-white text-[11px] font-extrabold shrink-0 whitespace-nowrap">
-                          추가 카드지출 0원
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="font-semibold text-[#374151] break-keep">
-                          프리드 자동납부{' '}
-                          <strong className="font-mono tabular-nums whitespace-nowrap">
-                            월 {recognizedPreedSpend.toLocaleString()}원
-                          </strong>{' '}
-                          실적 자동 인정
-                        </span>
-                        <span className="font-extrabold text-[#1D4ED8] font-mono tabular-nums shrink-0 whitespace-nowrap">
-                          추가 생활비 월 {additionalCardSpendNeeded.toLocaleString()}원만 사용
-                        </span>
-                      </>
-                    )
-                  ) : (
-                    <>
-                      <span className="font-semibold text-[#4B5563] break-keep">
-                        상조·라이프케어 미이용 시 120개월 만기 원금 100% 환급 보장
+                        </div>
+                        <div className="flex items-baseline justify-between gap-2 text-[#1D4ED8] font-bold">
+                          <span className="break-keep min-w-0">(-) Hi구독플러스 매월 통장 현금입금</span>
+                          <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
+                            -{hiPlusMonthlySupport.toLocaleString()}원
+                          </span>
+                        </div>
+                        {hasSubCardActive && currentCard && (
+                          <div className="flex items-baseline justify-between gap-2 text-[#1F2937] font-semibold">
+                            <span className="break-keep min-w-0">
+                              (-) {currentCard.name} 추가 혜택
+                            </span>
+                            <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
+                              -{cardMonthlyDiscount.toLocaleString()}원
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="pt-2.5 border-t border-[#E5E7EB] flex items-baseline justify-between gap-2 flex-wrap">
+                      <span className="text-xs font-extrabold text-[#111827] break-keep">
+                        매달 실제 가전 값으로 나가는 돈
                       </span>
-                      <span className="font-extrabold text-[#0F766E] shrink-0 whitespace-nowrap">
-                        1금융권 8개사 보증
+                      <span className="text-lg font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap ml-auto">
+                        {finalSurplus.isSurplusZone
+                          ? `월 0원 (+${finalSurplus.monthlySurplus.toLocaleString()}원 입금)`
+                          : `월 ${Math.max(0, finalMonthlyFee).toLocaleString()}원`}
                       </span>
-                    </>
-                  )}
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-[#0F766E]/40 bg-[#F0FDFA]/45 p-4 flex flex-col justify-between space-y-3 min-w-0">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between border-b border-[#0F766E]/20 pb-2 gap-2">
+                        <span className="text-sm font-extrabold text-[#111827] break-keep">
+                          B. Hi구독플러스 납입 (만기 100% 환급 원금)
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-white border border-[#0F766E]/30 text-[#115E59] text-[11px] font-extrabold font-mono tabular-nums whitespace-nowrap shrink-0">
+                          총 {hiSummary.totalAccounts}구좌
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5 text-center pt-0.5">
+                        <div className="bg-white rounded-lg p-2 border border-[#E5E7EB] min-w-0 overflow-hidden">
+                          <div className="text-[10.5px] sm:text-[11px] font-bold text-[#6B7280] whitespace-nowrap">
+                            1~90회 납입
+                          </div>
+                          <div className="text-[11.5px] @min-[760px]:text-sm font-black text-[#111827] mt-0.5 font-mono tabular-nums whitespace-nowrap tracking-tight">
+                            월 {hiSummary.totalMonthlyDeposit.toLocaleString()}원
+                          </div>
+                        </div>
+                        <div className="bg-white rounded-lg p-2 border border-[#E5E7EB] min-w-0 overflow-hidden">
+                          <div className="text-[10.5px] sm:text-[11px] font-bold text-[#6B7280] whitespace-nowrap">
+                            91~120회 거치
+                          </div>
+                          <div className="text-[11.5px] @min-[760px]:text-sm font-black text-[#111827] mt-0.5 font-mono tabular-nums whitespace-nowrap">
+                            30개월 0원
+                          </div>
+                        </div>
+                        <div className="bg-white rounded-lg p-2 border border-[#0D9488]/50 min-w-0 overflow-hidden">
+                          <div className="text-[10.5px] sm:text-[11px] font-extrabold text-[#115E59] whitespace-nowrap">
+                            120회 만기환급
+                          </div>
+                          <div className="text-[11.5px] @min-[760px]:text-sm font-black text-[#0F766E] mt-0.5 font-mono tabular-nums whitespace-nowrap">
+                            {Math.round(hiSummary.totalMaturityRefund / 10000).toLocaleString()}만원
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 text-xs text-[#1F2937] flex flex-wrap items-center justify-between gap-2">
+                      {hasSubCardActive && targetCardMinSpend > 0 ? (
+                        additionalCardSpendNeeded === 0 ? (
+                          <>
+                            <span className="font-bold text-[#1F2937] break-keep">
+                              프리드 카드 자동납부(
+                              <span className="font-mono tabular-nums whitespace-nowrap">
+                                월 {recognizedPreedSpend.toLocaleString()}원
+                              </span>
+                              )로 카드 전월실적 해결
+                            </span>
+                            <span className="px-2 py-0.5 rounded bg-[#0F766E] text-white text-[11px] font-extrabold shrink-0 whitespace-nowrap">
+                              추가 카드지출 0원
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="font-semibold text-[#374151] break-keep">
+                              프리드 자동납부{' '}
+                              <strong className="font-mono tabular-nums whitespace-nowrap">
+                                월 {recognizedPreedSpend.toLocaleString()}원
+                              </strong>{' '}
+                              실적 자동 인정
+                            </span>
+                            <span className="font-extrabold text-[#1D4ED8] font-mono tabular-nums shrink-0 whitespace-nowrap">
+                              추가 생활비 월 {additionalCardSpendNeeded.toLocaleString()}원만 사용
+                            </span>
+                          </>
+                        )
+                      ) : (
+                        <>
+                          <span className="font-semibold text-[#4B5563] break-keep">
+                            상조·라이프케어 미이용 시 120개월 만기 원금 100% 환급 보장
+                          </span>
+                          <span className="font-extrabold text-[#0F766E] shrink-0 whitespace-nowrap">
+                            1금융권 8개사 보증
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                hasSubCardActive &&
+                currentCard &&
+                currentCardTier && (
+                  <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-3.5 items-stretch">
+                    <div className="rounded-xl border border-[#D1D5DB] bg-white p-4 flex flex-col justify-between space-y-3 min-w-0">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-2 gap-2">
+                          <span className="text-sm font-extrabold text-[#111827] break-keep">
+                            A. 매월 가전 구독 실부담 내역
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-[#F3F4F6] text-[#374151] text-[11px] font-bold whitespace-nowrap shrink-0">
+                            {isMixed ? periodLabel : `1~${representativePeriod}개월`}
+                          </span>
+                        </div>
+                        <div className="space-y-1.5 text-xs sm:text-sm">
+                          <div className="flex items-baseline justify-between gap-2 text-[#374151]">
+                            <span className="break-keep min-w-0">하이마트 가전 구독료 청구</span>
+                            <span className="font-bold font-mono tabular-nums whitespace-nowrap shrink-0">
+                              월 {totalBaseMonthly.toLocaleString()}원
+                            </span>
+                          </div>
+                          <div className="flex items-baseline justify-between gap-2 text-[#1D4ED8] font-bold">
+                            <span className="break-keep min-w-0">
+                              (-) {currentCard.name} 월 {subCardBenefitLabel}
+                            </span>
+                            <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
+                              -{cardMonthlyDiscount.toLocaleString()}원
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="pt-2.5 border-t border-[#E5E7EB] flex items-baseline justify-between gap-2 flex-wrap">
+                        <span className="text-xs font-extrabold text-[#111827] break-keep">
+                          제휴카드 혜택 반영 월 체감가
+                        </span>
+                        <span className="text-lg font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap ml-auto">
+                          {finalSurplus.isSurplusZone
+                            ? '월 0원'
+                            : `월 ${Math.max(0, finalMonthlyFee).toLocaleString()}원`}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/50 p-4 flex flex-col justify-between space-y-3 min-w-0">
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between border-b border-[#BFDBFE] pb-2 gap-2">
+                          <span className="text-sm font-extrabold text-[#111827] break-keep">
+                            B. 제휴카드 전월 실적 및 총 할인 요약
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-white border border-[#93C5FD] text-[#1D4ED8] text-[11px] font-extrabold whitespace-nowrap shrink-0">
+                            {currentCard.shortName || currentCard.name}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5 text-center pt-0.5">
+                          <div className="bg-white rounded-lg p-2 border border-[#E5E7EB] min-w-0 overflow-hidden">
+                            <div className="text-[11px] font-bold text-[#6B7280] whitespace-nowrap">
+                              전월 실적 기준
+                            </div>
+                            <div className="text-[11.5px] @min-[760px]:text-sm font-black text-[#111827] mt-0.5 font-mono tabular-nums whitespace-nowrap">
+                              {currentCardTier.minSpendShort} 이상
+                            </div>
+                          </div>
+                          <div className="bg-white rounded-lg p-2 border border-[#E5E7EB] min-w-0 overflow-hidden">
+                            <div className="text-[11px] font-bold text-[#6B7280] whitespace-nowrap">
+                              매월 할인액
+                            </div>
+                            <div className="text-[11.5px] @min-[760px]:text-sm font-black text-[#1D4ED8] mt-0.5 font-mono tabular-nums whitespace-nowrap">
+                              -{cardMonthlyDiscount.toLocaleString()}원
+                            </div>
+                          </div>
+                          <div className="bg-white rounded-lg p-2 border border-[#93C5FD] min-w-0 overflow-hidden">
+                            <div className="text-[11px] font-extrabold text-[#1E40AF] whitespace-nowrap">
+                              약정 총 혜택
+                            </div>
+                            <div className="text-[11.5px] @min-[760px]:text-sm font-black text-[#1D4ED8] mt-0.5 font-mono tabular-nums whitespace-nowrap">
+                              -{subSummary.totalSubBenefit.toLocaleString()}원
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 text-xs text-[#374151] flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold break-keep">
+                          구독료 자동이체 등록 및 전월 이용실적 충족 시 매월 적용
+                        </span>
+                        {totalOneTimeCb > 0 && (
+                          <span className="font-extrabold text-[#0F766E] font-mono tabular-nums whitespace-nowrap">
+                            +1회 캐시백 -{totalOneTimeCb.toLocaleString()}원 포함
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )
+              )}
             </div>
-          </div>
+          )}
 
           {/* 4. [블록 3] 선택하신 구독 가전 및 무상 케어 명세 */}
           <div className="space-y-2">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <div className="flex items-center gap-2">
                 <span className="w-5 h-5 rounded-full bg-[#111827] text-white text-xs font-extrabold flex items-center justify-center shrink-0">
-                  3
+                  {hasPreedBenefit || hasSubCardActive ? 3 : 2}
                 </span>
                 <h2 className="text-base font-extrabold text-[#111827] break-keep">
                   구독 가전 구성 및 포함 무상 케어 안내
                 </h2>
               </div>
-              {onOpenSubGuide && !state.hideSubPreed && (
+              {onOpenSubGuide && hasPreedBenefit && (
                 <button
                   type="button"
                   onClick={onOpenSubGuide}
@@ -881,31 +1006,57 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
             />
           </div>
 
-          {/* 5. [블록 4] 차분하고 신뢰감 있는 은행 약관식 필수 확인 사항 (법적 고지 100% 보존) */}
-          <div className="rounded-xl bg-[#F9FAFB] border border-[#D1D5DB] p-4 space-y-2 text-xs text-[#374151]">
-            <div className="flex items-center justify-between flex-wrap gap-2 border-b border-[#E5E7EB] pb-2">
-              <span className="font-extrabold text-[#111827]">
-                가입 및 제휴 결합 필수 확인 사항
-              </span>
-              <span className="text-[11px] font-semibold text-[#6B7280]">
-                할부거래법 제27조 제1금융권 8개 은행 지급보증 상품
-              </span>
+          {/* 5. [블록 4] 필수 확인 사항 (프리드 결합 여부별 분리 안내) */}
+          {hasPreedBenefit ? (
+            <div className="rounded-xl bg-[#F9FAFB] border border-[#D1D5DB] p-4 space-y-2 text-xs text-[#374151]">
+              <div className="flex items-center justify-between flex-wrap gap-2 border-b border-[#E5E7EB] pb-2">
+                <span className="font-extrabold text-[#111827]">
+                  가입 및 제휴 결합 필수 확인 사항
+                </span>
+                <span className="text-[11px] font-semibold text-[#6B7280]">
+                  할부거래법 제27조 제1금융권 8개 은행 지급보증 상품
+                </span>
+              </div>
+              <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-x-6 gap-y-1.5 text-[11.5px] leading-relaxed break-keep">
+                <div>
+                  <strong className="text-[#111827]">· 지원금 지급 기준:</strong> 가전 구독 계약 유지 및 Hi구독플러스 1~90회 정상 납입 시 구독 약정 기간 동안 매월 지정 계좌로 현금 지원금이 별도 입금됩니다.
+                </div>
+                <div>
+                  <strong className="text-[#111827]">· 만기 100% 환급:</strong> 1~90회 납입 후 91~120회(30개월) 무납입 거치를 거쳐 총 120개월 만기 도래 후 해약 신청 시(상조·전환 미이용 시) 납입 원금 100%를 전액 환급합니다.
+                </div>
+                <div>
+                  <strong className="text-[#111827]">· 중도 해지 유의:</strong> 만기 전 중도 해지 또는 월 부금 3회 이상 연체 시 지원금 지급이 중단·환수되며 잔여 구독료는 본인 부담으로 전환됩니다(공정위 해약환급금 산정기준 고시 적용 · 계약서 수령일로부터 14일 이내 청약철회 가능).
+                </div>
+                <div>
+                  <strong className="text-[#111827]">· 상품 성격 및 보증:</strong> 예·적금 등 금융상품이 아닌 웅진프리드라이프 선불식 할부거래 상품이며, 선수금 50%를 우리·신한·하나·KB국민·IBK기업·수협·아이엠뱅크·BNK부산은행 지급보증으로 보전합니다.
+                </div>
+              </div>
             </div>
-            <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-x-6 gap-y-1.5 text-[11.5px] leading-relaxed break-keep">
-              <div>
-                <strong className="text-[#111827]">· 지원금 지급 기준:</strong> 가전 구독 계약 유지 및 Hi구독플러스 1~90회 정상 납입 시 구독 약정 기간 동안 매월 지정 계좌로 현금 지원금이 별도 입금됩니다.
+          ) : (
+            <div className="rounded-xl bg-[#F9FAFB] border border-[#D1D5DB] p-4 space-y-2 text-xs text-[#374151]">
+              <div className="flex items-center justify-between flex-wrap gap-2 border-b border-[#E5E7EB] pb-2">
+                <span className="font-extrabold text-[#111827]">
+                  가전 구독 및 제휴카드 유의사항 안내
+                </span>
+                <span className="text-[11px] font-semibold text-[#6B7280]">
+                  롯데하이마트 공식 구독 약정 기준
+                </span>
               </div>
-              <div>
-                <strong className="text-[#111827]">· 만기 100% 환급:</strong> 1~90회 납입 후 91~120회(30개월) 무납입 거치를 거쳐 총 120개월 만기 도래 후 해약 신청 시(상조·전환 미이용 시) 납입 원금 100%를 전액 환급합니다.
-              </div>
-              <div>
-                <strong className="text-[#111827]">· 중도 해지 유의:</strong> 만기 전 중도 해지 또는 월 부금 3회 이상 연체 시 지원금 지급이 중단·환수되며 잔여 구독료는 본인 부담으로 전환됩니다(공정위 해약환급금 산정기준 고시 적용 · 계약서 수령일로부터 14일 이내 청약철회 가능).
-              </div>
-              <div>
-                <strong className="text-[#111827]">· 상품 성격 및 보증:</strong> 예·적금 등 금융상품이 아닌 웅진프리드라이프 선불식 할부거래 상품이며, 선수금 50%를 우리·신한·하나·KB국민·IBK기업·수협·아이엠뱅크·BNK부산은행 지급보증으로 보전합니다.
+              <div className="grid grid-cols-1 @min-[620px]:grid-cols-2 gap-x-6 gap-y-1.5 text-[11.5px] leading-relaxed break-keep">
+                <div>
+                  <strong className="text-[#111827]">· 구독 약정 및 케어:</strong> 약정 기간 동안 무상 A/S 및 선택하신 방문·셀프 케어서비스가 기본 제공되며, 약정 만료 시 소유권이 고객님께 이전됩니다.
+                </div>
+                <div>
+                  <strong className="text-[#111827]">· 중도 해지 유의:</strong> 약정 기간 내 중도 해지 시 잔여 기간 및 약정 조건에 따른 위약금·회수(철거) 비용이 발생할 수 있습니다.
+                </div>
+                {hasSubCardActive && (
+                  <div className="@min-[620px]:col-span-2">
+                    <strong className="text-[#111827]">· 제휴카드 혜택 기준:</strong> 제휴카드 월 청구할인·캐시백 및 추가 캐시백은 구독료 자동이체 등록 및 카드사 전월 이용실적 충족 시 적용되며, 카드사 정책·결제일에 따라 일부 변동될 수 있습니다.
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -1167,7 +1318,13 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-[#EFF6FF] border-2 border-[#1D4ED8] px-3.5 py-2.5">
                   <div className="min-w-0">
                     <span className="text-xs font-extrabold text-[#1E40AF] block break-keep">
-                      {hasSubCardActive ? '2단계 · +카드 보너스 최종' : '최종 월 체감 구독료'}
+                      {hasPreedBenefit && hasSubCardActive
+                        ? '2단계 · +카드 추가 최종'
+                        : hasSubCardActive
+                        ? '제휴카드 적용 월 체감 구독료'
+                        : hasPreedBenefit
+                        ? '구독프리드 적용 월 체감 구독료'
+                        : '최종 월 체감 구독료'}
                     </span>
                     {subCashbackRows.length > 0 && (
                       <span className="text-[11px] font-bold text-[#1D4ED8] font-mono tabular-nums break-keep">

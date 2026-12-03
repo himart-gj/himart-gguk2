@@ -1,37 +1,43 @@
-# 통합 상담 앱 수정 가이드 & 안정 체크포인트 (MODIFICATION_MAP)
+# 스마트 통합 상담 앱 수정 가이드 & 체크포인트 원장 (`MODIFICATION_MAP.md`)
 
-이 문서는 `himart-gj/himart-gguk2` 저장소의 기능을 **6대 독립 구역**으로 나누어, 업그레이드·버그 수정 시 전체 파일을 뒤지지 않고 목표 파일만 즉시 수정하고 필요시 특정 구역만 안전하게 부분 복구하기 위한 기준 지도입니다.
+이 문서는 기능 개선·버그 수정 시 전체 코드베이스를 처음부터 탐색하지 않고 **목표 구역 파일만 1턴에 바로 열어 안전하게 수정·배포·부분 복구**하기 위한 기준 지도입니다.
 
-## 1. 6대 구역 핵심 파일 바로가기
+## 1. 6대 구역별 핵심 수정 파일
 
-| 구역 | 담당 기능 | 핵심 수정 파일 |
+| 구역 | 담당 기능 | 핵심 파일 경로 |
 | :--- | :--- | :--- |
-| **구역 1. 구독·할인 계산기 & 고객 공유 뷰어** | 일반·구독·혼합 수식, 프리드 구좌 계산, 직원용 제안서, 고객 공유 링크(`?s=`, `?q=`) | `src/types/proposal.ts`<br>`src/components/ProposalPreviewSubAndHybrid.tsx`<br>`src/components/ProposalPreview.tsx`<br>`src/components/ProposalPreviewFreedGuide.tsx`<br>`src/components/MultiModeComparisonSection.tsx`<br>`src/components/ControlPanel.tsx`<br>`src/components/ControlPanelSubscriptionSection.tsx`<br>`src/components/CustomerShareQuoteView.tsx`<br>`src/components/CustomerProposalSheet.tsx`<br>`src/utils/shareQuoteCodec.ts` |
-| **구역 2. 매장 POP · 쇼카드 인쇄물** | A4·분할 쇼카드 레이아웃, 가격표 AI 스캔, 인쇄 여백·배율 제어 | `src/pop/PopCard.tsx`<br>`src/pop/PopPrinterApp.tsx`<br>`src/pop/ImageScannerModal.tsx` |
-| **구역 3. 예약 DB 자동 유입 & 자동 문자** | 인스타·구독·일반랜딩 3대 시트 폴링, 플랫폼·목적별 첫인사 문자 자동 치환 | `src/utils/marketingDbEngine.ts`<br>`src/utils/ownerDbSheetLinks.ts`<br>`src/utils/marketingDbStaticData.ts`<br>`src/components/MarketingDbManagerView.tsx`<br>`src/components/MarketingDbTabsAndGrid.tsx`<br>`src/components/MarketingDbModals.tsx` |
-| **구역 4. 개인 CRM · 수당 정산** | 개인 고객 장부, 전표 스캔, 모델 수당·상품권 정산, 개인 시트 백업 | `src/crm/CrmApp.tsx`<br>`src/crm/components/CrmSalesAndIncentivePanel.tsx`<br>`src/crm/components/CustomerCard.tsx`<br>`src/crm/utils/settlementEngine.ts`<br>`src/crm/services/userCrmCloudSync.ts` |
-| **구역 5. 매장 공유 자료 & 친구 초대 관리** | 4대 공유 자료(휴무표·안심케어·무이자·수당표), 8자리 초대코드·기기 권한, 통합 클라우드 브릿지 | `src/components/StoreAdminUploadHubModal.tsx`<br>`src/components/adminHub/StoreAdminFriendInvitesPanel.tsx`<br>`src/components/adminHub/useStoreAdminFriendsAndAi.ts`<br>`src/utils/friendAccessGuard.ts`<br>`src/utils/storeCloudSync.ts`<br>`src/utils/storeCloudAppsScriptCode.ts` |
-| **구역 6. 공통 껍데기 · 보안 게이트 · PWA 버전** | 앱 부팅 분기, 비인증 접근 차단 게이트, 서비스워커 캐시 갱신 | `src/main.tsx`<br>`public/sw.js`<br>`src/App.tsx`<br>`src/index.css` |
+| **구역 1. 구독·할인 계산기 & 고객 공유 견적서** | 일반·구독·혼합 계산식, 1안~6안 다중 비교, 직원 제안서 미리보기, 고객 공유 링크(`?s=`) | `src/types/proposal.ts`, `src/components/ControlPanel.tsx`, `src/components/ControlPanelSubscriptionSection.tsx`, `src/components/ProposalPreview.tsx`, `src/components/ProposalPreviewSubAndHybrid.tsx`, `src/components/ShareQuoteLinkModal.tsx`, `src/components/CustomerProposalSheet.tsx`, `src/components/CustomerShareQuoteView.tsx`, `src/utils/shareQuoteCodec.ts` |
+| **구역 2. 매장 POP · 쇼카드 인쇄물** | A4 가격표·쇼카드 디자인, 인쇄 배율, 가격표 사진 AI 스캔 | `src/pop/PopCard.tsx`, `src/pop/PopPrinterApp.tsx`, `src/pop/ImageScannerModal.tsx` |
+| **구역 3. 예약 DB 자동 유입 & 자동 문자** | 인스타·구독·일반랜딩 3대 시트 자동 유입 폴링, 첫인사 문자 템플릿·치환어 | `src/utils/marketingDbEngine.ts`, `src/utils/ownerDbSheetLinks.ts`, `src/utils/marketingDbStaticData.ts`, `src/components/MarketingDbManagerView.tsx`, `src/components/MarketingDbTabsAndGrid.tsx`, `src/components/MarketingDbModals.tsx` |
+| **구역 4. 개인 CRM · 수당 정산** | 내 고객 장부, 전표 스캔, 모델 수당·상품권 정산, 개인 시트 백업 | `src/crm/CrmApp.tsx`, `src/crm/components/CrmSalesAndIncentivePanel.tsx`, `src/crm/components/CustomerCard.tsx`, `src/crm/utils/settlementEngine.ts`, `src/crm/services/userCrmCloudSync.ts` |
+| **구역 5. 매장 공유 자료 & 친구 초대 관리** | 휴무표·안심케어·무이자·수당표 공유, 1회용 8자리 초대코드·원격 프로필·공유 AI 키 | `src/components/StoreAdminUploadHubModal.tsx`, `src/components/adminHub/StoreAdminFriendInvitesPanel.tsx`, `src/components/adminHub/useStoreAdminFriendsAndAi.ts`, `src/utils/friendAccessGuard.ts`, `src/utils/storeCloudSync.ts`, `src/utils/storeCloudAppsScriptCode.ts` |
+| **구역 6. 공통 껍데기 · 보안 게이트 · PWA 버전** | 부팅 분기(`staff-app` / `customer-quote` / `public-gate`), 서비스워커 캐시 갱신 | `src/main.tsx`, `public/sw.js`, `src/App.tsx` |
 
-## 2. 회귀 버그 방지 불변 원칙 (Gotchas)
+## 2. 전용 고객 미니 뷰어(`himart-gj/quote-view`) 동시 동기화 철칙
 
-1. **클라우드 시트 및 PIN 저장소 절대 격리**
-   - 본체 통합 클라우드 시트(`resolveBuiltInMasterCloudSheetId()`)의 8자리 관리자 PIN(`himart_cloud_master_admin_pin_v1` + IndexedDB 백업)과 로컬 4자리 `#db` 잠금번호(`himart_gj_owner_db_pin_v1`), 마케팅 DB 전용 웹앱 URL(`himart_gj_marketing_db_state_v1`)은 절대 서로 덮어쓰지 않습니다.
-2. **직원용 제안서와 고객 공유 뷰어 대칭 반영**
-   - 체감가 수식·단계별 카드·줄바꿈·단위 표기를 수정할 때는 직원용 미리보기(`ProposalPreviewSubAndHybrid.tsx`, `ProposalPreview.tsx`)와 고객 모바일 뷰어(`CustomerProposalSheet.tsx`, `CustomerShareQuoteView.tsx`) 양쪽을 항상 함께 검증합니다.
-3. **십만원·백만원 단위 금액 넘침 및 줄쪼개짐 방어**
-   - 3단·4단 카드 격자에서는 고정 큰 폰트 대신 자릿수(`>= 100,000`, `>= 1,000,000`) 및 컨테이너 쿼리(`@container`) 반응형 크기를 사용하고, `'월 + 숫자 + 원'`과 `'(30만원 구간)'`, `'약정 원금 0,000,000원'` 같은 의미 단위는 `whitespace-nowrap` 또는 `\u00A0`로 묶어 중간 줄쪼개짐을 차단합니다.
-4. **공개 저장소 민감정보 평문 기재 금지**
-   - 평문 구글 시트 ID, Apps Script 배포 URL, 관리자 PIN, 초대코드, 고객 실명·연락처는 코드나 문서에 직접 기록하지 않습니다.
-5. **배포 시 3종 동기화 & 부분 롤백 우선**
-   - 배포마다 `public/sw.js`(`CACHE_NAME`, `DATA_CACHE_NAME`)와 `src/main.tsx`(`APP_BUILD_VERSION`, `./sw.js?v=XX`) 버전을 동일하게 `+1` 올립니다.
-   - 특정 구역에서 문제가 생기면 전체를 되돌리지 말고 아래 체크포인트 커밋에서 해당 구역 파일만 복원해 새 버전으로 배포합니다.
+- 직원 앱에서 발송하는 고객 공유 링크의 기본 도메인은 보안 분리된 전용 미니 뷰어 저장소(`himart-gj/quote-view` → `https://himart-gj.github.io/quote-view`)를 바라봅니다.
+- 따라서 **구역 1의 고객 화면·디코더·제안서 시트·프리드 안내서**를 수정할 때는 반드시 두 저장소를 함께 배포합니다:
+  1. **본체 직원용 통합앱 (`himart-gj/himart-gguk2`)**: `CustomerProposalSheet.tsx`, `CustomerShareQuoteView.tsx`, `ProposalPreviewSubAndHybrid.tsx`, `ProposalPreviewFreedGuide.tsx`, `shareQuoteCodec.ts`, `public/sw.js`, `src/main.tsx`
+  2. **고객 전용 미니 뷰어 (`himart-gj/quote-view`)**: `src/components/CustomerProposalSheet.tsx`, `src/components/CustomerViewerRoot.tsx`, `src/components/ProposalPreviewFreedGuide.tsx`, `src/utils/viewerQuoteDecoder.ts`, `public/sw.js`, `src/main.tsx`
 
-## 3. 안정 체크포인트 원장 (Stable Checkpoints)
+## 3. 회귀 버그 방지 수칙 (Gotchas)
 
-| 빌드 버전 | 기준 커밋 SHA | 대상 구역 | 핵심 안정화 내역 (복구 기준점) |
+1. **본체 클라우드 시트 PIN과 마케팅 DB PIN 절대 격리**:
+   - 본체 통합 클라우드 시트(`resolveBuiltInMasterCloudSheetId()`)의 8자리 관리자 PIN(`himart_cloud_master_admin_pin_v1` + IndexedDB 백업)과 로컬 4자리 `#db` 잠금번호(`himart_gj_owner_db_pin_v1`), 마케팅 예약 DB 전용 웹앱 URL을 절대 혼합하거나 덮어쓰지 않습니다.
+2. **1안 / 2안 다중 견적 독립성 유지**:
+   - `generalPlans`가 2개 이상일 때는 이전 `compareModes`(`일반/구독` 교차 탭)가 다중 안을 덮어쓰지 않도록 차단하며, `hideSubPreed`·`hideHiPreed` 숨김 토글은 각 안별로 독립 적용(`syncActivePlanIntoGeneralPlans`)합니다.
+   - 카드 단독 안(`0구좌`)에서는 `프리드+카드 덤` 버튼·프리드 내역·상조 약관을 노출하지 않고 제휴카드 전용 2단 UI로 렌더링합니다.
+3. **공개 저장소 시크릿 비노출**:
+   - 평문 구글 시트 ID, Apps Script 배포 URL, 관리자 PIN, 초대코드, 고객 개인정보를 코드·문서·커밋 메시지에 기록하지 않습니다.
+4. **배포 및 부분 롤백 절차**:
+   - 배포 시 `public/sw.js`와 `src/main.tsx`의 버전 번호를 `+1` 동기화합니다.
+   - 특정 구역 수정 후 이상 발생 시 전체 앱을 되돌리지 않고 아래 `Stable Checkpoints`의 직전 정상 커밋에서 해당 구역 파일만 복원합니다.
+
+## 4. Stable Checkpoints (안정 시점 원장)
+
+| 버전 | 저장소 및 커밋 SHA | 일자 | 핵심 안정화 내역 |
 | :--- | :--- | :--- | :--- |
-| **v83** | `10e5add65d25ca858ee0caa27b551b60bf4e726f` | 구역 1 · 6 | 직원용 제안서·고객 공유 뷰어 십만원·백만원대 월요금 우측 테두리 넘침 차단(화살표 열 압축 + 자릿수·컨테이너 반응형 타이포), `(30만원 구간)`·`약정 원금`·`'월'` 단독 줄쪼개짐 방지 및 모바일 하단 고정 바 2줄 정렬 |
-| **v82** | `af070dfb76c741c02044f321adc948567069642e` | 구역 5 · 6 | 본체 통합 클라우드 시트 8자리 관리자 PIN 전용 저장소(IndexedDB 이중 백업) 분리, 공식 중계 웹앱 URL 최우선 연결 및 친구 관리 탭 인라인 즉시 복구 배너 |
-| **v81** | `515bef7933b62884d8664191add44915e07bb852` | 구역 3 · 5 | 본체 통합 클라우드 시트 ID 하드락 고정(`spreadsheetId` 명시 전달) 및 마케팅 DB 시트 URL과의 교차 오염 영구 차단 |
-| **v79** | `5c4cdebeddd1f84f228e36b1ba93ba54b008d953` | 구역 3 | 인스타·구독·일반랜딩 예약 DB 유입 채널·상담목적 자동 감지 첫인사 문자 변환 및 기본 저장 템플릿 간결화 |
+| **v81** | `himart-gguk2` `4946950` | 2026-12-03 | 마케팅 DB 예약 유입 및 기본 통합 상담 기능 기준점 |
+| **v82** | `himart-gguk2` `af070df` | 2026-12-03 | 본체 클라우드 시트 8자리 관리자 PIN 저장소 분리 및 친구 목록 조회 복구 |
+| **v83** | `himart-gguk2` `a7a7339` | 2026-12-03 | 월 구독료 십만원·백만원 단위 카드 글자 넘침 및 '월' 줄바꿈 깨짐 해결 |
+| **v84 + quote-view v47** | `himart-gguk2` (현재 최신) / `quote-view` `520b535` | 2026-12-03 | 구독 1안(카드 단독)·2안(프리드 추가) 완전 격리, 카드 단독 시 프리드 문구·약관 제거 및 2단 적응형 UI 동기화 |
