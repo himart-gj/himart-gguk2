@@ -126,26 +126,29 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
             </span>
           </div>
 
-          {/* 1층: 핵심 숫자 4칸 요약 (무채색 베이스 + 블루/틸 2색 절제) */}
+          {/* 1층: 핵심 숫자 4칸 요약 (폴드·태블릿 4열 시 천만원 단위 넘침 방지) */}
           {isSubGuide ? (
-            <div className="grid mobile-keep-grid grid-cols-1 min-[420px]:grid-cols-2 @min-[680px]:grid-cols-4 gap-3 shrink-0">
-              <div className="min-w-0 rounded-xl bg-[#EFF6FF]/75 dark:bg-blue-950/40 border border-[#93C5FD] dark:border-blue-800 p-3.5 flex flex-col justify-between">
+            <div className="grid mobile-keep-grid grid-cols-1 min-[420px]:grid-cols-2 @min-[700px]:grid-cols-4 gap-3 shrink-0">
+              <div className="min-w-0 overflow-hidden rounded-xl bg-[#EFF6FF]/75 dark:bg-blue-950/40 border border-[#93C5FD] dark:border-blue-800 p-3.5 flex flex-col justify-between">
                 <span className="text-xs font-extrabold text-[#1E40AF] dark:text-blue-300 break-keep">
                   ① 가전 구독 총 지원금
                 </span>
-                <div className="text-lg sm:text-2xl font-black text-[#1D4ED8] dark:text-blue-300 mt-1.5 font-mono tabular-nums whitespace-nowrap">
+                <div className="text-lg @min-[700px]:text-[1.08rem] @min-[820px]:text-[1.35rem] font-black text-[#1D4ED8] dark:text-blue-300 mt-1.5 font-mono tabular-nums whitespace-nowrap tracking-tight">
                   {(guideHiSummary?.totalHiPlusSupport || 0).toLocaleString()}원
                 </div>
                 <span className="text-[11px] sm:text-xs text-[#4B5563] dark:text-slate-300 mt-1 font-mono tabular-nums break-keep">
-                  월 -{(guideHiSummary?.monthlyHiPlusSupport || 0).toLocaleString()}원 × {safePeriod}개월 별도 입금
+                  <span className="whitespace-nowrap">
+                    월 -{(guideHiSummary?.monthlyHiPlusSupport || 0).toLocaleString()}원
+                  </span>{' '}
+                  <span className="whitespace-nowrap">× {safePeriod}개월 별도 입금</span>
                 </span>
               </div>
 
-              <div className="min-w-0 rounded-xl bg-[#F9FAFB] dark:bg-slate-800/80 border border-[#D1D5DB] dark:border-slate-700 p-3.5 flex flex-col justify-between">
+              <div className="min-w-0 overflow-hidden rounded-xl bg-[#F9FAFB] dark:bg-slate-800/80 border border-[#D1D5DB] dark:border-slate-700 p-3.5 flex flex-col justify-between">
                 <span className="text-xs font-extrabold text-[#374151] dark:text-slate-200 break-keep">
                   ② 프리드 월 납입 (1~90회)
                 </span>
-                <div className="text-lg sm:text-2xl font-black text-[#111827] dark:text-white mt-1.5 font-mono tabular-nums whitespace-nowrap">
+                <div className="text-lg @min-[700px]:text-[1.08rem] @min-[820px]:text-[1.35rem] font-black text-[#111827] dark:text-white mt-1.5 font-mono tabular-nums whitespace-nowrap tracking-tight">
                   월 {(guideHiSummary?.totalMonthlyDeposit || 0).toLocaleString()}원
                 </div>
                 <span className="text-[11px] sm:text-xs font-bold text-[#1D4ED8] dark:text-blue-300 mt-1 break-keep">
@@ -153,11 +156,11 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                 </span>
               </div>
 
-              <div className="min-w-0 rounded-xl bg-[#F9FAFB] dark:bg-slate-800/80 border border-[#D1D5DB] dark:border-slate-700 p-3.5 flex flex-col justify-between">
+              <div className="min-w-0 overflow-hidden rounded-xl bg-[#F9FAFB] dark:bg-slate-800/80 border border-[#D1D5DB] dark:border-slate-700 p-3.5 flex flex-col justify-between">
                 <span className="text-xs font-extrabold text-[#374151] dark:text-slate-200 break-keep">
                   ③ 무납입 거치 (91~120회)
                 </span>
-                <div className="text-lg sm:text-2xl font-black text-[#111827] dark:text-white mt-1.5 font-mono tabular-nums whitespace-nowrap">
+                <div className="text-lg @min-[700px]:text-[1.08rem] @min-[820px]:text-[1.35rem] font-black text-[#111827] dark:text-white mt-1.5 font-mono tabular-nums whitespace-nowrap tracking-tight">
                   30개월 0원
                 </div>
                 <span className="text-[11px] sm:text-xs text-[#4B5563] dark:text-slate-400 mt-1 break-keep">
@@ -165,11 +168,11 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                 </span>
               </div>
 
-              <div className="min-w-0 rounded-xl bg-[#F0FDFA]/75 dark:bg-teal-950/40 border border-[#0F766E]/40 dark:border-teal-700 p-3.5 flex flex-col justify-between">
+              <div className="min-w-0 overflow-hidden rounded-xl bg-[#F0FDFA]/75 dark:bg-teal-950/40 border border-[#0F766E]/40 dark:border-teal-700 p-3.5 flex flex-col justify-between">
                 <span className="text-xs font-extrabold text-[#115E59] dark:text-teal-300 break-keep">
                   ④ 120개월 만기 환급금
                 </span>
-                <div className="text-lg sm:text-2xl font-black text-[#0F766E] dark:text-teal-300 mt-1.5 font-mono tabular-nums whitespace-nowrap">
+                <div className="text-lg @min-[700px]:text-[1.08rem] @min-[820px]:text-[1.35rem] font-black text-[#0F766E] dark:text-teal-300 mt-1.5 font-mono tabular-nums whitespace-nowrap tracking-tight">
                   {(guideHiSummary?.totalMaturityRefund || 0).toLocaleString()}원
                 </div>
                 <span className="text-[11px] sm:text-xs font-bold text-[#115E59] dark:text-teal-300 mt-1 break-keep">
@@ -178,12 +181,12 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
               </div>
             </div>
           ) : (
-            <div className="grid mobile-keep-grid grid-cols-1 min-[420px]:grid-cols-2 @min-[680px]:grid-cols-4 gap-3 shrink-0">
-              <div className="min-w-0 rounded-xl bg-[#EFF6FF]/75 dark:bg-blue-950/40 border border-[#93C5FD] dark:border-blue-800 p-3.5 flex flex-col justify-between">
+            <div className="grid mobile-keep-grid grid-cols-1 min-[420px]:grid-cols-2 @min-[700px]:grid-cols-4 gap-3 shrink-0">
+              <div className="min-w-0 overflow-hidden rounded-xl bg-[#EFF6FF]/75 dark:bg-blue-950/40 border border-[#93C5FD] dark:border-blue-800 p-3.5 flex flex-col justify-between">
                 <span className="text-xs font-extrabold text-[#1E40AF] dark:text-blue-300 break-keep">
                   ① 가전 구매 총 지원금
                 </span>
-                <div className="text-lg sm:text-2xl font-black text-[#1D4ED8] dark:text-blue-300 mt-1.5 font-mono tabular-nums whitespace-nowrap">
+                <div className="text-lg @min-[700px]:text-[1.08rem] @min-[820px]:text-[1.35rem] font-black text-[#1D4ED8] dark:text-blue-300 mt-1.5 font-mono tabular-nums whitespace-nowrap tracking-tight">
                   {(guideGeneralSummary?.totalSupport || 0).toLocaleString()}원
                 </div>
                 <span className="text-[11px] sm:text-xs text-[#4B5563] dark:text-slate-300 mt-1 break-keep">
@@ -191,11 +194,11 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                 </span>
               </div>
 
-              <div className="min-w-0 rounded-xl bg-[#F9FAFB] dark:bg-slate-800/80 border border-[#D1D5DB] dark:border-slate-700 p-3.5 flex flex-col justify-between">
+              <div className="min-w-0 overflow-hidden rounded-xl bg-[#F9FAFB] dark:bg-slate-800/80 border border-[#D1D5DB] dark:border-slate-700 p-3.5 flex flex-col justify-between">
                 <span className="text-xs font-extrabold text-[#374151] dark:text-slate-200 break-keep">
                   ② 35개월 할부 상쇄액
                 </span>
-                <div className="text-lg sm:text-2xl font-black text-[#1D4ED8] dark:text-blue-300 mt-1.5 font-mono tabular-nums whitespace-nowrap">
+                <div className="text-lg @min-[700px]:text-[1.08rem] @min-[820px]:text-[1.35rem] font-black text-[#1D4ED8] dark:text-blue-300 mt-1.5 font-mono tabular-nums whitespace-nowrap tracking-tight">
                   월 {(guideGeneralSummary?.monthlyInstallment35 || 0).toLocaleString()}원
                 </div>
                 <span className="text-[11px] sm:text-xs text-[#4B5563] dark:text-slate-400 mt-1 break-keep">
@@ -203,11 +206,11 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                 </span>
               </div>
 
-              <div className="min-w-0 rounded-xl bg-[#F9FAFB] dark:bg-slate-800/80 border border-[#D1D5DB] dark:border-slate-700 p-3.5 flex flex-col justify-between">
+              <div className="min-w-0 overflow-hidden rounded-xl bg-[#F9FAFB] dark:bg-slate-800/80 border border-[#D1D5DB] dark:border-slate-700 p-3.5 flex flex-col justify-between">
                 <span className="text-xs font-extrabold text-[#374151] dark:text-slate-200 break-keep">
                   ③ 프리드 월 납입 (1~150회)
                 </span>
-                <div className="text-lg sm:text-2xl font-black text-[#111827] dark:text-white mt-1.5 font-mono tabular-nums whitespace-nowrap">
+                <div className="text-lg @min-[700px]:text-[1.08rem] @min-[820px]:text-[1.35rem] font-black text-[#111827] dark:text-white mt-1.5 font-mono tabular-nums whitespace-nowrap tracking-tight">
                   월 {(guideGeneralSummary?.totalMonthlyDeposit || 0).toLocaleString()}원
                 </div>
                 <span className="text-[11px] sm:text-xs text-[#4B5563] dark:text-slate-400 mt-1 break-keep">
@@ -215,11 +218,11 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                 </span>
               </div>
 
-              <div className="min-w-0 rounded-xl bg-[#F0FDFA]/75 dark:bg-teal-950/40 border border-[#0F766E]/40 dark:border-teal-700 p-3.5 flex flex-col justify-between">
+              <div className="min-w-0 overflow-hidden rounded-xl bg-[#F0FDFA]/75 dark:bg-teal-950/40 border border-[#0F766E]/40 dark:border-teal-700 p-3.5 flex flex-col justify-between">
                 <span className="text-xs font-extrabold text-[#115E59] dark:text-teal-300 break-keep">
                   ④ 150회 만기 환급금
                 </span>
-                <div className="text-lg sm:text-2xl font-black text-[#0F766E] dark:text-teal-300 mt-1.5 font-mono tabular-nums whitespace-nowrap">
+                <div className="text-lg @min-[700px]:text-[1.08rem] @min-[820px]:text-[1.35rem] font-black text-[#0F766E] dark:text-teal-300 mt-1.5 font-mono tabular-nums whitespace-nowrap tracking-tight">
                   {(guideGeneralSummary?.totalMaturityRefund || 0).toLocaleString()}원
                 </div>
                 <span className="text-[11px] sm:text-xs font-bold text-[#115E59] dark:text-teal-300 mt-1 break-keep">
@@ -252,13 +255,13 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                     가전 구독 지원금 별도 수령
                   </div>
                   <p className="text-xs opacity-95 leading-snug break-keep">
-                    하이마트 가전 구독료를 덜어주는 지원금 월{' '}
-                    <strong className="font-mono tabular-nums">
-                      {(guideHiSummary?.monthlyHiPlusSupport || 0).toLocaleString()}원
+                    하이마트 가전 구독료를 덜어주는 지원금{' '}
+                    <strong className="font-mono tabular-nums whitespace-nowrap">
+                      월 {(guideHiSummary?.monthlyHiPlusSupport || 0).toLocaleString()}원
                     </strong>
-                    (총 {(guideHiSummary?.totalHiPlusSupport || 0).toLocaleString()}원)이 고객 계좌로 별도 입금되며, 프리드 부금 월{' '}
-                    <strong className="font-mono tabular-nums">
-                      {(guideHiSummary?.totalMonthlyDeposit || 0).toLocaleString()}원
+                    (총 {(guideHiSummary?.totalHiPlusSupport || 0).toLocaleString()}원)이 고객 계좌로 별도 입금되며, 프리드 부금{' '}
+                    <strong className="font-mono tabular-nums whitespace-nowrap">
+                      월 {(guideHiSummary?.totalMonthlyDeposit || 0).toLocaleString()}원
                     </strong>
                     은 정액 납입됩니다
                   </p>
@@ -297,7 +300,7 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                   </div>
                   <p className="text-xs text-[#134E4A] dark:text-teal-200/90 leading-snug break-keep">
                     상조·전환 미이용 구좌는 내셨던 원금{' '}
-                    <strong className="font-mono tabular-nums">
+                    <strong className="font-mono tabular-nums whitespace-nowrap">
                       {(guideHiSummary?.totalMaturityRefund || 0).toLocaleString()}원
                     </strong>{' '}
                     전액을 그대로 돌려받음
@@ -314,9 +317,15 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                     가전 할부 원리금 매월 상쇄
                   </div>
                   <p className="text-xs opacity-95 leading-snug break-keep">
-                    지원금 총 {(guideGeneralSummary?.totalSupport || 0).toLocaleString()}원(할부이자 포함 월{' '}
-                    {(guideGeneralSummary?.monthlyInstallment35 || 0).toLocaleString()}원)을 매월 상쇄하며, 프리드 부금 월{' '}
-                    {(guideGeneralSummary?.totalMonthlyDeposit || 0).toLocaleString()}원은 별도 정액 납입됩니다
+                    지원금 총 {(guideGeneralSummary?.totalSupport || 0).toLocaleString()}원(할부이자 포함{' '}
+                    <span className="whitespace-nowrap">
+                      월 {(guideGeneralSummary?.monthlyInstallment35 || 0).toLocaleString()}원
+                    </span>
+                    )을 매월 상쇄하며, 프리드 부금{' '}
+                    <span className="whitespace-nowrap">
+                      월 {(guideGeneralSummary?.totalMonthlyDeposit || 0).toLocaleString()}원
+                    </span>
+                    은 별도 정액 납입됩니다
                   </p>
                 </div>
                 <div className="rounded-xl bg-white dark:bg-slate-900 border border-[#D1D5DB] dark:border-slate-700 p-3.5 space-y-1">
@@ -338,7 +347,11 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                     납입 원금 100% 전액 환급
                   </div>
                   <p className="text-xs text-[#134E4A] dark:text-teal-200/90 leading-snug break-keep">
-                    상조·전환 미이용 건은 납입 원금 {(guideGeneralSummary?.totalMaturityRefund || 0).toLocaleString()}원 전액을 그대로 돌려받음
+                    상조·전환 미이용 건은 납입 원금{' '}
+                    <span className="whitespace-nowrap font-mono tabular-nums font-bold">
+                      {(guideGeneralSummary?.totalMaturityRefund || 0).toLocaleString()}원
+                    </span>{' '}
+                    전액을 그대로 돌려받음
                   </p>
                 </div>
               </div>

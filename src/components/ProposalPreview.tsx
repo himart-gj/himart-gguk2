@@ -63,14 +63,12 @@ const SHEET_WIDTH = 920;
 export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
   state,
   onChange,
-  onBackToInput: _onBackToInput,
   activeCustomer,
   onOpenSaveToCrm,
   onSwitchMode,
   embeddedSplitMode = false,
   isDark = false,
 }) => {
-  void _onBackToInput;
   const [isShareLinkOpen, setIsShareLinkOpen] = useState(false);
   const [isShareMenuOpen, setIsShareMenuOpen] = useState(false);
   const [shareInitialMasked, setShareInitialMasked] = useState(false);
@@ -542,6 +540,9 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       ? `${planNum}안 · ${Math.round(gSum.rawNet / 10000).toLocaleString()}만`
       : `${planNum}안`;
   };
+
+  const step2RefundAmount =
+    generalSummary.totalStep2Cashback + generalSummary.totalStep2ExtraBenefit;
 
   return (
     <div
@@ -1190,8 +1191,8 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                           </span>
                         )}
                         {activeCustomer && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1B64DA] text-[11.5px] font-extrabold">
-                            <User className="w-3 h-3" />
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1B64DA] text-[11.5px] font-extrabold whitespace-nowrap">
+                            <User className="w-3 h-3 shrink-0" />
                             {activeCustomer.name} 고객님 맞춤 설계
                           </span>
                         )}
@@ -1219,13 +1220,13 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                       {generalSummary.totalDiscountAndBenefit > 0 && generalSummary.sum > 0 ? (
                         <>
                           선택하신 <strong className="font-extrabold text-[#191F28]">{state.generalItems.length}품목</strong> 기준가{' '}
-                          <strong className="font-mono font-bold text-[#191F28]">{generalSummary.sum.toLocaleString()}원</strong>에서 총{' '}
-                          <strong className="font-mono font-extrabold text-[#1B64DA]">
+                          <strong className="font-mono font-bold text-[#191F28] whitespace-nowrap">{generalSummary.sum.toLocaleString()}원</strong>에서 총{' '}
+                          <strong className="font-mono font-extrabold text-[#1B64DA] whitespace-nowrap">
                             -{generalSummary.totalDiscountAndBenefit.toLocaleString()}원(
                             {Math.min(99, Math.round((generalSummary.totalDiscountAndBenefit / generalSummary.sum) * 100))}%↓)
                           </strong>{' '}
                           혜택을 적용해, 최종 체감가{' '}
-                          <strong className="font-mono font-extrabold text-[#E60012]">
+                          <strong className="font-mono font-extrabold text-[#E60012] whitespace-nowrap">
                             {generalSummary.rawNet.toLocaleString()}원
                           </strong>
                           으로 구매하시는 맞춤 제안입니다.
@@ -1240,46 +1241,67 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
 
                   {/* 3-Beat Visual Price Story Flow (① 매장 결제 ➔ ② 사후 환급 ➔ ③ 최종 체감가) */}
                   <div
-                    className={`grid gap-3 ${
+                    className={`grid gap-2.5 @min-[820px]:gap-3 ${
                       useMobileFluid
-                        ? 'grid-cols-1 sm:grid-cols-3'
+                        ? 'grid-cols-1 @min-[660px]:grid-cols-3'
                         : 'grid-cols-3 mobile-keep-grid'
                     }`}
                   >
                     {/* Beat 1: 오늘 매장 카드 실결제가 */}
-                    <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E8EB] text-[#191F28] p-4 flex flex-col justify-between">
+                    <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E8EB] text-[#191F28] p-3.5 @min-[820px]:p-4 flex flex-col justify-between min-w-0 overflow-hidden">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-[11.5px] font-extrabold text-[#4E5968]">
+                        <span className="text-[11.5px] font-extrabold text-[#4E5968] break-keep">
                           ① 오늘 매장 카드 실결제가
                         </span>
                       </div>
                       <div className="mt-2">
-                        <div className="text-xl sm:text-2xl font-black tracking-tight text-[#191F28] font-mono tabular-nums whitespace-nowrap">
+                        <div
+                          className={`${
+                            Math.abs(generalSummary.payPrice) >= 10_000_000
+                              ? 'text-xl @min-[660px]:text-[1.12rem] @min-[820px]:text-[1.35rem] tracking-tighter'
+                              : 'text-xl @min-[660px]:text-[1.24rem] @min-[820px]:text-2xl tracking-tight'
+                          } font-black text-[#191F28] font-mono tabular-nums whitespace-nowrap leading-tight`}
+                        >
                           <SpringNumberFlow value={generalSummary.payPrice} suffix="원" />
                         </div>
                         <div className="text-[11.5px] font-medium text-[#8B95A1] mt-1 tabular-nums break-keep">
-                          {generalSummary.totalStep1InstantDiscount + generalSummary.hiFreedSupport > 0
-                            ? `기준가에서 현장 -${(generalSummary.totalStep1InstantDiscount + generalSummary.hiFreedSupport).toLocaleString()}원 차감`
-                            : `기준가 합계 ${generalSummary.sum.toLocaleString()}원`}
+                          {generalSummary.totalStep1InstantDiscount + generalSummary.hiFreedSupport > 0 ? (
+                            <>
+                              기준가에서 현장{' '}
+                              <span className="whitespace-nowrap">
+                                -{(generalSummary.totalStep1InstantDiscount + generalSummary.hiFreedSupport).toLocaleString()}원 차감
+                              </span>
+                            </>
+                          ) : (
+                            <span className="whitespace-nowrap">
+                              기준가 합계 {generalSummary.sum.toLocaleString()}원
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
 
                     {/* Beat 2: 결제 후 돌려받는 캐시백·포인트 */}
-                    <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E8EB] p-4 flex flex-col justify-between">
+                    <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E8EB] p-3.5 @min-[820px]:p-4 flex flex-col justify-between min-w-0 overflow-hidden">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-[11.5px] font-extrabold text-[#4E5968]">
+                        <span className="text-[11.5px] font-extrabold text-[#4E5968] break-keep">
                           ② 결제 후 돌려받는 환급 혜택
                         </span>
                       </div>
                       <div className="mt-2">
-                        <div className="text-xl sm:text-2xl font-black tracking-tight text-[#1B64DA] font-mono tabular-nums whitespace-nowrap">
-                          {generalSummary.totalStep2Cashback + generalSummary.totalStep2ExtraBenefit > 0
-                            ? `-${(generalSummary.totalStep2Cashback + generalSummary.totalStep2ExtraBenefit).toLocaleString()}원`
+                        <div
+                          className={`${
+                            step2RefundAmount >= 10_000_000
+                              ? 'text-xl @min-[660px]:text-[1.12rem] @min-[820px]:text-[1.35rem] tracking-tighter'
+                              : 'text-xl @min-[660px]:text-[1.24rem] @min-[820px]:text-2xl tracking-tight'
+                          } font-black text-[#1B64DA] font-mono tabular-nums whitespace-nowrap leading-tight`}
+                        >
+                          {step2RefundAmount > 0
+                            ? `-${step2RefundAmount.toLocaleString()}원`
                             : '0원'}
                         </div>
                         <div className="text-[11.5px] font-medium text-[#8B95A1] mt-1 break-keep">
-                          {generalSummary.totalStep2Cashback + generalSummary.totalStep2ExtraBenefit > 0
+                          {step2RefundAmount > 0
                             ? '카드 캐시백 · 포인트 사후 적립/입금'
                             : '현장 즉시 차감 중심 설계'}
                         </div>
@@ -1287,20 +1309,26 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     </div>
 
                     {/* Beat 3: 모든 혜택 반영 최종 체감 구매가 */}
-                    <div className="rounded-2xl bg-[#FFF8F8] border-[1.5px] border-[#E60012] p-4 flex flex-col justify-between">
+                    <div className="rounded-2xl bg-[#FFF8F8] border-[1.5px] border-[#E60012] p-3.5 @min-[820px]:p-4 flex flex-col justify-between min-w-0 overflow-hidden">
                       <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                        <span className="inline-flex items-center gap-1 text-[11.5px] font-black text-[#E60012]">
-                          <Sparkles className="w-3.5 h-3.5" />
+                        <span className="inline-flex items-center gap-1 text-[11.5px] font-black text-[#E60012] whitespace-nowrap">
+                          <Sparkles className="w-3.5 h-3.5 shrink-0" />
                           ③ 최종 혜택 체감 구매가
                         </span>
                         {generalSummary.totalDiscountAndBenefit > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-white border border-[#FECDD3] text-[#E60012] text-[11.5px] font-extrabold tabular-nums whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-[#FECDD3] text-[#E60012] text-[11px] font-extrabold tabular-nums whitespace-nowrap">
                             총 -{generalSummary.totalDiscountAndBenefit.toLocaleString()}원 혜택
                           </span>
                         )}
                       </div>
                       <div className="mt-2">
-                        <div className="text-2xl sm:text-[28px] font-black tracking-tight text-[#E60012] font-mono tabular-nums whitespace-nowrap leading-none">
+                        <div
+                          className={`${
+                            Math.abs(generalSummary.rawNet) >= 10_000_000
+                              ? 'text-2xl @min-[660px]:text-[1.2rem] @min-[760px]:text-[1.36rem] @min-[840px]:text-[1.55rem] tracking-tighter'
+                              : 'text-2xl @min-[660px]:text-[1.35rem] @min-[820px]:text-[26px] tracking-tight'
+                          } font-black text-[#E60012] font-mono tabular-nums whitespace-nowrap leading-none`}
+                        >
                           <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
                         </div>
                         <div className="text-[11.5px] font-bold text-[#4E5968] mt-1.5 break-keep">
@@ -1317,11 +1345,11 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                         <span className="px-2 py-0.5 rounded bg-[#191F28] text-white text-[11.5px] font-extrabold whitespace-nowrap">
                           STEP 1
                         </span>
-                        <span className="text-xs sm:text-[13px] font-extrabold tracking-tight text-[#191F28]">
+                        <span className="text-xs sm:text-[13px] font-extrabold tracking-tight text-[#191F28] break-keep">
                           선택하신 가전 패키지 구성 ({generalSummary.displayItems.length}품목)
                         </span>
                       </div>
-                      <span className="text-[11.5px] font-bold text-[#8B95A1]">
+                      <span className="text-[11.5px] font-bold text-[#8B95A1] whitespace-nowrap shrink-0">
                         기준 행사가
                       </span>
                     </div>
@@ -1352,7 +1380,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                                 </span>
                               )}
                               {item.quantity > 1 && (
-                                <span className="text-xs font-extrabold text-[#1B64DA] shrink-0">
+                                <span className="text-xs font-extrabold text-[#1B64DA] shrink-0 whitespace-nowrap">
                                   × {item.quantity}개
                                 </span>
                               )}
@@ -1381,11 +1409,11 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                         <span className="px-2 py-0.5 rounded bg-[#1B64DA] text-white text-[11.5px] font-extrabold whitespace-nowrap">
                           STEP 2
                         </span>
-                        <span className="text-xs sm:text-[13px] font-extrabold tracking-tight text-[#191F28]">
+                        <span className="text-xs sm:text-[13px] font-extrabold tracking-tight text-[#191F28] break-keep">
                           혜택이 적용되는 순서 (현장 할인 → 사후 환급 → 최종 체감가)
                         </span>
                       </div>
-                      <span className="text-[11.5px] font-extrabold text-[#1B64DA] tabular-nums whitespace-nowrap">
+                      <span className="text-[11.5px] font-extrabold text-[#1B64DA] tabular-nums whitespace-nowrap shrink-0">
                         {generalSummary.totalDiscountAndBenefit > 0
                           ? `총 혜택 -${generalSummary.totalDiscountAndBenefit.toLocaleString()}원`
                           : '기본 정가 기준'}
