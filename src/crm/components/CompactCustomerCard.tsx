@@ -136,7 +136,15 @@ export const CompactCustomerCard: React.FC<CompactCustomerCardProps> = ({
     );
   }
   if (draftQuoteCount > 0) metaParts.push(`견적 ${draftQuoteCount}`);
-  if (perf.freedDetail.totalCount > 0) {
+  if (customer.preedOrderNos && customer.preedOrderNos.length > 0) {
+    const firstNo = customer.preedOrderNos[0];
+    const extraCnt = customer.preedOrderNos.length - 1;
+    metaParts.push(
+      `프리드 ${firstNo}${extraCnt > 0 ? ` 외 ${extraCnt}` : ''}${
+        customer.preedMailSentAt ? '(메일✓)' : ''
+      }`
+    );
+  } else if (perf.freedDetail.totalCount > 0) {
     metaParts.push(`프리드 ${perf.freedDetail.totalCount}건`);
   }
 

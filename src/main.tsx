@@ -28,7 +28,7 @@ if (INITIAL_BOOT_MODE === 'staff-app' && isFriendRestrictedMode()) {
   purgeLocalScheduleAndOwnerState();
 }
 
-export const APP_BUILD_VERSION = 'v84';
+export const APP_BUILD_VERSION = 'v85';
 
 export async function forceRefreshAppNow(): Promise<void> {
   try {
@@ -70,7 +70,7 @@ const RootDispatcher: React.FC = () => {
     const syncEntryGate = () => {
       try {
         if (localStorage.getItem(FRIEND_DEVICE_REVOKED_KEY) === '1') {
-          setMode((prev) => (prev === 'customer-quote' ? prev : 'public-gate'));
+          setMode((prev) => (prev === 'customer-quote') ? prev : 'public-gate');
           return;
         }
       } catch {
@@ -150,7 +150,7 @@ const RootDispatcher: React.FC = () => {
 
       if (mode !== 'customer-quote') {
         navigator.serviceWorker
-          .register('./sw.js?v=84', { updateViaCache: 'none' })
+          .register('./sw.js?v=85', { updateViaCache: 'none' })
           .then(attachAndActivate)
           .catch(() => {});
       } else {

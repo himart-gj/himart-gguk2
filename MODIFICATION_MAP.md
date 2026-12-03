@@ -9,7 +9,7 @@
 | **구역 1. 구독·할인 계산기 & 고객 공유 견적서** | 일반·구독·혼합 계산식, 1안~6안 다중 비교, 직원 제안서 미리보기, 고객 공유 링크(`?s=`) | `src/types/proposal.ts`, `src/components/ControlPanel.tsx`, `src/components/ControlPanelSubscriptionSection.tsx`, `src/components/ProposalPreview.tsx`, `src/components/ProposalPreviewSubAndHybrid.tsx`, `src/components/ShareQuoteLinkModal.tsx`, `src/components/CustomerProposalSheet.tsx`, `src/components/CustomerShareQuoteView.tsx`, `src/utils/shareQuoteCodec.ts` |
 | **구역 2. 매장 POP · 쇼카드 인쇄물** | A4 가격표·쇼카드 디자인, 인쇄 배율, 가격표 사진 AI 스캔 | `src/pop/PopCard.tsx`, `src/pop/PopPrinterApp.tsx`, `src/pop/ImageScannerModal.tsx` |
 | **구역 3. 예약 DB 자동 유입 & 자동 문자** | 인스타·구독·일반랜딩 3대 시트 자동 유입 폴링, 첫인사 문자 템플릿·치환어 | `src/utils/marketingDbEngine.ts`, `src/utils/ownerDbSheetLinks.ts`, `src/utils/marketingDbStaticData.ts`, `src/components/MarketingDbManagerView.tsx`, `src/components/MarketingDbTabsAndGrid.tsx`, `src/components/MarketingDbModals.tsx` |
-| **구역 4. 개인 CRM · 수당 정산** | 내 고객 장부, 전표 스캔, 모델 수당·상품권 정산, 개인 시트 백업 | `src/crm/CrmApp.tsx`, `src/crm/components/CrmSalesAndIncentivePanel.tsx`, `src/crm/components/CustomerCard.tsx`, `src/crm/utils/settlementEngine.ts`, `src/crm/services/userCrmCloudSync.ts` |
+| **구역 4. 개인 CRM · 수당 정산 · 프리드 자동메일** | 내 고객 장부, 전표·프리드 가입번호(`HI+뒷7자리`) 스캔, 프리드 계약메일(36M/60M 변경) 자동발송, 수당 정산 | `src/crm/CrmApp.tsx`, `src/crm/components/CustomerCard.tsx`, `src/crm/components/CustomerDetailModal.tsx`, `src/crm/components/PreedOrderMailModal.tsx`, `src/crm/utils/preedContractMail.ts`, `src/crm/utils/settlementEngine.ts`, `src/crm/services/userCrmCloudSync.ts` |
 | **구역 5. 매장 공유 자료 & 친구 초대 관리** | 휴무표·안심케어·무이자·수당표 공유, 1회용 8자리 초대코드·원격 프로필·공유 AI 키 | `src/components/StoreAdminUploadHubModal.tsx`, `src/components/adminHub/StoreAdminFriendInvitesPanel.tsx`, `src/components/adminHub/useStoreAdminFriendsAndAi.ts`, `src/utils/friendAccessGuard.ts`, `src/utils/storeCloudSync.ts`, `src/utils/storeCloudAppsScriptCode.ts` |
 | **구역 6. 공통 껍데기 · 보안 게이트 · PWA 버전** | 부팅 분기(`staff-app` / `customer-quote` / `public-gate`), 서비스워커 캐시 갱신 | `src/main.tsx`, `public/sw.js`, `src/App.tsx` |
 
@@ -40,4 +40,5 @@
 | **v81** | `himart-gguk2` `4946950` | 2026-12-03 | 마케팅 DB 예약 유입 및 기본 통합 상담 기능 기준점 |
 | **v82** | `himart-gguk2` `af070df` | 2026-12-03 | 본체 클라우드 시트 8자리 관리자 PIN 저장소 분리 및 친구 목록 조회 복구 |
 | **v83** | `himart-gguk2` `a7a7339` | 2026-12-03 | 월 구독료 십만원·백만원 단위 카드 글자 넘침 및 '월' 줄바꿈 깨짐 해결 |
-| **v84 + quote-view v47** | `himart-gguk2` (현재 최신) / `quote-view` `520b535` | 2026-12-03 | 구독 1안(카드 단독)·2안(프리드 추가) 완전 격리, 카드 단독 시 프리드 문구·약관 제거 및 2단 적응형 UI 동기화 |
+| **v84 + quote-view v47** | `himart-gguk2` `3029cd9` / `quote-view` `520b535` | 2026-12-03 | 구독 1안(카드 단독)·2안(프리드 추가) 완전 격리, 카드 단독 시 프리드 문구·약관 제거 및 2단 적응형 UI 동기화 |
+| **v85** | `himart-gguk2` (현재 최신) | 2026-12-03 | CRM 고객카드 하이프리드 가입번호(`HI+뒷7자리`) 사진 스캔·영구저장, 발령 지점명 변경 및 36개월/60개월 변경요청 프리드 메일(`hipreed@preed.co.kr`) 자동발송 |

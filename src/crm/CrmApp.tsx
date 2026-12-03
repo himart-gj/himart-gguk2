@@ -256,6 +256,8 @@ export const CrmApp: React.FC<CrmAppProps> = ({ onBackToHome, backLabel, onOpenC
   }
   if ('logisticsConfirmed' in patch) showToast(`🚚 [${target?.name || '고객'}] ${patch.logisticsConfirmed ? '물류확정 완료' : '배송대기로 변경'}`, true);
   else if ('giftSent' in patch) showToast(`🎁 [${target?.name || '고객'}] ${patch.giftSent ? '사은품 지급완료' : '사은품 미지급으로 변경'}`, true);
+  else if ('preedMailSentAt' in patch && patch.preedMailSentAt) showToast(`📨 [${target?.name || '고객'}] 프리드 가입번호 저장 및 계약 메일 발송 처리 완료!`, true);
+  else if ('preedOrderNos' in patch) showToast(`💎 [${target?.name || '고객'}] 프리드 가입번호(${(patch.preedOrderNos || []).join(', ') || '초기화'})가 고객카드에 저장되었습니다.`, true);
   else showToast(`✅ [${target?.name || '고객'}] 정보가 업데이트되었습니다.`, true);
   if (syncedTarget) {
    await syncCustomerToGas('update', { id: syncedTarget.id, ...patch, orderNo: syncedTarget.orderNo, contractDate: syncedTarget.contractDate, deliveryDate: syncedTarget.deliveryDate, status: syncedTarget.status, logisticsConfirmed: syncedTarget.logisticsConfirmed, quotes: syncedTarget.quotes, updatedAtMs: nowMs });
@@ -411,7 +413,9 @@ export const CrmApp: React.FC<CrmAppProps> = ({ onBackToHome, backLabel, onOpenC
   const matchesSearch = (c: CustomerItem) => {
    if (!q) return true;
    const topOrder = (c.orderNo || '').toLowerCase();
-   if (c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q) || c.phone.replace(/\D/g, '').includes(q) || c.items.toLowerCase().includes(q) || c.memo.toLowerCase().includes(q) || Boolean(topOrder && (topOrder.includes(q) || (qNoHyphen && topOrder.replace(/-/g, '').includes(qNoHyphen)))) || Boolean(c.giftItems && c.giftItems.toLowerCase().includes(q))) return true;
+   const preedMatched = Array.isArray(c.preedOrderNos) && c.preedOrderNos.some((no) => no.toLowerCase().includes(q));
+   const preedSubNameMatched = Boolean(c.preedSubscriberName && c.preedSubscriberName.toLowerCase().includes(q));
+   if (preedMatched || preedSubNameMatched || c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q) || c.phone.replace(/\D/g, '').includes(q) || c.items.toLowerCase().includes(q) || c.memo.toLowerCase().includes(q) || Boolean(topOrder && (topOrder.includes(q) || (qNoHyphen && topOrder.replace(/-/g, '').includes(qNoHyphen)))) || Boolean(c.giftItems && c.giftItems.toLowerCase().includes(q))) return true;
    return (c.quotes || []).some((qt) => {
     const qtOrder = (qt.orderNo || '').toLowerCase();
     return Boolean(qtOrder && (qtOrder.includes(q) || (qNoHyphen && qtOrder.replace(/-/g, '').includes(qNoHyphen)))) || Boolean(qt.itemSummary && qt.itemSummary.toLowerCase().includes(q)) || Boolean(qt.title && qt.title.toLowerCase().includes(q));

@@ -4,6 +4,7 @@ import {
   Camera,
   CheckCircle2,
   FilePlus2,
+  Mail,
   PlusCircle,
   Truck,
   UserCheck,
@@ -16,6 +17,7 @@ import {
   SlipDeliveryStatus,
 } from '../types/crm';
 import { CustomerCard } from './CustomerCard';
+import { PreedOrderMailModal } from './PreedOrderMailModal';
 import { FlagshipModalShell } from '../../components/ui/FlagshipModalShell';
 import { FormattedMoneyInput } from '../../components/FormattedMoneyInput';
 import {
@@ -77,6 +79,7 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
   onOpenQuote,
 }) => {
   const [showManualSlipForm, setShowManualSlipForm] = useState(false);
+  const [isPreedMailOpen, setIsPreedMailOpen] = useState(false);
   const [manualOrderNo, setManualOrderNo] = useState('');
   const [manualSaleMode, setManualSaleMode] =
     useState<ManualSaleMode>('general');
@@ -110,6 +113,7 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
 
   useEffect(() => {
     setShowManualSlipForm(false);
+    setIsPreedMailOpen(false);
     resetManualForm();
   }, [customer?.id]);
 
@@ -344,7 +348,7 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
       closeOnBackdrop={true}
     >
       {/* 상단 1줄 컴팩트 전표·견적 액션 바 (모바일 세로 114px 절약 & 중복 이모지 제거) */}
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
         {onAddSlipForCustomer && (
           <button
             type="button"
@@ -387,6 +391,17 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
         >
           <PlusCircle className="w-3.5 h-3.5 text-[#E60012] dark:text-rose-400 shrink-0" />
           <span className="truncate">새 견적 작성</span>
+        </button>
+
+        <button
+          type="button"
+          id="crm-detail-preed-mail-btn"
+          onClick={() => setIsPreedMailOpen(true)}
+          className="w-full min-w-0 py-2 px-2 rounded-xl bg-[#191F28] dark:bg-blue-600 hover:opacity-90 text-white text-[11.5px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 shadow-2xs transition cursor-pointer"
+        >
+          <Mail className="w-3.5 h-3.5 text-[#60A5FA] dark:text-white shrink-0" />
+          <span className="truncate sm:hidden">프리드 메일</span>
+          <span className="truncate hidden sm:inline">프리드 번호·메일</span>
         </button>
       </div>
 
@@ -660,6 +675,12 @@ export const CustomerDetailModal: React.FC<CustomerDetailModalProps> = ({
           onClose();
           onOpenQuote(c);
         }}
+      />
+      <PreedOrderMailModal
+        isOpen={isPreedMailOpen}
+        customer={customer}
+        onClose={() => setIsPreedMailOpen(false)}
+        onSaveFields={onFieldChange}
       />
     </FlagshipModalShell>
   );
