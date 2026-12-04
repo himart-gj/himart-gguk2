@@ -244,8 +244,8 @@ export const CommandOmnibarModal: React.FC<CommandOmnibarModalProps> = ({
       {
         id: 'menu-pop',
         group: '메뉴',
-        title: 'POP 출력 (구독 POP · 전시 POP)',
-        subtitle: '구독 POP 또는 매장 전시상품 특가 가격표 선택 출력',
+        title: 'POP 출력 (구독 POP · 매장 POP)',
+        subtitle: '구독 POP 또는 매장 디자이너 POP 스튜디오 선택 출력',
         badge: 'POP',
         onSelect: () => {
           onClose();
@@ -267,11 +267,11 @@ export const CommandOmnibarModal: React.FC<CommandOmnibarModalProps> = ({
       {
         id: 'menu-pop-display',
         group: '메뉴',
-        title: '전시 POP 출력 바로 열기',
-        subtitle: '모델명·금액 직접 입력 · 엑셀 검색 · A3 / A4 / A4 2분할 인쇄',
-        badge: '전시 POP',
+        title: '매장 POP 스튜디오 바로 열기',
+        subtitle: '1~12월 테마 · 한정특가(2종) · 세트(터치·구독·프리드) · 전시(2종) POP',
+        badge: '매장 POP',
         onSelect: () => {
-          setStoredPopPrinterKind('display');
+          setStoredPopPrinterKind('store');
           onClose();
           onNavigateStep('pop-printer');
         },
@@ -665,7 +665,7 @@ export const CommandOmnibarModal: React.FC<CommandOmnibarModalProps> = ({
         matchSearch(asItem.keywords, q) ||
         q.toLowerCase().includes('as') ||
         q.includes('서비스')
-    )
+      )
       .slice(0, 4)
       .forEach((asItem) => {
         const mainPhone = asItem.phones[0]?.number || '';
