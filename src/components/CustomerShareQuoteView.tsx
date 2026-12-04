@@ -14,6 +14,7 @@ import {
   getGeneralPlan1And2Summaries,
   getHiPlusUnitMonthlySupport,
   getLottePlanQuoteMeta,
+  getSubCardBenefitLabel,
   getSubscriptionSurplusMeta,
   HI_PLUS_PLANS,
   HiPlusCounts,
@@ -124,14 +125,15 @@ function describePlanBenefitBadge(
       cardObj?.tiers.find((t) => t.id === planData.selectedCardTierId) ||
       cardObj?.tiers[0];
     const cardLabel = cardObj ? cardObj.shortName || cardObj.name : '';
+    const cardBenefit = cardObj ? getSubCardBenefitLabel(cardObj) : '';
     if (sCnt > 0 && cardObj) {
-      return `구독프리드 ${sCnt}구좌 + ${cardLabel}`;
+      return `구독프리드 ${sCnt}구좌 + ${cardLabel} ${cardBenefit}`;
     }
     if (sCnt > 0) {
       return `구독프리드 ${sCnt}구좌 단독`;
     }
     if (cardObj) {
-      return `${cardLabel}${tierObj?.minSpendShort ? `(${tierObj.minSpendShort})` : ''} 단독`;
+      return `${cardLabel}${tierObj?.minSpendShort ? `(${tierObj.minSpendShort})` : ''} ${cardBenefit}`;
     }
     return '기본 구독 설계';
   }
@@ -633,12 +635,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
 
   const currentCard = subSummary.currentCard;
   const currentCardTier = subSummary.currentCardTier;
-  const subCardBenefitLabel =
-    currentCard?.benefitType === '캐시백' ||
-    currentCard?.id === 'lotte' ||
-    currentCard?.id === 'shinhan'
-      ? '캐시백'
-      : '청구할인';
+  const subCardBenefitLabel = getSubCardBenefitLabel(currentCard);
 
   const subCashbackDetailParts: string[] = [];
   const subFormulaParts = ['월 구독료'];
@@ -1285,13 +1282,13 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                               isNoCardPresetActive
                                 ? 'bg-[#191F28] dark:bg-[#1B64DA] text-white border-[#191F28] dark:border-[#60A5FA] shadow-2xs'
                                 : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10 hover:border-[#1B64DA]/50'
-                            }`}
-                          >
-                            {isNoCardPresetActive && (
-                              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
-                            )}
-                            <span>제휴카드 미적용 시</span>
-                          </button>
+                          }`}
+                        >
+                          {isNoCardPresetActive && (
+                            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
+                          )}
+                          <span>제휴카드 미적용 시</span>
+                        </button>
                         )}
 
                         <button
@@ -1513,6 +1510,13 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                                             ...prev,
                                             selectedCardId: originSubAffiliateCard.id,
                                             selectedCardTierId: preferredTier,
+                                            subLotteBilling5p:
+                                              originSubAffiliateCard.id === 'lotte'
+                                                ? Boolean(
+                                                    prev.subLotteBilling5p ||
+                                                      originCleanPlan.subLotteBilling5p
+                                                  )
+                                                : false,
                                             hiPlusCounts: { ...autoSpendHiPlusPreset },
                                           };
                                         });
