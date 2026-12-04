@@ -7,6 +7,7 @@ import {
   confirmActiveGeneralPlanInState,
   getActiveCompareModes,
   getGeneralPlan1And2Summaries,
+  getSubCardBenefitLabel,
   getValidDisplayModelName,
   ProposalState,
   QuoteMode,
@@ -489,12 +490,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       : []),
   ];
 
-  const subCardBenefitLabel =
-    currentCard?.benefitType === '캐시백' ||
-    currentCard?.id === 'lotte' ||
-    currentCard?.id === 'shinhan'
-      ? '캐시백'
-      : '청구할인';
+  const subCardBenefitLabel = getSubCardBenefitLabel(currentCard);
 
   const subCashbackDetailParts: string[] = [];
   if (subSummary.subTierCashback > 0) {

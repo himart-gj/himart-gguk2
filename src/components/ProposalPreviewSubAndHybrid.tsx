@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  getSubCardBenefitLabel,
   getSubscriptionSurplusMeta,
   getValidDisplayModelName,
   normalizeSubscriptionPeriod,
@@ -319,6 +320,12 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
     0,
     Number(subSummary.subLotteBillingDiscount) || 0
   );
+  const lotteMonthlyDiscount = Math.max(
+    0,
+    Number(subSummary.subLotteMonthlyDiscount) || 0
+  );
+  const resolvedSubCardBenefitLabel =
+    subCardBenefitLabel || getSubCardBenefitLabel(currentCard);
   const rawTotalBaseMonthly =
     typeof subSummary.rawTotalBaseMonthly === 'number'
       ? subSummary.rawTotalBaseMonthly
@@ -425,22 +432,22 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                   </div>
                 </div>
                 <div className="mt-3">
-                  {lotteBillingDiscount > 0 && rawTotalBaseMonthly > totalBaseMonthly && (
-                    <div className="text-[11px] text-[#9CA3AF] line-through font-mono tabular-nums whitespace-nowrap">
-                      할인 전 월 {rawTotalBaseMonthly.toLocaleString()}원
-                    </div>
-                  )}
                   <div
                     className={`${getSubStepBasePriceCls(
-                      totalBaseMonthly
+                      rawTotalBaseMonthly
                     )} font-extrabold font-mono tabular-nums whitespace-nowrap leading-tight ${
-                      hasPreedBenefit || hasSubCardActive
+                      hasPreedBenefit || hasSubCardActive || lotteBillingDiscount > 0
                         ? 'text-[#6B7280] line-through'
                         : 'text-[#111827]'
                     }`}
                   >
-                    월 {totalBaseMonthly.toLocaleString()}원
+                    월 {rawTotalBaseMonthly.toLocaleString()}원
                   </div>
+                  {lotteBillingDiscount > 0 && (
+                    <div className="text-[11px] font-extrabold text-[#1D4ED8] mt-1 font-mono tabular-nums break-keep leading-snug">
+                      롯데카드 5% 청구할인(최대 5만원) 반영 시 월 {totalBaseMonthly.toLocaleString()}원
+                    </div>
+                  )}
                   <div className="text-[11.5px] text-[#6B7280] mt-1 font-mono tabular-nums break-keep leading-snug">
                     <span className="whitespace-nowrap">
                       {subSummary.displayItems.length}품목 합산
@@ -564,12 +571,12 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                       </div>
                       <div className="text-sm font-extrabold text-[#111827] mt-2 break-keep">
                         {hasPreedBenefit
-                          ? '+ 제휴카드 혜택 추가 시'
-                          : '제휴카드 할인 반영 시'}
+                          ? `+ 제휴카드 ${resolvedSubCardBenefitLabel} 추가 시`
+                          : `제휴카드 ${resolvedSubCardBenefitLabel} 반영 시`}
                       </div>
                       <div className="text-xs font-bold text-[#1D4ED8] mt-0.5 font-mono tabular-nums break-keep leading-snug">
                         <span className="whitespace-nowrap">
-                          매월 -{cardMonthlyDiscount.toLocaleString()}원 할인
+                          매월 -{cardMonthlyDiscount.toLocaleString()}원 {resolvedSubCardBenefitLabel}
                         </span>{' '}
                         <span className="whitespace-nowrap">
                           ({currentCardTier.minSpendShort} 구간)
@@ -735,7 +742,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                   <h2 className="text-base font-extrabold text-[#111827] break-keep">
                     {hasPreedBenefit
                       ? '매월 내 통장 입출금 구조 (사라지는 비용 vs 돌려받는 내 돈)'
-                      : '매월 구독료 청구 및 제휴카드 할인 구조'}
+                      : `매월 구독료 청구 및 제휴카드 ${resolvedSubCardBenefitLabel} 구조`}
                   </h2>
                 </div>
                 {hasPreedBenefit && (
@@ -759,11 +766,23 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                       </div>
                       <div className="space-y-1.5 text-xs sm:text-sm">
                         <div className="flex items-baseline justify-between gap-2 text-[#374151]">
-                          <span className="break-keep min-w-0">하이마트 가전 구독료 청구</span>
+                          <span className="break-keep min-w-0">
+                            가전 원 구독료 ({subSummary.displayItems.length}품목)
+                          </span>
                           <span className="font-bold font-mono tabular-nums whitespace-nowrap shrink-0">
-                            월 {totalBaseMonthly.toLocaleString()}원
+                            월 {rawTotalBaseMonthly.toLocaleString()}원
                           </span>
                         </div>
+                        {lotteBillingDiscount > 0 && (
+                          <div className="flex items-baseline justify-between gap-2 text-[#1D4ED8] font-bold">
+                            <span className="break-keep min-w-0">
+                              (-) 롯데 제휴카드 5% 청구할인 (최대 5만원)
+                            </span>
+                            <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
+                              월 -{lotteMonthlyDiscount.toLocaleString()}원 (총 -{lotteBillingDiscount.toLocaleString()}원)
+                            </span>
+                          </div>
+                        )}
                         <div className="flex items-baseline justify-between gap-2 text-[#1D4ED8] font-bold">
                           <span className="break-keep min-w-0">(-) Hi구독플러스 매월 통장 현금입금</span>
                           <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
@@ -773,7 +792,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                         {hasSubCardActive && currentCard && (
                           <div className="flex items-baseline justify-between gap-2 text-[#1F2937] font-semibold">
                             <span className="break-keep min-w-0">
-                              (-) {currentCard.name} 추가 혜택
+                              (-) {currentCard.name} 월 {resolvedSubCardBenefitLabel}
                             </span>
                             <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
                               -{cardMonthlyDiscount.toLocaleString()}원
@@ -891,14 +910,26 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                         </div>
                         <div className="space-y-1.5 text-xs sm:text-sm">
                           <div className="flex items-baseline justify-between gap-2 text-[#374151]">
-                            <span className="break-keep min-w-0">하이마트 가전 구독료 청구</span>
+                            <span className="break-keep min-w-0">
+                              가전 원 구독료 ({subSummary.displayItems.length}품목)
+                            </span>
                             <span className="font-bold font-mono tabular-nums whitespace-nowrap shrink-0">
-                              월 {totalBaseMonthly.toLocaleString()}원
+                              월 {rawTotalBaseMonthly.toLocaleString()}원
                             </span>
                           </div>
+                          {lotteBillingDiscount > 0 && (
+                            <div className="flex items-baseline justify-between gap-2 text-[#1D4ED8] font-bold">
+                              <span className="break-keep min-w-0">
+                                (-) 롯데 제휴카드 5% 청구할인 (최대 5만원)
+                              </span>
+                              <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
+                                월 -{lotteMonthlyDiscount.toLocaleString()}원 (총 -{lotteBillingDiscount.toLocaleString()}원)
+                              </span>
+                            </div>
+                          )}
                           <div className="flex items-baseline justify-between gap-2 text-[#1D4ED8] font-bold">
                             <span className="break-keep min-w-0">
-                              (-) {currentCard.name} 월 {subCardBenefitLabel}
+                              (-) {currentCard.name} 월 {resolvedSubCardBenefitLabel}
                             </span>
                             <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
                               -{cardMonthlyDiscount.toLocaleString()}원
@@ -922,10 +953,10 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                       <div className="space-y-2">
                         <div className="flex items-center justify-between border-b border-[#BFDBFE] pb-2 gap-2">
                           <span className="text-sm font-extrabold text-[#111827] break-keep">
-                            B. 제휴카드 전월 실적 및 총 할인 요약
+                            B. 제휴카드 전월 실적 및 총 혜택 요약
                           </span>
                           <span className="px-2 py-0.5 rounded bg-white border border-[#93C5FD] text-[#1D4ED8] text-[11px] font-extrabold whitespace-nowrap shrink-0">
-                            {currentCard.shortName || currentCard.name}
+                            {currentCard.shortName || currentCard.name} · {resolvedSubCardBenefitLabel}
                           </span>
                         </div>
                         <div className="grid grid-cols-3 gap-1.5 text-center pt-0.5">
@@ -938,8 +969,8 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                             </div>
                           </div>
                           <div className="bg-white rounded-lg p-2 border border-[#E5E7EB] min-w-0 overflow-hidden">
-                            <div className="text-[11px] font-bold text-[#6B7280] whitespace-nowrap">
-                              매월 할인액
+                            <div className="text-[10.5px] font-bold text-[#6B7280] whitespace-nowrap">
+                              {resolvedSubCardBenefitLabel}
                             </div>
                             <div className="text-[11.5px] @min-[760px]:text-sm font-black text-[#1D4ED8] mt-0.5 font-mono tabular-nums whitespace-nowrap">
                               -{cardMonthlyDiscount.toLocaleString()}원
@@ -957,11 +988,15 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                       </div>
                       <div className="rounded-lg bg-white border border-[#E5E7EB] px-3 py-2 text-xs text-[#374151] flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold break-keep">
-                          구독료 자동이체 등록 및 전월 이용실적 충족 시 매월 적용
+                          구독료 자동이체 등록 및 전월 이용실적 충족 시 매월 {resolvedSubCardBenefitLabel} 적용
                         </span>
-                        {totalOneTimeCb > 0 && (
+                        {(lotteBillingDiscount > 0 || totalOneTimeCb > 0) && (
                           <span className="font-extrabold text-[#0F766E] font-mono tabular-nums whitespace-nowrap">
-                            +1회 캐시백 -{totalOneTimeCb.toLocaleString()}원 포함
+                            {lotteBillingDiscount > 0 && totalOneTimeCb > 0
+                              ? `5% 청구할인 -${lotteBillingDiscount.toLocaleString()}원 · 1회 캐시백 -${totalOneTimeCb.toLocaleString()}원`
+                              : lotteBillingDiscount > 0
+                              ? `5% 청구할인(최대 5만원) -${lotteBillingDiscount.toLocaleString()}원 포함`
+                              : `+1회 캐시백 -${totalOneTimeCb.toLocaleString()}원 포함`}
                           </span>
                         )}
                       </div>
@@ -1051,7 +1086,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                 </div>
                 {hasSubCardActive && (
                   <div className="@min-[620px]:col-span-2">
-                    <strong className="text-[#111827]">· 제휴카드 혜택 기준:</strong> 제휴카드 월 청구할인·캐시백 및 추가 캐시백은 구독료 자동이체 등록 및 카드사 전월 이용실적 충족 시 적용되며, 카드사 정책·결제일에 따라 일부 변동될 수 있습니다.
+                    <strong className="text-[#111827]">· 제휴카드 혜택 기준:</strong> 롯데·신한 제휴카드 월 캐시백(현금입금) 및 우리·삼성 제휴카드 월 청구할인 혜택은 구독료 자동이체 등록 및 카드사 전월 이용실적 충족 시 적용되며, 카드사 정책·결제일에 따라 일부 변동될 수 있습니다.
                   </div>
                 )}
               </div>
@@ -1300,9 +1335,19 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                     구독구매 단계별 월 체감 ({periodLabel})
                   </span>
                   <span className="text-xs font-bold text-[#6B7280] font-mono tabular-nums whitespace-nowrap shrink-0">
-                    원 월 {totalBaseMonthly.toLocaleString()}원
+                    원 월 {rawTotalBaseMonthly.toLocaleString()}원
                   </span>
                 </div>
+                {lotteBillingDiscount > 0 && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl bg-[#EFF6FF]/65 border border-[#BFDBFE] px-3 py-2 text-xs">
+                    <span className="font-extrabold text-[#1E40AF] break-keep">
+                      롯데 제휴카드 5% 청구할인 (최대 5만원)
+                    </span>
+                    <span className="font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap shrink-0">
+                      월 -{lotteMonthlyDiscount.toLocaleString()}원 (총 -{lotteBillingDiscount.toLocaleString()}원)
+                    </span>
+                  </div>
+                )}
                 {hasPreedBenefit && (
                   <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F9FAFB] border border-[#D1D5DB] px-3 py-2 text-xs">
                     <span className="font-extrabold text-[#111827] break-keep">
@@ -1319,9 +1364,9 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                   <div className="min-w-0">
                     <span className="text-xs font-extrabold text-[#1E40AF] block break-keep">
                       {hasPreedBenefit && hasSubCardActive
-                        ? '2단계 · +카드 추가 최종'
+                        ? `2단계 · +${currentCard?.shortName || '제휴카드'} ${resolvedSubCardBenefitLabel} 최종`
                         : hasSubCardActive
-                        ? '제휴카드 적용 월 체감 구독료'
+                        ? `${currentCard?.shortName || '제휴카드'} ${resolvedSubCardBenefitLabel} 월 체감가`
                         : hasPreedBenefit
                         ? '구독프리드 적용 월 체감 구독료'
                         : '최종 월 체감 구독료'}
@@ -1378,7 +1423,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
             {hasSubCardActive && currentCard && currentCardTier && (
               <SubscriptionCardSpendGaugeCard
                 cardName={currentCard.name}
-                benefitLabel={subCardBenefitLabel}
+                benefitLabel={resolvedSubCardBenefitLabel}
                 cardDiscount={cardMonthlyDiscount}
                 minSpendLabel={currentCardTier.minSpendLabel}
                 targetCardMinSpend={subSummary.targetCardMinSpend || 0}
