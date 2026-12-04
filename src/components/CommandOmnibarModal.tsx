@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AppStep } from '../types/proposal';
+import { openPopTypeSelectModal, setStoredPopPrinterKind } from '../pop/popModeSelector';
 import {
   getOwnerDbPin,
   isOwnerMarketingDbUnlocked,
@@ -243,10 +244,34 @@ export const CommandOmnibarModal: React.FC<CommandOmnibarModalProps> = ({
       {
         id: 'menu-pop',
         group: '메뉴',
-        title: '구독 POP 스캐너 & 자동 출력기',
-        subtitle: '견적 사진 Ctrl+V 인식 · A4 POP 인쇄',
-        badge: 'STEP 02',
+        title: 'POP 출력 (구독 POP · 전시 POP)',
+        subtitle: '구독 POP 또는 매장 전시상품 특가 가격표 선택 출력',
+        badge: 'POP',
         onSelect: () => {
+          onClose();
+          openPopTypeSelectModal();
+        },
+      },
+      {
+        id: 'menu-pop-sub',
+        group: '메뉴',
+        title: '구독 POP 출력 바로 열기',
+        subtitle: '견적 사진 Ctrl+V 인식 · 하단 미니 / 쇼카드 / A3 인쇄',
+        badge: '구독 POP',
+        onSelect: () => {
+          setStoredPopPrinterKind('subscription');
+          onClose();
+          onNavigateStep('pop-printer');
+        },
+      },
+      {
+        id: 'menu-pop-display',
+        group: '메뉴',
+        title: '전시 POP 출력 바로 열기',
+        subtitle: '모델명·금액 직접 입력 · 엑셀 검색 · A3 / A4 / A4 2분할 인쇄',
+        badge: '전시 POP',
+        onSelect: () => {
+          setStoredPopPrinterKind('display');
           onClose();
           onNavigateStep('pop-printer');
         },

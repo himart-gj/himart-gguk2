@@ -23,6 +23,8 @@ import {
   OPEN_GLOBAL_SETTINGS_MODAL_EVENT,
 } from './GlobalSettingsModal';
 import { FriendOneTimeNoticeModal } from './FriendOneTimeNoticeModal';
+import { PopTypeSelectModal } from '../pop/PopTypeSelectModal';
+import { OPEN_POP_TYPE_SELECT_MODAL_EVENT } from '../pop/popModeSelector';
 import { OPEN_STORE_POLICY_MODAL_EVENT, PolicyGuideTab, StorePolicyQuickModal } from './StorePolicyGuideView';
 import { getCachedCustomers } from '../crm/services/gasApi';
 import { PastDeliveryCheckModal } from '../crm/components/PastDeliveryCheckModal';
@@ -105,6 +107,7 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
   const canViewSchedule = typeof canViewScheduleProp === 'boolean' ? canViewScheduleProp : !isFriendMode;
   const [policyModalTab, setPolicyModalTab] = useState<PolicyGuideTab | null>(null);
   const [globalSettingsTab, setGlobalSettingsTab] = useState<GlobalSettingsTab | null>(null);
+  const [isPopTypeModalOpen, setIsPopTypeModalOpen] = useState<boolean>(false);
   const [partnerManualTarget, setPartnerManualTarget] =
     useState<OpenPartnerManualDetail | null>(null);
 
@@ -126,17 +129,29 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
     };
     window.addEventListener(OPEN_STORE_POLICY_MODAL_EVENT, onOpenPolicy);
     window.addEventListener(OPEN_PARTNER_MANUAL_MODAL_EVENT, onOpenManual);
+    const onOpenPopType = () => setIsPopTypeModalOpen(true);
     window.addEventListener(OPEN_GLOBAL_SETTINGS_MODAL_EVENT, onOpenGlobalSettings);
+    window.addEventListener(OPEN_POP_TYPE_SELECT_MODAL_EVENT, onOpenPopType);
     return () => {
       window.removeEventListener(OPEN_STORE_POLICY_MODAL_EVENT, onOpenPolicy);
       window.removeEventListener(OPEN_PARTNER_MANUAL_MODAL_EVENT, onOpenManual);
       window.removeEventListener(OPEN_GLOBAL_SETTINGS_MODAL_EVENT, onOpenGlobalSettings);
+      window.removeEventListener(OPEN_POP_TYPE_SELECT_MODAL_EVENT, onOpenPopType);
     };
   }, []);
 
   return (
     <>
       {isFriendMode && <FriendOneTimeNoticeModal isDark={isDark} />}
+      <PopTypeSelectModal
+        isOpen={isPopTypeModalOpen}
+        onClose={() => setIsPopTypeModalOpen(false)}
+        onSelectKind={() => {
+          if (step !== 'pop-printer') {
+            navigateToStep('pop-printer');
+          }
+        }}
+      />
       <CardIssueModal
         isOpen={isCardIssueOpen}
         onClose={() => setIsCardIssueOpen(false)}
@@ -540,7 +555,7 @@ export function getStepShortLabel(s: AppStep): string {
     case 'lotte-plan':
       return '플랜계산기';
     case 'pop-printer':
-      return '구독POP';
+      return 'POP출력';
     case 'himobile':
       return '하이모바일';
     case 'allcare-guide':
