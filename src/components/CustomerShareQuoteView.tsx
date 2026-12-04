@@ -112,30 +112,8 @@ function describePlanBenefitBadge(
 ): string {
   if (!planData) return '';
   if (mode === 'subscription') {
-    const sCnt = !planData.hideSubPreed
-      ? (planData.hiPlusCounts?.hi72 || 0) +
-        (planData.hiPlusCounts?.hi90 || 0) +
-        (planData.hiPlusCounts?.hi108 || 0)
-      : 0;
-    const cardObj =
-      planData.selectedCardId && planData.selectedCardId !== 'none'
-        ? AFFILIATE_CARDS.find((c) => c.id === planData.selectedCardId) || null
-        : null;
-    const tierObj =
-      cardObj?.tiers.find((t) => t.id === planData.selectedCardTierId) ||
-      cardObj?.tiers[0];
-    const cardLabel = cardObj ? cardObj.shortName || cardObj.name : '';
-    const cardBenefit = cardObj ? getSubCardBenefitLabel(cardObj) : '';
-    if (sCnt > 0 && cardObj) {
-      return `구독프리드 ${sCnt}구좌 + ${cardLabel} ${cardBenefit}`;
-    }
-    if (sCnt > 0) {
-      return `구독프리드 ${sCnt}구좌 단독`;
-    }
-    if (cardObj) {
-      return `${cardLabel}${tierObj?.minSpendShort ? `(${tierObj.minSpendShort})` : ''} ${cardBenefit}`;
-    }
-    return '기본 구독 설계';
+    // 구독 다중 안(1안/2안/3안) 상단 카드는 월 체감가와 총 체감가만 깔끔하게 노출
+    return '';
   }
   if (mode === 'general') {
     const gCnt = !planData.hideHiPreed
@@ -429,7 +407,9 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
         subLotteBilling5p:
           originPlanData.selectedCardId === cardId
             ? Boolean(originPlanData.subLotteBilling5p)
-            : Boolean(prev.subLotteBilling5p),
+            : cardId === 'lotte'
+            ? Boolean(prev.subLotteBilling5p ?? true)
+            : false,
       };
     });
   };
@@ -1282,13 +1262,13 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                               isNoCardPresetActive
                                 ? 'bg-[#191F28] dark:bg-[#1B64DA] text-white border-[#191F28] dark:border-[#60A5FA] shadow-2xs'
                                 : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-white/10 hover:border-[#1B64DA]/50'
-                          }`}
-                        >
-                          {isNoCardPresetActive && (
-                            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
-                          )}
-                          <span>제휴카드 미적용 시</span>
-                        </button>
+                            }`}
+                          >
+                            {isNoCardPresetActive && (
+                              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[3]" />
+                            )}
+                            <span>제휴카드 미적용 시</span>
+                          </button>
                         )}
 
                         <button
