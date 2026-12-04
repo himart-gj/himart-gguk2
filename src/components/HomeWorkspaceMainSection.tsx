@@ -1,3 +1,4 @@
+import { openPopTypeSelectModal } from '../pop/popModeSelector';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppStep } from '../types/proposal';
 import { ScheduleCharacterBanner } from './ScheduleCharacterBanner';
@@ -401,7 +402,7 @@ export const HomeWorkspaceMainSection: React.FC<{ ctx: Record<string, any> }> = 
                 <div className="space-y-2">
                   <button
                     type="button"
-                    onClick={() => navigateToStep('pop-printer')}
+                    onClick={() => openPopTypeSelectModal()}
                     className={`w-full p-3 rounded-xl text-left flex items-center justify-between border transition cursor-pointer schedule-tactile ${
                       isDark
                         ? 'bg-[#1E293B] hover:bg-[#273549] text-white border-white/10'
@@ -413,9 +414,9 @@ export const HomeWorkspaceMainSection: React.FC<{ ctx: Record<string, any> }> = 
                         <Printer className="w-4 h-4 text-[#191F28] dark:text-slate-200" />
                       </span>
                       <div className="min-w-0">
-                        <div className="text-[13px] sm:text-sm font-extrabold break-keep">구독 POP 자동 출력기</div>
+                        <div className="text-[13px] sm:text-sm font-extrabold break-keep">POP 출력</div>
                         <div className="text-[11.5px] text-[#4E5968] dark:text-slate-400 mt-0.5 break-keep">
-                          견적 사진 스캔 · A4 2-UP 쇼카드 인쇄
+                          구독 POP · 매장 전시상품 특가 POP 인쇄
                         </div>
                       </div>
                     </div>

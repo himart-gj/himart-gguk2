@@ -11,6 +11,7 @@ import {
   Camera,
   Sparkles,
   ArrowLeft,
+  ArrowLeftRight,
   CheckSquare,
 } from 'lucide-react';
 import {
@@ -21,6 +22,13 @@ import {
 } from './types';
 import { parseExcel } from './excel';
 import PopCard from './PopCard';
+import DisplayPopPrinterView from './DisplayPopPrinterView';
+import {
+  getStoredPopPrinterKind,
+  openPopTypeSelectModal,
+  POP_PRINTER_KIND_CHANGED_EVENT,
+  PopPrinterKind,
+} from './popModeSelector';
 import ImageScannerModal from './ImageScannerModal';
 import { FlagshipModalShell } from '../components/ui/FlagshipModalShell';
 import { openGlobalSettingsModal, POP_GEMINI_MODEL_STORAGE_KEY } from '../components/GlobalSettingsModal';
@@ -108,6 +116,25 @@ function loadSavedPopProducts(): ProductData[] {
 }
 
 export function PopPrinterApp({ onBackToHome, backLabel }: PopPrinterAppProps) {
+  const [popKind, setPopKind] = useState<PopPrinterKind>(() => getStoredPopPrinterKind());
+
+  useEffect(() => {
+    const onKindChanged = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ kind?: PopPrinterKind }>).detail;
+      setPopKind(detail?.kind || getStoredPopPrinterKind());
+    };
+    window.addEventListener(POP_PRINTER_KIND_CHANGED_EVENT, onKindChanged);
+    return () => window.removeEventListener(POP_PRINTER_KIND_CHANGED_EVENT, onKindChanged);
+  }, []);
+
+  if (popKind === 'display') {
+    return <DisplayPopPrinterView backLabel={backLabel} />;
+  }
+
+  return <SubscriptionPopPrinterView onBackToHome={onBackToHome} backLabel={backLabel} />;
+}
+
+function SubscriptionPopPrinterView({ onBackToHome, backLabel }: PopPrinterAppProps) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
@@ -559,6 +586,15 @@ export function PopPrinterApp({ onBackToHome, backLabel }: PopPrinterAppProps) {
               <h1 className="text-[15px] sm:text-[16.5px] font-extrabold tracking-tight text-[#191F28] dark:text-slate-50 whitespace-nowrap">
                 구독 POP 출력
               </h1>
+              <button
+                type="button"
+                onClick={() => openPopTypeSelectModal()}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EFF6FF] dark:bg-blue-500/15 text-[#1B64DA] dark:text-blue-300 border border-[#BFDBFE] dark:border-blue-500/30 text-[11px] font-extrabold hover:bg-blue-100 transition cursor-pointer whitespace-nowrap"
+                title="구독 POP 또는 전시 POP로 유형 변경"
+              >
+                <ArrowLeftRight className="w-3 h-3 shrink-0" />
+                <span>구독·전시 전환</span>
+              </button>
               {products.length > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-blue-500/15 text-[#1B64DA] dark:text-blue-300 text-xs font-extrabold tabular-nums">
                   {displayedProducts.length}건

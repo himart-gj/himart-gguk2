@@ -5,6 +5,7 @@ import { AppStep } from '../types/proposal';
 import { ViewportSafePopover } from './ui/ViewportSafePopover';
 import { openStorePolicyModal } from './StorePolicyGuideView';
 import { openGlobalSettingsModal } from './GlobalSettingsModal';
+import { openPopTypeSelectModal } from '../pop/popModeSelector';
 import { APP_BUILD_VERSION, forceRefreshAppNow } from '../main';
 import { ArrowLeft, BookOpen, Calculator, Calendar, ChevronRight, CreditCard, Database, Download, FileSpreadsheet, Globe, Home, Layers, Menu, Moon, Printer, RefreshCw, Search, Settings, ShieldCheck, Smartphone, Sparkles, Sun, Truck, Users, WifiOff, Wrench, X } from 'lucide-react';
 import { CONSULTANT_PROFILE_UPDATED_EVENT, getShortBranchLabel } from '../utils/shareQuoteCodec';
@@ -22,7 +23,7 @@ export function getStepShortLabel(s: AppStep): string {
  switch (s) {
   case 'home': return '홈'; case 'crm': return '고객관리'; case 'marketing-db': return '인스타DB';
   case 'input': return '견적설계'; case 'proposal': return '제안서'; case 'care-table': return '조견표';
-  case 'lotte-plan': return '플랜계산기'; case 'pop-printer': return '구독POP'; case 'himobile': return '하이모바일';
+  case 'lotte-plan': return '플랜계산기'; case 'pop-printer': return 'POP출력'; case 'himobile': return '하이모바일';
   case 'allcare-guide': return '올케어'; case 'insurance': return '보험안내'; default: return '홈';
  }
 }
@@ -124,7 +125,7 @@ export const AppHeaderAndHome: React.FC<Record<string, any>> = ({ activeCrmCusto
         { label: '구독 구매 견적', icon: RefreshCw, active: (step === 'input' || step === 'proposal') && activeMode === 'subscription', onClick: () => handleEnterMode('subscription') },
         { label: '일반+구독 혼합', icon: Layers, active: (step === 'input' || step === 'proposal') && activeMode === 'hybrid', onClick: () => handleEnterMode('hybrid') },
         { label: '롯데 플랜 계산기', icon: Calculator, active: step === 'lotte-plan', onClick: () => navigateToStep('lotte-plan') },
-        { label: '구독 POP 출력기', icon: Printer, active: step === 'pop-printer', onClick: () => navigateToStep('pop-printer') },
+        { label: 'POP 출력', icon: Printer, active: step === 'pop-printer', onClick: () => openPopTypeSelectModal() },
         { label: '하이 모바일', icon: Smartphone, active: step === 'himobile', onClick: () => navigateToStep('himobile') },
         { label: '가전 올케어', icon: Wrench, active: step === 'allcare-guide', onClick: () => navigateToStep('allcare-guide') },
         { label: '보험 청구안내', icon: ShieldCheck, active: step === 'insurance', onClick: () => navigateToStep('insurance') },
