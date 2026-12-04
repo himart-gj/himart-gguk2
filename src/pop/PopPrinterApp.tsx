@@ -22,7 +22,7 @@ import {
 } from './types';
 import { parseExcel } from './excel';
 import PopCard from './PopCard';
-import DisplayPopPrinterView from './DisplayPopPrinterView';
+import StorePopStudioView from './StorePopStudioView';
 import {
   getStoredPopPrinterKind,
   openPopTypeSelectModal,
@@ -127,8 +127,8 @@ export function PopPrinterApp({ onBackToHome, backLabel }: PopPrinterAppProps) {
     return () => window.removeEventListener(POP_PRINTER_KIND_CHANGED_EVENT, onKindChanged);
   }, []);
 
-  if (popKind === 'display') {
-    return <DisplayPopPrinterView backLabel={backLabel} />;
+  if (popKind === 'store') {
+    return <StorePopStudioView backLabel={backLabel} onBackToHome={onBackToHome} />;
   }
 
   return <SubscriptionPopPrinterView onBackToHome={onBackToHome} backLabel={backLabel} />;
@@ -275,7 +275,8 @@ function SubscriptionPopPrinterView({ onBackToHome, backLabel }: PopPrinterAppPr
     const storedKey =
       localStorage.getItem('gemini_api_key') ||
       localStorage.getItem('geminiApiKey') ||
-      '';
+      ''
+    ;
     if (storedKey) setApiKey(storedKey);
     const storedModel = localStorage.getItem('geminiAiModel');
     const validModels = [
@@ -590,10 +591,10 @@ function SubscriptionPopPrinterView({ onBackToHome, backLabel }: PopPrinterAppPr
                 type="button"
                 onClick={() => openPopTypeSelectModal()}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EFF6FF] dark:bg-blue-500/15 text-[#1B64DA] dark:text-blue-300 border border-[#BFDBFE] dark:border-blue-500/30 text-[11px] font-extrabold hover:bg-blue-100 transition cursor-pointer whitespace-nowrap"
-                title="구독 POP 또는 전시 POP로 유형 변경"
+                title="구독 POP 또는 매장 POP로 유형 변경"
               >
                 <ArrowLeftRight className="w-3 h-3 shrink-0" />
-                <span>구독·전시 전환</span>
+                <span>구독·매장 POP 전환</span>
               </button>
               {products.length > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-blue-500/15 text-[#1B64DA] dark:text-blue-300 text-xs font-extrabold tabular-nums">

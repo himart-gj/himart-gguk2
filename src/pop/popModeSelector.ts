@@ -1,4 +1,4 @@
-export type PopPrinterKind = 'subscription' | 'display';
+export type PopPrinterKind = 'subscription' | 'store';
 
 export const POP_PRINTER_KIND_STORAGE_KEY = 'himart_active_pop_kind_v1';
 export const OPEN_POP_TYPE_SELECT_MODAL_EVENT = 'himart_open_pop_type_select_modal';
@@ -8,8 +8,11 @@ export function getStoredPopPrinterKind(): PopPrinterKind {
   if (typeof window === 'undefined') return 'subscription';
   try {
     const raw = localStorage.getItem(POP_PRINTER_KIND_STORAGE_KEY);
-    if (raw === 'display' || raw === 'subscription') {
-      return raw;
+    if (raw === 'store' || raw === 'display') {
+      return 'store';
+    }
+    if (raw === 'subscription') {
+      return 'subscription';
     }
   } catch {
     // ignore storage errors

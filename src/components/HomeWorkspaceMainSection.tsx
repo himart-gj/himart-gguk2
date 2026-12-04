@@ -416,7 +416,7 @@ export const HomeWorkspaceMainSection: React.FC<{ ctx: Record<string, any> }> = 
                       <div className="min-w-0">
                         <div className="text-[13px] sm:text-sm font-extrabold break-keep">POP 출력</div>
                         <div className="text-[11.5px] text-[#4E5968] dark:text-slate-400 mt-0.5 break-keep">
-                          구독 POP · 매장 전시상품 특가 POP 인쇄
+                          구독 POP · 매장 디자이너 POP(12월 테마·세트·전시) 인쇄
                         </div>
                       </div>
                     </div>
@@ -611,8 +611,6 @@ export const HomeWorkspaceMainSection: React.FC<{ ctx: Record<string, any> }> = 
           </div>
         </main>
       )}
-
-
     </>
   );
 };
