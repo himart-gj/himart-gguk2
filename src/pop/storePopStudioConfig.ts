@@ -1,5 +1,5 @@
-export type StorePopMasterKind = 'monthly' | 'limited' | 'package' | 'display';
-export type SubVariantKind = 'A' | 'B';
+export type StorePopMasterKind = 'everyday' | 'limited' | 'package' | 'display';
+export type SubVariantKind = 'A' | 'B' | 'C' | 'D';
 export type StorePopFormat = 'A4' | 'A5_2UP' | 'A3' | 'TV_16_9';
 export type PackageSaleMode = 'sale' | 'sub';
 
@@ -99,7 +99,9 @@ export interface PackagePopFields {
 export interface StorePopSpec {
   id: string;
   tpl: StorePopMasterKind;
+  everydayVariant: SubVariantKind;
   limitedVariant: SubVariantKind;
+  packageVariant: SubVariantKind;
   displayVariant: SubVariantKind;
   month: number;
   fmt: StorePopFormat;
@@ -110,22 +112,178 @@ export interface StorePopSpec {
   pkg: PackagePopFields;
 }
 
+export interface MasterThemeMeta {
+  id: StorePopMasterKind;
+  tag: string;
+  title: string;
+  desc: string;
+}
+
+export interface VariantDesignMeta {
+  v: SubVariantKind;
+  badge: string;
+  title: string;
+  desc: string;
+}
+
+export const STORE_POP_MASTER_THEMES: MasterThemeMeta[] = [
+  {
+    id: 'everyday',
+    tag: '상시 주력 · 4종 시안',
+    title: '상시사용형',
+    desc: '매장 주력·신모델 데일리 쇼카드',
+  },
+  {
+    id: 'limited',
+    tag: '집중 판매 · 4종 시안',
+    title: '한정특가형',
+    desc: '선착순 특가·바우처·타임세일',
+  },
+  {
+    id: 'package',
+    tag: '일반·구독 공용 · 4종 시안',
+    title: '세트판매형',
+    desc: '다품목 동시구매 · 구독 패키지',
+  },
+  {
+    id: 'display',
+    tag: '진열 현품 · 4종 시안',
+    title: '전시상품형',
+    desc: '진열특가 클리어런스 · 할인 쇼카드',
+  },
+];
+
+export const THEME_VARIANT_OPTIONS: Record<StorePopMasterKind, VariantDesignMeta[]> = {
+  everyday: [
+    {
+      v: 'A',
+      badge: '무박스 · 초대형 타이포',
+      title: '시안 A · 스위스 빅타이포',
+      desc: '텍스트 박스 없이 압도적 여백과 대형 서체·오픈 가격으로 시선을 사로잡는 모던 포스터',
+    },
+    {
+      v: 'B',
+      badge: '상단 풀배경 · 오버랩',
+      title: '시안 B · 투톤 컬러블록 백드롭',
+      desc: '상단 55% 진한 시즌 컬러 뒷배경과 제품 오버랩으로 멀리서도 돋보이는 백화점 쇼윈도형',
+    },
+    {
+      v: 'C',
+      badge: '실전 표준 · 고가독 분할',
+      title: '시안 C · 리테일 스플릿 쇼카드',
+      desc: '굵은 상단 포인트 바와 체크리스트 스펙·직관적 혜택가 박스로 정돈된 실전 매대 쇼카드',
+    },
+    {
+      v: 'D',
+      badge: '아치 무대 · 타공 티켓',
+      title: '시안 D · 매거진 아치 갤러리',
+      desc: '부드러운 곡선 아치 쇼룸 무대와 하단 절취선 프라이스 티켓이 어우러진 에디토리얼형',
+    },
+  ],
+  limited: [
+    {
+      v: 'A',
+      badge: '기존 인기 · 헤일로 볼트',
+      title: '시안 A · 스포트라이트 도어버스터',
+      desc: '듀얼 원형 헤일로 무대와 하단 풀블리드 프라이스 볼트로 5m 밖 시선을 강탈하는 특가형',
+    },
+    {
+      v: 'B',
+      badge: '기존 인기 · 절취 바우처',
+      title: '시안 B · 프라이빗 VIP 바우처',
+      desc: '좌측 수직 블랙·골드 스파인과 바코드 타공 티켓으로 특별 배정 느낌을 주는 바우처형',
+    },
+    {
+      v: 'C',
+      badge: '무박스 · 극태 빅타이포',
+      title: '시안 C · 자이언트 임팩트 슬래시',
+      desc: '사각 박스 없이 74px 초대형 타이틀과 대각선 컬러 슬래시·원형 스탬프로 폭발적 주목도 구현',
+    },
+    {
+      v: 'D',
+      badge: '전체 다크배경 · 핀조명',
+      title: '시안 D · 나이트 스포트라이트 다크',
+      desc: '포스터 전체에 딥 옵시디언 뒷배경과 시즌 컬러 후광을 깔아 매장 조명 아래 극적인 대비 연출',
+    },
+  ],
+  package: [
+    {
+      v: 'A',
+      badge: '기존 일반형 · 쇼룸 볼트',
+      title: '시안 A · 클래식 큐레이션 쇼룸',
+      desc: '정돈된 플린스 쇼룸 무대와 번호 명세표·딥 프라이머리 요약 바로 신뢰감을 주는 정통 세트형',
+    },
+    {
+      v: 'B',
+      badge: '컬러 벽면 뒷배경 · 팝업존',
+      title: '시안 B · 컬러월 아키텍처 쇼룸',
+      desc: '제품 무대 뒤편 전체에 시즌 메인 컬러 벽면(Color Wall)을 깔아 다품목 실사가 선명히 돌출',
+    },
+    {
+      v: 'C',
+      badge: '무박스 · 화보형 오픈룩북',
+      title: '시안 C · 노박스 에디토리얼 룩북',
+      desc: '답답한 박스를 모두 덜어내고 대형 타이틀·오픈 플로어·실선 리스트·빅 넘버로 마감한 화보형',
+    },
+    {
+      v: 'D',
+      badge: '상단 풀배너 · 2단 견적보드',
+      title: '시안 D · 마스터 스플릿 견적형',
+      desc: '상단 역상 빅타이포 배너와 하단 좌(혜택 내역)·우(초대형 체감가) 2단 분할로 설득력 극대화',
+    },
+  ],
+  display: [
+    {
+      v: 'A',
+      badge: '기존 유지 · 사선 다크볼트',
+      title: '시안 A · 메가 클리어런스 보드',
+      desc: '상단 사선 스트라이프와 다크 옵시디언·네온골드 가격 볼트로 현품 특가를 강렬히 알리는 보드형',
+    },
+    {
+      v: 'B',
+      badge: '무박스 · 초대형 할인율',
+      title: '시안 B · 자이언트 할인율 빅타이포',
+      desc: '박스 테두리 없이 거대한 할인율 백그라운드 타이포와 대형 헤드라인으로 세일 폭을 직관 전달',
+    },
+    {
+      v: 'C',
+      badge: '전체 컬러배경 · 갤러리 조명',
+      title: '시안 C · 딥 백드롭 쇼케이스',
+      desc: '진열 상품이 새 프리미엄 오브제처럼 빛나도록 짙은 시즌 컬러 뒷배경과 핀조명을 입힌 쇼케이스형',
+    },
+    {
+      v: 'D',
+      badge: '레퍼런스 감성 · 3단 가격비교',
+      title: '시안 D · 리테일 프라이스 슬래시',
+      desc: '상단 포인트 헤더 바와 출고가→진열가→최종혜택가 계단식 가격 비교표를 결합한 실전 매대형',
+    },
+  ],
+};
+
+export function getActiveVariantForSpec(spec: StorePopSpec): SubVariantKind {
+  if (spec.tpl === 'everyday') return spec.everydayVariant || 'A';
+  if (spec.tpl === 'limited') return spec.limitedVariant || 'A';
+  if (spec.tpl === 'package') return spec.packageVariant || 'A';
+  return spec.displayVariant || 'A';
+}
+
 export interface MonthlyThemeToken {
   m: number;
   ko: string;
+  shortSeason: string;
   en: string;
   sealSub: string;
-  /** 60% 베이스 지류 배경 */
+  /** 60% 클린 지류 배경 (전 월 인쇄 친화 라이트 지류 톤으로 통일) */
   bg: string;
-  /** 무대·서브카드 톤온톤 틴트 */
+  /** 무대·서브 블록 톤온톤 틴트 */
   surfaceTint: string;
-  /** 30% 딥 앵커 컬러 */
+  /** 30% 딥 앵커 컬러 (뒷배경·헤더·타이틀 대비용 고밀도 다크/딥 톤) */
   primary: string;
-  /** 10% 핵심 시선 포인트 컬러 */
+  /** 10% 핵심 시선 포인트 컬러 (가격·핵심 배지용 고채도 컬러) */
   accent: string;
-  /** 메탈릭·서브 포인트 컬러 */
+  /** 서브 하이라이트·메탈릭 포인트 */
   gold: string;
-  /** 스포트라이트 오라 */
+  /** 스포트라이트 광원 오라 */
   aura: string;
   dark: boolean;
   kicker: string;
@@ -135,214 +293,345 @@ export interface MonthlyThemeToken {
 }
 
 /**
- * 1월~12월 60-30-10 디자이너 조화 팔레트 (인쇄 CMYK·TV RGB 동시 최적화)
+ * 전면 리마스터링된 1월~12월 디자이너 컬러 팔레트
+ * - 칙칙한 브라운·올리브 탁색을 전면 제거하고 명도 대비(Contrast Ratio)와 인쇄·화면 발색을 극대화
  */
 export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
   {
     m: 1,
-    ko: '1월 신년·설',
-    en: '01 · NEW YEAR PRESTIGE',
+    ko: '1월 로얄 크림슨',
+    shortSeason: '신년 · 설맞이',
+    en: '01 · NEW YEAR ROYAL',
     sealSub: 'NEW YEAR EDITION',
-    bg: '#FAF7F0',
-    surfaceTint: '#F2ECE0',
-    primary: '#18181B',
-    accent: '#C8102E',
-    gold: '#B78628',
-    aura: 'rgba(183,134,40,0.20)',
+    bg: '#FAF8F5',
+    surfaceTint: '#F2ECE1',
+    primary: '#181C24',
+    accent: '#D91629',
+    gold: '#C6922C',
+    aura: 'rgba(198,146,44,0.22)',
     dark: false,
     kicker: '1월 새해 첫 혜택',
     period: '01.01 — 01.31',
     lead: '새해의 시작을 여는 프리미엄 가전 큐레이션',
-    headline: '설 명절 · 신년 감사 특별전',
+    headline: '신년 · 설맞이 베스트 가전 특별전',
   },
   {
     m: 2,
-    ko: '2월 졸업·신학기',
-    en: '02 · CAMPUS & START',
+    ko: '2월 사파이어 코발트',
+    shortSeason: '졸업 · 신학기',
+    en: '02 · SAPPHIRE START',
     sealSub: 'ACADEMY EDITION',
-    bg: '#F4F7FD',
-    surfaceTint: '#E6EEFC',
-    primary: '#0F1E3A',
-    accent: '#1D4ED8',
-    gold: '#3B82F6',
-    aura: 'rgba(29,78,216,0.16)',
+    bg: '#F5F8FC',
+    surfaceTint: '#E6EFFB',
+    primary: '#0F213E',
+    accent: '#2563EB',
+    gold: '#0EA5E9',
+    aura: 'rgba(37,99,235,0.18)',
     dark: false,
-    kicker: '2월 아카데미 페스타',
+    kicker: '2월 신학기 · 새출발',
     period: '02.01 — 02.28',
-    lead: '새로운 출발을 응원하는 IT · 리빙 공간 제안',
-    headline: '신학기 · 새출발 가전 대전',
+    lead: '새로운 출발을 응원하는 스마트 리빙 & IT 제안',
+    headline: '신학기 · 새출발 인기 가전 추천전',
   },
   {
     m: 3,
-    ko: '3월 봄 웨딩·입주',
-    en: '03 · SPRING ATELIER',
+    ko: '3월 웨딩 코랄로즈',
+    shortSeason: '봄 웨딩 · 입주',
+    en: '03 · BLOSSOM ATELIER',
     sealSub: 'WEDDING & LIVING',
-    bg: '#FDF8F6',
-    surfaceTint: '#F7ECE7',
-    primary: '#291D20',
-    accent: '#D9385A',
-    gold: '#C5856B',
-    aura: 'rgba(217,56,90,0.14)',
+    bg: '#FFF8F8',
+    surfaceTint: '#FCEBED',
+    primary: '#1E222B',
+    accent: '#E11D48',
+    gold: '#EC4899',
+    aura: 'rgba(225,29,72,0.16)',
     dark: false,
-    kicker: '3월 웨딩 · 입주 페어',
+    kicker: '3월 봄 웨딩 · 입주',
     period: '03.01 — 03.31',
-    lead: '설레는 첫 공간을 완성하는 하이엔드 오브제',
-    headline: '봄 웨딩 · 입주 특별 기획전',
+    lead: '설레는 첫 공간을 채우는 오브제 · 비스포크 라인업',
+    headline: '봄 웨딩 · 이사 주력 가전 특별전',
   },
   {
     m: 4,
-    ko: '4월 클린·에어케어',
-    en: '04 · FRESH BREEZE',
+    ko: '4월 보타니컬 에메랄드',
+    shortSeason: '클린 · 에어케어',
+    en: '04 · BOTANICAL FRESH',
     sealSub: 'CLEAN AIR CARE',
-    bg: '#F3FAF7',
+    bg: '#F4FAF7',
     surfaceTint: '#E2F3EB',
-    primary: '#0D2B22',
+    primary: '#0E2D23',
     accent: '#059669',
-    gold: '#10B981',
-    aura: 'rgba(5,150,105,0.16)',
+    gold: '#14B8A6',
+    aura: 'rgba(5,150,105,0.18)',
     dark: false,
-    kicker: '4월 클린 홈 페스타',
+    kicker: '4월 클린 홈 케어',
     period: '04.01 — 04.30',
-    lead: '미세먼지 걱정 없는 쾌적한 봄날의 공기 설계',
-    headline: '에어 · 의류 · 클린케어 대전',
+    lead: '미세먼지 걱정 없는 쾌적한 사계절 실내 공기 설계',
+    headline: '클린 · 에어 · 의류케어 추천 대전',
   },
   {
     m: 5,
-    ko: '5월 가정의 달',
-    en: '05 · FAMILY GRATITUDE',
-    sealSub: 'FAMILY GIFT',
-    bg: '#FCF7F4',
-    surfaceTint: '#F5EAE4',
-    primary: '#2A141D',
-    accent: '#BE123C',
-    gold: '#C68B3A',
-    aura: 'rgba(190,18,60,0.15)',
+    ko: '5월 카네이션 루비골드',
+    shortSeason: '가정의 달 기프트',
+    en: '05 · FAMILY RUBY GIFT',
+    sealSub: 'FAMILY GRATITUDE',
+    bg: '#FDF9F5',
+    surfaceTint: '#F6EDE4',
+    primary: '#1C2230',
+    accent: '#DC2626',
+    gold: '#D97706',
+    aura: 'rgba(220,38,38,0.16)',
     dark: false,
-    kicker: '5월 가정의 달 기프트',
+    kicker: '5월 가정의 달 스페셜',
     period: '05.01 — 05.31',
-    lead: '소중한 가족에게 전하는 가장 품격 있는 선물',
-    headline: '가정의 달 효도 · 건강가전 대전',
+    lead: '소중한 가족에게 전하는 가장 실속 있고 품격 있는 선물',
+    headline: '가정의 달 감사 선물 · 건강가전 대전',
   },
   {
     m: 6,
-    ko: '6월 냉방 사전예약',
-    en: '06 · EARLY COOLING',
-    sealSub: 'SUMMER PRE-ORDER',
-    bg: '#F2F9FD',
-    surfaceTint: '#E0F1FA',
-    primary: '#0A2540',
+    ko: '6월 아틱 세룰리안',
+    shortSeason: '냉방 얼리버드',
+    en: '06 · ARCTIC COOLING',
+    sealSub: 'COOLING PRE-ORDER',
+    bg: '#F2FAFD',
+    surfaceTint: '#DFF1FA',
+    primary: '#0B2942',
     accent: '#0284C7',
-    gold: '#38BDF8',
-    aura: 'rgba(2,132,199,0.17)',
+    gold: '#06B6D4',
+    aura: 'rgba(2,132,199,0.19)',
     dark: false,
-    kicker: '6월 에어컨 얼리버드',
+    kicker: '6월 냉방가전 집중혜택',
     period: '06.01 — 06.30',
-    lead: '무더위가 시작되기 전 가장 빠른 설치와 혜택',
-    headline: '여름 대비 에어컨 사전예약전',
+    lead: '본격 무더위 전 빠른 설치와 시원한 혜택으로 미리 준비하세요',
+    headline: '여름 대비 에어컨 · 냉방가전 특별전',
   },
   {
     m: 7,
-    ko: '7월 썸머 페스타',
-    en: '07 · COOL SUMMER FESTA',
-    sealSub: 'COOLING FESTIVAL',
-    bg: '#F0F7FF',
-    surfaceTint: '#DCEBFF',
-    primary: '#0B1F3A',
-    accent: '#0066CC',
-    gold: '#00A8C6',
-    aura: 'rgba(0,102,204,0.18)',
+    ko: '7월 마린 일렉트릭블루',
+    shortSeason: '쿨 썸머 페스타',
+    en: '07 · MARINE SUMMER',
+    sealSub: 'SUMMER FESTIVAL',
+    bg: '#F3F7FF',
+    surfaceTint: '#E1EBFF',
+    primary: '#0A1D56',
+    accent: '#0055FF',
+    gold: '#FF5A36',
+    aura: 'rgba(0,85,255,0.18)',
     dark: false,
-    kicker: '7월 쿨 썸머 총결산',
+    kicker: '7월 쿨 썸머 페스타',
     period: '07.01 — 07.31',
-    lead: '시원한 여름 거실을 만드는 냉방 · 냉장 페스티벌',
-    headline: '쿨 썸머 냉방가전 특별전',
+    lead: '한여름 무더위를 시원하게 식혀줄 냉방 · 주방 베스트셀러',
+    headline: '쿨 썸머 냉방 · 냉장가전 총결산',
   },
   {
     m: 8,
-    ko: '8월 고효율·열대야',
-    en: '08 · HIGH-EFFICIENCY',
+    ko: '8월 시그니처 레드&슬레이트',
+    shortSeason: '고효율 1등급',
+    en: '08 · SIGNATURE ENERGY',
     sealSub: 'ENERGY GRADE 01',
-    bg: '#F6F8FB',
+    bg: '#F7F9FC',
     surfaceTint: '#E8EEF5',
     primary: '#0F172A',
-    accent: '#DC2626',
-    gold: '#0D9488',
-    aura: 'rgba(13,148,136,0.16)',
+    accent: '#E60012',
+    gold: '#10B981',
+    aura: 'rgba(230,0,18,0.15)',
     dark: false,
-    kicker: '8월 으뜸 고효율 특가',
+    kicker: '8월 고효율 1등급 추천',
     period: '08.01 — 08.31',
-    lead: '전기요금 부담을 덜어주는 에너지 1등급 라인업',
-    headline: '고효율 1등급 가전 특별전',
+    lead: '전기요금 부담은 낮추고 성능은 높인 에너지 1등급 주력 모델',
+    headline: '으뜸 고효율 1등급 가전 특별전',
   },
   {
     m: 9,
-    ko: '9월 추석·가을이사',
-    en: '09 · AUTUMN HARVEST',
-    sealSub: 'AUTUMN PRESTIGE',
-    bg: '#FAF6EE',
-    surfaceTint: '#F1E8D6',
-    primary: '#231810',
-    accent: '#B45309',
-    gold: '#CA8A04',
-    aura: 'rgba(180,83,9,0.17)',
+    ko: '9월 노블 크림슨&브론즈',
+    shortSeason: '추석 · 가을입주',
+    en: '09 · AUTUMN PRESTIGE',
+    sealSub: 'AUTUMN HARVEST',
+    bg: '#FAF7F2',
+    surfaceTint: '#F0E8DA',
+    primary: '#1E232C',
+    accent: '#C8102E',
+    gold: '#B47B28',
+    aura: 'rgba(180,123,40,0.20)',
     dark: false,
     kicker: '9월 한가위 · 가을입주',
     period: '09.01 — 09.30',
-    lead: '풍요로운 한가위 선물과 가을 이사 가전을 한자리에',
-    headline: '추석 명절 · 가을 입주 대전',
+    lead: '풍요로운 명절 효도 선물과 가을 이사 필수 가전을 한자리에',
+    headline: '한가위 감사 · 가을 입주 특별 기획전',
   },
   {
     m: 10,
-    ko: '10월 웨딩·키친핏',
-    en: '10 · LIVING & KITCHEN FIT',
-    sealSub: 'ATELIER KITCHEN',
-    bg: '#F7F5F0',
-    surfaceTint: '#ECE8DE',
-    primary: '#1C1E1B',
-    accent: '#C2410C',
-    gold: '#9A7B4F',
-    aura: 'rgba(194,65,12,0.15)',
+    ko: '10월 트래버틴 & 버밀리온',
+    shortSeason: '가을 웨딩 · 키친핏',
+    en: '10 · KITCHEN ATELIER',
+    sealSub: 'LIVING & KITCHEN',
+    bg: '#F8F6F2',
+    surfaceTint: '#EDE9DF',
+    primary: '#18181B',
+    accent: '#EA580C',
+    gold: '#A16207',
+    aura: 'rgba(234,88,12,0.17)',
     dark: false,
-    kicker: '10월 가을 리빙 페어',
+    kicker: '10월 가을 리빙 · 웨딩',
     period: '10.01 — 10.31',
-    lead: '주방 가구장처럼 딱 떨어지는 빌트인 · 키친핏 미학',
-    headline: '가을 웨딩 · 키친핏 인테리어전',
+    lead: '가구장처럼 깔끔하게 들어맞는 빌트인 · 키친핏 인테리어 가전',
+    headline: '가을 웨딩 · 키친핏 인테리어 특별전',
   },
   {
     m: 11,
-    ko: '11월 블랙메가·김장',
-    en: '11 · BLACK MEGA SALE',
-    sealSub: 'BLACK FRIDAY ARCHIVE',
-    bg: '#0F1117',
-    surfaceTint: '#191D28',
-    primary: '#181B24',
-    accent: '#F43F5E',
-    gold: '#FACC15',
-    aura: 'rgba(250,204,21,0.20)',
-    dark: true,
-    kicker: '11월 블랙 메가 세일',
+    ko: '11월 블랙프라이데이 골드',
+    shortSeason: '블랙 메가세일',
+    en: '11 · BLACK FRIDAY GOLD',
+    sealSub: 'BLACK MEGA SALE',
+    bg: '#F6F7F9',
+    surfaceTint: '#E6E9F0',
+    primary: '#0B0D13',
+    accent: '#E11D48',
+    gold: '#EAB308',
+    aura: 'rgba(234,179,8,0.22)',
+    dark: false,
+    kicker: '11월 블랙 메가 페스타',
     period: '11.01 — 11.30',
-    lead: '일 년 중 가장 압도적인 할인 폭 · 김치냉장고 총집결',
-    headline: '블랙프라이데이 · 김장 대전',
+    lead: '일 년 중 가장 강력한 혜택 · 김치냉장고 & 대형가전 총집결',
+    headline: '블랙프라이데이 · 김장가전 메가세일',
   },
   {
     m: 12,
-    ko: '12월 연말 총결산',
-    en: '12 · YEAR-END FINALE',
-    sealSub: 'GRAND FINALE',
-    bg: '#F9F7F2',
+    ko: '12월 노블 파인 & 루비',
+    shortSeason: '연말 총결산',
+    en: '12 · GRAND FINALE',
+    sealSub: 'YEAR-END FINALE',
+    bg: '#FAF8F5',
     surfaceTint: '#EFECE3',
-    primary: '#0F2920',
+    primary: '#102A22',
     accent: '#D90429',
-    gold: '#C59B27',
-    aura: 'rgba(197,155,39,0.20)',
+    gold: '#C89B3C',
+    aura: 'rgba(200,155,60,0.22)',
     dark: false,
-    kicker: '12월 연말 총결산 세일',
+    kicker: '12월 연말 총결산 혜택',
     period: '12.01 — 12.31',
-    lead: '올 한 해 사랑받은 베스트 가전 마지막 결산 혜택',
-    headline: '연말 총결산 가전 그랜드 세일',
+    lead: '올 한 해 가장 사랑받은 히트 가전 마지막 결산 베스트 혜택',
+    headline: '연말 총결산 베스트 가전 그랜드 세일',
   },
 ];
+
+/**
+ * 테마 + 디자인 시안(A~D) + 월별 컬러(1~12월) 선택 완료 시
+ * 해당 조합의 조형 리듬과 시즌 분위기에 딱 맞는 기본 타이틀·문구 자동 세팅
+ */
+export function applyThemeVariantMonthPreset(
+  prev: StorePopSpec,
+  tpl: StorePopMasterKind,
+  variant: SubVariantKind,
+  month: number
+): StorePopSpec {
+  const th = MONTHLY_THEMES_12.find((t) => t.m === month) || MONTHLY_THEMES_12[0];
+
+  const next: StorePopSpec = {
+    ...prev,
+    tpl,
+    month: th.m,
+    everydayVariant: tpl === 'everyday' ? variant : prev.everydayVariant,
+    limitedVariant: tpl === 'limited' ? variant : prev.limitedVariant,
+    packageVariant: tpl === 'package' ? variant : prev.packageVariant,
+    displayVariant: tpl === 'display' ? variant : prev.displayVariant,
+  };
+
+  if (tpl === 'everyday') {
+    const headlineByVar: Record<SubVariantKind, string> = {
+      A: `${th.shortSeason} 프리미엄 추천 가전`,
+      B: `매장 강력추천 · ${th.shortSeason} 주력 모델`,
+      C: `${th.shortSeason} 베스트 추천 모델 특별혜택`,
+      D: th.headline,
+    };
+    const kickerByVar: Record<SubVariantKind, string> = {
+      A: `BEST PICK · ${th.m}월 추천`,
+      B: `STORE CHOICE · ${th.kicker}`,
+      C: `추천 주력 모델`,
+      D: th.kicker,
+    };
+    next.single = {
+      ...prev.single,
+      kicker: kickerByVar[variant],
+      period: th.period,
+      lead: th.lead,
+      headline: headlineByVar[variant],
+      benefit:
+        prev.single.benefit ||
+        '제휴카드 캐시백 및 매장 특별 혜택 적용 기준 (전월 실적 조건 충족 시)',
+    };
+  } else if (tpl === 'limited') {
+    const headlineByVar: Record<SubVariantKind, string> = {
+      A: `${th.shortSeason} 선착순 도어버스터 특가`,
+      B: `${th.shortSeason} 프라이빗 바우처 특가`,
+      C: `망설이면 품절! ${th.m}월 단독 집중특가`,
+      D: `${th.shortSeason} 스포트라이트 한정특가`,
+    };
+    const kickerByVar: Record<SubVariantKind, string> = {
+      A: `${th.m}월 긴급 도어버스터`,
+      B: 'VIP SPECIAL VOUCHER',
+      C: 'HOT DEAL · 집중판매',
+      D: 'SPOTLIGHT LIMITED',
+    };
+    const stockByVar: Record<SubVariantKind, string> = {
+      A: '선착순 5대 한정',
+      B: '특별배정 한정수량',
+      C: '선착순 긴급물량',
+      D: '매장 단독 한정수량',
+    };
+    next.single = {
+      ...prev.single,
+      kicker: kickerByVar[variant],
+      stockBadge: stockByVar[variant],
+      period: `${th.period} (소진 시 조기마감)`,
+      lead: `${th.shortSeason} 시즌 가장 강력한 체감 혜택으로 준비했습니다`,
+      headline: headlineByVar[variant],
+      benefit:
+        prev.single.benefit ||
+        '한정수량 특별가 · 제휴카드 캐시백 반영 기준 (전월 실적 조건 충족 시)',
+    };
+  } else if (tpl === 'package') {
+    const titleByVar: Record<SubVariantKind, string> = {
+      A: `${th.shortSeason} 프리미엄 다품목 패키지`,
+      B: `${th.shortSeason} 공간맞춤 쇼룸 세트`,
+      C: `${th.shortSeason} 에디토리얼 큐레이션 세트`,
+      D: `${th.shortSeason} 다품목 동시구매 스페셜 세트`,
+    };
+    next.pkg = {
+      ...prev.pkg,
+      period: th.period,
+      subKicker: `${th.shortSeason} 고객 최다 선택 다품목 구성`,
+      title: titleByVar[variant],
+    };
+  } else if (tpl === 'display') {
+    const headlineByVar: Record<SubVariantKind, string> = {
+      A: `${th.m}월 진열 현품 메가 클리어런스`,
+      B: `매장 진열 정품 파격 할인전`,
+      C: `쇼룸 전시 정품 스페셜 프라이스`,
+      D: `매장 진열 현품 단 1대 특별할인`,
+    };
+    const badgeByVar: Record<SubVariantKind, string> = {
+      A: '진열현품 마지막 1대',
+      B: '현품 파격 인하',
+      C: '프리미엄 전시정품',
+      D: '선착순 1대 즉시할인',
+    };
+    const gradeByVar: Record<SubVariantKind, string> = {
+      A: 'DISPLAY LAST 01',
+      B: 'S급 컨디션 정품',
+      C: '전문 매니저 검수완료',
+      D: '정품 동일 무상보증',
+    };
+    next.display = {
+      ...prev.display,
+      badgeText: badgeByVar[variant],
+      conditionGrade: gradeByVar[variant],
+      headline: headlineByVar[variant],
+    };
+  }
+
+  return next;
+}
 
 export function parseManwonNumber(raw: string | number | null | undefined): number {
   if (raw == null) return NaN;
@@ -374,14 +663,13 @@ export function computeAutoPackageStageLayout(items: PackageStageItem[]): Packag
     return {
       ...it,
       cx,
-      by: 0.90,
+      by: 0.9,
       scale: 1,
       z: idx + 1,
     };
   });
 }
 
-/** 모델명·품목 문자열로부터 기본 물리 가로폭 비례 추정 */
 export function estimateApplianceBaseWidth(catOrModel: string, aspect?: number): number {
   if (aspect && Number.isFinite(aspect) && aspect > 0) {
     return Number(Math.max(0.14, Math.min(0.42, 0.22 * Math.pow(aspect, 0.58))).toFixed(3));
@@ -390,22 +678,21 @@ export function estimateApplianceBaseWidth(catOrModel: string, aspect?: number):
   if (s.includes('TV') || s.includes('OLED') || s.includes('QNED') || s.includes('QLED')) return 0.36;
   if (s.includes('노트북') || s.includes('그램') || s.includes('인덕션') || s.includes('오븐')) return 0.26;
   if (s.includes('양문') || s.includes('냉장') || s.includes('김치')) return 0.23;
-  if (s.includes('워시') || s.includes('콤보') || s.includes('타워') || s.includes('세탁') || s.includes('건조')) return 0.20;
+  if (s.includes('워시') || s.includes('콤보') || s.includes('타워') || s.includes('세탁') || s.includes('건조')) return 0.2;
   if (s.includes('에어컨') || s.includes('스타일러') || s.includes('드레서')) return 0.16;
   return 0.22;
 }
 
-/**
- * 초기 실행 스펙 — 기본 탑재 더미 제품 데이터 없이 지점명과 테마 프레임만 깨끗하게 유지
- */
 export function createDefaultStorePopSpec(): StorePopSpec {
   const curMonth = new Date().getMonth() + 1;
   const th = MONTHLY_THEMES_12.find((t) => t.m === curMonth) || MONTHLY_THEMES_12[11];
 
-  return {
+  const base: StorePopSpec = {
     id: 'spec_init',
-    tpl: 'monthly',
+    tpl: 'everyday',
+    everydayVariant: 'A',
     limitedVariant: 'A',
+    packageVariant: 'A',
     displayVariant: 'A',
     month: th.m,
     fmt: 'A4',
@@ -421,11 +708,11 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       editorialSeal: true,
     },
     single: {
-      kicker: th.kicker,
+      kicker: `BEST PICK · ${th.m}월 추천`,
       stockBadge: '선착순 한정수량',
       period: th.period,
       lead: th.lead,
-      headline: th.headline,
+      headline: `${th.shortSeason} 프리미엄 추천 가전`,
       brandCat: '',
       modelCode: '',
       specs: '',
@@ -436,12 +723,12 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       customImg: '',
     },
     display: {
-      badgeText: '전시 정품 1대 한정',
-      conditionGrade: 'S급 전시 정품',
+      badgeText: '진열현품 마지막 1대',
+      conditionGrade: 'DISPLAY LAST 01',
       trustPills: '정품 무상 A/S 동일 보증, 전문 매니저 작동 검수 완료, 외관 컨디션 점검 완료',
       brandCat: '',
       modelCode: '',
-      headline: '매장 진열 현품 특별 할인전',
+      headline: `${th.m}월 진열 현품 메가 클리어런스`,
       specs: '',
       listPrice: '',
       displayPrice: '',
@@ -451,9 +738,9 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       customImg: '',
     },
     pkg: {
-      subKicker: '신혼 · 입주 · 다품목 맞춤 큐레이션',
+      subKicker: `${th.shortSeason} 고객 최다 선택 다품목 구성`,
       period: th.period,
-      title: '프리미엄 다품목 스페셜 패키지',
+      title: `${th.shortSeason} 프리미엄 다품목 패키지`,
       saleMode: 'sale',
       subMonths: '60개월',
       baseTotal: '',
@@ -470,6 +757,8 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       items: [],
     },
   };
+
+  return base;
 }
 
 export const FORBIDDEN_POP_RULES: Array<{ re: RegExp; fix: string; label: string }> = [
@@ -486,9 +775,6 @@ export interface CutoutResultMeta {
   aspect: number;
 }
 
-/**
- * 스튜디오급 외곽 배경 자동 감지 + 안티앨리어싱 소프트 페더링 누끼 엔진
- */
 export function cutoutImageWithAspect(img: HTMLImageElement): CutoutResultMeta {
   const maxDim = 820;
   const rawW = img.naturalWidth || img.width || 1;

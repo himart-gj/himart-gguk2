@@ -1,4 +1,46 @@
 import React from 'react';
+import {
+  MonthlyThemeToken,
+  PackageStageItem,
+  StorePopSpec,
+} from './storePopStudioConfig';
+
+export interface ArtboardSharedCtx {
+  spec: StorePopSpec;
+  theme: MonthlyThemeToken;
+  isWide: boolean;
+  isDark: boolean;
+  boardW: number;
+  boardH: number;
+  surfaceBg: string;
+  inkColor: string;
+  subColor: string;
+  lineColor: string;
+  baseBoardStyle: React.CSSProperties;
+  ornamentLayer: React.ReactNode;
+  interactive: boolean;
+  thumbnailMode: boolean;
+  selectedPkgItemId: string | null;
+  stageRef: React.RefObject<HTMLDivElement | null>;
+  onSelectPkgItem?: (id: string | null) => void;
+  makeEdProps: (
+    section: 'store' | 'single' | 'display' | 'pkg',
+    field: string
+  ) => React.HTMLAttributes<HTMLElement>;
+  handleItemPointerDown: (
+    e: React.PointerEvent<HTMLElement>,
+    item: PackageStageItem,
+    mode: 'move' | 'resize'
+  ) => void;
+  handleItemPointerMove: (e: React.PointerEvent<HTMLElement>) => void;
+  handleItemPointerUp: (e: React.PointerEvent<HTMLElement>) => void;
+  renderMasthead: (
+    rightEditionLabel: string,
+    opts?: { darkBg?: boolean; rightColor?: string; noBorder?: boolean }
+  ) => React.ReactNode;
+  renderFooter: (rightPrefix?: string, darkOverride?: boolean) => React.ReactNode;
+  renderTicketNotches: (borderColor: string, customCanvasBg?: string) => React.ReactNode;
+}
 
 export const HimartOfficialCiSvg: React.FC<{ white?: boolean; heightPx?: number }> = ({
   white = false,
@@ -37,14 +79,14 @@ export const MonthlyMotifSvg: React.FC<{ month: number; primary: string; accent:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
           <circle cx="365" cy="55" r="210" fill="none" stroke={gold} strokeWidth="1.2" strokeOpacity="0.28" />
-          <circle cx="365" cy="55" r="150" fill="none" stroke={accent} strokeWidth="1.4" strokeOpacity="0.20" />
+          <circle cx="365" cy="55" r="150" fill="none" stroke={accent} strokeWidth="1.4" strokeOpacity="0.2" />
           <path d="M210,0 L420,210 M265,0 L420,155" stroke={gold} strokeWidth="1" strokeOpacity="0.22" />
         </svg>
       );
     case 2:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <rect x="235" y="20" width="165" height="165" rx="16" fill="none" stroke={accent} strokeWidth="1.4" strokeOpacity="0.20" />
+          <rect x="235" y="20" width="165" height="165" rx="16" fill="none" stroke={accent} strokeWidth="1.4" strokeOpacity="0.2" />
           <rect x="275" y="60" width="125" height="125" rx="12" fill="none" stroke={primary} strokeWidth="1.1" strokeOpacity="0.14" />
         </svg>
       );
@@ -52,7 +94,7 @@ export const MonthlyMotifSvg: React.FC<{ month: number; primary: string; accent:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
           <path d="M230,0 A190,190 0 0,0 420,190" fill="none" stroke={accent} strokeWidth="1.5" strokeOpacity="0.24" />
-          <path d="M280,0 A140,140 0 0,0 420,140" fill="none" stroke={gold} strokeWidth="1.2" strokeOpacity="0.30" />
+          <path d="M280,0 A140,140 0 0,0 420,140" fill="none" stroke={gold} strokeWidth="1.2" strokeOpacity="0.3" />
           <circle cx="350" cy="70" r="42" fill={accent} fillOpacity="0.06" />
         </svg>
       );
@@ -60,7 +102,7 @@ export const MonthlyMotifSvg: React.FC<{ month: number; primary: string; accent:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
           <path d="M190,48 Q305,108 420,38" fill="none" stroke={accent} strokeWidth="1.5" strokeOpacity="0.24" />
-          <path d="M215,88 Q315,148 420,78" fill="none" stroke={gold} strokeWidth="1.2" strokeOpacity="0.20" />
+          <path d="M215,88 Q315,148 420,78" fill="none" stroke={gold} strokeWidth="1.2" strokeOpacity="0.2" />
         </svg>
       );
     case 5:
@@ -88,7 +130,7 @@ export const MonthlyMotifSvg: React.FC<{ month: number; primary: string; accent:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
           <circle cx="345" cy="84" r="72" fill="none" stroke={gold} strokeWidth="1.8" strokeOpacity="0.28" />
-          <circle cx="345" cy="84" r="50" fill="none" stroke={primary} strokeWidth="1.1" strokeDasharray="5 5" strokeOpacity="0.20" />
+          <circle cx="345" cy="84" r="50" fill="none" stroke={primary} strokeWidth="1.1" strokeDasharray="5 5" strokeOpacity="0.2" />
         </svg>
       );
     case 9:
@@ -117,7 +159,7 @@ export const MonthlyMotifSvg: React.FC<{ month: number; primary: string; accent:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
           <circle cx="344" cy="82" r="74" fill="none" stroke={gold} strokeWidth="1.3" strokeOpacity="0.34" />
-          <path d="M344,20 L355,70 L405,82 L355,94 L344,144 L333,94 L283,82 L333,70 Z" fill={gold} fillOpacity="0.14" stroke={gold} strokeWidth="1.1" strokeOpacity="0.40" />
+          <path d="M344,20 L355,70 L405,82 L355,94 L344,144 L333,94 L283,82 L333,70 Z" fill={gold} fillOpacity="0.14" stroke={gold} strokeWidth="1.1" strokeOpacity="0.4" />
         </svg>
       );
   }
@@ -142,7 +184,7 @@ export const SignatureEditorialSeal: React.FC<{ color: string; sub: string; badg
     <svg viewBox="0 0 120 120" style={{ width: '100%', height: '100%' }}>
       <defs>
         <path
-          id="sealCirclePathV91"
+          id="sealCirclePathV92"
           d="M 60, 60 m -44, 0 a 44,44 0 1,1 88,0 a 44,44 0 1,1 -88,0"
         />
       </defs>
@@ -155,7 +197,7 @@ export const SignatureEditorialSeal: React.FC<{ color: string; sub: string; badg
         letterSpacing="2.1"
         fontFamily="Inter, Pretendard, sans-serif"
       >
-        <textPath href="#sealCirclePathV91" startOffset="0%">
+        <textPath href="#sealCirclePathV92" startOffset="0%">
           {`LOTTE HIMART · ${sub} ·`}
         </textPath>
       </text>
@@ -207,12 +249,44 @@ export const VoucherBarcodeSvg: React.FC<{ color: string }> = ({ color }) => {
   );
 };
 
+/** 썸네일 미리보기 모달에서는 깔끔한 가전 실루엣 오브제를 표시하고, 실제 편집기에서는 드롭존 안내를 표시 */
 export const EmptyProductStagePrompt: React.FC<{
   interactive: boolean;
+  thumbnailMode?: boolean;
   dark?: boolean;
   accentColor: string;
   label?: string;
-}> = ({ interactive, dark = false, accentColor, label }) => {
+}> = ({ interactive, thumbnailMode = false, dark = false, accentColor, label }) => {
+  if (thumbnailMode) {
+    return (
+      <div
+        style={{
+          width: '210px',
+          height: '290px',
+          borderRadius: '20px',
+          background: dark
+            ? 'linear-gradient(155deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 100%)'
+            : 'linear-gradient(155deg, #FFFFFF 0%, #E2E8F0 100%)',
+          border: dark ? '2px solid rgba(255,255,255,0.25)' : '2px solid rgba(15,23,42,0.12)',
+          boxShadow: '0 24px 36px rgba(0,0,0,0.18)',
+          position: 'relative',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          padding: '18px',
+          zIndex: 2,
+        }}
+      >
+        <div style={{ height: '54%', borderBottom: dark ? '1.5px solid rgba(255,255,255,0.2)' : '1.5px solid rgba(15,23,42,0.12)', display: 'flex', justifyContent: 'space-between' }}>
+          <span style={{ width: '48%', borderRight: dark ? '1.5px solid rgba(255,255,255,0.2)' : '1.5px solid rgba(15,23,42,0.12)' }} />
+          <span style={{ width: '24px', height: '42px', borderRadius: '4px', background: accentColor, opacity: 0.75, alignSelf: 'center', marginRight: '8px' }} />
+        </div>
+        <div style={{ fontSize: '12px', fontWeight: 900, color: dark ? 'rgba(255,255,255,0.7)' : '#64748B', textAlign: 'center', letterSpacing: '0.08em' }}>
+          PRODUCT STAGE
+        </div>
+      </div>
+    );
+  }
   if (!interactive) return null;
   return (
     <div
@@ -220,10 +294,10 @@ export const EmptyProductStagePrompt: React.FC<{
       style={{
         width: '76%',
         maxWidth: '420px',
-        padding: '34px 28px',
+        padding: '32px 26px',
         borderRadius: '24px',
-        border: `2px dashed ${dark ? 'rgba(255,255,255,0.25)' : 'rgba(25,31,40,0.18)'}`,
-        background: dark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.68)',
+        border: `2px dashed ${dark ? 'rgba(255,255,255,0.28)' : 'rgba(25,31,40,0.18)'}`,
+        background: dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.72)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -250,7 +324,7 @@ export const EmptyProductStagePrompt: React.FC<{
         style={{
           fontSize: '16px',
           fontWeight: 800,
-          color: dark ? '#E5E7EB' : '#333D4B',
+          color: dark ? '#F1F5F9' : '#333D4B',
           lineHeight: 1.45,
         }}
       >
