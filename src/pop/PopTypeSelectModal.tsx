@@ -12,13 +12,15 @@ export interface PopTypeSelectModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenModal?: () => void;
-  onSelectPopKind: (kind: PopPrinterKind) => void;
+  onSelectKind?: (kind: PopPrinterKind) => void;
+  onSelectPopKind?: (kind: PopPrinterKind) => void;
 }
 
 export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
   isOpen,
   onClose,
   onOpenModal,
+  onSelectKind,
   onSelectPopKind,
 }) => {
   const currentKind = getStoredPopPrinterKind();
@@ -32,7 +34,8 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
 
   const handleChoose = (kind: PopPrinterKind) => {
     setStoredPopPrinterKind(kind);
-    onSelectPopKind(kind);
+    onSelectKind?.(kind);
+    onSelectPopKind?.(kind);
     onClose();
   };
 

@@ -367,8 +367,8 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           s: ex.specLine,
           p: ex.listPrice > 0 ? String(Math.round((ex.listPrice / 10000) * 10) / 10) : '',
           f:
-            ex.displaySpecialPrice > 0
-              ? String(Math.round((ex.displaySpecialPrice / 10000) * 10) / 10)
+            ex.salePrice > 0
+              ? String(Math.round((ex.salePrice / 10000) * 10) / 10)
               : ex.finalBenefitPrice > 0
               ? String(Math.round((ex.finalBenefitPrice / 10000) * 10) / 10)
               : '',
@@ -1445,8 +1445,8 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                           ? String(Math.round((row.listPrice / 10000) * 10) / 10)
                           : '',
                       f:
-                        row.displaySpecialPrice > 0
-                          ? String(Math.round((row.displaySpecialPrice / 10000) * 10) / 10)
+                        row.salePrice > 0
+                          ? String(Math.round((row.salePrice / 10000) * 10) / 10)
                           : row.finalBenefitPrice > 0
                           ? String(Math.round((row.finalBenefitPrice / 10000) * 10) / 10)
                           : '',
@@ -1468,9 +1468,9 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                     )}
                   </div>
                   <div className="text-right shrink-0">
-                    {row.displaySpecialPrice > 0 && (
+                    {row.salePrice > 0 && (
                       <span className="text-xs font-black text-[#E60012]">
-                        {Math.round((row.displaySpecialPrice / 10000) * 10) / 10}만원
+                        {Math.round((row.salePrice / 10000) * 10) / 10}만원
                       </span>
                     )}
                   </div>

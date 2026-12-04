@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { installGlobalPwaInstallListeners } from './utils/pwaInstallManager';
-import { BootEntryMode, resolveBootEntryMode } from './utils/shareQuoteCodec';
+import {
+  BootEntryMode,
+  resolveBootEntryMode,
+  syncFriendRemoteProfileFromCloud,
+} from './utils/shareQuoteCodec';
 import {
   FRIEND_DEVICE_REVOKED_KEY,
   FRIEND_ROLE_CHANGED_EVENT,
@@ -30,7 +34,7 @@ if (INITIAL_BOOT_MODE === 'staff-app' && isFriendRestrictedMode()) {
   purgeLocalScheduleAndOwnerState();
 }
 
-export const APP_BUILD_VERSION = 'v92';
+export const APP_BUILD_VERSION = 'v93';
 
 export async function forceRefreshAppNow(): Promise<void> {
   try {
@@ -70,7 +74,9 @@ const RootDispatcher: React.FC = () => {
     if (!import.meta.env.PROD && 'serviceWorker' in navigator) {
       navigator.serviceWorker
         .getRegistrations()
-        .then((regs) => regs.forEach((r) => r.unregister()))
+        .then((regs) => {
+          regs.forEach((r) => r.unregister().catch(() => {}));
+        })
         .catch(() => {});
     }
     return cleanupViewportGuard;
@@ -106,7 +112,13 @@ const RootDispatcher: React.FC = () => {
 
     purgeLocalScheduleAndOwnerState();
     let lastCheckedAt = Date.now();
-    void verifyFriendSessionHeartbeat();
+    const runHeartbeatAndProfileSync = async () => {
+      const status = await verifyFriendSessionHeartbeat();
+      if (status === 'valid' || status === 'offline') {
+        await syncFriendRemoteProfileFromCloud();
+      }
+    };
+    void runHeartbeatAndProfileSync();
 
     const onVisibilityChange = () => {
       if (document.visibilityState !== 'visible') return;
@@ -114,7 +126,7 @@ const RootDispatcher: React.FC = () => {
       const now = Date.now();
       if (now - lastCheckedAt < HEARTBEAT_COOLDOWN_MS) return;
       lastCheckedAt = now;
-      void verifyFriendSessionHeartbeat();
+      void runHeartbeatAndProfileSync();
     };
 
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -127,9 +139,9 @@ const RootDispatcher: React.FC = () => {
     if ('serviceWorker' in navigator && import.meta.env.PROD) {
       let refreshing = false;
       let activeReg: ServiceWorkerRegistration | null = null;
-
+      const hadController = Boolean(navigator.serviceWorker.controller);
       const onControllerChange = () => {
-        if (refreshing) return;
+        if (!hadController || refreshing) return;
         refreshing = true;
         window.location.reload();
       };
@@ -154,7 +166,7 @@ const RootDispatcher: React.FC = () => {
 
       if (mode !== 'customer-quote') {
         navigator.serviceWorker
-          .register('./sw.js?v=92', { updateViaCache: 'none' })
+          .register('./sw.js?v=93', { updateViaCache: 'none' })
           .then(attachAndActivate)
           .catch(() => {});
       } else {
@@ -192,7 +204,6 @@ const RootDispatcher: React.FC = () => {
   if (mode === 'customer-quote') {
     return <CustomerShareStandaloneRoot />;
   }
-
   if (mode === 'public-gate') {
     return (
       <PublicZeroTrustGateRoot
@@ -202,7 +213,6 @@ const RootDispatcher: React.FC = () => {
       />
     );
   }
-
   return <StaffApp />;
 };
 
