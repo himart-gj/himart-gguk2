@@ -1,5 +1,5 @@
-const CACHE_NAME = 'himart-shell-v91';
-const DATA_CACHE_NAME = 'himart-data-v91';
+const CACHE_NAME = 'himart-shell-v92';
+const DATA_CACHE_NAME = 'himart-data-v92';
 const APP_SHELL = ['./', './index.html', './app-manifest.json'];
 
 self.addEventListener('install', (event) => {
@@ -30,12 +30,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter(
-              (k) =>
-                (k.startsWith('himart-shell-') || k.startsWith('himart-data-')) &&
-                k !== CACHE_NAME &&
-                k !== DATA_CACHE_NAME
-            )
+            .filter((k) => k !== CACHE_NAME && k !== DATA_CACHE_NAME)
             .map((k) => caches.delete(k))
         )
       )
@@ -46,7 +41,6 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
-
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
