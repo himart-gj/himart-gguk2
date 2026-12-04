@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   AFFILIATE_CARDS,
   getHiPlusUnitMonthlySupport,
+  getSubCardBenefitLabel,
   getSubscriptionItemPrincipal,
   getSubscriptionPeriodSummary,
   getSubscriptionSurplusMeta,
@@ -198,6 +199,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
         ...prev,
         selectedCardId: defaultLotte.id,
         selectedCardTierId: defaultTier.id,
+        subLotteBilling5p: defaultLotte.id === 'lotte',
         hideSubPreed: false,
         hiPlusPayoutMethod: 'card_bank',
         countPreedTowardCardSpend: true,
@@ -894,12 +896,12 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 {activePreedMonthly > 0 ? 'STEP 3 · 보너스 덤' : 'STEP 3 · 카드 혜택'}
               </span>
               <h2 className="text-sm sm:text-base font-extrabold text-[#111827] dark:text-slate-100 break-keep">
-                제휴카드 사용 시 할인 혜택 (선택)
+                제휴카드 사용 시 월 혜택 (선택)
               </h2>
             </div>
             <span className="text-xs font-extrabold text-[#374151] dark:text-slate-300 font-mono tabular-nums">
               {currentCard && cardDiscount > 0
-                ? `${currentCard.shortName} 월 -${cardDiscount.toLocaleString()}원`
+                ? `${currentCard.shortName} 월 -${cardDiscount.toLocaleString()}원 (${getSubCardBenefitLabel(currentCard)})`
                 : '제휴카드 미적용'}
             </span>
           </div>
@@ -923,11 +925,12 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                   >
                     <div>{card.shortName}</div>
                     <div
-                      className={`text-[10px] font-medium ${
+                      className={`text-[10px] font-medium leading-tight mt-0.5 ${
                         selected ? 'text-gray-300' : 'text-[#6B7280]'
                       }`}
                     >
-                      {hasPrincipalTier ? '300만↑캐시백' : card.benefitType}
+                      {getSubCardBenefitLabel(card)}
+                      {hasPrincipalTier ? ' · 300만↑추가' : ''}
                     </div>
                   </button>
                 );
@@ -971,6 +974,9 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                       </div>
                       <div className="text-sm font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums mt-0.5">
                         월 -{tier.monthlyDiscount.toLocaleString()}원
+                      </div>
+                      <div className="text-[10.5px] font-bold text-[#6B7280] dark:text-slate-400 mt-0.5">
+                        {getSubCardBenefitLabel(currentCard)}
                       </div>
                     </button>
                   );
@@ -1054,7 +1060,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 )
               ) : currentCard && liveSubSummary.currentCardTier ? (
                 <>
-                  {currentCard.name} 전월 실적 {liveSubSummary.currentCardTier.minSpendShort} 이상 사용 시 월 -{cardDiscount.toLocaleString()}원 혜택이 단독 적용됩니다.
+                  {currentCard.name} 전월 실적 {liveSubSummary.currentCardTier.minSpendShort} 이상 사용 시 월 -{cardDiscount.toLocaleString()}원 {getSubCardBenefitLabel(currentCard)} 혜택이 단독 적용됩니다.
                 </>
               ) : (
                 <>
@@ -1181,7 +1187,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 {activePreedMonthly > 0 && cardDiscount > 0
                   ? '프리드 우선 → 카드 보너스 3단 결론'
                   : cardDiscount > 0
-                  ? '제휴카드 할인 단독 적용 요약'
+                  ? `제휴카드 ${getSubCardBenefitLabel(currentCard)} 단독 적용 요약`
                   : activePreedMonthly > 0
                   ? '구독프리드 현금지원 적용 요약'
                   : '구독 요금 실시간 요약'}
@@ -1200,7 +1206,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
               </span>
               <span
                 className={`font-bold font-mono tabular-nums ${
-                  activePreedMonthly > 0 || cardDiscount > 0
+                  activePreedMonthly > 0 || cardDiscount > 0 || liveSubSummary.subLotteBillingDiscount > 0
                     ? 'text-[#6B7280] line-through'
                     : 'text-[#111827] dark:text-white'
                 }`}
@@ -1208,6 +1214,17 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 월 {rawBaseSum.toLocaleString()}원
               </span>
             </div>
+
+            {liveSubSummary.subLotteBillingDiscount > 0 && (
+              <div className="flex items-center justify-between gap-2 py-1.5 px-3 rounded-lg bg-[#EFF6FF]/65 dark:bg-blue-950/30 border border-[#BFDBFE] dark:border-blue-800/70 text-xs">
+                <span className="font-extrabold text-[#1E40AF] dark:text-blue-300 break-keep">
+                  롯데 제휴카드 5% 청구할인 (최대 5만원)
+                </span>
+                <span className="font-extrabold text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap shrink-0">
+                  월 -{liveSubSummary.subLotteMonthlyDiscount.toLocaleString()}원 (총 -{liveSubSummary.subLotteBillingDiscount.toLocaleString()}원)
+                </span>
+              </div>
+            )}
 
             {activePreedMonthly > 0 && (
               <div className="flex items-center justify-between gap-2 py-2.5 px-3 rounded-lg bg-[#F9FAFB] dark:bg-slate-900/60 border border-[#D1D5DB] dark:border-slate-700">
@@ -1237,14 +1254,14 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                   {activePreedMonthly > 0 && cardDiscount > 0
                     ? '2단계 · 제휴카드 추가 시 최종'
                     : cardDiscount > 0
-                    ? '제휴카드 할인 반영 월 체감가'
+                    ? `제휴카드 ${getSubCardBenefitLabel(currentCard)} 반영 월 체감가`
                     : activePreedMonthly > 0
                     ? '최종 확정 월 체감 구독료'
                     : '약정 기간 기본 월 구독료'}
                 </span>
                 <span className="text-xs text-[#1E3A8A]/85 dark:text-blue-200 font-mono tabular-nums break-keep">
                   {currentCard && cardDiscount > 0
-                    ? `${currentCard.shortName} 월 -${cardDiscount.toLocaleString()}원 할인 반영`
+                    ? `${currentCard.shortName} 월 -${cardDiscount.toLocaleString()}원 ${getSubCardBenefitLabel(currentCard)} 반영`
                     : activePreedMonthly > 0
                     ? '제휴카드 미선택 (프리드 단독 혜택)'
                     : '제휴카드 · 구독프리드 미선택'}

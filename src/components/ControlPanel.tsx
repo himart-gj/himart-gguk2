@@ -457,7 +457,12 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       selectedCardTierId: cardSpec?.tiers[0]?.id || '',
       subAutoTierCashback: true,
       subManualTierCashback: 0,
-      subLotteBilling5p: cardId === 'lotte' ? Boolean(prev.subLotteBilling5p) : false,
+      subLotteBilling5p:
+        cardId === 'lotte'
+          ? prev.selectedCardId === 'lotte'
+            ? Boolean(prev.subLotteBilling5p)
+            : true
+          : false,
     }));
   };
 
