@@ -3,6 +3,7 @@ import { ChevronRight, Palette, Printer, RefreshCw } from 'lucide-react';
 import { FlagshipModalShell } from '../components/ui/FlagshipModalShell';
 import {
   getStoredPopPrinterKind,
+  OPEN_POP_TYPE_SELECT_MODAL_EVENT,
   PopPrinterKind,
   setStoredPopPrinterKind,
 } from './popModeSelector';
@@ -10,45 +11,28 @@ import {
 export interface PopTypeSelectModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectKind: (kind: PopPrinterKind) => void;
+  onOpenModal?: () => void;
+  onSelectPopKind: (kind: PopPrinterKind) => void;
 }
 
 export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
   isOpen,
   onClose,
-  onSelectKind,
+  onOpenModal,
+  onSelectPopKind,
 }) => {
   const currentKind = getStoredPopPrinterKind();
 
   useEffect(() => {
-    if (!isOpen) return;
-    try {
-      window.history.pushState({ appGuard: true, tag: 'pop-type-select' }, '');
-    } catch {
-      // ignore
-    }
-    const myBackHandler = (): boolean => {
-      onClose();
-      return true;
-    };
-    const prevHandler = (window as any).__modalInternalBackHandler;
-    (window as any).__modalInternalBackHandler = myBackHandler;
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      if ((window as any).__modalInternalBackHandler === myBackHandler) {
-        (window as any).__modalInternalBackHandler = prevHandler;
-      }
-    };
-  }, [isOpen, onClose]);
+    if (!onOpenModal) return;
+    const handler = () => onOpenModal();
+    window.addEventListener(OPEN_POP_TYPE_SELECT_MODAL_EVENT, handler);
+    return () => window.removeEventListener(OPEN_POP_TYPE_SELECT_MODAL_EVENT, handler);
+  }, [onOpenModal]);
 
   const handleChoose = (kind: PopPrinterKind) => {
     setStoredPopPrinterKind(kind);
-    onSelectKind(kind);
+    onSelectPopKind(kind);
     onClose();
   };
 
@@ -62,7 +46,7 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
       maxWidthClass="max-w-lg"
       zIndexClass="z-50 no-print"
     >
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
         {/* 1. 구독 POP */}
         <button
           type="button"
@@ -88,7 +72,7 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
                 구독 POP
               </div>
               <p className="text-xs font-medium text-[#4E5968] dark:text-slate-400 mt-1 leading-relaxed break-keep">
-                견적 사진 AI 스캔 · 엑셀 일괄 등록 · 하단 미니(4분할) / 기본 쇼카드 / A3 포스터
+                가격표 촬영 AI 스캔 · 4만원(플러스72) 기준 월 구독료 · 제휴카드 혜택 자동 계산 인쇄
               </p>
             </div>
           </div>
@@ -99,7 +83,7 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
           </div>
         </button>
 
-        {/* 2. 매장 POP (디자이너 마스터 스튜디오) */}
+        {/* 2. 매장 POP (4대 테마 × 4종 시안 × 12개월 시즌 컬러) */}
         <button
           type="button"
           onClick={() => handleChoose('store')}
@@ -115,7 +99,7 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
                 <Palette className="w-5 h-5" />
               </span>
               <span className="px-2 py-0.5 rounded-full bg-[#FFF1F2] dark:bg-rose-500/20 text-[#E60012] dark:text-rose-300 text-[11px] font-extrabold">
-                12개월 테마 · 세트 · 전시
+                4테마 × 4시안 · 12월 컬러
               </span>
             </div>
 
@@ -124,7 +108,7 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
                 매장 POP
               </div>
               <p className="text-xs font-medium text-[#4E5968] dark:text-slate-400 mt-1 leading-relaxed break-keep">
-                1~12월 시즌 테마 · 한정특가(2종) · 세트판매(터치배치·구독·프리드) · 전시상품(2종) 스튜디오
+                상시사용 · 한정특가 · 세트판매(일반/구독) · 전시상품 테마별 4종 디자이너 시안 & 12개월 컬러 스튜디오
               </p>
             </div>
           </div>
