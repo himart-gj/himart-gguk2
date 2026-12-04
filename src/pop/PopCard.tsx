@@ -36,7 +36,8 @@ interface PopCardProps {
 }
 
 interface PreedPlanInfo {
-  code: '72' | '90' | '108';
+  code: '72';
+  units: number;
   shortLabel: string;
   badgeTitle: string;
   monthlyDiscount: number;
@@ -49,82 +50,39 @@ interface OptimalUnderPreedInfo {
   summaryLabel: string;
 }
 
-function getAutoPreedPlan(period: number, cardPerceivedPrice: number): PreedPlanInfo | null {
-  if (period === 60) {
-    if (cardPerceivedPrice < 15000) return null;
-    return {
-      code: '90',
-      shortLabel: '플러스90',
-      badgeTitle: '플러스90 (450만원)',
-      monthlyDiscount: 15000,
-      monthlyDepositMan: 5,
-    };
-  }
-
-  if (period === 36) {
-    if (cardPerceivedPrice < 20000) return null;
-
-    if (cardPerceivedPrice >= 30000) {
-      return {
-        code: '108',
-        shortLabel: '플러스108',
-        badgeTitle: '플러스108 (540만원)',
-        monthlyDiscount: 30000,
-        monthlyDepositMan: 6,
-      };
-    }
-
-    if (cardPerceivedPrice >= 25000) {
-      return {
-        code: '90',
-        shortLabel: '플러스90',
-        badgeTitle: '플러스90 (450만원)',
-        monthlyDiscount: 25000,
-        monthlyDepositMan: 5,
-      };
-    }
-
-    return {
-      code: '72',
-      shortLabel: '플러스72',
-      badgeTitle: '플러스72 (360만원)',
-      monthlyDiscount: 20000,
-      monthlyDepositMan: 4,
-    };
-  }
-
+/** 4만원짜리 구독(Hi구독 플러스 72 · 총 지원금 72만원) 1구좌당 월 지원금 */
+function getUnit72MonthlySupport(period: number): number {
   const safePeriod = Number.isFinite(period) && period > 0 ? period : 60;
-  const candidates: PreedPlanInfo[] = [
-    {
-      code: '108',
-      shortLabel: '플러스108',
-      badgeTitle: '플러스108 (540만원)',
-      monthlyDiscount: Math.round(1080000 / safePeriod),
-      monthlyDepositMan: 6,
-    },
-    {
-      code: '90',
-      shortLabel: '플러스90',
-      badgeTitle: '플러스90 (450만원)',
-      monthlyDiscount: Math.round(900000 / safePeriod),
-      monthlyDepositMan: 5,
-    },
-    {
-      code: '72',
-      shortLabel: '플러스72',
-      badgeTitle: '플러스72 (360만원)',
-      monthlyDiscount: Math.round(720000 / safePeriod),
-      monthlyDepositMan: 4,
-    },
-  ];
-
-  return candidates.find((c) => cardPerceivedPrice >= c.monthlyDiscount) || null;
+  if (safePeriod === 36) return 20000;
+  if (safePeriod === 48) return 15000;
+  if (safePeriod === 60) return 12000;
+  return Math.round(720000 / safePeriod);
 }
 
 /**
- * 전자가격표(ESL) 하단 부착용 미니 POP 전용:
- * - 'optimal': 플러스 72·90·108 다구좌(최대 5구좌) 중 잔여 월 체감가를 0원~만원 미만 앞자리로 낮추는 최소 납입 조합 자동 추천
- * - 'single': 1구좌 기준 보수적 차감
+ * 기본 쇼카드(2분할) · A3 포스터 프리드 비교 모드 전용:
+ * - 오직 4만원짜리 구독(플러스72) 구좌만 사용하여 잔여 월 체감가를 낮추는 구좌수 산출
+ */
+function getAutoPreedPlan(period: number, cardPerceivedPrice: number): PreedPlanInfo | null {
+  const safePeriod = Number.isFinite(period) && period > 0 ? period : 60;
+  const s72 = getUnit72MonthlySupport(safePeriod);
+  if (cardPerceivedPrice < s72) return null;
+
+  const units = Math.min(12, Math.max(1, Math.floor(cardPerceivedPrice / s72)));
+  return {
+    code: '72',
+    units,
+    shortLabel: '플러스72',
+    badgeTitle: '플러스72 결합',
+    monthlyDiscount: units * s72,
+    monthlyDepositMan: 4,
+  };
+}
+
+/**
+ * 전자가격표(ESL) 하단 부착용 미니 POP 전용 (4만원 플러스72 단독 계산):
+ * - 'optimal': 4만원짜리 구독(플러스 72, 최대 12구좌)만으로 잔여 월 체감가를 0원~만원 미만 앞자리로 낮추는 최적 구좌 자동 산출
+ * - 'single': 4만원짜리 구독(플러스 72) 1구좌 기준 차감
  */
 function getUnderPopPreedAllocation(
   period: number,
@@ -137,37 +95,13 @@ function getUnderPopPreedAllocation(
     return { units: 0, monthlyDiscount: 0, summaryLabel: '결합없음' };
   }
   const targetMonthly = afterCardMonthly > 0 ? afterCardMonthly : baseMonthlyFee;
-
-  const s72 =
-    safePeriod === 36
-      ? 20000
-      : safePeriod === 60
-      ? 12000
-      : Math.round(720000 / safePeriod);
-  const s90 =
-    safePeriod === 36
-      ? 25000
-      : safePeriod === 60
-      ? 15000
-      : Math.round(900000 / safePeriod);
-  const s108 =
-    safePeriod === 36
-      ? 30000
-      : safePeriod === 60
-      ? 18000
-      : Math.round(1080000 / safePeriod);
+  const s72 = getUnit72MonthlySupport(safePeriod);
 
   if (scope === 'single') {
-    if (targetMonthly >= s108) {
-      return { units: 1, monthlyDiscount: s108, summaryLabel: '플러스108×1' };
-    }
-    if (targetMonthly >= s90) {
-      return { units: 1, monthlyDiscount: s90, summaryLabel: '플러스90×1' };
-    }
-    return { units: 1, monthlyDiscount: s72, summaryLabel: '플러스72×1' };
+    return { units: 1, monthlyDiscount: s72, summaryLabel: '72×1' };
   }
 
-  const maxUnits = 5;
+  const maxUnits = 12;
   let best: {
     units: number;
     monthlyDiscount: number;
@@ -177,58 +111,44 @@ function getUnderPopPreedAllocation(
     summaryLabel: string;
   } | null = null;
 
-  for (let c108 = 0; c108 <= maxUnits; c108++) {
-    for (let c90 = 0; c90 <= maxUnits - c108; c90++) {
-      for (let c72 = 0; c72 <= maxUnits - c108 - c90; c72++) {
-        const totalU = c108 + c90 + c72;
-        if (totalU === 0) continue;
+  for (let c72 = 1; c72 <= maxUnits; c72++) {
+    const sup = c72 * s72;
+    const dues = c72 * 40000;
+    const rem = targetMonthly - sup;
 
-        const sup = c72 * s72 + c90 * s90 + c108 * s108;
-        const dues = c72 * 40000 + c90 * 50000 + c108 * 60000;
-        const rem = targetMonthly - sup;
+    let tier = 4;
+    let dist = Math.abs(rem);
 
-        let tier = 4;
-        let dist = Math.abs(rem);
+    if (rem >= 1 && rem < 10000) {
+      tier = 1;
+      dist = rem;
+    } else if (rem <= 0 && rem >= -3500) {
+      tier = 2;
+      dist = Math.abs(rem);
+    } else if (rem >= 10000) {
+      tier = 3;
+      dist = rem;
+    } else {
+      tier = 5;
+      dist = Math.abs(rem) + 100000;
+    }
 
-        if (rem >= 1 && rem < 10000) {
-          tier = 1;
-          dist = rem;
-        } else if (rem <= 0 && rem >= -3500) {
-          tier = 2;
-          dist = Math.abs(rem);
-        } else if (rem >= 10000) {
-          tier = 3;
-          dist = rem;
-        } else {
-          tier = 5;
-          dist = Math.abs(rem) + 100000;
-        }
+    const cand = {
+      units: c72,
+      monthlyDiscount: sup,
+      dues,
+      tier,
+      dist,
+      summaryLabel: `72×${c72}`,
+    };
 
-        const parts: string[] = [];
-        if (c108 > 0) parts.push(`108×${c108}`);
-        if (c90 > 0) parts.push(`90×${c90}`);
-        if (c72 > 0) parts.push(`72×${c72}`);
-
-        const cand = {
-          units: totalU,
-          monthlyDiscount: sup,
-          dues,
-          tier,
-          dist,
-          summaryLabel: parts.join('+'),
-        };
-
-        if (
-          !best ||
-          cand.tier < best.tier ||
-          (cand.tier === best.tier && cand.dist < best.dist) ||
-          (cand.tier === best.tier &&
-            cand.dist === best.dist &&
-            cand.dues < best.dues)
-        ) {
-          best = cand;
-        }
-      }
+    if (
+      !best ||
+      cand.tier < best.tier ||
+      (cand.tier === best.tier && cand.dist < best.dist) ||
+      (cand.tier === best.tier && cand.dist === best.dist && cand.dues < best.dues)
+    ) {
+      best = cand;
     }
   }
 
@@ -236,7 +156,7 @@ function getUnderPopPreedAllocation(
     best || {
       units: 1,
       monthlyDiscount: s72,
-      summaryLabel: '플러스72×1',
+      summaryLabel: '72×1',
     }
   );
 }
@@ -588,7 +508,7 @@ export default function PopCard({
                   'repeating-linear-gradient(-45deg, rgba(255,255,255,0.042) 0px, rgba(255,255,255,0.042) 2px, transparent 2px, transparent 8px), radial-gradient(circle at 72% 42%, #F5001E 0%, #CA0015 58%, #92000D 100%)',
               }}
             >
-              <div className="flex flex-col items-start justify-center -translate-y-[4px] z-10 shrink-0">
+              <div className="flex flex-col items-start justify-center -translate-y-[2px] z-10 shrink-0">
                 <div
                   className="bg-[#FFE600] text-[#0E1117] text-[10.8px] font-black px-[7.5px] py-[2.5px] tracking-tight whitespace-nowrap tabular-nums"
                   style={{ boxShadow: '0 4px 10px rgba(60,0,6,0.34)' }}
@@ -596,7 +516,7 @@ export default function PopCard({
                   가전지원금({safePeriod}개월)
                 </div>
                 <div
-                  className="mt-[6px] text-white flex items-baseline whitespace-nowrap tabular-nums"
+                  className="mt-[5px] text-white flex items-baseline whitespace-nowrap tabular-nums"
                   style={{ textShadow: '0 4px 10px rgba(55,0,6,0.58)' }}
                 >
                   <span className="text-[21.5px] font-black leading-[0.94] tracking-tight">
@@ -604,6 +524,14 @@ export default function PopCard({
                   </span>
                   <span className="text-[11px] font-black ml-[2px]">원/월</span>
                 </div>
+                {underPreed.units > 0 && (
+                  <div
+                    className="mt-[3px] text-[9px] font-extrabold text-white/70 leading-none tracking-tight whitespace-nowrap tabular-nums"
+                    style={{ textShadow: '0 2px 6px rgba(45,0,5,0.45)' }}
+                  >
+                    4*{underPreed.units}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-col items-end justify-center z-10 shrink-0">
@@ -1160,13 +1088,20 @@ export default function PopCard({
                       월 -{formatNumber(activeCardBenefit.discount)}원
                     </span>
                   </div>
-                  <div className="flex items-center justify-between whitespace-nowrap">
-                    <span className="font-extrabold text-rose-700">
-                      (-) 상조결합 ({preedPlan.shortLabel})
-                    </span>
-                    <span className="font-black text-rose-600">
-                      월 -{formatNumber(preedPlan.monthlyDiscount)}원
-                    </span>
+                  <div className="flex flex-col">
+                    <div className="flex items-center justify-between whitespace-nowrap">
+                      <span className="font-extrabold text-rose-700">
+                        (-) 가전지원금 ({preedPlan.shortLabel})
+                      </span>
+                      <span className="font-black text-rose-600">
+                        월 -{formatNumber(preedPlan.monthlyDiscount)}원
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-start">
+                      <span className="text-[8.5px] font-bold text-rose-400/85 leading-none tabular-nums mt-[1px]">
+                        4*{preedPlan.units}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
@@ -1269,7 +1204,7 @@ export default function PopCard({
                     </span>
                   </div>
                   <div className="text-slate-300 text-[8.5px] font-bold tracking-tight whitespace-nowrap">
-                    90회 납입(월{preedPlan.monthlyDepositMan}만)+30개월 거치 ·{' '}
+                    90회 납입(구좌당 월{preedPlan.monthlyDepositMan}만)+30개월 거치 ·{' '}
                     <span className="text-yellow-300 font-black">
                       120개월 만기 전액환급(미이용시)
                     </span>
