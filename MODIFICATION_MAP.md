@@ -7,7 +7,7 @@
 | 구역 | 담당 기능 | 핵심 파일 경로 |
 | :--- | :--- | :--- |
 | **구역 1. 구독·할인 계산기 & 고객 공유 견적서** | 일반·구독·혼합 계산식, 1안~6안 다중 비교, 직원 제안서 미리보기, 고객 공유 링크(`?s=`) | `src/types/proposal.ts`, `src/components/ControlPanel.tsx`, `src/components/ControlPanelSubscriptionSection.tsx`, `src/components/ProposalPreview.tsx`, `src/components/ProposalPreviewSubAndHybrid.tsx`, `src/components/ShareQuoteLinkModal.tsx`, `src/components/CustomerProposalSheet.tsx`, `src/components/CustomerShareQuoteView.tsx`, `src/utils/shareQuoteCodec.ts` |
-| **구역 2. 매장 POP · 쇼카드 인쇄물** | A4 가격표·쇼카드 디자인, 인쇄 배율, 가격표 사진 AI 스캔 | `src/pop/PopCard.tsx`, `src/pop/PopPrinterApp.tsx`, `src/pop/ImageScannerModal.tsx` |
+| **구역 2. 매장 POP · 쇼카드 인쇄물** | 구독 POP & 전시 특가 POP 디자인, 인쇄 배율, 엑셀 검색·AI 스캔 | `src/pop/PopCard.tsx`, `src/pop/DisplayPopCard.tsx`, `src/pop/DisplayPopPrinterView.tsx`, `src/pop/PopTypeSelectModal.tsx`, `src/pop/PopPrinterApp.tsx`, `src/pop/ImageScannerModal.tsx` |
 | **구역 3. 예약 DB 자동 유입 & 자동 문자** | 인스타·구독·일반랜딩 3대 시트 자동 유입 폴링, 첫인사 문자 템플릿·치환어 | `src/utils/marketingDbEngine.ts`, `src/utils/ownerDbSheetLinks.ts`, `src/utils/marketingDbStaticData.ts`, `src/components/MarketingDbManagerView.tsx`, `src/components/MarketingDbTabsAndGrid.tsx`, `src/components/MarketingDbModals.tsx` |
 | **구역 4. 개인 CRM · 수당 정산 · 프리드 자동메일** | 내 고객 장부, 전표·프리드 가입번호(`HI+뒷7자리`) 스캔, 프리드 계약메일(36M/60M 변경) 자동발송, 수당 정산 | `src/crm/CrmApp.tsx`, `src/crm/components/CustomerCard.tsx`, `src/crm/components/CustomerDetailModal.tsx`, `src/crm/components/PreedOrderMailModal.tsx`, `src/crm/utils/preedOrderNo.ts`, `src/crm/utils/preedContractMail.ts`, `src/crm/utils/settlementEngine.ts`, `src/crm/services/userCrmCloudSync.ts` |
 | **구역 5. 매장 공유 자료 & 친구 초대 관리** | 휴무표·안심케어·무이자·수당표 공유, 1회용 8자리 초대코드·원격 프로필·공유 AI 키 | `src/components/StoreAdminUploadHubModal.tsx`, `src/components/adminHub/StoreAdminFriendInvitesPanel.tsx`, `src/components/adminHub/useStoreAdminFriendsAndAi.ts`, `src/utils/friendAccessGuard.ts`, `src/utils/storeCloudSync.ts`, `src/utils/storeCloudAppsScriptCode.ts` |
@@ -45,4 +45,5 @@
 | **v83** | `himart-gguk2` `a7a7339` | 2026-12-03 | 월 구독료 십만원·백만원 단위 카드 글자 넘침 및 '월' 줄바꿈 깨짐 해결 |
 | **v84 + quote-view v47** | `himart-gguk2` `3029cd9` / `quote-view` `520b535` | 2026-12-03 | 구독 1안(카드 단독)·2안(프리드 추가) 완전 격리, 카드 단독 시 프리드 문구·약관 제거 및 2단 적응형 UI 동기화 |
 | **v86** | `himart-gguk2` `39144fc` | 2026-12-03 | 프리드 가입번호 스캔·자동메일(`v85`) 유지 + 순환 참조 TDZ 부팅 백화 현상 근본 해결(`preedOrderNo.ts` 분리) + PWA 부팅 자동 복구 워치독 탑재 |
-| **v87 + quote-view v48** | `himart-gguk2` / `quote-view` (현재 최신) | 2026-12-03 | 구독 제휴카드 혜택 구분(`롯데·신한 캐시백(현금입금)` / `우리·삼성 청구할인`) 제안서·고객뷰어 일괄 반영, 고객 견적서 URL 상단 원 월요금 제거(체감가·최종혜택가 집중) 및 하단 상세 내역에 원 월요금 + 롯데 제휴카드 5% 청구할인(최대 5만원) 명시 |
+| **v87 + quote-view v48** | `himart-gguk2` `80194b2` | 2026-12-03 | 구독 제휴카드 혜택 구분(`롯데·신한 캐시백(현금입금)` / `우리·삼성 청구할인`) 제안서·고객뷰어 일괄 반영, 고객 견적서 URL 상단 원 월요금 제거(체감가·최종혜택가 집중) 및 하단 상세 내역에 원 월요금 + 롯데 제휴카드 5% 청구할인(최대 5만원) 명시 |
+| **v88** | `himart-gguk2` (현재 최신) | 2026-12-04 | `구독 POP` 메뉴명을 `POP 출력`으로 개편하고 `구독 POP / 전시 POP` 선택 팝업 추가, 시안 A 기반 전시 상품 POP(정품 무상 A/S 동일 · 빠른배송 가능 2칸 안심칩, 직접 입력 + 엑셀·파일 검색, A3 세로형 · A4 세로 · A4 2분할 인쇄뷰) 탑재 |

@@ -884,7 +884,7 @@ export function App() {
       return '3. 혼합 견적';
     }
     if (step === 'lotte-plan') return '4. 플랜 계산기';
-    if (step === 'pop-printer') return '5. 구독 POP';
+    if (step === 'pop-printer') return '5. POP 출력';
     if (step === 'himobile') return '6. 하이 모바일';
     if (step === 'allcare-guide') return '7. 가전 올케어';
     if (step === 'insurance') return '8. 보험 청구안내';
