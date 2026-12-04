@@ -1,11 +1,5 @@
 import React from 'react';
 
-export const FALLBACK_APPLIANCE_SVG_URI =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 280"><rect x="35" y="16" width="150" height="248" rx="10" fill="#F1F3F5" stroke="#495057" stroke-width="4"/><line x1="110" y1="16" x2="110" y2="152" stroke="#495057" stroke-width="3"/><rect x="35" y="152" width="150" height="8" fill="#212529"/></svg>`
-  );
-
 export const HimartOfficialCiSvg: React.FC<{ white?: boolean; heightPx?: number }> = ({
   white = false,
   heightPx = 26,
@@ -32,7 +26,6 @@ export const HimartOfficialCiSvg: React.FC<{ white?: boolean; heightPx?: number 
   );
 };
 
-/** 1월~12월 전용 에디토리얼 기하학 오너먼트 */
 export const MonthlyMotifSvg: React.FC<{ month: number; primary: string; accent: string; gold: string }> = ({
   month,
   primary,
@@ -43,98 +36,93 @@ export const MonthlyMotifSvg: React.FC<{ month: number; primary: string; accent:
     case 1:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <circle cx="360" cy="60" r="220" fill="none" stroke={gold} strokeWidth="1.2" strokeOpacity="0.35" />
-          <circle cx="360" cy="60" r="165" fill="none" stroke={accent} strokeWidth="1.5" strokeOpacity="0.28" />
-          <path d="M190,0 L420,230 M240,0 L420,180 M290,0 L420,130" stroke={gold} strokeWidth="1" strokeOpacity="0.25" />
+          <circle cx="365" cy="55" r="210" fill="none" stroke={gold} strokeWidth="1.2" strokeOpacity="0.28" />
+          <circle cx="365" cy="55" r="150" fill="none" stroke={accent} strokeWidth="1.4" strokeOpacity="0.20" />
+          <path d="M210,0 L420,210 M265,0 L420,155" stroke={gold} strokeWidth="1" strokeOpacity="0.22" />
         </svg>
       );
     case 2:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <rect x="220" y="24" width="176" height="176" fill="none" stroke={accent} strokeWidth="1.4" strokeOpacity="0.22" />
-          <rect x="260" y="64" width="136" height="136" fill="none" stroke={primary} strokeWidth="1.2" strokeOpacity="0.18" />
-          <line x1="180" y1="112" x2="420" y2="112" stroke={accent} strokeWidth="1" strokeDasharray="4 6" strokeOpacity="0.3" />
+          <rect x="235" y="20" width="165" height="165" rx="16" fill="none" stroke={accent} strokeWidth="1.4" strokeOpacity="0.20" />
+          <rect x="275" y="60" width="125" height="125" rx="12" fill="none" stroke={primary} strokeWidth="1.1" strokeOpacity="0.14" />
         </svg>
       );
     case 3:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <path d="M230,0 A190,190 0 0,0 420,190" fill="none" stroke={accent} strokeWidth="1.6" strokeOpacity="0.26" />
-          <path d="M275,0 A145,145 0 0,0 420,145" fill="none" stroke={gold} strokeWidth="1.2" strokeOpacity="0.35" />
-          <circle cx="345" cy="75" r="38" fill={accent} fillOpacity="0.08" />
+          <path d="M230,0 A190,190 0 0,0 420,190" fill="none" stroke={accent} strokeWidth="1.5" strokeOpacity="0.24" />
+          <path d="M280,0 A140,140 0 0,0 420,140" fill="none" stroke={gold} strokeWidth="1.2" strokeOpacity="0.30" />
+          <circle cx="350" cy="70" r="42" fill={accent} fillOpacity="0.06" />
         </svg>
       );
     case 4:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <path d="M180,50 Q300,110 420,40" fill="none" stroke={accent} strokeWidth="1.6" strokeOpacity="0.28" />
-          <path d="M200,92 Q310,152 420,82" fill="none" stroke={accent} strokeWidth="1.2" strokeOpacity="0.2" />
-          <path d="M220,134 Q320,194 420,124" fill="none" stroke={primary} strokeWidth="1" strokeOpacity="0.16" />
+          <path d="M190,48 Q305,108 420,38" fill="none" stroke={accent} strokeWidth="1.5" strokeOpacity="0.24" />
+          <path d="M215,88 Q315,148 420,78" fill="none" stroke={gold} strokeWidth="1.2" strokeOpacity="0.20" />
         </svg>
       );
     case 5:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <line x1="330" y1="0" x2="330" y2="240" stroke={gold} strokeWidth="1.5" strokeOpacity="0.32" />
-          <line x1="210" y1="95" x2="420" y2="95" stroke={accent} strokeWidth="1.5" strokeOpacity="0.26" />
-          <circle cx="330" cy="95" r="28" fill="none" stroke={accent} strokeWidth="1.6" strokeOpacity="0.32" />
+          <circle cx="340" cy="88" r="78" fill="none" stroke={gold} strokeWidth="1.4" strokeOpacity="0.28" />
+          <circle cx="340" cy="88" r="46" fill={accent} fillOpacity="0.06" />
         </svg>
       );
     case 6:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <polygon points="340,20 405,85 340,150 275,85" fill="none" stroke={accent} strokeWidth="1.5" strokeOpacity="0.28" />
-          <polygon points="340,42 383,85 340,128 297,85" fill="none" stroke={primary} strokeWidth="1.1" strokeOpacity="0.2" />
+          <polygon points="342,18 404,80 342,142 280,80" fill="none" stroke={accent} strokeWidth="1.4" strokeOpacity="0.24" />
+          <polygon points="342,40 382,80 342,120 302,80" fill="none" stroke={gold} strokeWidth="1.1" strokeOpacity="0.24" />
         </svg>
       );
     case 7:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <circle cx="370" cy="50" r="190" fill={accent} fillOpacity="0.06" />
-          <circle cx="370" cy="50" r="130" fill="none" stroke={accent} strokeWidth="1.6" strokeOpacity="0.25" />
-          <circle cx="370" cy="50" r="80" fill="none" stroke={primary} strokeWidth="1.2" strokeOpacity="0.2" />
+          <circle cx="370" cy="52" r="180" fill={accent} fillOpacity="0.05" />
+          <circle cx="370" cy="52" r="120" fill="none" stroke={accent} strokeWidth="1.5" strokeOpacity="0.22" />
         </svg>
       );
     case 8:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <circle cx="345" cy="85" r="76" fill="none" stroke={gold} strokeWidth="2" strokeOpacity="0.32" />
-          <circle cx="345" cy="85" r="54" fill="none" stroke={primary} strokeWidth="1.2" strokeDasharray="5 5" strokeOpacity="0.25" />
+          <circle cx="345" cy="84" r="72" fill="none" stroke={gold} strokeWidth="1.8" strokeOpacity="0.28" />
+          <circle cx="345" cy="84" r="50" fill="none" stroke={primary} strokeWidth="1.1" strokeDasharray="5 5" strokeOpacity="0.20" />
         </svg>
       );
     case 9:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <circle cx="340" cy="90" r="82" fill={gold} fillOpacity="0.14" />
-          <circle cx="318" cy="78" r="82" fill="none" stroke={accent} strokeWidth="1.4" strokeOpacity="0.28" />
+          <circle cx="344" cy="88" r="76" fill={gold} fillOpacity="0.12" />
+          <circle cx="322" cy="76" r="76" fill="none" stroke={accent} strokeWidth="1.3" strokeOpacity="0.25" />
         </svg>
       );
     case 10:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <rect x="240" y="0" width="90" height="210" fill="none" stroke={primary} strokeWidth="1.3" strokeOpacity="0.18" />
-          <rect x="330" y="0" width="90" height="150" fill="none" stroke={accent} strokeWidth="1.5" strokeOpacity="0.26" />
+          <rect x="250" y="0" width="84" height="190" fill="none" stroke={primary} strokeWidth="1.2" strokeOpacity="0.14" />
+          <rect x="334" y="0" width="86" height="140" fill="none" stroke={accent} strokeWidth="1.4" strokeOpacity="0.22" />
         </svg>
       );
     case 11:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <line x1="210" y1="0" x2="420" y2="210" stroke={gold} strokeWidth="2" strokeOpacity="0.3" />
-          <line x1="260" y1="0" x2="420" y2="160" stroke={accent} strokeWidth="2" strokeOpacity="0.4" />
-          <circle cx="355" cy="70" r="46" fill="none" stroke={gold} strokeWidth="1.4" strokeOpacity="0.28" />
+          <line x1="220" y1="0" x2="420" y2="200" stroke={gold} strokeWidth="1.8" strokeOpacity="0.28" />
+          <line x1="270" y1="0" x2="420" y2="150" stroke={accent} strokeWidth="1.8" strokeOpacity="0.34" />
+          <circle cx="356" cy="68" r="44" fill="none" stroke={gold} strokeWidth="1.3" strokeOpacity="0.26" />
         </svg>
       );
     default:
       return (
         <svg viewBox="0 0 420 420" style={{ width: '100%', height: '100%' }}>
-          <circle cx="342" cy="84" r="78" fill="none" stroke={gold} strokeWidth="1.3" strokeOpacity="0.38" />
-          <path d="M342,18 L354,72 L408,84 L354,96 L342,150 L330,96 L276,84 L330,72 Z" fill={gold} fillOpacity="0.16" stroke={gold} strokeWidth="1.2" strokeOpacity="0.45" />
+          <circle cx="344" cy="82" r="74" fill="none" stroke={gold} strokeWidth="1.3" strokeOpacity="0.34" />
+          <path d="M344,20 L355,70 L405,82 L355,94 L344,144 L333,94 L283,82 L333,70 Z" fill={gold} fillOpacity="0.14" stroke={gold} strokeWidth="1.1" strokeOpacity="0.40" />
         </svg>
       );
   }
 };
 
-/** 시그니처 원형 에디토리얼 인증 씰 */
 export const SignatureEditorialSeal: React.FC<{ color: string; sub: string; badgeText?: string }> = ({
   color,
   sub,
@@ -142,8 +130,8 @@ export const SignatureEditorialSeal: React.FC<{ color: string; sub: string; badg
 }) => (
   <div
     style={{
-      width: '108px',
-      height: '108px',
+      width: '104px',
+      height: '104px',
       position: 'relative',
       display: 'flex',
       alignItems: 'center',
@@ -154,20 +142,20 @@ export const SignatureEditorialSeal: React.FC<{ color: string; sub: string; badg
     <svg viewBox="0 0 120 120" style={{ width: '100%', height: '100%' }}>
       <defs>
         <path
-          id="sealCirclePath"
+          id="sealCirclePathV91"
           d="M 60, 60 m -44, 0 a 44,44 0 1,1 88,0 a 44,44 0 1,1 -88,0"
         />
       </defs>
-      <circle cx="60" cy="60" r="54" fill="none" stroke={color} strokeWidth="1.4" strokeOpacity="0.45" />
-      <circle cx="60" cy="60" r="35" fill="none" stroke={color} strokeWidth="1" strokeDasharray="3 3" strokeOpacity="0.5" />
+      <circle cx="60" cy="60" r="54" fill="none" stroke={color} strokeWidth="1.5" strokeOpacity="0.48" />
+      <circle cx="60" cy="60" r="35" fill="none" stroke={color} strokeWidth="1.1" strokeDasharray="3 3" strokeOpacity="0.52" />
       <text
         fill={color}
-        fontSize="8.3"
+        fontSize="8.2"
         fontWeight="800"
         letterSpacing="2.1"
         fontFamily="Inter, Pretendard, sans-serif"
       >
-        <textPath href="#sealCirclePath" startOffset="0%">
+        <textPath href="#sealCirclePathV91" startOffset="0%">
           {`LOTTE HIMART · ${sub} ·`}
         </textPath>
       </text>
@@ -186,33 +174,88 @@ export const SignatureEditorialSeal: React.FC<{ color: string; sub: string; badg
         lineHeight: 1.05,
       }}
     >
-      <span style={{ fontSize: '9px', fontWeight: 800, letterSpacing: '0.08em', opacity: 0.78 }}>
-        CURATED
+      <span style={{ fontSize: '8.5px', fontWeight: 800, letterSpacing: '0.09em', opacity: 0.78 }}>
+        OFFICIAL
       </span>
-      <b style={{ fontSize: badgeText ? '14px' : '13px', fontWeight: 900, marginTop: '2px' }}>
-        {badgeText || 'OFFICIAL'}
+      <b
+        style={{
+          fontSize: badgeText && badgeText.length >= 6 ? '11px' : badgeText ? '13.5px' : '12.5px',
+          fontWeight: 900,
+          marginTop: '2px',
+          maxWidth: '64px',
+          lineHeight: 1.12,
+          wordBreak: 'keep-all',
+        }}
+      >
+        {badgeText || 'CURATED'}
       </b>
     </div>
   </div>
 );
 
-/** 아틀리에 프레임 & L자 크롭 마크 */
-export const AtelierFrameOverlay: React.FC<{ lineColor: string; markColor: string }> = ({
-  lineColor,
-  markColor,
-}) => (
-  <div
-    style={{
-      position: 'absolute',
-      inset: '14px',
-      border: `1px solid ${lineColor}`,
-      pointerEvents: 'none',
-      zIndex: 4,
-    }}
-  >
-    <span style={{ position: 'absolute', left: '-1px', top: '-1px', width: '16px', height: '16px', borderLeft: `3px solid ${markColor}`, borderTop: `3px solid ${markColor}` }} />
-    <span style={{ position: 'absolute', right: '-1px', top: '-1px', width: '16px', height: '16px', borderRight: `3px solid ${markColor}`, borderTop: `3px solid ${markColor}` }} />
-    <span style={{ position: 'absolute', left: '-1px', bottom: '-1px', width: '16px', height: '16px', borderLeft: `3px solid ${markColor}`, borderBottom: `3px solid ${markColor}` }} />
-    <span style={{ position: 'absolute', right: '-1px', bottom: '-1px', width: '16px', height: '16px', borderRight: `3px solid ${markColor}`, borderBottom: `3px solid ${markColor}` }} />
-  </div>
-);
+export const VoucherBarcodeSvg: React.FC<{ color: string }> = ({ color }) => {
+  const bars = [2, 1, 3, 1, 2, 1, 4, 1, 1, 2, 3, 1, 2, 1, 3, 2, 1, 2];
+  let x = 0;
+  return (
+    <svg viewBox="0 0 84 26" style={{ width: '84px', height: '24px', opacity: 0.55 }} aria-hidden="true">
+      {bars.map((w, idx) => {
+        const curX = x;
+        x += w + 2.2;
+        return <rect key={idx} x={curX} y={0} width={w} height={26} fill={color} />;
+      })}
+    </svg>
+  );
+};
+
+export const EmptyProductStagePrompt: React.FC<{
+  interactive: boolean;
+  dark?: boolean;
+  accentColor: string;
+  label?: string;
+}> = ({ interactive, dark = false, accentColor, label }) => {
+  if (!interactive) return null;
+  return (
+    <div
+      className="no-print"
+      style={{
+        width: '76%',
+        maxWidth: '420px',
+        padding: '34px 28px',
+        borderRadius: '24px',
+        border: `2px dashed ${dark ? 'rgba(255,255,255,0.25)' : 'rgba(25,31,40,0.18)'}`,
+        background: dark ? 'rgba(255,255,255,0.04)' : 'rgba(255,255,255,0.68)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        textAlign: 'center',
+        gap: '10px',
+        zIndex: 3,
+      }}
+    >
+      <div
+        style={{
+          padding: '6px 14px',
+          borderRadius: '99px',
+          background: accentColor,
+          color: '#FFFFFF',
+          fontSize: '13px',
+          fontWeight: 900,
+          letterSpacing: '-0.01em',
+        }}
+      >
+        AI 실사 자동 누끼 대기 중
+      </div>
+      <div
+        style={{
+          fontSize: '16px',
+          fontWeight: 800,
+          color: dark ? '#E5E7EB' : '#333D4B',
+          lineHeight: 1.45,
+        }}
+      >
+        {label || '좌측에서 모델코드를 입력해 [AI 실사 누끼]를 누르거나 제품 사진을 붙여넣으세요 (Ctrl+V)'}
+      </div>
+    </div>
+  );
+};
