@@ -286,6 +286,62 @@ export function calculateSubLotteBilling5pDiscount(
   return Math.min(Math.floor(totalPrincipal * 0.05), 50000);
 }
 
+/**
+ * 롯데 제휴카드 5% 청구할인(최대 5만원, 계약 통합 1회 한도) 산출 메타:
+ * - 60개월 품목이 1개라도 포함되어 있으면 60개월 품목 합산 계약금에 대해서만 5%(최대 5만원) 적용
+ * - 36개월 품목만 있으면 36개월 품목 합산 총 계약금에 대해 5%(최대 5만원) 적용
+ * - 품목이 여러 개여도 품목별 각각 5만원이 아닌 합산 최대 5만원 1회 한도만 적용
+ */
+export function getSubLotteBilling5pMeta(
+  items: SubscriptionItem[],
+  fallbackPeriod: SubscriptionPeriod = 60,
+  cardId?: AffiliateCardId | string,
+  enabled?: boolean
+): {
+  targetPeriod: SubscriptionPeriod;
+  eligiblePrincipal: number;
+  discountAmount: number;
+} {
+  const safeFallback: SubscriptionPeriod = normalizeSubscriptionPeriod(
+    fallbackPeriod,
+    60
+  );
+  const list = items || [];
+  const validList = list.filter(
+    (it) =>
+      (it.category || '').trim() !== '' ||
+      (it.modelName || '').trim() !== '' ||
+      (Number(it.monthlyFee) || 0) > 0 ||
+      (Number(it.contractAmount) || 0) > 0
+  );
+  const source = validList.length > 0 ? validList : list;
+  const itemPeriods: SubscriptionPeriod[] =
+    source.length > 0
+      ? source.map((it) => normalizeSubscriptionPeriod(it.period, safeFallback))
+      : [safeFallback];
+  const has60 = itemPeriods.some((p) => p === 60);
+  const targetPeriod: SubscriptionPeriod = has60
+    ? 60
+    : ((Math.max(...itemPeriods) as SubscriptionPeriod) || safeFallback);
+
+  const eligiblePrincipal = source.reduce((sum, it, idx) => {
+    if (itemPeriods[idx] !== targetPeriod) return sum;
+    return sum + getSubscriptionItemPrincipal(it, safeFallback);
+  }, 0);
+
+  const discountAmount = calculateSubLotteBilling5pDiscount(
+    eligiblePrincipal,
+    cardId,
+    enabled
+  );
+
+  return {
+    targetPeriod,
+    eligiblePrincipal,
+    discountAmount,
+  };
+}
+
 export interface GeneralPlanData {
   generalItems: GeneralPurchaseItem[];
   generalCardType: GeneralCardType;
@@ -1043,44 +1099,32 @@ export function calculateSubscriptionPhases(
   const sourcePrincipals = source.map((it) =>
     getSubscriptionItemPrincipal(it, safeFallback)
   );
-  const totalSourcePrincipal = sourcePrincipals.reduce((s, p) => s + p, 0);
+  const has60 = itemPeriods.some((p) => p === 60);
+  const lotteTargetPeriod: SubscriptionPeriod = has60
+    ? 60
+    : uniquePeriods[uniquePeriods.length - 1] || safeFallback;
+
+  const targetPrincipalSum = sourcePrincipals.reduce(
+    (sum, p, idx) => (itemPeriods[idx] === lotteTargetPeriod ? sum + p : sum),
+    0
+  );
+  const targetRawMonthlySum = source.reduce(
+    (sum, it, idx) =>
+      itemPeriods[idx] === lotteTargetPeriod
+        ? sum + Math.max(0, Number(it.monthlyFee) || 0)
+        : sum,
+    0
+  );
   const safeLotteDisc = Math.max(
     0,
-    Math.min(Math.round(subLotteBillingDiscount || 0), totalSourcePrincipal)
+    Math.min(Math.round(subLotteBillingDiscount || 0), targetPrincipalSum)
   );
 
-  // 혼합 개월수(36·48·60 혼재)일 때 원금 비례로 5% 청구할인액을 배분하여 구간별 월 원구독료 산출
-  const itemDiscs: number[] = sourcePrincipals.map(() => 0);
-  if (isMixed && safeLotteDisc > 0 && totalSourcePrincipal > 0) {
-    let allocated = 0;
-    let lastPositiveIdx = -1;
-    sourcePrincipals.forEach((p, idx) => {
-      if (p > 0) lastPositiveIdx = idx;
-    });
-    sourcePrincipals.forEach((p, idx) => {
-      if (p <= 0) return;
-      if (idx === lastPositiveIdx) {
-        itemDiscs[idx] = Math.max(0, safeLotteDisc - allocated);
-      } else {
-        const share = Math.floor((safeLotteDisc * p) / totalSourcePrincipal);
-        itemDiscs[idx] = share;
-        allocated += share;
-      }
-    });
-  }
-
-  const itemBilledMonthly = source.map((it, idx) => {
-    const rawM = Math.max(0, Number(it.monthlyFee) || 0);
-    if (!isMixed || safeLotteDisc <= 0 || totalSourcePrincipal <= 0) {
-      return rawM;
-    }
-    const itemP = sourcePrincipals[idx];
-    const itemPeriod = normalizeSubscriptionPeriod(it.period, safeFallback);
-    const itemDisc = itemDiscs[idx] || 0;
-    return itemPeriod > 0
-      ? Math.round(Math.max(0, itemP - itemDisc) / itemPeriod)
-      : rawM;
-  });
+  // 60개월 포함 시 60개월 품목 합산 계약금에서만 5%(최대 5만원) 차감 (단독 개월수일 때는 해당 개월수 총 계약금에서 차감)
+  const targetBilledMonthlySum =
+    safeLotteDisc > 0 && targetPrincipalSum > 0 && lotteTargetPeriod > 0
+      ? Math.round(Math.max(0, targetPrincipalSum - safeLotteDisc) / lotteTargetPeriod)
+      : targetRawMonthlySum;
 
   let prevEnd = 0;
   return uniquePeriods.map((endMonth) => {
@@ -1097,19 +1141,20 @@ export function calculateSubscriptionPhases(
       (sum, idx) => sum + Math.max(0, Number(source[idx].monthlyFee) || 0),
       0
     );
+    const nonTargetActiveMonthly = activeIndices.reduce(
+      (sum, idx) =>
+        itemPeriods[idx] !== lotteTargetPeriod
+          ? sum + Math.max(0, Number(source[idx].monthlyFee) || 0)
+          : sum,
+      0
+    );
+    const hasActiveTargetItems = activeIndices.some(
+      (idx) => itemPeriods[idx] === lotteTargetPeriod
+    );
     const baseMonthly =
-      safeLotteDisc <= 0 || totalSourcePrincipal <= 0
+      safeLotteDisc <= 0 || targetPrincipalSum <= 0
         ? rawBaseMonthly
-        : !isMixed
-        ? endMonth > 0
-          ? Math.round(
-              Math.max(0, totalSourcePrincipal - safeLotteDisc) / endMonth
-            )
-          : rawBaseMonthly
-        : activeIndices.reduce(
-            (sum, idx) => sum + (itemBilledMonthly[idx] || 0),
-            0
-          );
+        : nonTargetActiveMonthly + (hasActiveTargetItems ? targetBilledMonthlySum : 0);
 
     const rawAfterPreed = baseMonthly - hiPlusMonthly;
     const effectiveAfterPreed = Math.max(0, rawAfterPreed);
@@ -1278,11 +1323,15 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   const totalSubCashback = subTierCashback + subExtraCashback;
 
   const subLotteBilling5p = Boolean(planData.subLotteBilling5p);
-  const subLotteBillingDiscount = calculateSubLotteBilling5pDiscount(
-    totalPrincipal,
+  const lotte5pMeta = getSubLotteBilling5pMeta(
+    items,
+    fallbackPeriod,
     planData.selectedCardId,
     subLotteBilling5p
   );
+  const subLotteTargetPeriod = lotte5pMeta.targetPeriod;
+  const subLotteEligiblePrincipal = lotte5pMeta.eligiblePrincipal;
+  const subLotteBillingDiscount = lotte5pMeta.discountAmount;
   const billedPrincipal = Math.max(0, totalPrincipal - subLotteBillingDiscount);
 
   const phaseSegments = calculateSubscriptionPhases(
@@ -1385,6 +1434,8 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
     subExtraCashback,
     totalSubCashback,
     subLotteBilling5p,
+    subLotteTargetPeriod,
+    subLotteEligiblePrincipal,
     subLotteBillingDiscount,
     monthlyCashbackEquiv,
     monthlyBillingAfterCardAndHiPlus,

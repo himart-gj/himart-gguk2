@@ -3,6 +3,7 @@ import {
   AFFILIATE_CARDS,
   getHiPlusUnitMonthlySupport,
   getSubCardBenefitLabel,
+  getSubLotteBilling5pMeta,
   getSubscriptionItemPrincipal,
   getSubscriptionPeriodSummary,
   getSubscriptionSurplusMeta,
@@ -893,7 +894,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
           <div className="px-4 py-3 bg-[#F9FAFB] dark:bg-slate-900/60 border-b border-[#E5E7EB] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="px-2 py-0.5 rounded bg-[#374151] text-white text-xs font-extrabold shrink-0">
-                {activePreedMonthly > 0 ? 'STEP 3 · 보너스 덤' : 'STEP 3 · 카드 혜택'}
+                STEP 3 · 제휴카드 혜택
               </span>
               <h2 className="text-sm sm:text-base font-extrabold text-[#111827] dark:text-slate-100 break-keep">
                 제휴카드 사용 시 월 혜택 (선택)
@@ -988,7 +989,16 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
             {state.selectedCardId === 'lotte' &&
               (() => {
                 const isLotte5pOn = Boolean(state.subLotteBilling5p);
-                const preview5p = Math.min(Math.floor(totalPrincipal * 0.05), 50000);
+                const lotteMeta = getSubLotteBilling5pMeta(
+                  state.items,
+                  representativePeriod,
+                  'lotte',
+                  true
+                );
+                const preview5p = lotteMeta.discountAmount;
+                const basisSuffix = liveSubSummary.isMixedPeriod
+                  ? ` · ${lotteMeta.targetPeriod}개월 기준`
+                  : '';
                 return (
                   <button
                     type="button"
@@ -1008,8 +1018,8 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                       <CreditCard className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" />
                       <span>
                         {isLotte5pOn
-                          ? '[적용됨] 롯데카드 원구독료 5% 청구할인 (최대 5만원)'
-                          : '+ 롯데카드 원구독료 5% 청구할인 적용하기 (최대 5만원)'}
+                          ? `[적용됨] 롯데카드 5% 청구할인 (최대 5만원${basisSuffix})`
+                          : `+ 롯데카드 5% 청구할인 적용하기 (최대 5만원${basisSuffix})`}
                       </span>
                     </span>
                     <span className="font-extrabold font-mono tabular-nums shrink-0">
@@ -1200,31 +1210,38 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
 
           {/* 혜택 요약 줄 (선택된 혜택만 정확히 표시) */}
           <div className="space-y-2.5 text-sm">
-            <div className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-[#F9FAFB] dark:bg-slate-900/60">
-              <span className="font-semibold text-[#4B5563] dark:text-slate-300">
-                기준 · 가전 원 구독료
-              </span>
-              <span
-                className={`font-bold font-mono tabular-nums ${
-                  activePreedMonthly > 0 || cardDiscount > 0 || liveSubSummary.subLotteBillingDiscount > 0
-                    ? 'text-[#6B7280] line-through'
-                    : 'text-[#111827] dark:text-white'
-                }`}
-              >
-                월 {rawBaseSum.toLocaleString()}원
-              </span>
-            </div>
-
-            {liveSubSummary.subLotteBillingDiscount > 0 && (
-              <div className="flex items-center justify-between gap-2 py-1.5 px-3 rounded-lg bg-[#EFF6FF]/65 dark:bg-blue-950/30 border border-[#BFDBFE] dark:border-blue-800/70 text-xs">
-                <span className="font-extrabold text-[#1E40AF] dark:text-blue-300 break-keep">
-                  롯데 제휴카드 5% 청구할인 (최대 5만원)
+            <div className="flex items-center justify-between gap-2 py-1.5 px-3 rounded-lg bg-[#F9FAFB] dark:bg-slate-900/60">
+              <div className="min-w-0">
+                <span className="font-semibold text-[#4B5563] dark:text-slate-300 block">
+                  기준 · 가전 원 구독료
                 </span>
-                <span className="font-extrabold text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap shrink-0">
-                  월 -{liveSubSummary.subLotteMonthlyDiscount.toLocaleString()}원 (총 -{liveSubSummary.subLotteBillingDiscount.toLocaleString()}원)
-                </span>
+                {liveSubSummary.subLotteBillingDiscount > 0 && (
+                  <span className="text-[11px] font-bold text-[#1D4ED8] dark:text-blue-300 block mt-0.5">
+                    롯데카드 5% 할인(최대 5만원{liveSubSummary.isMixedPeriod ? ` · ${liveSubSummary.subLotteTargetPeriod}개월 기준` : ''}) 반영
+                  </span>
+                )}
               </div>
-            )}
+              {liveSubSummary.subLotteBillingDiscount > 0 ? (
+                <div className="text-right font-mono tabular-nums shrink-0">
+                  <span className="text-xs text-[#9CA3AF] line-through mr-1.5 whitespace-nowrap">
+                    월 {rawBaseSum.toLocaleString()}원
+                  </span>
+                  <span className="font-extrabold text-[#111827] dark:text-white whitespace-nowrap">
+                    월 {effectiveBaseMonthly.toLocaleString()}원
+                  </span>
+                </div>
+              ) : (
+                <span
+                  className={`font-bold font-mono tabular-nums shrink-0 ${
+                    activePreedMonthly > 0 || cardDiscount > 0
+                      ? 'text-[#6B7280] line-through'
+                      : 'text-[#111827] dark:text-white'
+                  }`}
+                >
+                  월 {rawBaseSum.toLocaleString()}원
+                </span>
+              )}
+            </div>
 
             {activePreedMonthly > 0 && (
               <div className="flex items-center justify-between gap-2 py-2.5 px-3 rounded-lg bg-[#F9FAFB] dark:bg-slate-900/60 border border-[#D1D5DB] dark:border-slate-700">
