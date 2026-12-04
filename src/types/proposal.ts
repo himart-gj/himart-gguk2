@@ -1532,8 +1532,22 @@ export interface AffiliateCardSpec {
   id: AffiliateCardId;
   name: string;
   shortName: string;
-  benefitType: '청구할인' | '캐시백' | '미적용';
+  benefitType: '청구할인' | '캐시백(현금입금)' | '캐시백' | '미적용';
   tiers: CardTier[];
+}
+
+export function getSubCardBenefitLabel(
+  card?: { id?: string; benefitType?: string } | null
+): '캐시백(현금입금)' | '청구할인' {
+  if (
+    card?.benefitType === '캐시백(현금입금)' ||
+    card?.benefitType === '캐시백' ||
+    card?.id === 'lotte' ||
+    card?.id === 'shinhan'
+  ) {
+    return '캐시백(현금입금)';
+  }
+  return '청구할인';
 }
 
 export type HiPlusPayoutMethod = 'card_bank' | 'card_bill' | 'bank_bank';
@@ -1652,7 +1666,7 @@ export const AFFILIATE_CARDS: AffiliateCardSpec[] = [
     id: 'lotte',
     name: '롯데 제휴카드',
     shortName: '롯데 제휴카드',
-    benefitType: '캐시백',
+    benefitType: '캐시백(현금입금)',
     tiers: [
       { id: 'lotte-30', minSpendLabel: '전월 실적 30만원 이상', minSpendShort: '30만원', minSpendAmount: 300000, monthlyDiscount: 18000 },
       { id: 'lotte-70', minSpendLabel: '전월 실적 70만원 이상', minSpendShort: '70만원', minSpendAmount: 700000, monthlyDiscount: 20000 },
@@ -1674,7 +1688,7 @@ export const AFFILIATE_CARDS: AffiliateCardSpec[] = [
     id: 'shinhan',
     name: '신한 제휴카드',
     shortName: '신한 제휴카드',
-    benefitType: '캐시백',
+    benefitType: '캐시백(현금입금)',
     tiers: [
       { id: 'shinhan-50', minSpendLabel: '전월 실적 50만원 이상', minSpendShort: '50만원', minSpendAmount: 500000, monthlyDiscount: 10000 },
       { id: 'shinhan-100', minSpendLabel: '전월 실적 100만원 이상', minSpendShort: '100만원', minSpendAmount: 1000000, monthlyDiscount: 20000 },
