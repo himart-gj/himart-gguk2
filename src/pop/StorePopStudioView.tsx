@@ -5,6 +5,7 @@ import { jsPDF } from 'jspdf';
 import {
   ArrowLeftRight,
   Download,
+  Eraser,
   FileSpreadsheet,
   FileText,
   FlipHorizontal,
@@ -13,6 +14,7 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  Settings,
   Sparkles,
   Tv,
   Upload,
@@ -23,22 +25,30 @@ import { FlagshipModalShell } from '../components/ui/FlagshipModalShell';
 import { parseDisplayCatalogFile } from './displayExcel';
 import { DisplayCatalogEntry } from './displayTypes';
 import { openPopTypeSelectModal } from './popModeSelector';
+import { fetchModelCutoutWithAi } from './storePopAiCutout';
 import StorePopArtboard from './StorePopArtboard';
-import { EMBEDDED_STUDIO_ASSETS, EMBEDDED_STUDIO_CATALOG } from './storePopCatalogData';
 import {
   computeAutoPackageStageLayout,
   createDefaultStorePopSpec,
+  cutoutUploadedFile,
+  estimateApplianceBaseWidth,
   FORBIDDEN_POP_RULES,
-  mapCategoryToAssetId,
   PackageStageItem,
   StorePopSpec,
-  StudioApplianceAsset,
   StudioCatalogItem,
-  tryFetchRemoteCutoutUrl,
 } from './storePopStudioConfig';
 
-const STUDIO_STATE_STORAGE_KEY = 'himart_store_pop_studio_state_v2';
-const STUDIO_QUEUE_STORAGE_KEY = 'himart_store_pop_studio_queue_v2';
+function triggerOpenAiSettingsModal() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('himart_open_global_settings_modal', { detail: { tab: 'ai' } })
+    );
+  }
+}
+
+// v3로 격상하여 v90 이하의 기본 탑재 샘플 제품 캐시 완전 초기화
+const STUDIO_STATE_STORAGE_KEY = 'himart_store_pop_studio_state_v3';
+const STUDIO_QUEUE_STORAGE_KEY = 'himart_store_pop_studio_queue_v3';
 const STUDIO_EXCEL_CATALOG_KEY = 'himart_display_pop_catalog_v1';
 
 export interface StorePopStudioViewProps {
@@ -64,10 +74,7 @@ function loadSavedSpec(): StorePopSpec {
         pkg: {
           ...fallback.pkg,
           ...(parsed.pkg || {}),
-          items:
-            Array.isArray(parsed.pkg?.items) && parsed.pkg.items.length >= 2
-              ? parsed.pkg.items
-              : fallback.pkg.items,
+          items: Array.isArray(parsed.pkg?.items) ? parsed.pkg.items : [],
         },
       };
     }
@@ -104,16 +111,15 @@ function loadSavedExcelCatalog(): DisplayCatalogEntry[] {
 export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabel }) => {
   const [spec, setSpec] = useState<StorePopSpec>(() => loadSavedSpec());
   const [queue, setQueue] = useState<StorePopSpec[]>(() => loadSavedQueue());
-  const [assets] = useState<StudioApplianceAsset[]>(() => EMBEDDED_STUDIO_ASSETS);
-  const [catalog] = useState<StudioCatalogItem[]>(() => EMBEDDED_STUDIO_CATALOG);
   const [excelCatalog, setExcelCatalog] = useState<DisplayCatalogEntry[]>(() =>
     loadSavedExcelCatalog()
   );
 
   const [selectedPkgItemId, setSelectedPkgItemId] = useState<string | null>(null);
   const [modelQuery, setModelQuery] = useState<string>('');
-  const [pkgSearchQuery, setPkgSearchQuery] = useState<string>('');
+  const [pkgModelInput, setPkgModelInput] = useState<string>('');
   const [showStoreCfg, setShowStoreCfg] = useState<boolean>(false);
+  const [aiCutoutBusyKey, setAiCutoutBusyKey] = useState<string | null>(null);
 
   const [isExcelModalOpen, setIsExcelModalOpen] = useState<boolean>(false);
   const [excelSearch, setExcelSearch] = useState<string>('');
@@ -133,18 +139,9 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     setToast(msg);
     window.setTimeout(() => {
       setToast((prev) => (prev === msg ? null : prev));
-    }, 2800);
+    }, 3200);
   }, []);
 
-  const assetMap = useMemo(() => {
-    const map: Record<string, StudioApplianceAsset> = {};
-    assets.forEach((a) => {
-      map[a.id] = a;
-    });
-    return map;
-  }, [assets]);
-
-  // 상태 자동 저장
   useEffect(() => {
     try {
       localStorage.setItem(STUDIO_STATE_STORAGE_KEY, JSON.stringify(spec));
@@ -161,7 +158,6 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     }
   }, [queue]);
 
-  // 뷰포트 리사이즈 자동 스케일 계산
   const recalcScale = useCallback(() => {
     const vp = viewportRef.current;
     if (!vp) return;
@@ -180,7 +176,79 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     return () => window.removeEventListener('resize', recalcScale);
   }, [recalcScale]);
 
-  // TV 키오스크 자동 순환
+  // 클립보드(Ctrl+V) 제품 사진 붙여넣기 즉시 자동 누끼 지원
+  useEffect(() => {
+    const onPaste = async (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith('image/')) {
+          const file = items[i].getAsFile();
+          if (!file) continue;
+          e.preventDefault();
+          try {
+            const cut = await cutoutUploadedFile(file);
+            setSpec((prev) => {
+              if (prev.tpl === 'display') {
+                return { ...prev, display: { ...prev.display, customImg: cut.dataUrl } };
+              }
+              if (prev.tpl === 'package') {
+                if (selectedPkgItemId) {
+                  return {
+                    ...prev,
+                    pkg: {
+                      ...prev.pkg,
+                      items: prev.pkg.items.map((it) =>
+                        it.id === selectedPkgItemId
+                          ? {
+                              ...it,
+                              customImg: cut.dataUrl,
+                              baseW: estimateApplianceBaseWidth(it.cat || it.model, cut.aspect),
+                            }
+                          : it
+                      ),
+                    },
+                  };
+                }
+                if (prev.pkg.items.length >= 6) return prev;
+                const newId = 'pk_' + Date.now().toString(36);
+                const nextItems = [
+                  ...prev.pkg.items,
+                  {
+                    id: newId,
+                    cat: '품목명 입력',
+                    model: '',
+                    customImg: cut.dataUrl,
+                    cx: 0.5,
+                    by: 0.9,
+                    scale: 1,
+                    baseW: estimateApplianceBaseWidth('', cut.aspect),
+                    flip: false,
+                    z: prev.pkg.items.length + 1,
+                  },
+                ];
+                return {
+                  ...prev,
+                  pkg: {
+                    ...prev.pkg,
+                    items: prev.pkg.freePlaced ? nextItems : computeAutoPackageStageLayout(nextItems),
+                  },
+                };
+              }
+              return { ...prev, single: { ...prev.single, customImg: cut.dataUrl } };
+            });
+            notify('붙여넣은 사진(Ctrl+V)을 자동 누끼 처리하여 배치했습니다.');
+          } catch {
+            notify('붙여넣은 이미지를 처리하지 못했습니다.');
+          }
+          break;
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [selectedPkgItemId, notify]);
+
   useEffect(() => {
     if (!isTvOpen || !tvPlaying) return;
     const t = window.setInterval(() => {
@@ -189,7 +257,6 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     return () => window.clearInterval(t);
   }, [isTvOpen, tvPlaying]);
 
-  // 공정위 · 지점 금칙어 감지
   const complianceHits = useMemo(() => {
     const found = new Set<string>();
     const pool = [
@@ -255,10 +322,9 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     notify('금지 표현을 표준 문구로 일괄 교정했습니다.');
   };
 
-  // 통합 모델 자동완성 검색 (내장 카탈로그 + 업로드 엑셀 통합)
   const searchHits = useMemo(() => {
     const q = modelQuery.trim().toUpperCase();
-    if (q.length < 2) return [];
+    if (q.length < 2 || excelCatalog.length === 0) return [];
     const results: StudioCatalogItem[] = [];
 
     for (const ex of excelCatalog) {
@@ -269,7 +335,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
       ) {
         results.push({
           m: ex.modelName,
-          b: ex.brand || '하이마트',
+          b: ex.brand || '',
           c: ex.category,
           s: ex.specLine,
           p: ex.listPrice > 0 ? String(Math.round((ex.listPrice / 10000) * 10) / 10) : '',
@@ -279,38 +345,209 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
               : ex.finalBenefitPrice > 0
               ? String(Math.round((ex.finalBenefitPrice / 10000) * 10) / 10)
               : '',
-          bn: '제휴카드 캐시백(전월 실적 조건 충족 시)',
+          bn: '제휴카드 캐시백 및 매장 특별 혜택 적용 기준 (전월 실적 조건 충족 시)',
           pt: ex.specLine,
-          a: mapCategoryToAssetId(ex.category, ex.specLine, ex.modelName),
-          u: '',
         });
-        if (results.length >= 6) break;
+        if (results.length >= 8) break;
       }
     }
-
-    for (let i = 0; i < catalog.length && results.length < 10; i++) {
-      const c = catalog[i];
-      const hay = `${c.m} ${c.b} ${c.c} ${c.s}`.toUpperCase();
-      if (hay.includes(q)) results.push(c);
-    }
-    return results.slice(0, 10);
-  }, [modelQuery, catalog, excelCatalog]);
+    return results;
+  }, [modelQuery, excelCatalog]);
 
   const pkgSearchHits = useMemo(() => {
-    const q = pkgSearchQuery.trim().toUpperCase();
-    if (q.length < 2) return [];
+    const q = pkgModelInput.trim().toUpperCase();
+    if (q.length < 2 || excelCatalog.length === 0) return [];
     const out: StudioCatalogItem[] = [];
-    for (let i = 0; i < catalog.length && out.length < 8; i++) {
-      const c = catalog[i];
-      if (`${c.m} ${c.b} ${c.c}`.toUpperCase().includes(q)) out.push(c);
+    for (const ex of excelCatalog) {
+      if (`${ex.modelName} ${ex.brand} ${ex.category}`.toUpperCase().includes(q)) {
+        out.push({
+          m: ex.modelName,
+          b: ex.brand || '',
+          c: ex.category,
+          s: ex.specLine,
+          p: '',
+          f: '',
+          bn: '',
+          pt: ex.specLine,
+        });
+        if (out.length >= 8) break;
+      }
     }
     return out;
-  }, [pkgSearchQuery, catalog]);
+  }, [pkgModelInput, excelCatalog]);
+
+  const handleFetchSingleOrDisplayAiCutout = useCallback(
+    async (target: 'single' | 'display', overrideCode?: string) => {
+      const code = String(
+        overrideCode ?? (target === 'display' ? spec.display.modelCode : spec.single.modelCode)
+      ).trim();
+      if (code.length < 3) {
+        notify('모델코드를 3자리 이상 입력해 주세요.');
+        return;
+      }
+
+      setAiCutoutBusyKey(target);
+      notify(`「${code.toUpperCase()}」 공식 실사 검색 및 배경 누끼 중...`);
+      try {
+        const res = await fetchModelCutoutWithAi(code);
+        setSpec((prev) => {
+          if (target === 'display') {
+            return {
+              ...prev,
+              display: {
+                ...prev.display,
+                modelCode: res.modelCode || prev.display.modelCode,
+                brandCat: res.brandCat || prev.display.brandCat,
+                specs: prev.display.specs || res.specs,
+                customImg: res.cutoutDataUrl || prev.display.customImg,
+              },
+            };
+          }
+          return {
+            ...prev,
+            single: {
+              ...prev.single,
+              modelCode: res.modelCode || prev.single.modelCode,
+              brandCat: res.brandCat || prev.single.brandCat,
+              specs: prev.single.specs || res.specs,
+              customImg: res.cutoutDataUrl || prev.single.customImg,
+            },
+          };
+        });
+
+        if (res.ok && res.cutoutDataUrl) {
+          notify(`「${res.modelCode}」 실사 누끼 적용 완료!`);
+        } else {
+          notify(res.errorMessage || '실사 이미지를 찾지 못했습니다.');
+          if (res.needsApiKey) {
+            triggerOpenAiSettingsModal();
+          }
+        }
+      } finally {
+        setAiCutoutBusyKey(null);
+      }
+    },
+    [spec.display.modelCode, spec.single.modelCode, notify]
+  );
+
+  const handleAddPkgByModelAi = useCallback(
+    async (rawModel?: string, presetCat?: string) => {
+      const code = String(rawModel ?? pkgModelInput).trim().toUpperCase();
+      if (code.length < 2) {
+        notify('추가할 세트 모델코드를 입력해 주세요.');
+        return;
+      }
+      if (spec.pkg.items.length >= 6) {
+        notify('세트 무대에는 최대 6품목까지 배치할 수 있습니다.');
+        return;
+      }
+
+      setPkgModelInput('');
+      const newId = 'pk_' + Date.now().toString(36);
+      const initBaseW = estimateApplianceBaseWidth(`${presetCat || ''} ${code}`);
+      const placeholderEntry: PackageStageItem = {
+        id: newId,
+        cat: presetCat || '품목 조회중...',
+        model: code,
+        customImg: '',
+        cx: 0.5,
+        by: 0.9,
+        scale: 1,
+        baseW: initBaseW,
+        flip: false,
+        z: spec.pkg.items.length + 1,
+      };
+
+      setSpec((prev) => {
+        const nextItems = [...prev.pkg.items, placeholderEntry];
+        return {
+          ...prev,
+          pkg: {
+            ...prev.pkg,
+            items: prev.pkg.freePlaced ? nextItems : computeAutoPackageStageLayout(nextItems),
+          },
+        };
+      });
+      setSelectedPkgItemId(newId);
+
+      setAiCutoutBusyKey('pkg_add');
+      notify(`「${code}」 세트 품목 실사 검색 및 누끼 중...`);
+      try {
+        const res = await fetchModelCutoutWithAi(code);
+        setSpec((prev) => {
+          const updated = prev.pkg.items.map((it) => {
+            if (it.id !== newId) return it;
+            return {
+              ...it,
+              cat: presetCat || res.brandCat || res.productName || '세트 구성품',
+              model: res.modelCode || code,
+              customImg: res.cutoutDataUrl || it.customImg,
+              baseW: res.suggestedBaseW || it.baseW,
+            };
+          });
+          return {
+            ...prev,
+            pkg: {
+              ...prev.pkg,
+              items: prev.pkg.freePlaced ? updated : computeAutoPackageStageLayout(updated),
+            },
+          };
+        });
+
+        if (res.ok && res.cutoutDataUrl) {
+          notify(`세트에 「${code}」 투명 누끼 실사를 배치했습니다.`);
+        } else {
+          notify(res.errorMessage || `「${code}」 품목을 추가했습니다. 사진을 올리거나 Ctrl+V로 붙여넣을 수 있습니다.`);
+        }
+      } finally {
+        setAiCutoutBusyKey(null);
+      }
+    },
+    [pkgModelInput, spec.pkg.items.length, notify]
+  );
+
+  const handleFetchPkgItemAiCutout = useCallback(
+    async (itemId: string, modelCode: string) => {
+      const code = String(modelCode || '').trim().toUpperCase();
+      if (code.length < 3) {
+        notify('모델코드를 3자리 이상 입력해 주세요.');
+        return;
+      }
+      setAiCutoutBusyKey(`pkg_${itemId}`);
+      notify(`「${code}」 실사 누끼 추출 중...`);
+      try {
+        const res = await fetchModelCutoutWithAi(code);
+        setSpec((prev) => ({
+          ...prev,
+          pkg: {
+            ...prev.pkg,
+            items: prev.pkg.items.map((it) =>
+              it.id === itemId
+                ? {
+                    ...it,
+                    cat: it.cat && it.cat !== '품목명 입력' ? it.cat : res.brandCat || it.cat,
+                    model: res.modelCode || code,
+                    customImg: res.cutoutDataUrl || it.customImg,
+                    baseW: res.suggestedBaseW || it.baseW,
+                  }
+                : it
+            ),
+          },
+        }));
+        if (res.ok && res.cutoutDataUrl) {
+          notify(`「${code}」 실사 누끼가 업데이트되었습니다.`);
+        } else {
+          notify(res.errorMessage || '실사를 찾지 못했습니다.');
+        }
+      } finally {
+        setAiCutoutBusyKey(null);
+      }
+    },
+    [notify]
+  );
 
   const applyCatalogToActiveMode = async (item: StudioCatalogItem) => {
     setModelQuery('');
-    const aid = item.a || mapCategoryToAssetId(item.c, item.s, item.m);
-
     if (spec.tpl === 'display') {
       setSpec((prev) => ({
         ...prev,
@@ -318,14 +555,12 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           ...prev.display,
           modelCode: item.m,
           brandCat: [item.b, item.c, item.s].filter(Boolean).join(' · '),
-          headline: `${item.b} ${item.c} 전시 특별전`.trim(),
           specs: item.pt ? item.pt.replace(/·/g, ',') : prev.display.specs,
           listPrice: item.p || prev.display.listPrice,
           displayPrice: item.f || item.p || prev.display.displayPrice,
-          assetId: aid,
-          customImg: '',
         },
       }));
+      await handleFetchSingleOrDisplayAiCutout('display', item.m);
     } else {
       setSpec((prev) => ({
         ...prev,
@@ -333,81 +568,16 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           ...prev.single,
           modelCode: item.m,
           brandCat: [item.b, item.c, item.s].filter(Boolean).join(' · '),
-          headline: `${item.b} ${item.c} 특별 기획전`.trim(),
           specs: item.pt ? item.pt.replace(/·/g, ',') : prev.single.specs,
           basePrice: item.p || prev.single.basePrice,
           finalPrice: item.f || item.p || prev.single.finalPrice,
           benefit: item.bn || prev.single.benefit,
-          assetId: aid,
-          customImg: '',
         },
       }));
-    }
-    notify(`「${item.m}」 스펙과 스튜디오 실사를 매칭했습니다.`);
-
-    if (item.u) {
-      const cut = await tryFetchRemoteCutoutUrl(item.u);
-      if (cut) {
-        setSpec((prev) =>
-          prev.tpl === 'display'
-            ? { ...prev, display: { ...prev.display, customImg: cut } }
-            : { ...prev, single: { ...prev.single, customImg: cut } }
-        );
-      }
+      await handleFetchSingleOrDisplayAiCutout('single', item.m);
     }
   };
 
-  const handleAddPkgCatalogItem = async (item: StudioCatalogItem) => {
-    setPkgSearchQuery('');
-    if (spec.pkg.items.length >= 6) {
-      notify('세트 무대에는 최대 6품목까지 배치할 수 있습니다.');
-      return;
-    }
-    const aid = item.a || mapCategoryToAssetId(item.c, item.s, item.m);
-    const baseW = assetMap[aid]?.w || 0.2;
-    const newId = 'pk_' + Date.now().toString(36);
-    const newEntry: PackageStageItem = {
-      id: newId,
-      cat: `${item.b} ${item.c}`.trim(),
-      model: item.m,
-      assetId: aid,
-      customImg: '',
-      cx: 0.5,
-      by: 0.9,
-      scale: 1,
-      baseW,
-      flip: false,
-      z: spec.pkg.items.length + 1,
-    };
-
-    setSpec((prev) => {
-      const nextItems = [...prev.pkg.items, newEntry];
-      return {
-        ...prev,
-        pkg: {
-          ...prev.pkg,
-          items: prev.pkg.freePlaced ? nextItems : computeAutoPackageStageLayout(nextItems),
-        },
-      };
-    });
-    setSelectedPkgItemId(newId);
-    notify(`세트에 「${item.m}」 품목을 추가했습니다.`);
-
-    if (item.u) {
-      const cut = await tryFetchRemoteCutoutUrl(item.u);
-      if (cut) {
-        setSpec((prev) => ({
-          ...prev,
-          pkg: {
-            ...prev.pkg,
-            items: prev.pkg.items.map((x) => (x.id === newId ? { ...x, customImg: cut } : x)),
-          },
-        }));
-      }
-    }
-  };
-
-  // 세트 무대 자유 터치 이동 / 리사이즈 콜백
   const handleUpdatePkgTransform = useCallback(
     (id: string, patch: Partial<PackageStageItem>) => {
       setSpec((prev) => ({
@@ -434,7 +604,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           items: computeAutoPackageStageLayout(prev.pkg.items),
         },
       }));
-      notify('세트 품목들을 실제 치수 비례대로 가지런히 자동 정렬했습니다.');
+      notify('세트 품목들을 실제 치수 비례대로 자동 정렬했습니다.');
       return;
     }
     if (!selectedPkgItemId) return;
@@ -448,8 +618,10 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           freePlaced: true,
           items: prev.pkg.items.map((it) => {
             if (it.id !== selectedPkgItemId) return it;
-            if (action === 'bigger') return { ...it, scale: Math.min(2.35, Number(((it.scale || 1) * 1.12).toFixed(3))) };
-            if (action === 'smaller') return { ...it, scale: Math.max(0.42, Number(((it.scale || 1) * 0.89).toFixed(3))) };
+            if (action === 'bigger')
+              return { ...it, scale: Math.min(2.35, Number(((it.scale || 1) * 1.12).toFixed(3))) };
+            if (action === 'smaller')
+              return { ...it, scale: Math.max(0.42, Number(((it.scale || 1) * 0.89).toFixed(3))) };
             if (action === 'front') return { ...it, z: maxZ + 1 };
             if (action === 'back') return { ...it, z: minZ - 1 };
             if (action === 'flip') return { ...it, flip: !it.flip };
@@ -460,7 +632,6 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     });
   };
 
-  // 포스터 위 인라인 편집 콜백
   const handleInlineEdit = useCallback(
     (section: 'store' | 'single' | 'display' | 'pkg', field: string, value: string) => {
       setSpec((prev) => ({
@@ -474,162 +645,31 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     []
   );
 
-  // 디자이너 추천 프리셋 6종
-  const applyDesignerPreset = (key: string) => {
+  const handleClearProductInputs = () => {
+    const clean = createDefaultStorePopSpec();
     setSelectedPkgItemId(null);
-    if (key === 'monthly_dec') {
-      setSpec((prev) => ({
-        ...prev,
-        tpl: 'monthly',
-        month: 12,
-        single: {
-          ...prev.single,
-          kicker: '12월 연말 총결산 세일',
-          period: '12.04 — 12.31',
-          lead: '올 한 해 가장 사랑받은 1등급 대용량 키친핏',
-          headline: '비스포크 AI 하이브리드 특별전',
-          brandCat: '삼성 · 비스포크 4도어 냉장고',
-          modelCode: 'RM80F91K1X',
-          specs: '에너지 1등급, 고내메탈 정온보관, 오토오픈도어',
-          basePrice: '389',
-          finalPrice: '364',
-          saveOverride: '',
-          benefit: '즉시할인 10만 + 제휴카드 캐시백 15만(전월 실적 조건 충족 시)',
-          assetId: 'fridge',
-          customImg: '',
-        },
-      }));
-    } else if (key === 'limited_a') {
-      setSpec((prev) => ({
-        ...prev,
-        tpl: 'limited',
-        limitedVariant: 'A',
-        month: 11,
-        single: {
-          ...prev.single,
-          kicker: '금주 도어버스터',
-          stockBadge: '한정 3대',
-          period: '소진 시 조기마감',
-          lead: '거실을 영화관으로 바꾸는 압도적 화질',
-          headline: '77형 올레드 끝판왕 단독특가',
-          brandCat: 'LG · 올레드 오브제 77형 TV',
-          modelCode: 'OLED77B6XNA.AKRG',
-          specs: '알파8 AI 화질칩, 돌비 비전·애트모스, 연장보증 포함',
-          basePrice: '436',
-          finalPrice: '381',
-          saveOverride: '55만원 파격 인하',
-          benefit: '모델별 10만 + 금액대별 15만 + 제휴카드 캐시백 30만(조건 충족 시)',
-          assetId: 'tv',
-          customImg: '',
-        },
-      }));
-    } else if (key === 'limited_b') {
-      setSpec((prev) => ({
-        ...prev,
-        tpl: 'limited',
-        limitedVariant: 'B',
-        month: 1,
-        single: {
-          ...prev.single,
-          kicker: 'NEW YEAR VIP VOUCHER',
-          stockBadge: '선착순 5대 한정',
-          period: '01.01 — 01.31',
-          lead: '세탁부터 건조까지 한 대에서 끝내는 올인원',
-          headline: '비스포크 AI 콤보 신년 한정특가',
-          brandCat: '삼성 · 비스포크 AI 세탁건조기',
-          modelCode: 'WD90H25AHS',
-          specs: '세탁·건조 올인원, 스마트 스크린, 오토 오픈 도어',
-          basePrice: '419.9',
-          finalPrice: '384.9',
-          saveOverride: '35만원 바우처 혜택',
-          benefit: '즉시할인 20만 + 제휴카드 캐시백 15만(전월 실적 조건 충족 시)',
-          assetId: 'tower',
-          customImg: '',
-        },
-      }));
-    } else if (key === 'pkg_sub') {
-      setSpec((prev) => ({
-        ...prev,
-        tpl: 'package',
-        month: 3,
-        pkg: {
-          ...prev.pkg,
-          subKicker: '신혼 · 입주 부담 확 낮춘 다품목 구독 플랜',
-          period: '03.01 — 03.31',
-          title: '오브제 신혼 · 입주 4종 구독 풀패키지',
-          saleMode: 'sub',
-          subMonths: '60개월',
-          baseTotal: '24.8',
-          finalTotal: '14.9',
-          saveOverride: '월 9.9만원 절감',
-          showCardBenefit: true,
-          cardBenefitTitle: '제휴카드 혜택',
-          cardBenefitDesc: '롯데·신한 제휴카드 월 2.6만원 캐시백 (전월 실적 조건 충족 시)',
-          showPreedBenefit: true,
-          preedBenefitTitle: '프리드 결합 혜택',
-          preedBenefitDesc: '하이프리드 2구좌 결합 지원금 반영 (만기 100% 환급 약정 기준)',
-          condNote: '60개월 약정 · 전문 케어서비스 및 무상 A/S 연장 포함 기준',
-          freePlaced: false,
-          items: computeAutoPackageStageLayout([
-            { id: 'p1', cat: '77형 올레드 TV', model: 'OLED77B6XNA', assetId: 'tv', customImg: '', cx: 0.22, by: 0.9, scale: 1, baseW: 0.38, flip: false, z: 1 },
-            { id: 'p2', cat: '오브제 4도어 냉장고', model: 'M876GBB231', assetId: 'fridge', customImg: '', cx: 0.48, by: 0.9, scale: 1, baseW: 0.23, flip: false, z: 2 },
-            { id: 'p3', cat: '트롬 워시타워 25kg', model: 'WA2525EGHF', assetId: 'tower', customImg: '', cx: 0.68, by: 0.9, scale: 1, baseW: 0.19, flip: false, z: 3 },
-            { id: 'p4', cat: '오브제 김치냉장고', model: 'Z490MEEF11', assetId: 'kimchi', customImg: '', cx: 0.85, by: 0.9, scale: 1, baseW: 0.20, flip: false, z: 4 },
-          ]),
-        },
-      }));
-    } else if (key === 'disp_a') {
-      setSpec((prev) => ({
-        ...prev,
-        tpl: 'display',
-        displayVariant: 'A',
-        month: 6,
-        display: {
-          ...prev.display,
-          badgeText: '전시 정품 1대 한정',
-          conditionGrade: 'S급 전시 정품',
-          trustPills: '정품 무상 A/S 동일 보증, 전문 매니저 작동 검수 완료, 외관 컨디션 우수',
-          brandCat: '삼성 · 비스포크 무풍갤러리 에어컨',
-          modelCode: 'AF90H19D24GRS',
-          headline: '매장 진열 정품 보증 특별할인',
-          specs: '냉방면적 19평형, 서큘레이터 급속냉방, 하이패스 무풍',
-          listPrice: '349',
-          displayPrice: '289',
-          showExtraCard: true,
-          extraCardPrice: '274',
-          benefit: '제휴카드 캐시백 15만(전월 실적 조건 충족 시) 추가 반영 기준',
-          assetId: 'aircon',
-          customImg: '',
-        },
-      }));
-    } else if (key === 'disp_b') {
-      setSpec((prev) => ({
-        ...prev,
-        tpl: 'display',
-        displayVariant: 'B',
-        month: 8,
-        display: {
-          ...prev.display,
-          badgeText: '선착순 마지막 1대',
-          conditionGrade: 'DISPLAY ONLY 01',
-          trustPills: '정품 동일 보증, 즉시 배송 가능, 전문가 클리닝 완료',
-          brandCat: 'LG · 디오스 오브제 김치톡톡 4도어',
-          modelCode: 'Z490MEEF11.AKOR',
-          headline: '진열 현품 클리어런스 고별가',
-          specs: '유산균 김치+, 다용도 분리벽, 에너지 1등급',
-          listPrice: '289',
-          displayPrice: '219',
-          showExtraCard: false,
-          extraCardPrice: '209',
-          benefit: '매장 진열 현품 1대 한정 · 재고 소진 시 즉시 종료',
-          assetId: 'kimchi',
-          customImg: '',
-        },
-      }));
-    }
+    setSpec((prev) => ({
+      ...prev,
+      single: {
+        ...clean.single,
+        kicker: prev.single.kicker,
+        period: prev.single.period,
+        lead: prev.single.lead,
+        headline: prev.single.headline,
+      },
+      display: {
+        ...clean.display,
+      },
+      pkg: {
+        ...clean.pkg,
+        saleMode: prev.pkg.saleMode,
+        subMonths: prev.pkg.subMonths,
+        period: prev.pkg.period,
+      },
+    }));
+    notify('제품·가격 입력란을 깨끗하게 비웠습니다.');
   };
 
-  // 엑셀 파일 업로드 파싱 (기존 전시 POP 기능 100% 계승)
   const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -655,7 +695,6 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     }
   };
 
-  // 인쇄 대상 리스트 (보관함이 있으면 보관함 우선 옵션 또는 현재 시안)
   const buildPrintTargetSpecs = (useQueue: boolean): StorePopSpec[] => {
     if (useQueue && queue.length > 0) return queue;
     return [spec];
@@ -674,7 +713,6 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     }, 80);
   };
 
-  // PDF 및 PNG 고해상도 추출
   const exportStudioPdf = async (useQueue = false) => {
     const list = buildPrintTargetSpecs(useQueue);
     setPrintTargets(list);
@@ -718,11 +756,11 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
       }
 
       const label =
-        spec.tpl === 'package'
+        (spec.tpl === 'package'
           ? spec.pkg.title
           : spec.tpl === 'display'
           ? spec.display.modelCode
-          : spec.single.modelCode;
+          : spec.single.modelCode) || '양식';
       pdf.save(`[매장POP]_${spec.store.branchName}_${spec.tpl}_${spec.fmt}_${label}.pdf`);
 
       mount.style.cssText = origCss;
@@ -737,21 +775,29 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   };
 
   const exportSinglePng = async () => {
-    const liveBoard = document.querySelector('#live-artboard-capture .store-pop-artboard') as HTMLElement | null;
+    const liveBoard = document.querySelector(
+      '#live-artboard-capture .store-pop-artboard'
+    ) as HTMLElement | null;
     if (!liveBoard) return;
     setIsExporting(true);
     try {
       const dataUrl = await toPng(liveBoard, {
         pixelRatio: spec.fmt === 'TV_16_9' ? 1.5 : 2,
         cacheBust: true,
+        filter: (node) => {
+          if (node instanceof HTMLElement && node.classList.contains('no-print')) {
+            return false;
+          }
+          return true;
+        },
       });
       const a = document.createElement('a');
       const label =
-        spec.tpl === 'package'
+        (spec.tpl === 'package'
           ? spec.pkg.title
           : spec.tpl === 'display'
           ? spec.display.modelCode
-          : spec.single.modelCode;
+          : spec.single.modelCode) || '양식';
       a.href = dataUrl;
       a.download = `[매장POP]_${spec.store.branchName}_${spec.month}월_${label}.png`;
       document.body.appendChild(a);
@@ -770,7 +816,6 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   const natW = isWideMode ? 1280 : 840;
   const natH = isWideMode ? 720 : 1188;
 
-  // 인쇄용 시트 배열 생성
   const renderPrintSheets = (targets: StorePopSpec[]) => {
     if (spec.fmt === 'A5_2UP') {
       const padded = targets.length >= 2 ? targets : [targets[0], targets[0]];
@@ -795,12 +840,12 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
         >
           <div style={{ overflow: 'hidden', position: 'relative' }}>
             <div style={{ transform: `scale(${cellScale.toFixed(5)})`, transformOrigin: 'top left' }}>
-              <StorePopArtboard spec={leftSp} assetMap={assetMap} forceWide={false} />
+              <StorePopArtboard spec={leftSp} forceWide={false} />
             </div>
           </div>
           <div style={{ overflow: 'hidden', position: 'relative', borderLeft: '0.3mm dashed #9A9A9A' }}>
             <div style={{ transform: `scale(${cellScale.toFixed(5)})`, transformOrigin: 'top left' }}>
-              <StorePopArtboard spec={rightSp} assetMap={assetMap} forceWide={false} />
+              <StorePopArtboard spec={rightSp} forceWide={false} />
             </div>
           </div>
         </div>
@@ -822,7 +867,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           }}
         >
           <div style={{ transform: `scale(${a3Scale.toFixed(5)})`, transformOrigin: 'top left' }}>
-            <StorePopArtboard spec={sp} assetMap={assetMap} forceWide={false} />
+            <StorePopArtboard spec={sp} forceWide={false} />
           </div>
         </div>
       ));
@@ -845,9 +890,15 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
           }}
         >
-          <div style={{ width: `${Math.round(1280 * tvScale)}px`, height: `${Math.round(720 * tvScale)}px`, overflow: 'hidden' }}>
+          <div
+            style={{
+              width: `${Math.round(1280 * tvScale)}px`,
+              height: `${Math.round(720 * tvScale)}px`,
+              overflow: 'hidden',
+            }}
+          >
             <div style={{ transform: `scale(${tvScale.toFixed(5)})`, transformOrigin: 'top left' }}>
-              <StorePopArtboard spec={sp} assetMap={assetMap} forceWide />
+              <StorePopArtboard spec={sp} forceWide />
             </div>
           </div>
         </div>
@@ -868,7 +919,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
         }}
       >
         <div style={{ transform: `scale(${a4Scale.toFixed(5)})`, transformOrigin: 'top left' }}>
-          <StorePopArtboard spec={sp} assetMap={assetMap} forceWide={false} />
+          <StorePopArtboard spec={sp} forceWide={false} />
         </div>
       </div>
     ));
@@ -885,7 +936,9 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     const q = excelSearch.trim().toUpperCase();
     if (!q) return excelCatalog.slice(0, 60);
     return excelCatalog
-      .filter((r) => `${r.modelName} ${r.brand} ${r.category} ${r.specLine}`.toUpperCase().includes(q))
+      .filter((r) =>
+        `${r.modelName} ${r.brand} ${r.category} ${r.specLine}`.toUpperCase().includes(q)
+      )
       .slice(0, 80);
   }, [excelCatalog, excelSearch]);
 
@@ -896,7 +949,6 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     <div className="min-h-screen bg-[#EDECE8] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100">
       <style>{pageCssRule}</style>
 
-      {/* 상단 통합 컨트롤 헤더 (.no-print) */}
       <header
         style={{ top: 'var(--app-header-h, 0px)' }}
         className="no-print sticky z-20 bg-white/95 dark:bg-[#131C2E]/95 backdrop-blur-md border-b border-[#D1D6DB] dark:border-slate-800 shadow-2xs"
@@ -919,16 +971,36 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           <div className="flex items-center gap-1.5 flex-wrap ml-auto">
             <button
               type="button"
+              onClick={handleClearProductInputs}
+              title="지점명과 디자인 틀은 유지하고 입력된 제품·가격만 초기화"
+              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-[#F2F4F6] dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-xs font-extrabold cursor-pointer"
+            >
+              <Eraser className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">입력 비우기</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsExcelModalOpen(true)}
               className="inline-flex items-center gap-1 h-8 px-2.5 sm:px-3 rounded-xl bg-[#EFF6FF] dark:bg-blue-500/15 text-[#1B64DA] dark:text-blue-300 border border-[#BFDBFE] dark:border-blue-500/30 text-xs font-extrabold cursor-pointer"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>엑셀 검색·업로드</span>
+              <span>엑셀 연동</span>
               {excelCatalog.length > 0 && (
                 <span className="px-1.5 py-0.2 rounded bg-[#1B64DA] text-white text-[10px] font-black">
                   {excelCatalog.length}
                 </span>
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => triggerOpenAiSettingsModal()}
+              title="통합앱 Gemini AI 키 확인 및 설정"
+              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-xs font-extrabold cursor-pointer"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">AI 설정</span>
             </button>
 
             <button
@@ -972,10 +1044,11 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
         </div>
       </header>
 
-      {/* 금칙어 실시간 교정 알림 */}
       {complianceHits.length > 0 && (
         <div className="no-print bg-[#FFF6E5] border-b-2 border-[#D97706] px-4 py-2 flex items-center justify-between gap-2 flex-wrap text-xs font-bold text-[#78350F]">
-          <span>표기 점검 알림: 매장 외부 노출 금지 표현이 감지되었습니다 ({complianceHits.join(', ')})</span>
+          <span>
+            표기 점검 알림: 매장 외부 노출 금지 표현이 감지되었습니다 ({complianceHits.join(', ')})
+          </span>
           <button
             type="button"
             onClick={handleAutoFixCompliance}
@@ -986,14 +1059,10 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
         </div>
       )}
 
-      {/* 메인 2단 스튜디오 */}
       <div className="no-print max-w-[1600px] mx-auto grid grid-cols-1 lg:grid-cols-[430px_minmax(0,1fr)]">
-        {/* 좌측 컨트롤 패널 */}
         <StorePopLeftSidebar
           spec={spec}
           setSpec={setSpec}
-          assets={assets}
-          assetMap={assetMap}
           excelCatalog={excelCatalog}
           showStoreCfg={showStoreCfg}
           setShowStoreCfg={setShowStoreCfg}
@@ -1001,10 +1070,13 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           setModelQuery={setModelQuery}
           searchHits={searchHits}
           applyCatalogToActiveMode={applyCatalogToActiveMode}
-          pkgSearchQuery={pkgSearchQuery}
-          setPkgSearchQuery={setPkgSearchQuery}
+          pkgModelInput={pkgModelInput}
+          setPkgModelInput={setPkgModelInput}
           pkgSearchHits={pkgSearchHits}
-          handleAddPkgCatalogItem={handleAddPkgCatalogItem}
+          handleAddPkgByModelAi={handleAddPkgByModelAi}
+          handleFetchSingleOrDisplayAiCutout={handleFetchSingleOrDisplayAiCutout}
+          handleFetchPkgItemAiCutout={handleFetchPkgItemAiCutout}
+          aiCutoutBusyKey={aiCutoutBusyKey}
           selectedPkgItemId={selectedPkgItemId}
           adjustSelectedPkgItem={adjustSelectedPkgItem}
           setSelectedPkgItemId={setSelectedPkgItemId}
@@ -1012,38 +1084,80 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           notify={notify}
         />
 
-        {/* 우측 라이브 스테이지 */}
         <div className="flex flex-col min-w-0">
-          {/* 원클릭 디자이너 샘플 바 */}
           <div className="bg-white dark:bg-[#131C2E] border-b border-[#E5E8EB] dark:border-slate-800 px-4 py-2 flex items-center gap-1.5 flex-wrap">
             <span className="inline-flex items-center gap-1 text-xs font-black text-[#4E5968] dark:text-slate-300 mr-1">
               <Sparkles className="w-3.5 h-3.5 text-[#E60012]" />
-              <span>디자이너 샘플:</span>
+              <span>디자인 틀 빠른 전환:</span>
             </span>
             {[
-              { k: 'monthly_dec', l: '12월 연말결산' },
-              { k: 'limited_a', l: '한정특가 A (스포트라이트)' },
-              { k: 'limited_b', l: '한정특가 B (VIP 바우처)' },
-              { k: 'pkg_sub', l: '세트 구독·프리드 4종' },
-              { k: 'disp_a', l: '전시 A (컨디션 보증서)' },
-              { k: 'disp_b', l: '전시 B (클리어런스)' },
-            ].map((p) => (
+              {
+                id: 'm',
+                label: '월별 갤러리형',
+                active: spec.tpl === 'monthly',
+                apply: () => setSpec((p) => ({ ...p, tpl: 'monthly' })),
+              },
+              {
+                id: 'la',
+                label: '한정특가 A (도어버스터)',
+                active: spec.tpl === 'limited' && spec.limitedVariant === 'A',
+                apply: () => setSpec((p) => ({ ...p, tpl: 'limited', limitedVariant: 'A' })),
+              },
+              {
+                id: 'lb',
+                label: '한정특가 B (VIP 바우처)',
+                active: spec.tpl === 'limited' && spec.limitedVariant === 'B',
+                apply: () => setSpec((p) => ({ ...p, tpl: 'limited', limitedVariant: 'B' })),
+              },
+              {
+                id: 'ps',
+                label: '세트 · 일반 쇼룸',
+                active: spec.tpl === 'package' && spec.pkg.saleMode === 'sale',
+                apply: () =>
+                  setSpec((p) => ({ ...p, tpl: 'package', pkg: { ...p.pkg, saleMode: 'sale' } })),
+              },
+              {
+                id: 'pb',
+                label: '세트 · 다품목 구독',
+                active: spec.tpl === 'package' && spec.pkg.saleMode === 'sub',
+                apply: () =>
+                  setSpec((p) => ({ ...p, tpl: 'package', pkg: { ...p.pkg, saleMode: 'sub' } })),
+              },
+              {
+                id: 'da',
+                label: '전시 A (정품 보증서)',
+                active: spec.tpl === 'display' && spec.displayVariant === 'A',
+                apply: () => setSpec((p) => ({ ...p, tpl: 'display', displayVariant: 'A' })),
+              },
+              {
+                id: 'db',
+                label: '전시 B (클리어런스)',
+                active: spec.tpl === 'display' && spec.displayVariant === 'B',
+                apply: () => setSpec((p) => ({ ...p, tpl: 'display', displayVariant: 'B' })),
+              },
+            ].map((tab) => (
               <button
-                key={p.k}
+                key={tab.id}
                 type="button"
-                onClick={() => applyDesignerPreset(p.k)}
-                className="px-2.5 py-1 rounded-full border border-[#D1D6DB] dark:border-slate-700 bg-[#F8F9FA] dark:bg-slate-800 hover:border-[#191F28] text-[11.5px] font-extrabold cursor-pointer"
+                onClick={() => {
+                  setSelectedPkgItemId(null);
+                  tab.apply();
+                }}
+                className={`px-2.5 py-1 rounded-full border text-[11.5px] font-extrabold transition cursor-pointer ${
+                  tab.active
+                    ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28] dark:border-blue-500'
+                    : 'border-[#D1D6DB] dark:border-slate-700 bg-[#F8F9FA] dark:bg-slate-800 hover:border-[#191F28]'
+                }`}
               >
-                {p.l}
+                {tab.label}
               </button>
             ))}
           </div>
 
-          {/* 세트 판매형 터치 드래그·크기조절 플로팅 컨트롤러 */}
           {spec.tpl === 'package' && (
             <div className="bg-[#191F28] text-white px-4 py-2 flex items-center justify-between gap-2 flex-wrap text-xs">
               <span className="font-bold text-slate-200">
-                무대 위 제품 사진을 <b>터치(마우스)로 직접 끌어서 위치 이동</b>하거나 우측 하단 <b>↘ 핸들</b>로 크기를 조절하세요.
+                무대 위 제품 실사를 <b>터치(마우스)로 끌어서 위치 이동</b>하거나 우측 하단 <b>↘ 핸들</b>로 크기를 조절하세요.
               </span>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button
@@ -1094,13 +1208,12 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             </div>
           )}
 
-          {/* 중앙 아트보드 캔버스 */}
           <div
             ref={viewportRef}
             className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 overflow-x-hidden"
           >
             <p className="text-xs font-bold text-[#4E5968] dark:text-slate-400 mb-3 text-center">
-              포스터 위의 <b>지점명 · 제목 · 모델명 · 금액</b>을 직접 클릭해 바로 수정할 수 있습니다.
+              포스터 위의 <b>지점명 · 제목 · 모델명 · 금액</b>을 직접 클릭해 수정하거나, 제품 캡처 이미지를 <b>Ctrl+V</b>로 바로 붙여넣을 수 있습니다.
             </p>
             <div
               style={{
@@ -1119,7 +1232,6 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
               >
                 <StorePopArtboard
                   spec={spec}
-                  assetMap={assetMap}
                   forceWide={isWideMode}
                   interactive
                   selectedPkgItemId={selectedPkgItemId}
@@ -1131,7 +1243,6 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             </div>
           </div>
 
-          {/* 하단 시안 보관함 (A5 2분할 조합 인쇄 · 일괄 PDF · TV 슬라이드쇼) */}
           <div className="bg-white dark:bg-[#131C2E] border-t border-[#D1D6DB] dark:border-slate-800 px-4 py-3 flex items-center gap-3 flex-wrap">
             <button
               type="button"
@@ -1159,8 +1270,8 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                     qItem.tpl === 'package'
                       ? `[세트] ${qItem.pkg.title}`
                       : qItem.tpl === 'display'
-                      ? `[전시] ${qItem.display.modelCode}`
-                      : `[${qItem.month}월] ${qItem.single.modelCode}`;
+                      ? `[전시] ${qItem.display.modelCode || '진열특가'}`
+                      : `[${qItem.month}월] ${qItem.single.modelCode || qItem.single.headline}`;
                   return (
                     <div
                       key={qItem.id || idx}
@@ -1211,12 +1322,11 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
         </div>
       </div>
 
-      {/* 엑셀 카탈로그 업로드·검색 모달 */}
       <FlagshipModalShell
         isOpen={isExcelModalOpen}
         onClose={() => setIsExcelModalOpen(false)}
         title="엑셀 재고·행사표 검색 및 업로드"
-        subtitle="엑셀(.xlsx, .xls, .csv) 파일을 올리고 모델을 클릭하면 현재 POP에 즉시 입력됩니다."
+        subtitle="엑셀(.xlsx, .xls, .csv) 파일을 올리고 모델을 클릭하면 가격 입력과 동시에 AI 실사 누끼가 실행됩니다."
         icon={<FileSpreadsheet className="w-5 h-5 text-[#1B64DA]" />}
         maxWidthClass="max-w-2xl"
         zIndexClass="z-50 no-print"
@@ -1240,6 +1350,23 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
               placeholder="업로드된 목록에서 모델명·품목 검색"
               className="flex-1 min-w-[200px] h-10 px-3 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold"
             />
+            {excelCatalog.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setExcelCatalog([]);
+                  try {
+                    localStorage.removeItem(STUDIO_EXCEL_CATALOG_KEY);
+                  } catch {
+                    // ignore
+                  }
+                  notify('업로드된 엑셀 목록을 비웠습니다.');
+                }}
+                className="h-10 px-3 rounded-xl border border-[#D1D6DB] text-xs font-extrabold text-[#6B7684] hover:text-[#E60012] cursor-pointer"
+              >
+                목록 비우기
+              </button>
+            )}
           </div>
 
           <div className="max-h-80 overflow-y-auto rounded-xl border border-[#E5E8EB] dark:border-slate-800 divide-y divide-[#E5E8EB] dark:divide-slate-800">
@@ -1253,9 +1380,10 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                   key={row.id}
                   type="button"
                   onClick={() => {
+                    setIsExcelModalOpen(false);
                     void applyCatalogToActiveMode({
                       m: row.modelName,
-                      b: row.brand || '하이마트',
+                      b: row.brand || '',
                       c: row.category,
                       s: row.specLine,
                       p: row.listPrice > 0 ? String(Math.round((row.listPrice / 10000) * 10) / 10) : '',
@@ -1265,18 +1393,16 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                           : row.finalBenefitPrice > 0
                           ? String(Math.round((row.finalBenefitPrice / 10000) * 10) / 10)
                           : '',
-                      bn: '제휴카드 캐시백(전월 실적 조건 충족 시)',
+                      bn: '제휴카드 캐시백 및 매장 특별 혜택 적용 기준 (전월 실적 조건 충족 시)',
                       pt: row.specLine,
-                      a: mapCategoryToAssetId(row.category, row.specLine, row.modelName),
-                      u: '',
                     });
-                    setIsExcelModalOpen(false);
                   }}
                   className="w-full p-3 text-left hover:bg-[#F8FAFC] dark:hover:bg-slate-800/70 flex items-center justify-between gap-3 cursor-pointer"
                 >
                   <div className="min-w-0">
                     <div className="text-xs font-black truncate">
-                      {row.brand} · {row.category} · <span className="text-[#1B64DA]">{row.modelName}</span>
+                      {row.brand} · {row.category} ·{' '}
+                      <span className="text-[#1B64DA]">{row.modelName}</span>
                     </div>
                     {row.specLine && (
                       <div className="text-[11px] text-[#6B7684] truncate mt-0.5">{row.specLine}</div>
@@ -1299,7 +1425,6 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
         </div>
       </FlagshipModalShell>
 
-      {/* 매장 TV · 태블릿 16:9 전체화면 키오스크 플레이어 */}
       {isTvOpen && (
         <div className="no-print fixed inset-0 z-50 bg-black flex items-center justify-center">
           <div className="fixed top-4 right-5 z-60 flex items-center gap-2 opacity-30 hover:opacity-100 transition">
@@ -1344,7 +1469,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                 }}
               >
                 <div style={{ transform: `scale(${sc.toFixed(4)})`, transformOrigin: 'top left' }}>
-                  <StorePopArtboard spec={activeTvSpec} assetMap={assetMap} forceWide />
+                  <StorePopArtboard spec={activeTvSpec} forceWide />
                 </div>
               </div>
             );
@@ -1352,14 +1477,12 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
         </div>
       )}
 
-      {/* 토스트 알림 */}
       {toast && (
         <div className="no-print fixed left-1/2 bottom-6 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full bg-[#191F28] text-white border border-white/30 shadow-xl text-xs font-extrabold">
           {toast}
         </div>
       )}
 
-      {/* 인쇄 및 PDF 캡처 전용 마운트 */}
       <div id="store-pop-print-mount" className="hidden print:block">
         {renderPrintSheets(printTargets)}
       </div>
