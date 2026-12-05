@@ -13,8 +13,12 @@ import {
   getActiveCompareModes,
   getGeneralPlan1And2Summaries,
   getHiPlusUnitMonthlySupport,
+  calculateWoongjinPlanFreedSummary,
   getLottePlanQuoteMeta,
+  getRecommendedWoongjinCountsForSpend,
   getSubCardBenefitLabel,
+  LottePlanCardUsageMode,
+  rebuildLottePlanSimState,
   getSubscriptionSurplusMeta,
   HI_PLUS_PLANS,
   HiPlusCounts,
@@ -58,6 +62,7 @@ import {
   UNCONFIGURED_PIN_SENTINEL,
 } from '../utils/storeCloudSync';
 import { SpringNumberFlow } from './SpringNumberFlow';
+import { LottePlanViewerSimulatorBox } from './LottePlanWoongjinBlocks';
 import { CustomerProposalSheet, SubscriptionMobileViewerBody } from './CustomerProposalSheet';
 import { ProposalPreviewFreedGuide } from './ProposalPreviewFreedGuide';
 import { UnifiedComplianceAccordion } from './ProposalComplianceBlocks';
@@ -418,6 +423,14 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
     () => extractGeneralPlanData(originPlanData),
     [originPlanData]
   );
+  const originLotteMeta = useMemo(
+    () => getLottePlanQuoteMeta({ ...originCleanPlan, quoteMode: simState.quoteMode }),
+    [originCleanPlan, simState.quoteMode]
+  );
+  const currentLotteMetaForCompare = useMemo(
+    () => getLottePlanQuoteMeta(simState),
+    [simState]
+  );
 
   const hasAnyOriginCard = Boolean(
     (showSub && originSubAffiliateCard) ||
@@ -447,7 +460,9 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
         simState.selectedCardTierId === originCleanPlan.selectedCardTierId &&
         Boolean(simState.subLotteBilling5p) ===
           Boolean(originCleanPlan.subLotteBilling5p))) &&
-    (!showGeneral || simState.generalCardType === originCleanPlan.generalCardType);
+    (!showGeneral || simState.generalCardType === originCleanPlan.generalCardType) &&
+    (!currentLotteMetaForCompare.isLottePlan ||
+      currentLotteMetaForCompare.cardUsageMode === originLotteMeta.cardUsageMode);
 
   const isOriginPresetActive = !showCustomControls && isOriginPlanUnchanged;
   const isModifiedFromOriginal = !isOriginPlanUnchanged;
@@ -631,44 +646,109 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
     generalSummary.totalDiscountAndBenefit + subSummary.totalSubBenefit;
   const hybridCombinedNetTotal = generalSummary.rawNet + subSummary.finalTotalFee;
 
+  const woongjinSummary = useMemo(
+    () => calculateWoongjinPlanFreedSummary(lottePlanMeta.woongjinCounts, false),
+    [lottePlanMeta.woongjinCounts]
+  );
+  const hasEverWoongjinInPlan =
+    isLottePlanQuote &&
+    (woongjinSummary.totalAccounts > 0 || originLotteMeta.woongjinTotalAccounts > 0);
+
+  const handleSetLotteCardUsageMode = (nextMode: LottePlanCardUsageMode) => {
+    setSimState((prev) => {
+      const curMeta = getLottePlanQuoteMeta(prev);
+      const shouldAutoFillOne =
+        nextMode === 'no_card' &&
+        curMeta.woongjinTotalAccounts === 0 &&
+        curMeta.isPlanApplied;
+      return rebuildLottePlanSimState(prev, {
+        cardUsageMode: nextMode,
+        ...(shouldAutoFillOne
+          ? {
+              woongjinCounts: getRecommendedWoongjinCountsForSpend(
+                curMeta.spendManwon || 120
+              ),
+            }
+          : {}),
+      });
+    });
+  };
+
+  const handleSetLotteWoongjinCounts = (nextCounts: HiPlusCounts) => {
+    setSimState((prev) =>
+      rebuildLottePlanSimState(prev, { woongjinCounts: nextCounts })
+    );
+  };
+
+  const handleAdjustLotteWoongjin = (key: HiPlusKey, delta: number) => {
+    setSimState((prev) => {
+      const curMeta = getLottePlanQuoteMeta(prev);
+      const curCounts = curMeta.woongjinCounts;
+      const curTotal =
+        (curCounts.hi72 || 0) +
+        (curCounts.hi90 || 0) +
+        (curCounts.hi108 || 0);
+      const nextVal = (curCounts[key] || 0) + delta;
+      if (nextVal < 0) return prev;
+      if (delta > 0 && curTotal >= MAX_FREED_ACCOUNTS) return prev;
+      return rebuildLottePlanSimState(prev, {
+        woongjinCounts: { ...curCounts, [key]: nextVal },
+      });
+    });
+  };
+
   const hasGeneralSim =
     !isLottePlanQuote &&
     showGeneral &&
     (Boolean(originGeneralAffiliateCard) || hasEverGenPreedInPlan);
+  const hasLottePlanSim =
+    isLottePlanQuote && (lottePlanMeta.isPlanApplied || hasEverWoongjinInPlan);
   const hasSubSim =
     showSub && (Boolean(originSubAffiliateCard) || hasEverSubPreedInPlan);
-  const showSimulatorSection = hasGeneralSim || hasSubSim;
+  const showSimulatorSection = hasGeneralSim || hasSubSim || hasLottePlanSim;
 
   const hasActiveGenPreedGuide =
     showGeneral && !isLottePlanQuote && hasEverGenPreedInPlan;
   const hasActiveSubPreedGuide = showSub && hasEverSubPreedInPlan;
-  const effectiveSubGuideSummary =
-    hiPlusSummary.totalAccounts > 0
-      ? hiPlusSummary
-      : calculateHiPlusSummary(
-          (originCleanPlan.hiPlusCounts.hi72 || 0) +
-            (originCleanPlan.hiPlusCounts.hi90 || 0) +
-            (originCleanPlan.hiPlusCounts.hi108 || 0) >
-            0
-            ? originCleanPlan.hiPlusCounts
-            : { hi72: 0, hi90: 0, hi108: 1 },
-          subSummary.representativePeriod,
-          Boolean(simState.hideSubPreed)
-        );
+  const hasActiveWoongjinPreedGuide = isLottePlanQuote && hasEverWoongjinInPlan;
+  const effectiveSubGuideSummary = isLottePlanQuote
+    ? woongjinSummary.totalAccounts > 0
+      ? woongjinSummary
+      : calculateWoongjinPlanFreedSummary(
+          originLotteMeta.woongjinTotalAccounts > 0
+            ? originLotteMeta.woongjinCounts
+            : getRecommendedWoongjinCountsForSpend(lottePlanMeta.spendManwon || 120),
+          false
+        )
+    : hiPlusSummary.totalAccounts > 0
+    ? hiPlusSummary
+    : calculateHiPlusSummary(
+        (originCleanPlan.hiPlusCounts.hi72 || 0) +
+          (originCleanPlan.hiPlusCounts.hi90 || 0) +
+          (originCleanPlan.hiPlusCounts.hi108 || 0) >
+          0
+          ? originCleanPlan.hiPlusCounts
+          : { hi72: 0, hi90: 0, hi108: 1 },
+        subSummary.representativePeriod,
+        Boolean(simState.hideSubPreed)
+      );
   const hasAnyActivePreedGuide =
-    hasActiveGenPreedGuide || hasActiveSubPreedGuide;
+    hasActiveGenPreedGuide || hasActiveSubPreedGuide || hasActiveWoongjinPreedGuide;
   const effectiveFreedGuideTab: 'guide-general' | 'guide-sub' =
-    hasActiveGenPreedGuide && hasActiveSubPreedGuide
+    hasActiveWoongjinPreedGuide
+      ? 'guide-sub'
+      : hasActiveGenPreedGuide && hasActiveSubPreedGuide
       ? hybridGuideTab
       : hasActiveSubPreedGuide
       ? 'guide-sub'
       : 'guide-general';
-  const activePreedGuideTitle =
-    hasActiveGenPreedGuide && hasActiveSubPreedGuide
-      ? '하이프리드 · Hi구독 플러스 안내서'
-      : hasActiveSubPreedGuide
-      ? 'Hi구독 플러스 안내서'
-      : '하이프리드 안내서';
+  const activePreedGuideTitle = hasActiveWoongjinPreedGuide
+    ? 'Hi웅진플랜 안내서'
+    : hasActiveGenPreedGuide && hasActiveSubPreedGuide
+    ? '하이프리드 · Hi구독 플러스 안내서'
+    : hasActiveSubPreedGuide
+    ? 'Hi구독 플러스 안내서'
+    : '하이프리드 안내서';
 
   useEffect(() => {
     if (!hasAnyActivePreedGuide && viewerDocTab === 'freed-guide') {
@@ -1043,7 +1123,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
               guideGeneralSummary={generalHiPreed}
               guideHiSummary={effectiveSubGuideSummary}
               isGuideTab={true}
-              representativePeriod={subSummary.representativePeriod}
+              isWoongjinPlanMode={isLottePlanQuote}
+              representativePeriod={isLottePlanQuote ? 36 : subSummary.representativePeriod}
               scale={1}
               useMobileFluid={true}
             />
@@ -1305,6 +1386,16 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                             : 'space-y-3.5'
                         }
                       >
+                        {hasLottePlanSim && (
+                          <LottePlanViewerSimulatorBox
+                            simState={simState}
+                            onSelectCardUsageMode={handleSetLotteCardUsageMode}
+                            onSetWoongjinCounts={handleSetLotteWoongjinCounts}
+                            onAdjustWoongjin={handleAdjustLotteWoongjin}
+                            onResetOrigin={handleApplyOriginPlanPreset}
+                          />
+                        )}
+
                         {hasGeneralSim && (
                           <div className="space-y-3">
                             {originGeneralAffiliateCard && (
@@ -1659,6 +1750,11 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                         <p>
                           • 본 제안서의 캐시백 및 제휴카드 월 캐시백/청구할인은 카드사 전월 실적 조건 충족 및 당월 행사 기준이며 결제일에 따라 일부 변동될 수 있습니다.
                         </p>
+                        {hasEverWoongjinInPlan && (
+                          <p>
+                            • Hi웅진플랜(1~90회 정기 납입 + 91~120회 30개월 무납입 거치 · 총 120개월 만기)은 예·적금·보험 등 금융상품이 아닌 웅진프리드라이프의 선불식 할부거래 별도 계약 상품입니다. 롯데플랜 제휴카드 36개월 청구할인 전용(카드납+캐시백 및 현금 캐시백 불가, 매월 카드 청구액 한도 내 차감)이며, 상조·전환 서비스 미이용 및 120개월 만기 유지 시 납입 원금 100% 전액 환급이 적용됩니다. 중도 해지·3회 이상 연체 시 지원 중단·환수 및 공정위 고시 해약환급금이 적용되며, 계약서 수령일로부터 14일 이내 청약철회 가능 및 선수금 50%를 제1금융권 지급보증 계약으로 보전합니다.
+                          </p>
+                        )}
                         {hasEverGenPreedInPlan && (
                           <p>
                             • 하이프리드(거치기간 없이 150회[150개월] 납입 완료 시 만기)는 예·적금·보험 등 금융상품이 아닌 웅진프리드라이프의 선불식 할부거래 별도 계약 상품입니다. 상조·전환 서비스 미이용 및 만기 유지 시 납입 원금 100% 전액 환급이 적용되며, 중도 해지·3회 이상 연체 시 가전 지원금 지급 중단·환수가 발생하고 해약환급금은 공정거래위원회 고시에 따라 납입 원금보다 적거나 없을 수 있습니다. 계약서 수령일로부터 14일 이내 청약철회(할부거래법 제24조)가 가능하며, 할부거래법 제27조에 의거해 고객 납입금의 50%를 제1금융권 지급보증·예치 계약으로 안전하게 보전합니다.
@@ -1749,7 +1845,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                 guideGeneralSummary={generalHiPreed}
                 guideHiSummary={effectiveSubGuideSummary}
                 isGuideTab={true}
-                representativePeriod={subSummary.representativePeriod}
+                isWoongjinPlanMode={isLottePlanQuote}
+                representativePeriod={isLottePlanQuote ? 36 : subSummary.representativePeriod}
                 scale={1}
                 useMobileFluid={true}
               />
