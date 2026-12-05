@@ -1730,8 +1730,8 @@ export const AFFILIATE_CARDS: AffiliateCardSpec[] = [
     shortName: '삼성 제휴카드',
     benefitType: '청구할인',
     tiers: [
-      { id: 'samsung-30', minSpendLabel: '전월 실적 30만원 이상', minSpendShort: '30만원', minSpendAmount: 300000, monthlyDiscount: 13000 },
-      { id: 'samsung-70', minSpendLabel: '전월 실적 70만원 이상', minSpendShort: '70만원', minSpendAmount: 700000, monthlyDiscount: 17000 },
+      { id: 'samsung-40', minSpendLabel: '전월 실적 40만원 이상', minSpendShort: '40만원', minSpendAmount: 400000, monthlyDiscount: 13000 },
+      { id: 'samsung-80', minSpendLabel: '전월 실적 80만원 이상', minSpendShort: '80만원', minSpendAmount: 800000, monthlyDiscount: 17000 },
       { id: 'samsung-150', minSpendLabel: '전월 실적 150만원 이상', minSpendShort: '150만원', minSpendAmount: 1500000, monthlyDiscount: 20000 },
     ],
   },
@@ -2338,33 +2338,26 @@ export function buildProposalStateFromHisisSlip(
   };
 }
 
-export interface LottePlanQuoteBuildInput {
-  items: {
-    id?: string;
-    category: string;
-    modelName: string;
-    quantity: number;
-    unitPrice: number;
-  }[];
-  instantDiscount: number;
-  lpointUsed: number;
-  extraCashback: number;
-  baseCashback40k: number;
-  planExtraCashback20k: number;
-  billingDiscount5p: number;
-  lolaMoney3p: number;
-  planPreDiscount: number;
-  isPlanServiceApplied: boolean;
-  selectedSpend: number;
-  selectedMonths: number;
-}
+import {
+  applyLottePlanSimPatch,
+  buildLottePlanExtraBenefits,
+  type LottePlanCardUsageMode,
+  type LottePlanQuoteBuildInput,
+} from './lottePlanFreedEngine';
 
-export interface LottePlanQuoteMeta {
-  isLottePlan: boolean;
-  isPlanApplied: boolean;
-  spendManwon: number;
-  months: number;
-}
+export {
+  calculateLottePlanBillingBreakdown,
+  calculateWoongjinPlanFreedSummary,
+  getLottePlanQuoteMeta,
+  getRecommendedWoongjinCountsForSpend,
+  LOTTE_PLAN_TIER_MATRIX,
+  WOONGJIN_PLAN_FREED_PLANS,
+} from './lottePlanFreedEngine';
+export type {
+  LottePlanCardUsageMode,
+  LottePlanQuoteBuildInput,
+  LottePlanQuoteMeta,
+} from './lottePlanFreedEngine';
 
 export function buildProposalStateFromLottePlan(
   input: LottePlanQuoteBuildInput
@@ -2395,53 +2388,36 @@ export function buildProposalStateFromLottePlan(
         })
       : base.generalPlan1.generalItems;
 
-  const extraBenefits: GeneralExtraBenefitItem[] = [];
-  const planDescSuffix = `(월 ${input.selectedSpend}만원 × ${input.selectedMonths}개월 약정)`;
+  const totalPrice = generalItems.reduce(
+    (acc, it) =>
+      acc +
+      Math.max(0, Number(it.unitPrice) || 0) *
+        Math.max(1, Number(it.quantity) || 1),
+    0
+  );
+  const step1Deduction =
+    Math.max(0, Math.round(input.instantDiscount || 0)) +
+    Math.max(0, Math.round(input.lpointUsed || 0));
+  const cardPayAmount = Math.max(0, totalPrice - step1Deduction);
 
-  if (input.isPlanServiceApplied) {
-    if (input.planPreDiscount > 0) {
-      extraBenefits.push({
-        id: 'lp-plan',
-        type: 'etc',
-        description: `롯데 플랜 선할인 ${planDescSuffix}`,
-        amount: Math.max(0, Math.round(input.planPreDiscount)),
-      });
-    } else {
-      extraBenefits.push({
-        id: 'lp-meta',
-        type: 'etc',
-        description: `롯데 플랜 약정 ${planDescSuffix}`,
-        amount: 0,
-      });
-    }
-  }
+  const safeWjCounts: HiPlusCounts = {
+    hi72: Math.max(0, Math.floor(Number(input.woongjinCounts?.hi72) || 0)),
+    hi90: Math.max(0, Math.floor(Number(input.woongjinCounts?.hi90) || 0)),
+    hi108: Math.max(0, Math.floor(Number(input.woongjinCounts?.hi108) || 0)),
+  };
+  const wjTotalAccounts =
+    safeWjCounts.hi72 + safeWjCounts.hi90 + safeWjCounts.hi108;
 
-  if (input.billingDiscount5p > 0) {
-    extraBenefits.push({
-      id: 'lp-b5p',
-      type: 'etc',
-      description: '롯데 플랜 5% 청구할인 (최대 5만원)',
-      amount: Math.max(0, Math.round(input.billingDiscount5p)),
-    });
-  }
-
-  if (input.lolaMoney3p > 0) {
-    extraBenefits.push({
-      id: 'lp-lola',
-      type: 'etc',
-      description: '롯데 플랜 3% 롤라머니 적립 (로카앱 현금교환)',
-      amount: Math.max(0, Math.round(input.lolaMoney3p)),
-    });
-  }
-
-  if (extraBenefits.length === 0) {
-    extraBenefits.push({
-      id: 'lp-meta',
-      type: 'etc',
-      description: '롯데 플랜 제휴카드 (기본 혜택형)',
-      amount: 0,
-    });
-  }
+  const extraBenefits = buildLottePlanExtraBenefits({
+    cardPayAmount,
+    isPlanServiceApplied: input.isPlanServiceApplied,
+    selectedSpend: input.selectedSpend,
+    selectedMonths: input.selectedMonths,
+    billingDiscount5p: input.billingDiscount5p,
+    lolaMoney3p: input.lolaMoney3p,
+    cardUsageMode: input.cardUsageMode,
+    woongjinCounts: safeWjCounts,
+  });
 
   const tierCb =
     Math.max(0, Math.round(input.baseCashback40k || 0)) +
@@ -2460,7 +2436,9 @@ export function buildProposalStateFromLottePlan(
     extraBenefits,
     generalHiPreedCounts: { hf75: 0, hf150: 0, hf225: 0, hf300: 0 },
     hideHiPreed: true,
-    hideSubPreed: true,
+    subscriptionPeriod: 36,
+    hiPlusCounts: safeWjCounts,
+    hideSubPreed: wjTotalAccounts === 0,
   };
 
   return {
@@ -2473,29 +2451,13 @@ export function buildProposalStateFromLottePlan(
   };
 }
 
-export function getLottePlanQuoteMeta(
-  state?: Partial<ProposalState> | null
-): LottePlanQuoteMeta {
-  if (!state || state.quoteMode !== 'general') {
-    return { isLottePlan: false, isPlanApplied: false, spendManwon: 0, months: 0 };
+export function rebuildLottePlanSimState(
+  prev: ProposalState,
+  patch: {
+    cardUsageMode?: LottePlanCardUsageMode;
+    woongjinCounts?: Partial<HiPlusCounts>;
+    selectedSpend?: 70 | 120 | 200;
   }
-  const descs = (state.extraBenefits || []).map((b) =>
-    (b?.description || '').trim()
-  );
-  const isLottePlan = descs.some((d) => /^롯데\s*플랜/.test(d));
-  if (!isLottePlan) {
-    return { isLottePlan: false, isPlanApplied: false, spendManwon: 0, months: 0 };
-  }
-  for (const d of descs) {
-    const m = d.match(/월\s*(\d+)\s*만원\s*[×x*]\s*(\d+)\s*개월/);
-    if (m) {
-      return {
-        isLottePlan: true,
-        isPlanApplied: true,
-        spendManwon: Number(m[1]) || 0,
-        months: Number(m[2]) || 0,
-      };
-    }
-  }
-  return { isLottePlan: true, isPlanApplied: false, spendManwon: 0, months: 0 };
+): ProposalState {
+  return applyLottePlanSimPatch(prev, patch, extractGeneralPlanData);
 }
