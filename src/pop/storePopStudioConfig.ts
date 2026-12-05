@@ -1,7 +1,45 @@
 export type StorePopMasterKind = 'everyday' | 'limited' | 'package' | 'display';
-export type SubVariantKind = 'A' | 'B' | 'C' | 'D';
+export type BuiltinVariantKind = 'A' | 'B' | 'C' | 'D';
+export type SubVariantKind = BuiltinVariantKind | `custom_${string}`;
 export type StorePopFormat = 'A4' | 'A5_2UP' | 'A3' | 'TV_16_9';
 export type PackageSaleMode = 'sale' | 'sub';
+
+export type CustomFieldRole =
+  | 'branchName'
+  | 'kicker'
+  | 'headline'
+  | 'modelInfo'
+  | 'productStage'
+  | 'basePrice'
+  | 'finalPrice'
+  | 'benefit';
+
+export interface CustomPopFieldZone {
+  role: CustomFieldRole;
+  /** 0.0 ~ 1.0 (포스터 가로/세로 대비 비율) */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  align: 'left' | 'center' | 'right';
+  textColor: string;
+  /** 업로드된 샘플 이미지에 기존 글자가 있을 경우 덮어줄 배경색 (빈 문자열이면 투명) */
+  maskBgColor: string;
+  fontScale?: number;
+}
+
+export interface CustomPopTemplateDef {
+  id: `custom_${string}`;
+  tpl: StorePopMasterKind;
+  title: string;
+  badge: string;
+  desc: string;
+  bgImageDataUrl: string;
+  aspect: number;
+  zones: CustomPopFieldZone[];
+  maskSampleText: boolean;
+  createdAt: number;
+}
 
 export interface StudioCatalogItem {
   m: string;
@@ -64,13 +102,9 @@ export interface PackageStageItem {
   cat: string;
   model: string;
   customImg: string;
-  /** 무대 가로 중심 비율 (0.08 ~ 0.92) */
   cx: number;
-  /** 무대 바닥 기준 세로 위치 비율 (0.25 ~ 0.98, 0.90 = 바닥선 정렬) */
   by: number;
-  /** 기본 비례 대비 사용자 크기 배율 (0.42 ~ 2.35) */
   scale: number;
-  /** 기본 물리 폭 가중치 */
   baseW: number;
   flip: boolean;
   z: number;
@@ -116,6 +150,7 @@ export interface MasterThemeMeta {
   id: StorePopMasterKind;
   tag: string;
   title: string;
+  shortTitle: string;
   desc: string;
 }
 
@@ -124,31 +159,80 @@ export interface VariantDesignMeta {
   badge: string;
   title: string;
   desc: string;
+  isCustom?: boolean;
 }
+
+export interface FormatOptionMeta {
+  id: StorePopFormat;
+  title: string;
+  shortLabel: string;
+  dimLabel: string;
+  sub: string;
+  detail: string;
+}
+
+export const STORE_POP_FORMAT_OPTIONS: FormatOptionMeta[] = [
+  {
+    id: 'A4',
+    title: 'A4 세로 (기본 쇼카드)',
+    shortLabel: 'A4 세로',
+    dimLabel: '210 × 297mm',
+    sub: '아크릴 스탠드 · 제품 상단 비치용',
+    detail: '매장 아크릴 스탠드 및 제품 위 기본 비치에 가장 많이 쓰는 표준 세로 규격입니다.',
+  },
+  {
+    id: 'A5_2UP',
+    title: 'A5 2분할 (A4에 2장 인쇄)',
+    shortLabel: 'A5 2분할',
+    dimLabel: 'A4 가로 2분할',
+    sub: '중소형 가전 · 선반 진열 쇼카드',
+    detail: 'A4 용지 1장에 중형 쇼카드 2장을 나란히 인쇄합니다. 보관함에 2개 이상 담으면 서로 다른 모델이 짝지어 인쇄됩니다.',
+  },
+  {
+    id: 'A3',
+    title: 'A3 대형 포스터',
+    shortLabel: 'A3 대형',
+    dimLabel: '297 × 420mm',
+    sub: '매대 입구 · 이젤 거치 대형 포스터',
+    detail: '주력 행사존 입구나 이젤 스탠드에 거치해 멀리서도 시선을 끄는 대형 포스터 규격입니다.',
+  },
+  {
+    id: 'TV_16_9',
+    title: '매장 TV · 태블릿 (16:9)',
+    shortLabel: 'TV 16:9',
+    dimLabel: '16:9 와이드 (HD)',
+    sub: 'TV 사이니지 재생 · 랜덤모션 MP4 저장',
+    detail: '매장 전시 TV 및 태블릿 전체화면 슬라이드쇼와 자동 랜덤 모션 MP4 동영상 다운로드를 지원합니다.',
+  },
+];
 
 export const STORE_POP_MASTER_THEMES: MasterThemeMeta[] = [
   {
     id: 'everyday',
-    tag: '상시 주력 · 4종 시안',
+    tag: '상시 주력',
     title: '상시사용형',
+    shortTitle: '상시형',
     desc: '매장 주력·신모델 데일리 쇼카드',
   },
   {
     id: 'limited',
-    tag: '집중 판매 · 4종 시안',
+    tag: '집중 판매',
     title: '한정특가형',
+    shortTitle: '특가형',
     desc: '선착순 특가·바우처·타임세일',
   },
   {
     id: 'package',
-    tag: '일반·구독 공용 · 4종 시안',
+    tag: '일반·구독 공용',
     title: '세트판매형',
+    shortTitle: '세트형',
     desc: '다품목 동시구매 · 구독 패키지',
   },
   {
     id: 'display',
-    tag: '진열 현품 · 4종 시안',
+    tag: '진열 현품',
     title: '전시상품형',
+    shortTitle: '전시형',
     desc: '진열특가 클리어런스 · 할인 쇼카드',
   },
 ];
@@ -260,11 +344,42 @@ export const THEME_VARIANT_OPTIONS: Record<StorePopMasterKind, VariantDesignMeta
   ],
 };
 
+export function isBuiltinVariant(v: string): v is BuiltinVariantKind {
+  return v === 'A' || v === 'B' || v === 'C' || v === 'D';
+}
+
 export function getActiveVariantForSpec(spec: StorePopSpec): SubVariantKind {
   if (spec.tpl === 'everyday') return spec.everydayVariant || 'A';
   if (spec.tpl === 'limited') return spec.limitedVariant || 'A';
   if (spec.tpl === 'package') return spec.packageVariant || 'A';
   return spec.displayVariant || 'A';
+}
+
+/** 숫자 자릿수(예: 1,289.9만원 등 5~8자리)에 맞춰 가격 폰트 크기를 자동 축소해 줄바꿈·넘침 원천 차단 */
+export function calcHeroPriceFontPx(
+  displayStr: string | null | undefined,
+  basePx: number,
+  minPx = 38
+): number {
+  const len = String(displayStr || '').trim().length;
+  if (len <= 3) return basePx;
+  if (len === 4) return Math.max(minPx, Math.round(basePx * 0.92));
+  if (len === 5) return Math.max(minPx, Math.round(basePx * 0.82));
+  if (len === 6) return Math.max(minPx, Math.round(basePx * 0.72));
+  return Math.max(minPx, Math.round(basePx * 0.62));
+}
+
+/** 타이틀 글자수(20자~35자 이상 장문)에 맞춰 헤드라인 크기를 자연스럽게 조절 */
+export function calcHeadlineFontPx(
+  text: string | null | undefined,
+  basePx: number,
+  minPx = 28
+): number {
+  const len = String(text || '').trim().length;
+  if (len <= 15) return basePx;
+  if (len <= 20) return Math.max(minPx, Math.round(basePx * 0.88));
+  if (len <= 26) return Math.max(minPx, Math.round(basePx * 0.78));
+  return Math.max(minPx, Math.round(basePx * 0.68));
 }
 
 export interface MonthlyThemeToken {
@@ -273,17 +388,11 @@ export interface MonthlyThemeToken {
   shortSeason: string;
   en: string;
   sealSub: string;
-  /** 60% 클린 지류 배경 (전 월 인쇄 친화 라이트 지류 톤으로 통일) */
   bg: string;
-  /** 무대·서브 블록 톤온톤 틴트 */
   surfaceTint: string;
-  /** 30% 딥 앵커 컬러 (뒷배경·헤더·타이틀 대비용 고밀도 다크/딥 톤) */
   primary: string;
-  /** 10% 핵심 시선 포인트 컬러 (가격·핵심 배지용 고채도 컬러) */
   accent: string;
-  /** 서브 하이라이트·메탈릭 포인트 */
   gold: string;
-  /** 스포트라이트 광원 오라 */
   aura: string;
   dark: boolean;
   kicker: string;
@@ -292,10 +401,6 @@ export interface MonthlyThemeToken {
   headline: string;
 }
 
-/**
- * 전면 리마스터링된 1월~12월 디자이너 컬러 팔레트
- * - 칙칙한 브라운·올리브 탁색을 전면 제거하고 명도 대비(Contrast Ratio)와 인쇄·화면 발색을 극대화
- */
 export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
   {
     m: 1,
@@ -516,8 +621,7 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
 ];
 
 /**
- * 테마 + 디자인 시안(A~D) + 월별 컬러(1~12월) 선택 완료 시
- * 해당 조합의 조형 리듬과 시즌 분위기에 딱 맞는 기본 타이틀·문구 자동 세팅
+ * 테마 + 디자인 시안 + 월별 컬러 기준 기본 문구 생성기 (미리보기 및 신규 주제 전환용)
  */
 export function applyThemeVariantMonthPreset(
   prev: StorePopSpec,
@@ -526,6 +630,7 @@ export function applyThemeVariantMonthPreset(
   month: number
 ): StorePopSpec {
   const th = MONTHLY_THEMES_12.find((t) => t.m === month) || MONTHLY_THEMES_12[0];
+  const bv: BuiltinVariantKind = isBuiltinVariant(variant) ? variant : 'A';
 
   const next: StorePopSpec = {
     ...prev,
@@ -538,13 +643,13 @@ export function applyThemeVariantMonthPreset(
   };
 
   if (tpl === 'everyday') {
-    const headlineByVar: Record<SubVariantKind, string> = {
+    const headlineByVar: Record<BuiltinVariantKind, string> = {
       A: `${th.shortSeason} 프리미엄 추천 가전`,
       B: `매장 강력추천 · ${th.shortSeason} 주력 모델`,
       C: `${th.shortSeason} 베스트 추천 모델 특별혜택`,
       D: th.headline,
     };
-    const kickerByVar: Record<SubVariantKind, string> = {
+    const kickerByVar: Record<BuiltinVariantKind, string> = {
       A: `BEST PICK · ${th.m}월 추천`,
       B: `STORE CHOICE · ${th.kicker}`,
       C: `추천 주력 모델`,
@@ -552,28 +657,28 @@ export function applyThemeVariantMonthPreset(
     };
     next.single = {
       ...prev.single,
-      kicker: kickerByVar[variant],
+      kicker: kickerByVar[bv],
       period: th.period,
       lead: th.lead,
-      headline: headlineByVar[variant],
+      headline: headlineByVar[bv],
       benefit:
         prev.single.benefit ||
         '제휴카드 캐시백 및 매장 특별 혜택 적용 기준 (전월 실적 조건 충족 시)',
     };
   } else if (tpl === 'limited') {
-    const headlineByVar: Record<SubVariantKind, string> = {
+    const headlineByVar: Record<BuiltinVariantKind, string> = {
       A: `${th.shortSeason} 선착순 도어버스터 특가`,
       B: `${th.shortSeason} 프라이빗 바우처 특가`,
       C: `망설이면 품절! ${th.m}월 단독 집중특가`,
       D: `${th.shortSeason} 스포트라이트 한정특가`,
     };
-    const kickerByVar: Record<SubVariantKind, string> = {
+    const kickerByVar: Record<BuiltinVariantKind, string> = {
       A: `${th.m}월 긴급 도어버스터`,
       B: 'VIP SPECIAL VOUCHER',
       C: 'HOT DEAL · 집중판매',
       D: 'SPOTLIGHT LIMITED',
     };
-    const stockByVar: Record<SubVariantKind, string> = {
+    const stockByVar: Record<BuiltinVariantKind, string> = {
       A: '선착순 5대 한정',
       B: '특별배정 한정수량',
       C: '선착순 긴급물량',
@@ -581,17 +686,17 @@ export function applyThemeVariantMonthPreset(
     };
     next.single = {
       ...prev.single,
-      kicker: kickerByVar[variant],
-      stockBadge: stockByVar[variant],
+      kicker: kickerByVar[bv],
+      stockBadge: stockByVar[bv],
       period: `${th.period} (소진 시 조기마감)`,
       lead: `${th.shortSeason} 시즌 가장 강력한 체감 혜택으로 준비했습니다`,
-      headline: headlineByVar[variant],
+      headline: headlineByVar[bv],
       benefit:
         prev.single.benefit ||
         '한정수량 특별가 · 제휴카드 캐시백 반영 기준 (전월 실적 조건 충족 시)',
     };
   } else if (tpl === 'package') {
-    const titleByVar: Record<SubVariantKind, string> = {
+    const titleByVar: Record<BuiltinVariantKind, string> = {
       A: `${th.shortSeason} 프리미엄 다품목 패키지`,
       B: `${th.shortSeason} 공간맞춤 쇼룸 세트`,
       C: `${th.shortSeason} 에디토리얼 큐레이션 세트`,
@@ -601,22 +706,22 @@ export function applyThemeVariantMonthPreset(
       ...prev.pkg,
       period: th.period,
       subKicker: `${th.shortSeason} 고객 최다 선택 다품목 구성`,
-      title: titleByVar[variant],
+      title: titleByVar[bv],
     };
   } else if (tpl === 'display') {
-    const headlineByVar: Record<SubVariantKind, string> = {
+    const headlineByVar: Record<BuiltinVariantKind, string> = {
       A: `${th.m}월 진열 현품 메가 클리어런스`,
       B: `매장 진열 정품 파격 할인전`,
       C: `쇼룸 전시 정품 스페셜 프라이스`,
       D: `매장 진열 현품 단 1대 특별할인`,
     };
-    const badgeByVar: Record<SubVariantKind, string> = {
+    const badgeByVar: Record<BuiltinVariantKind, string> = {
       A: '진열현품 마지막 1대',
       B: '현품 파격 인하',
       C: '프리미엄 전시정품',
       D: '선착순 1대 즉시할인',
     };
-    const gradeByVar: Record<SubVariantKind, string> = {
+    const gradeByVar: Record<BuiltinVariantKind, string> = {
       A: 'DISPLAY LAST 01',
       B: 'S급 컨디션 정품',
       C: '전문 매니저 검수완료',
@@ -624,13 +729,152 @@ export function applyThemeVariantMonthPreset(
     };
     next.display = {
       ...prev.display,
-      badgeText: badgeByVar[variant],
-      conditionGrade: gradeByVar[variant],
-      headline: headlineByVar[variant],
+      badgeText: badgeByVar[bv],
+      conditionGrade: gradeByVar[bv],
+      headline: headlineByVar[bv],
     };
   }
 
   return next;
+}
+
+/**
+ * [스마트 테마·시안·컬러 전환 규칙]
+ * 1) 같은 주제(prev.tpl === nextTpl) 내에서 디자인 시안·월별 색상만 변경할 때:
+ *    -> 사용자가 입력해둔 제목·문구·금액·모델·실사 입력칸 전체 100% 그대로 유지!
+ * 2) 다른 주제(prev.tpl !== nextTpl)로 테마가 바뀔 때:
+ *    -> 새 주제에 맞는 기본 타이틀·배지는 세팅하되, 입력해둔 [모델입력칸(모델코드·브랜드품목·스펙)]과 [제품누끼(customImg)]는 새 주제로 자동 이관 유지!
+ */
+export function applySmartThemeVariantTransition(
+  prev: StorePopSpec,
+  nextTpl: StorePopMasterKind,
+  nextVariant: SubVariantKind,
+  nextMonth: number
+): StorePopSpec {
+  const th = MONTHLY_THEMES_12.find((t) => t.m === nextMonth) || MONTHLY_THEMES_12[0];
+
+  // 1) 같은 주제(동일 테마) 내 시안 또는 시즌 컬러 변경 -> 모든 입력칸 100% 유지
+  if (prev.tpl === nextTpl) {
+    return {
+      ...prev,
+      month: th.m,
+      everydayVariant: nextTpl === 'everyday' ? nextVariant : prev.everydayVariant,
+      limitedVariant: nextTpl === 'limited' ? nextVariant : prev.limitedVariant,
+      packageVariant: nextTpl === 'package' ? nextVariant : prev.packageVariant,
+      displayVariant: nextTpl === 'display' ? nextVariant : prev.displayVariant,
+    };
+  }
+
+  // 2) 다른 주제로 변경 -> 직전 주제의 모델 입력값 + 제품 누끼 추출 후 이관
+  let carriedModel = '';
+  let carriedBrandCat = '';
+  let carriedSpecs = '';
+  let carriedImg = '';
+
+  if (prev.tpl === 'everyday' || prev.tpl === 'limited') {
+    carriedModel = prev.single.modelCode;
+    carriedBrandCat = prev.single.brandCat;
+    carriedSpecs = prev.single.specs;
+    carriedImg = prev.single.customImg;
+  } else if (prev.tpl === 'display') {
+    carriedModel = prev.display.modelCode;
+    carriedBrandCat = prev.display.brandCat;
+    carriedSpecs = prev.display.specs;
+    carriedImg = prev.display.customImg;
+  } else if (prev.tpl === 'package' && prev.pkg.items.length > 0) {
+    const first = prev.pkg.items[0];
+    carriedModel = first.model || '';
+    carriedBrandCat = first.cat || '';
+    carriedImg = first.customImg || '';
+  }
+
+  const baseTransition = applyThemeVariantMonthPreset(prev, nextTpl, nextVariant, th.m);
+
+  // 양방향 모델·누끼 보존 동기화
+  baseTransition.single = {
+    ...baseTransition.single,
+    modelCode: carriedModel || prev.single.modelCode,
+    brandCat: carriedBrandCat || prev.single.brandCat,
+    specs: carriedSpecs || prev.single.specs,
+    customImg: carriedImg || prev.single.customImg,
+  };
+
+  baseTransition.display = {
+    ...baseTransition.display,
+    modelCode: carriedModel || prev.display.modelCode,
+    brandCat: carriedBrandCat || prev.display.brandCat,
+    specs: carriedSpecs || prev.display.specs,
+    customImg: carriedImg || prev.display.customImg,
+  };
+
+  if (nextTpl === 'package') {
+    if (prev.pkg.items.length > 0) {
+      baseTransition.pkg = {
+        ...baseTransition.pkg,
+        items: prev.pkg.items,
+      };
+    } else if (carriedModel || carriedImg) {
+      baseTransition.pkg = {
+        ...baseTransition.pkg,
+        items: [
+          {
+            id: 'pk_carried_' + Date.now().toString(36),
+            cat: carriedBrandCat || '세트 주력 품목',
+            model: carriedModel,
+            customImg: carriedImg,
+            cx: 0.5,
+            by: 0.9,
+            scale: 1,
+            baseW: estimateApplianceBaseWidth(`${carriedBrandCat} ${carriedModel}`),
+            flip: false,
+            z: 1,
+          },
+        ],
+      };
+    }
+  }
+
+  return baseTransition;
+}
+
+export const HIDDEN_BUILTIN_VARIANTS_KEY = 'himart_store_pop_hidden_variants_v1';
+
+export type HiddenVariantsMap = Record<StorePopMasterKind, BuiltinVariantKind[]>;
+
+export function createEmptyHiddenVariantsMap(): HiddenVariantsMap {
+  return {
+    everyday: [],
+    limited: [],
+    package: [],
+    display: [],
+  };
+}
+
+export function loadHiddenBuiltinVariants(): HiddenVariantsMap {
+  const empty = createEmptyHiddenVariantsMap();
+  if (typeof localStorage === 'undefined') return empty;
+  try {
+    const raw = localStorage.getItem(HIDDEN_BUILTIN_VARIANTS_KEY);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw);
+    return {
+      everyday: Array.isArray(parsed?.everyday) ? parsed.everyday.filter(isBuiltinVariant) : [],
+      limited: Array.isArray(parsed?.limited) ? parsed.limited.filter(isBuiltinVariant) : [],
+      package: Array.isArray(parsed?.package) ? parsed.package.filter(isBuiltinVariant) : [],
+      display: Array.isArray(parsed?.display) ? parsed.display.filter(isBuiltinVariant) : [],
+    };
+  } catch {
+    return empty;
+  }
+}
+
+export function saveHiddenBuiltinVariants(map: HiddenVariantsMap): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(HIDDEN_BUILTIN_VARIANTS_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
 }
 
 export function parseManwonNumber(raw: string | number | null | undefined): number {
@@ -646,13 +890,12 @@ export function formatManwonDisplay(raw: string | number | null | undefined): st
   return Number.isInteger(n) ? n.toLocaleString('ko-KR') : String(n);
 }
 
-/** 세트 품목들을 실제 물리 폭 비례에 맞춰 쇼룸 무대 좌우 균등 배치 */
 export function computeAutoPackageStageLayout(items: PackageStageItem[]): PackageStageItem[] {
   const n = items.length;
   if (n === 0) return [];
   const weights = items.map((it) => Math.max(0.12, it.baseW || 0.22));
   const totalW = weights.reduce((a, b) => a + b, 0);
-  const usableSpan = n === 1 ? 0.42 : n === 2 ? 0.68 : n === 3 ? 0.80 : 0.86;
+  const usableSpan = n === 1 ? 0.42 : n === 2 ? 0.68 : n === 3 ? 0.8 : 0.86;
   const startX = (1 - usableSpan) / 2;
 
   let cursor = startX;

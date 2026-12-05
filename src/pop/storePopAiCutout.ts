@@ -386,7 +386,7 @@ export async function fetchModelCutoutWithAi(rawModelCode: string): Promise<AiMo
       sourceNote: '',
       needsApiKey: true,
       errorMessage:
-        '통합앱 AI 키가 아직 설정되지 않았습니다. 상단 [AI 설정]에서 키를 등록하거나 제품 사진을 직접 붙여넣어 주세요(Ctrl+V).',
+        '통합앱 AI 키가 아직 설정되지 않았습니다. 통합앱 우측 상단 메뉴의 설정에서 AI 키를 확인하거나 제품 사진을 직접 붙여넣어 주세요(Ctrl+V).',
     };
   }
 
