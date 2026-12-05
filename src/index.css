@@ -87,8 +87,8 @@ html[data-theme="dark"] {
 }
 
 /* Light surface harmonization for legacy sub-views (CRM, POP, Care tables) */
-html[data-theme="light"] .bg-slate-50:not(.print-sheet *):not(.pop-card-print *),
-html[data-theme="light"] .bg-slate-100:not(.print-sheet *):not(.pop-card-print *) {
+html[data-theme="light"] .bg-slate-50:not(.print-sheet *):not(.pop-card-print *):not(.store-pop-artboard):not(.store-pop-artboard *),
+html[data-theme="light"] .bg-slate-100:not(.print-sheet *):not(.pop-card-print *):not(.store-pop-artboard):not(.store-pop-artboard *) {
   background-color: #f2f4f6;
 }
 
@@ -98,14 +98,14 @@ html[data-theme="dark"] .app-shell-bg {
   color: #f8fafc !important;
 }
 
-html[data-theme="dark"] main:not(.print-stage) .bg-slate-50:not(.print-sheet *):not(.pop-card-print *),
-html[data-theme="dark"] main:not(.print-stage) .bg-slate-100:not(.print-sheet *):not(.pop-card-print *),
-html[data-theme="dark"] div.min-h-screen:not(.print-sheet):not(.pop-card-print) {
+html[data-theme="dark"] main:not(.print-stage) .bg-slate-50:not(.print-sheet *):not(.pop-card-print *):not(.store-pop-artboard):not(.store-pop-artboard *),
+html[data-theme="dark"] main:not(.print-stage) .bg-slate-100:not(.print-sheet *):not(.pop-card-print *):not(.store-pop-artboard):not(.store-pop-artboard *),
+html[data-theme="dark"] div.min-h-screen:not(.print-sheet):not(.pop-card-print):not(.store-pop-artboard) {
   background-color: #0b1120 !important;
   color: #f8fafc !important;
 }
 
-html[data-theme="dark"] div:not(.print-sheet):not(.print-sheet *):not(.pop-card-print):not(.pop-card-print *):not(.schedule-pro-modal):not(.schedule-pro-modal *) > .bg-white:not(.print-sheet):not(.pop-card-print) {
+html[data-theme="dark"] div:not(.print-sheet):not(.print-sheet *):not(.pop-card-print):not(.store-pop-artboard):not(.pop-card-print *):not(.store-pop-artboard):not(.store-pop-artboard *):not(.schedule-pro-modal):not(.schedule-pro-modal *) > .bg-white:not(.print-sheet):not(.pop-card-print):not(.store-pop-artboard) {
   background-color: #131c2e !important;
   border-color: rgba(255, 255, 255, 0.09) !important;
   color: #f8fafc !important;
@@ -117,19 +117,19 @@ html[data-theme="dark"] header.bg-white\/95 {
   color: #f8fafc !important;
 }
 
-html[data-theme="dark"] :not(.print-sheet *):not(.pop-card-print *) > .text-slate-900,
-html[data-theme="dark"] :not(.print-sheet *):not(.pop-card-print *) > .text-slate-800 {
+html[data-theme="dark"] :not(.print-sheet *):not(.pop-card-print *):not(.store-pop-artboard):not(.store-pop-artboard *) > .text-slate-900,
+html[data-theme="dark"] :not(.print-sheet *):not(.pop-card-print *):not(.store-pop-artboard):not(.store-pop-artboard *) > .text-slate-800 {
   color: #f5f7fa !important;
 }
 
-html[data-theme="dark"] :not(.print-sheet *):not(.pop-card-print *) > .text-slate-600,
-html[data-theme="dark"] :not(.print-sheet *):not(.pop-card-print *) > .text-slate-500 {
+html[data-theme="dark"] :not(.print-sheet *):not(.pop-card-print *):not(.store-pop-artboard):not(.store-pop-artboard *) > .text-slate-600,
+html[data-theme="dark"] :not(.print-sheet *):not(.pop-card-print *):not(.store-pop-artboard):not(.store-pop-artboard *) > .text-slate-500 {
   color: #8c96a4 !important;
 }
 
-html[data-theme="dark"] input:not(.print-sheet *):not(.pop-card-print *),
-html[data-theme="dark"] select:not(.print-sheet *):not(.pop-card-print *),
-html[data-theme="dark"] textarea:not(.print-sheet *):not(.pop-card-print *) {
+html[data-theme="dark"] input:not(.print-sheet *):not(.pop-card-print *):not(.store-pop-artboard):not(.store-pop-artboard *),
+html[data-theme="dark"] select:not(.print-sheet *):not(.pop-card-print *):not(.store-pop-artboard):not(.store-pop-artboard *),
+html[data-theme="dark"] textarea:not(.print-sheet *):not(.pop-card-print *):not(.store-pop-artboard):not(.store-pop-artboard *) {
   background-color: #1b1f28 !important;
   border-color: rgba(255, 255, 255, 0.14) !important;
   color: #f5f7fa !important;

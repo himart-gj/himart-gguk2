@@ -215,9 +215,9 @@ export const HiMobileView: React.FC<HiMobileViewProps> = ({ onBackToHome, backLa
                 💳 유심 · eSIM 비용 안내
               </div>
               <div className="text-sm sm:text-base font-extrabold text-[#191F28] dark:text-slate-50 mt-0.5 tabular-nums">
-                NFC 유심 <span className="font-mono text-[#1B64DA] dark:text-blue-400">8,800원</span> · 일반 유심{' '}
-                <span className="font-mono text-[#1B64DA] dark:text-blue-400">6,600원</span> · eSIM{' '}
-                <span className="font-mono text-[#1B64DA] dark:text-blue-400">3,000원</span>
+                NFC 유심 <span className="font-mono text-[#1B64DA] dark:text-blue-400 whitespace-nowrap">8,800원</span> · 일반 유심{' '}
+                <span className="font-mono text-[#1B64DA] dark:text-blue-400 whitespace-nowrap">6,600원</span> · eSIM{' '}
+                <span className="font-mono text-[#1B64DA] dark:text-blue-400 whitespace-nowrap">3,000원</span>
               </div>
             </div>
           </SurfaceCard>

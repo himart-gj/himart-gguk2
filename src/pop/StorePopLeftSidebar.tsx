@@ -3,9 +3,11 @@ import {
   Building2,
   ChevronDown,
   ChevronUp,
+  EyeOff,
   FileSpreadsheet,
   FlipHorizontal,
   Layers,
+  LayoutGrid,
   Loader2,
   Maximize2,
   Minimize2,
@@ -21,22 +23,25 @@ import { DisplayCatalogEntry } from './displayTypes';
 import {
   applyThemeVariantMonthPreset,
   computeAutoPackageStageLayout,
+  CustomPopTemplateDef,
   cutoutUploadedFile,
   estimateApplianceBaseWidth,
   getActiveVariantForSpec,
+  isBuiltinVariant,
   MONTHLY_THEMES_12,
+  STORE_POP_FORMAT_OPTIONS,
   STORE_POP_MASTER_THEMES,
-  StorePopFormat,
   StorePopMasterKind,
   StorePopSpec,
   StudioCatalogItem,
-  SubVariantKind,
   THEME_VARIANT_OPTIONS,
 } from './storePopStudioConfig';
 
 export interface StorePopLeftSidebarProps {
   spec: StorePopSpec;
   setSpec: React.Dispatch<React.SetStateAction<StorePopSpec>>;
+  customTemplates: CustomPopTemplateDef[];
+  onToggleCustomMask: (tplId: string, nextMask: boolean) => void;
   excelCatalog: DisplayCatalogEntry[];
   showStoreCfg: boolean;
   setShowStoreCfg: React.Dispatch<React.SetStateAction<boolean>>;
@@ -61,19 +66,15 @@ export interface StorePopLeftSidebarProps {
   setSelectedPkgItemId: React.Dispatch<React.SetStateAction<string | null>>;
   setIsExcelModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   onOpenDesignWizard: (kind: StorePopMasterKind) => void;
+  onOpenFormatModal: () => void;
   notify: (msg: string) => void;
 }
-
-const FORMAT_OPTIONS: Array<{ id: StorePopFormat; title: string; sub: string }> = [
-  { id: 'A4', title: 'A4 세로', sub: '아크릴 · 기본 쇼카드' },
-  { id: 'A5_2UP', title: 'A5 2분할', sub: 'A4에 중형 2장 인쇄' },
-  { id: 'A3', title: 'A3 대형', sub: '입구 이젤 · 매대 포스터' },
-  { id: 'TV_16_9', title: 'TV · 태블릿', sub: '16:9 와이드 화면' },
-];
 
 export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
   spec,
   setSpec,
+  customTemplates,
+  onToggleCustomMask,
   excelCatalog,
   showStoreCfg,
   setShowStoreCfg,
@@ -93,25 +94,23 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
   setSelectedPkgItemId,
   setIsExcelModalOpen,
   onOpenDesignWizard,
+  onOpenFormatModal,
   notify,
 }) => {
   const activeVar = getActiveVariantForSpec(spec);
   const activeThemeMeta =
     STORE_POP_MASTER_THEMES.find((t) => t.id === spec.tpl) || STORE_POP_MASTER_THEMES[0];
   const variantOptions = THEME_VARIANT_OPTIONS[spec.tpl] || THEME_VARIANT_OPTIONS.everyday;
-  const activeVarMeta = variantOptions.find((v) => v.v === activeVar) || variantOptions[0];
+  const activeCustomTpl = !isBuiltinVariant(activeVar)
+    ? customTemplates.find((c) => c.id === activeVar) || null
+    : null;
+  const activeVarLabel = activeCustomTpl
+    ? activeCustomTpl.title
+    : (variantOptions.find((v) => v.v === activeVar)?.v ? `시안 ${activeVar}` : '시안 A');
   const activeMonthMeta =
     MONTHLY_THEMES_12.find((m) => m.m === spec.month) || MONTHLY_THEMES_12[0];
-
-  const handleSetVariantDirect = (v: SubVariantKind) => {
-    setSpec((prev) => ({
-      ...prev,
-      everydayVariant: prev.tpl === 'everyday' ? v : prev.everydayVariant,
-      limitedVariant: prev.tpl === 'limited' ? v : prev.limitedVariant,
-      packageVariant: prev.tpl === 'package' ? v : prev.packageVariant,
-      displayVariant: prev.tpl === 'display' ? v : prev.displayVariant,
-    }));
-  };
+  const activeFmtMeta =
+    STORE_POP_FORMAT_OPTIONS.find((f) => f.id === spec.fmt) || STORE_POP_FORMAT_OPTIONS[0];
 
   const handleSingleOrDisplayFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -211,63 +210,65 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
   };
 
   const inputCls =
-    'w-full h-9 px-3 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-[#191F28] dark:text-slate-100 focus:outline-none focus:border-[#191F28] dark:focus:border-blue-400';
-  const labelCls = 'block text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1';
+    'w-full h-9 px-2.5 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-[#191F28] dark:text-slate-100 focus:outline-none focus:border-[#191F28] dark:focus:border-blue-400 min-w-0';
+  const labelCls =
+    'block text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1 truncate';
 
   return (
-    <aside className="bg-white dark:bg-[#111827] border-r border-[#D1D6DB] dark:border-slate-800 p-4 space-y-4 lg:max-h-[calc(100vh-56px)] lg:overflow-y-auto">
-      {/* 0. 지점명 & 하단 표기 설정 */}
+    <aside className="bg-white dark:bg-[#111827] border-b min-[600px]:border-b-0 min-[600px]:border-r border-[#D1D6DB] dark:border-slate-800 p-3 sm:p-3.5 space-y-3 min-w-0">
+      {/* 1순위 최상단: 지점명 · 연락처 · 디자인 인장 버튼 */}
       <div className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/70 overflow-hidden">
         <button
           type="button"
           onClick={() => setShowStoreCfg((v) => !v)}
-          className="w-full px-3.5 py-2.5 flex items-center justify-between text-left cursor-pointer"
+          className="w-full px-3 py-2.5 flex items-center justify-between gap-1.5 text-left cursor-pointer"
         >
-          <span className="inline-flex items-center gap-1.5 text-xs font-black">
-            <Building2 className="w-3.5 h-3.5 text-[#E60012]" />
-            <span>지점명 · 연락처 · 디자이너 인장 설정</span>
-            <span className="px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[10.5px] font-extrabold text-[#191F28] dark:text-slate-200">
+          <span className="inline-flex items-center gap-1.5 text-xs font-black min-w-0">
+            <Building2 className="w-3.5 h-3.5 text-[#E60012] shrink-0" />
+            <span className="truncate">지점명 · 연락처 · 디자인 인장</span>
+          </span>
+          <span className="inline-flex items-center gap-1 shrink-0">
+            <span className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[10px] font-extrabold text-[#191F28] dark:text-slate-200 max-w-[74px] truncate">
               {spec.store.branchName}
             </span>
+            {showStoreCfg ? (
+              <ChevronUp className="w-3.5 h-3.5 text-[#6B7684]" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 text-[#6B7684]" />
+            )}
           </span>
-          {showStoreCfg ? (
-            <ChevronUp className="w-4 h-4 text-[#6B7684]" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-[#6B7684]" />
-          )}
         </button>
 
         {showStoreCfg && (
-          <div className="px-3.5 pb-3.5 pt-1 space-y-2.5 border-t border-[#E5E8EB] dark:border-slate-800">
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className={labelCls}>지점명 (자유 수정)</label>
-                <input
-                  type="text"
-                  value={spec.store.branchName}
-                  onChange={(e) =>
-                    setSpec((p) => ({
-                      ...p,
-                      store: { ...p.store, branchName: e.target.value },
-                    }))
-                  }
-                  className={inputCls}
-                />
-              </div>
-              <div>
-                <label className={labelCls}>상담 연락처</label>
-                <input
-                  type="text"
-                  value={spec.store.tel}
-                  onChange={(e) =>
-                    setSpec((p) => ({
-                      ...p,
-                      store: { ...p.store, tel: e.target.value },
-                    }))
-                  }
-                  className={inputCls}
-                />
-              </div>
+          <div className="px-3 pb-3 pt-1.5 space-y-2 border-t border-[#E5E8EB] dark:border-slate-800">
+            <div>
+              <label className={labelCls}>지점명 (자유 수정)</label>
+              <input
+                type="text"
+                value={spec.store.branchName}
+                onChange={(e) =>
+                  setSpec((p) => ({
+                    ...p,
+                    store: { ...p.store, branchName: e.target.value },
+                  }))
+                }
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label className={labelCls}>상담 연락처</label>
+              <input
+                type="text"
+                value={spec.store.tel}
+                onChange={(e) =>
+                  setSpec((p) => ({
+                    ...p,
+                    store: { ...p.store, tel: e.target.value },
+                  }))
+                }
+                className={inputCls}
+              />
             </div>
 
             <div>
@@ -285,7 +286,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
               />
             </div>
 
-            <div className="flex items-center gap-3 flex-wrap pt-0.5 text-[11.5px] font-bold">
+            <div className="flex flex-col gap-1.5 pt-0.5 text-[11px] font-bold">
               <label className="inline-flex items-center gap-1.5 cursor-pointer">
                 <input
                   type="checkbox"
@@ -297,209 +298,136 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                     }))
                   }
                 />
-                <span>지점 주소·전화 푸터 표시</span>
+                <span>하단 주소·연락처 푸터 표시</span>
               </label>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={spec.signature.editorialSeal}
-                  onChange={(e) =>
-                    setSpec((p) => ({
-                      ...p,
-                      signature: { ...p.signature, editorialSeal: e.target.checked },
-                    }))
-                  }
-                />
-                <span>원형 인증 씰</span>
-              </label>
-              <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={spec.signature.ticketNotch}
-                  onChange={(e) =>
-                    setSpec((p) => ({
-                      ...p,
-                      signature: { ...p.signature, ticketNotch: e.target.checked },
-                    }))
-                  }
-                />
-                <span>티켓 타공 노치</span>
-              </label>
+              <div className="flex items-center gap-3 flex-wrap">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={spec.signature.editorialSeal}
+                    onChange={(e) =>
+                      setSpec((p) => ({
+                        ...p,
+                        signature: { ...p.signature, editorialSeal: e.target.checked },
+                      }))
+                    }
+                  />
+                  <span>원형 인장</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={spec.signature.ticketNotch}
+                    onChange={(e) =>
+                      setSpec((p) => ({
+                        ...p,
+                        signature: { ...p.signature, ticketNotch: e.target.checked },
+                      }))
+                    }
+                  />
+                  <span>타공 노치</span>
+                </label>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* 1. 4대 메인 테마 선택 -> 팝업에서 4종 시안 -> 월별 시즌 컬러 */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-black text-[#191F28] dark:text-white">
-            1. 테마 선택 (클릭 시 4종 시안 · 컬러 팝업)
+      {/* 2순위: [테마 선택] 과 [출력 규격] 가로 나란히 배치 (클릭 시 팝업 오픈) */}
+      <div className="grid grid-cols-2 gap-1.5">
+        <button
+          type="button"
+          onClick={() => onOpenDesignWizard(spec.tpl)}
+          className="rounded-2xl border-2 border-[#E60012]/80 bg-[#FFF1F2]/75 dark:bg-rose-500/15 hover:border-[#E60012] p-2.5 text-left transition cursor-pointer min-w-0"
+        >
+          <div className="flex items-center gap-1 text-[11px] font-black text-[#E60012] dark:text-rose-300">
+            <Palette className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">테마 선택</span>
+          </div>
+          <div className="text-xs font-black text-[#191F28] dark:text-white mt-1 truncate">
+            {activeThemeMeta.shortTitle} · {activeVarLabel}
+          </div>
+          <div className="flex items-center gap-1 mt-0.5">
+            <span
+              className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15"
+              style={{ background: activeMonthMeta.accent }}
+            />
+            <span className="text-[10px] font-bold text-[#6B7684] dark:text-slate-400 truncate">
+              {spec.month}월 컬러
+            </span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenFormatModal}
+          className="rounded-2xl border-2 border-[#D1D6DB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-900 hover:border-[#191F28] p-2.5 text-left transition cursor-pointer min-w-0"
+        >
+          <div className="flex items-center gap-1 text-[11px] font-black text-[#1B64DA] dark:text-blue-300">
+            <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">출력 규격</span>
+          </div>
+          <div className="text-xs font-black text-[#191F28] dark:text-white mt-1 truncate">
+            {activeFmtMeta.shortLabel}
+          </div>
+          <div className="text-[10px] font-bold text-[#6B7684] dark:text-slate-400 mt-0.5 truncate">
+            {activeFmtMeta.dimLabel}
+          </div>
+        </button>
+      </div>
+
+      {/* 커스텀 디자인 사용 중일 때 샘플글자 가림막 토글 + 기본문구 리셋 */}
+      <div className="flex items-center justify-between gap-1.5 flex-wrap px-0.5">
+        {activeCustomTpl ? (
+          <button
+            type="button"
+            onClick={() =>
+              onToggleCustomMask(activeCustomTpl.id, !activeCustomTpl.maskSampleText)
+            }
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10.5px] font-extrabold cursor-pointer ${
+              activeCustomTpl.maskSampleText
+                ? 'bg-[#191F28] text-white border-[#191F28]'
+                : 'bg-white dark:bg-slate-800 border-[#D1D6DB] text-[#4E5968]'
+            }`}
+          >
+            <EyeOff className="w-3 h-3" />
+            <span>원본 글자 가림막 {activeCustomTpl.maskSampleText ? 'ON' : 'OFF'}</span>
+          </button>
+        ) : (
+          <span className="text-[10.5px] font-bold text-[#6B7684] dark:text-slate-400">
+            우측 포스터 글자 직접 클릭 수정 가능
           </span>
-          <span className="text-[11px] font-extrabold text-[#E60012]">총 16종 디자인</span>
-        </div>
+        )}
 
-        <div className="grid grid-cols-2 gap-2">
-          {STORE_POP_MASTER_THEMES.map((tm) => {
-            const isSelected = spec.tpl === tm.id;
-            return (
-              <button
-                key={tm.id}
-                type="button"
-                onClick={() => onOpenDesignWizard(tm.id)}
-                className={`rounded-2xl border-2 p-2.5 text-left transition cursor-pointer ${
-                  isSelected
-                    ? 'border-[#E60012] bg-[#FFF1F2]/70 dark:bg-rose-500/15 shadow-2xs'
-                    : 'border-[#E5E8EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900 hover:border-[#191F28]'
-                }`}
-              >
-                <div className="text-[10px] font-extrabold text-[#E60012] dark:text-rose-300">
-                  {tm.tag}
-                </div>
-                <div className="text-[13px] font-black text-[#191F28] dark:text-white mt-0.5">
-                  {tm.title}
-                </div>
-                <div className="text-[10.5px] font-semibold text-[#6B7684] dark:text-slate-400 mt-0.5 truncate">
-                  {tm.desc}
-                </div>
-              </button>
+        <button
+          type="button"
+          onClick={() => {
+            setSpec((prev) =>
+              applyThemeVariantMonthPreset(prev, prev.tpl, activeVar, prev.month)
             );
-          })}
-        </div>
-
-        {/* 현재 선택된 디자인 시안 & 시즌 컬러 요약 + 즉시 변경 바 */}
-        <div className="rounded-2xl border border-[#D1D6DB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/80 p-3 space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-[10.5px] font-extrabold text-[#6B7684] dark:text-slate-400">
-                현재 적용 테마 · 디자인 · 컬러
-              </div>
-              <div className="text-xs font-black text-[#191F28] dark:text-white truncate mt-0.5">
-                {activeThemeMeta.title} · {activeVarMeta.title}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => onOpenDesignWizard(spec.tpl)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#191F28] dark:bg-blue-600 text-white text-[11px] font-extrabold cursor-pointer shrink-0"
-            >
-              <Palette className="w-3.5 h-3.5" />
-              <span>시안·컬러 팝업</span>
-            </button>
-          </div>
-
-          {/* 시안 A / B / C / D 빠른 전환 */}
-          <div className="grid grid-cols-4 gap-1.5">
-            {variantOptions.map((vo) => (
-              <button
-                key={vo.v}
-                type="button"
-                onClick={() => handleSetVariantDirect(vo.v)}
-                title={vo.title}
-                className={`py-1.5 rounded-lg border text-[11px] font-black cursor-pointer transition ${
-                  activeVar === vo.v
-                    ? 'bg-[#E60012] text-white border-[#E60012]'
-                    : 'bg-white dark:bg-slate-800 border-[#D1D6DB] dark:border-slate-700 text-[#4E5968] dark:text-slate-300'
-                }`}
-              >
-                시안 {vo.v}
-              </button>
-            ))}
-          </div>
-
-          {/* 1~12월 컬러 스와치 빠른 전환 + 문구 자동재세팅 */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300">
-                시즌 컬러: <b>{activeMonthMeta.ko}</b> ({activeMonthMeta.shortSeason})
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setSpec((prev) =>
-                    applyThemeVariantMonthPreset(prev, prev.tpl, activeVar, prev.month)
-                  );
-                  notify('현재 테마·시안·컬러에 어울리는 기본 타이틀과 문구로 자동 세팅했습니다.');
-                }}
-                className="inline-flex items-center gap-1 text-[10.5px] font-black text-[#1B64DA] dark:text-blue-300 hover:underline cursor-pointer"
-              >
-                <Wand2 className="w-3 h-3" />
-                <span>어울리는 기본문구 자동세팅</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-6 gap-1.5">
-              {MONTHLY_THEMES_12.map((m) => {
-                const isCurM = spec.month === m.m;
-                return (
-                  <button
-                    key={m.m}
-                    type="button"
-                    onClick={() => setSpec((p) => ({ ...p, month: m.m }))}
-                    title={`${m.ko} (${m.shortSeason})`}
-                    className={`rounded-lg p-1 border text-center cursor-pointer transition ${
-                      isCurM
-                        ? 'border-[#191F28] dark:border-white bg-white dark:bg-slate-800 ring-1 ring-[#191F28]'
-                        : 'border-[#E5E8EB] dark:border-slate-800 bg-white/70 dark:bg-slate-900'
-                    }`}
-                  >
-                    <span className="flex h-2.5 rounded-xs overflow-hidden mb-0.5">
-                      <span style={{ width: '50%', background: m.primary }} />
-                      <span style={{ width: '50%', background: m.accent }} />
-                    </span>
-                    <span className="block text-[10px] font-black">{m.m}월</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+            notify('현재 시즌에 어울리는 기본 타이틀·문구로 재세팅했습니다.');
+          }}
+          className="inline-flex items-center gap-1 text-[10.5px] font-black text-[#1B64DA] dark:text-blue-300 hover:underline cursor-pointer ml-auto"
+        >
+          <Wand2 className="w-3 h-3" />
+          <span>시즌 기본문구 세팅</span>
+        </button>
       </div>
 
-      {/* 2. 출력 용지 · 화면 규격 */}
-      <div className="space-y-2">
-        <div className="text-xs font-black text-[#191F28] dark:text-white">
-          2. 출력 규격 선택
-        </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          {FORMAT_OPTIONS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setSpec((p) => ({ ...p, fmt: f.id }))}
-              className={`rounded-xl border px-2.5 py-2 text-left cursor-pointer transition ${
-                spec.fmt === f.id
-                  ? 'border-[#191F28] dark:border-blue-500 bg-[#191F28] dark:bg-blue-600 text-white'
-                  : 'border-[#D1D6DB] dark:border-slate-700 bg-white dark:bg-slate-900'
-              }`}
-            >
-              <div className="text-xs font-black">{f.title}</div>
-              <div
-                className={`text-[10px] font-semibold ${
-                  spec.fmt === f.id ? 'text-slate-300' : 'text-[#6B7684]'
-                }`}
-              >
-                {f.sub}
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* 3-A. 상시사용형 & 한정특가형 상세 편집 */}
+      {/* 3-A. 상시사용형 & 한정특가형 순서형 입력칸 */}
       {(spec.tpl === 'everyday' || spec.tpl === 'limited') && (
-        <div className="space-y-3 pt-2 border-t border-[#E5E8EB] dark:border-slate-800">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-black">
-              3. {spec.tpl === 'everyday' ? '상시사용형' : '한정특가형'} 제품 · 가격 세팅
+        <div className="space-y-2.5 pt-2 border-t border-[#E5E8EB] dark:border-slate-800">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-xs font-black truncate">
+              {spec.tpl === 'everyday' ? '상시사용형' : '한정특가형'} 입력
             </span>
             <button
               type="button"
               onClick={() => setIsExcelModalOpen(true)}
-              className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#1B64DA] cursor-pointer"
+              className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-[#1B64DA] shrink-0 cursor-pointer"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>엑셀 불러오기</span>
+              <FileSpreadsheet className="w-3 h-3" />
+              <span>엑셀 검색</span>
             </button>
           </div>
 
@@ -509,7 +437,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                 type="text"
                 value={modelQuery}
                 onChange={(e) => setModelQuery(e.target.value)}
-                placeholder="업로드된 엑셀에서 모델명 빠른 검색..."
+                placeholder="엑셀 모델명 빠른 검색..."
                 className={inputCls}
               />
               {searchHits.length > 0 && (
@@ -519,13 +447,13 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                       key={`${hit.m}_${idx}`}
                       type="button"
                       onClick={() => void applyCatalogToActiveMode(hit)}
-                      className="w-full px-3 py-2 text-left hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs cursor-pointer flex items-center justify-between gap-2"
+                      className="w-full px-2.5 py-2 text-left hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs cursor-pointer flex items-center justify-between gap-1.5"
                     >
                       <span className="font-extrabold truncate">
-                        {hit.b} {hit.c} · <b className="text-[#1B64DA]">{hit.m}</b>
+                        {hit.b} · <b className="text-[#1B64DA]">{hit.m}</b>
                       </span>
                       {hit.f && (
-                        <span className="text-[11px] font-black text-[#E60012] shrink-0">
+                        <span className="text-[10.5px] font-black text-[#E60012] shrink-0">
                           {hit.f}만
                         </span>
                       )}
@@ -537,9 +465,9 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
           )}
 
           {/* 모델코드 입력 + AI 실사 자동 누끼 */}
-          <div className="rounded-2xl border border-[#BFDBFE] dark:border-blue-500/30 bg-[#EFF6FF]/60 dark:bg-blue-950/20 p-3 space-y-2">
-            <label className={labelCls}>모델코드 입력 → 통합앱 AI 실사 자동 누끼</label>
-            <div className="flex items-center gap-1.5">
+          <div className="rounded-2xl border border-[#BFDBFE] dark:border-blue-500/30 bg-[#EFF6FF]/60 dark:bg-blue-950/20 p-2.5 space-y-2">
+            <label className={labelCls}>모델코드 → AI 실사 누끼</label>
+            <div className="flex flex-col min-[920px]:flex-row gap-1.5">
               <input
                 type="text"
                 value={spec.single.modelCode}
@@ -555,28 +483,28 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                     void handleFetchSingleOrDisplayAiCutout('single');
                   }
                 }}
-                placeholder="예: RM80F91K1X / OLED77B6XNA"
+                placeholder="모델명 (예: RM80F91K1X)"
                 className={inputCls}
               />
               <button
                 type="button"
                 disabled={aiCutoutBusyKey === 'single'}
                 onClick={() => void handleFetchSingleOrDisplayAiCutout('single')}
-                className="h-9 px-3 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] disabled:opacity-60 text-white text-xs font-black inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                className="h-9 px-2.5 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] disabled:opacity-60 text-white text-xs font-black inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer"
               >
                 {aiCutoutBusyKey === 'single' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
                   <Sparkles className="w-3.5 h-3.5" />
                 )}
-                <span>AI 실사 누끼</span>
+                <span>AI 누끼</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[11px] font-extrabold cursor-pointer">
-                <Upload className="w-3.5 h-3.5 text-[#1B64DA]" />
-                <span>내 사진 올리기 (자동 누끼)</span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[10.5px] font-extrabold cursor-pointer">
+                <Upload className="w-3 h-3 text-[#1B64DA]" />
+                <span>내 사진 올리기</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -590,7 +518,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                   onClick={() =>
                     setSpec((p) => ({ ...p, single: { ...p.single, customImg: '' } }))
                   }
-                  className="px-2.5 py-1.5 rounded-lg border border-[#FECDD3] text-[#E60012] text-[11px] font-extrabold cursor-pointer"
+                  className="px-2 py-1 rounded-lg border border-[#FECDD3] text-[#E60012] text-[10.5px] font-extrabold cursor-pointer"
                 >
                   실사 비우기
                 </button>
@@ -598,7 +526,31 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className={labelCls}>메인 타이틀 (포스터 제목)</label>
+            <input
+              type="text"
+              value={spec.single.headline}
+              onChange={(e) =>
+                setSpec((p) => ({ ...p, single: { ...p.single, headline: e.target.value } }))
+              }
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>보조 카피 (서브 문구)</label>
+            <input
+              type="text"
+              value={spec.single.lead}
+              onChange={(e) =>
+                setSpec((p) => ({ ...p, single: { ...p.single, lead: e.target.value } }))
+              }
+              className={inputCls}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 min-[900px]:grid-cols-2 gap-2">
             <div>
               <label className={labelCls}>상단 포인트 배지</label>
               <input
@@ -612,7 +564,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
             </div>
             <div>
               <label className={labelCls}>
-                {spec.tpl === 'limited' ? '한정수량 배지' : '행사기간'}
+                {spec.tpl === 'limited' ? '한정수량 배지' : '행사 기간'}
               </label>
               {spec.tpl === 'limited' ? (
                 <input
@@ -654,158 +606,125 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
           )}
 
           <div>
-            <label className={labelCls}>메인 타이틀 (포스터 제목)</label>
+            <label className={labelCls}>브랜드 · 품목명</label>
             <input
               type="text"
-              value={spec.single.headline}
+              value={spec.single.brandCat}
               onChange={(e) =>
-                setSpec((p) => ({ ...p, single: { ...p.single, headline: e.target.value } }))
+                setSpec((p) => ({ ...p, single: { ...p.single, brandCat: e.target.value } }))
               }
+              placeholder="예: 삼성 · 4도어 냉장고"
               className={inputCls}
             />
           </div>
 
           <div>
-            <label className={labelCls}>보조 카피 (서브 문구)</label>
+            <label className={labelCls}>핵심 스펙 (쉼표 구분)</label>
             <input
               type="text"
-              value={spec.single.lead}
+              value={spec.single.specs}
               onChange={(e) =>
-                setSpec((p) => ({ ...p, single: { ...p.single, lead: e.target.value } }))
+                setSpec((p) => ({ ...p, single: { ...p.single, specs: e.target.value } }))
               }
+              placeholder="에너지 1등급, AI 맞춤제어"
               className={inputCls}
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-1.5">
             <div>
-              <label className={labelCls}>브랜드 · 품목명</label>
-              <input
-                type="text"
-                value={spec.single.brandCat}
-                onChange={(e) =>
-                  setSpec((p) => ({ ...p, single: { ...p.single, brandCat: e.target.value } }))
-                }
-                placeholder="예: 삼성 · 4도어 냉장고"
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>핵심 스펙 (쉼표 구분)</label>
-              <input
-                type="text"
-                value={spec.single.specs}
-                onChange={(e) =>
-                  setSpec((p) => ({ ...p, single: { ...p.single, specs: e.target.value } }))
-                }
-                placeholder="에너지 1등급, AI 맞춤제어"
-                className={inputCls}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className={labelCls}>기준가 (만원 단위)</label>
+              <label className={labelCls}>기준가 (만원)</label>
               <input
                 type="text"
                 value={spec.single.basePrice}
                 onChange={(e) =>
                   setSpec((p) => ({ ...p, single: { ...p.single, basePrice: e.target.value } }))
                 }
-                placeholder="예: 289"
+                placeholder="289"
                 className={inputCls}
               />
             </div>
             <div>
-              <label className={labelCls}>최종 최대혜택가 (만원 단위)</label>
+              <label className={labelCls}>최종 혜택가 (만원)</label>
               <input
                 type="text"
                 value={spec.single.finalPrice}
                 onChange={(e) =>
                   setSpec((p) => ({ ...p, single: { ...p.single, finalPrice: e.target.value } }))
                 }
-                placeholder="예: 249"
+                placeholder="249"
                 className={inputCls}
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className={labelCls}>혜택 강조 문구 (미입력 시 자동계산)</label>
-              <input
-                type="text"
-                value={spec.single.saveOverride}
-                onChange={(e) =>
-                  setSpec((p) => ({
-                    ...p,
-                    single: { ...p.single, saveOverride: e.target.value },
-                  }))
-                }
-                placeholder="자동 (-40만원 혜택)"
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>하단 혜택 상세 조건</label>
-              <input
-                type="text"
-                value={spec.single.benefit}
-                onChange={(e) =>
-                  setSpec((p) => ({ ...p, single: { ...p.single, benefit: e.target.value } }))
-                }
-                className={inputCls}
-              />
-            </div>
+          <div>
+            <label className={labelCls}>혜택 강조 배지 (비우면 자동계산)</label>
+            <input
+              type="text"
+              value={spec.single.saveOverride}
+              onChange={(e) =>
+                setSpec((p) => ({
+                  ...p,
+                  single: { ...p.single, saveOverride: e.target.value },
+                }))
+              }
+              placeholder="자동 (-40만원 혜택)"
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>하단 혜택 상세 조건</label>
+            <input
+              type="text"
+              value={spec.single.benefit}
+              onChange={(e) =>
+                setSpec((p) => ({ ...p, single: { ...p.single, benefit: e.target.value } }))
+              }
+              className={inputCls}
+            />
           </div>
         </div>
       )}
 
-      {/* 3-B. 세트판매형 (일반·구독 동일 디자인 공유 + 터치 배치 + 카드·프리드 혜택) */}
+      {/* 3-B. 세트판매형 순서형 입력칸 */}
       {spec.tpl === 'package' && (
-        <div className="space-y-3 pt-2 border-t border-[#E5E8EB] dark:border-slate-800">
-          <div className="text-xs font-black">
-            3. 세트판매형 모드 · 품목 실사 · 혜택 세팅
-          </div>
+        <div className="space-y-2.5 pt-2 border-t border-[#E5E8EB] dark:border-slate-800">
+          <div className="text-xs font-black">세트판매형 모드 · 품목 · 가격 입력</div>
 
-          {/* 일반 vs 구독 모드 전환 (디자인은 100% 동일하게 유지) */}
-          <div className="rounded-2xl border border-[#D1D6DB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900 p-3 space-y-2">
+          <div className="rounded-2xl border border-[#D1D6DB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900 p-2.5 space-y-2">
             <div className="grid grid-cols-2 gap-1.5">
               <button
                 type="button"
                 onClick={() =>
                   setSpec((p) => ({ ...p, pkg: { ...p.pkg, saleMode: 'sale' } }))
                 }
-                className={`py-2 rounded-xl text-xs font-black border cursor-pointer transition ${
+                className={`py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
                   spec.pkg.saleMode === 'sale'
                     ? 'bg-[#191F28] text-white border-[#191F28]'
                     : 'bg-white dark:bg-slate-800 border-[#D1D6DB] dark:border-slate-700 text-[#4E5968]'
                 }`}
               >
-                일반 세트 판매
+                일반 판매
               </button>
               <button
                 type="button"
                 onClick={() =>
                   setSpec((p) => ({ ...p, pkg: { ...p.pkg, saleMode: 'sub' } }))
                 }
-                className={`py-2 rounded-xl text-xs font-black border cursor-pointer transition ${
+                className={`py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
                   spec.pkg.saleMode === 'sub'
                     ? 'bg-[#E60012] text-white border-[#E60012]'
                     : 'bg-white dark:bg-slate-800 border-[#D1D6DB] dark:border-slate-700 text-[#4E5968]'
                 }`}
               >
-                다품목 구독 모드
+                다품목 구독
               </button>
             </div>
-            <p className="text-[10.5px] font-bold text-[#6B7684] dark:text-slate-400">
-              일반과 구독 모두 동일한 디자인 시안(A~D)과 시즌 컬러를 사용하며 가격 표기만 전환됩니다.
-            </p>
 
             {spec.pkg.saleMode === 'sub' && (
-              <div className="flex items-center gap-1.5 pt-1 flex-wrap">
-                <span className="text-[11px] font-extrabold text-[#4E5968] mr-1">구독 약정:</span>
+              <div className="grid grid-cols-4 gap-1 pt-0.5">
                 {['36개월', '48개월', '60개월', '72개월'].map((mStr) => (
                   <button
                     key={mStr}
@@ -813,7 +732,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                     onClick={() =>
                       setSpec((p) => ({ ...p, pkg: { ...p.pkg, subMonths: mStr } }))
                     }
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border cursor-pointer ${
+                    className={`py-1 rounded-lg text-[10px] font-extrabold border cursor-pointer ${
                       spec.pkg.subMonths === mStr
                         ? 'bg-[#191F28] text-white border-[#191F28]'
                         : 'bg-white dark:bg-slate-800 border-[#D1D6DB]'
@@ -826,12 +745,10 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
             )}
           </div>
 
-          {/* 세트 구성품 추가 (모델명 AI 누끼 + 사진 업로드) */}
-          <div className="rounded-2xl border border-[#BFDBFE] dark:border-blue-500/30 bg-[#EFF6FF]/60 dark:bg-blue-950/20 p-3 space-y-2">
-            <label className={labelCls}>
-              세트 품목 추가 ({spec.pkg.items.length}/6) — 무대에서 터치 드래그·크기조절
-            </label>
-            <div className="relative flex items-center gap-1.5">
+          {/* 세트 구성품 추가 */}
+          <div className="rounded-2xl border border-[#BFDBFE] dark:border-blue-500/30 bg-[#EFF6FF]/60 dark:bg-blue-950/20 p-2.5 space-y-2">
+            <label className={labelCls}>세트 품목 추가 ({spec.pkg.items.length}/6)</label>
+            <div className="relative flex flex-col min-[920px]:flex-row gap-1.5">
               <input
                 type="text"
                 value={pkgModelInput}
@@ -842,21 +759,21 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                     void handleAddPkgByModelAi();
                   }
                 }}
-                placeholder="모델코드 입력 (예: OLED77B6XNA)"
+                placeholder="모델코드 입력"
                 className={inputCls}
               />
               <button
                 type="button"
                 disabled={aiCutoutBusyKey === 'pkg_add'}
                 onClick={() => void handleAddPkgByModelAi()}
-                className="h-9 px-3 rounded-xl bg-[#1B64DA] text-white text-xs font-black inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-60"
+                className="h-9 px-2.5 rounded-xl bg-[#1B64DA] text-white text-xs font-black inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer disabled:opacity-60"
               >
                 {aiCutoutBusyKey === 'pkg_add' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
                   <Plus className="w-3.5 h-3.5" />
                 )}
-                <span>AI 실사 추가</span>
+                <span>실사 추가</span>
               </button>
 
               {pkgSearchHits.length > 0 && (
@@ -868,19 +785,19 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                       onClick={() =>
                         void handleAddPkgByModelAi(hit.m, `${hit.b} ${hit.c}`.trim())
                       }
-                      className="w-full px-3 py-2 text-left hover:bg-[#F8FAFC] text-xs font-extrabold cursor-pointer"
+                      className="w-full px-2.5 py-2 text-left hover:bg-[#F8FAFC] text-xs font-extrabold cursor-pointer truncate"
                     >
-                      {hit.b} {hit.c} · <span className="text-[#1B64DA]">{hit.m}</span>
+                      {hit.b} · <span className="text-[#1B64DA]">{hit.m}</span>
                     </button>
                   ))}
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] text-[11px] font-extrabold cursor-pointer">
-                <Upload className="w-3.5 h-3.5 text-[#1B64DA]" />
-                <span>사진으로 품목 추가 (자동 누끼)</span>
+            <div className="flex items-center justify-between gap-1.5 flex-wrap">
+              <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] text-[10.5px] font-extrabold cursor-pointer">
+                <Upload className="w-3 h-3 text-[#1B64DA]" />
+                <span>사진 추가</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -893,15 +810,14 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                 <button
                   type="button"
                   onClick={() => adjustSelectedPkgItem('auto')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] text-[11px] font-extrabold cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] text-[10.5px] font-extrabold cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>자동 비례 정렬</span>
+                  <span>자동 정렬</span>
                 </button>
               )}
             </div>
 
-            {/* 등록된 세트 품목 리스트 */}
             {spec.pkg.items.length > 0 && (
               <div className="space-y-1.5 pt-1">
                 {spec.pkg.items.map((it, idx) => {
@@ -914,8 +830,8 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                         isSel ? 'border-[#2563EB] ring-1 ring-[#2563EB]' : 'border-[#E5E8EB]'
                       }`}
                     >
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-5 h-5 rounded-full bg-[#191F28] text-white text-[10.5px] font-black inline-flex items-center justify-center shrink-0">
+                      <div className="flex items-center gap-1">
+                        <span className="w-4 h-4 rounded-full bg-[#191F28] text-white text-[10px] font-black inline-flex items-center justify-center shrink-0">
                           {idx + 1}
                         </span>
                         <input
@@ -932,106 +848,9 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                               },
                             }))
                           }
-                          placeholder="품목명 (예: 77형 TV)"
-                          className="flex-1 min-w-0 h-7 px-2 rounded-lg border border-[#E5E8EB] text-[11.5px] font-extrabold"
+                          placeholder="품목명"
+                          className="flex-1 min-w-0 h-7 px-1.5 rounded-lg border border-[#E5E8EB] text-[11px] font-extrabold"
                         />
-                        <input
-                          type="text"
-                          value={it.model}
-                          onChange={(e) =>
-                            setSpec((p) => ({
-                              ...p,
-                              pkg: {
-                                ...p.pkg,
-                                items: p.pkg.items.map((x) =>
-                                  x.id === it.id
-                                    ? { ...x, model: e.target.value.toUpperCase() }
-                                    : x
-                                ),
-                              },
-                            }))
-                          }
-                          placeholder="모델코드"
-                          className="w-28 h-7 px-2 rounded-lg border border-[#E5E8EB] font-mono text-[11px] font-bold"
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between gap-1 text-[10.5px] font-extrabold">
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            disabled={aiCutoutBusyKey === `pkg_${it.id}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleFetchPkgItemAiCutout(it.id, it.model);
-                            }}
-                            className="px-2 py-1 rounded bg-[#EFF6FF] text-[#1B64DA] cursor-pointer"
-                          >
-                            {aiCutoutBusyKey === `pkg_${it.id}` ? '추출중...' : 'AI 누끼'}
-                          </button>
-                          <label
-                            onClick={(e) => e.stopPropagation()}
-                            className="px-2 py-1 rounded bg-[#F2F4F6] text-[#4E5968] cursor-pointer"
-                          >
-                            사진교체
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={(e) => void handlePkgReplacePhoto(e, it.id)}
-                              className="hidden"
-                            />
-                          </label>
-                        </div>
-
-                        {isSel && (
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                adjustSelectedPkgItem('bigger');
-                              }}
-                              title="크게"
-                              className="p-1 rounded bg-slate-100 cursor-pointer"
-                            >
-                              <Maximize2 className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                adjustSelectedPkgItem('smaller');
-                              }}
-                              title="작게"
-                              className="p-1 rounded bg-slate-100 cursor-pointer"
-                            >
-                              <Minimize2 className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                adjustSelectedPkgItem('flip');
-                              }}
-                              title="좌우반전"
-                              className="p-1 rounded bg-slate-100 cursor-pointer"
-                            >
-                              <FlipHorizontal className="w-3 h-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                adjustSelectedPkgItem('front');
-                              }}
-                              title="맨앞으로"
-                              className="p-1 rounded bg-slate-100 cursor-pointer"
-                            >
-                              <Layers className="w-3 h-3" />
-                            </button>
-                          </div>
-                        )}
-
                         <button
                           type="button"
                           onClick={(e) => {
@@ -1045,42 +864,110 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                             }));
                             if (isSel) setSelectedPkgItemId(null);
                           }}
-                          className="p-1 text-[#E60012] cursor-pointer"
+                          className="p-1 text-[#E60012] cursor-pointer shrink-0"
                           title="삭제"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
+                      </div>
+
+                      <input
+                        type="text"
+                        value={it.model}
+                        onChange={(e) =>
+                          setSpec((p) => ({
+                            ...p,
+                            pkg: {
+                              ...p.pkg,
+                              items: p.pkg.items.map((x) =>
+                                x.id === it.id
+                                  ? { ...x, model: e.target.value.toUpperCase() }
+                                  : x
+                              ),
+                            },
+                          }))
+                        }
+                        placeholder="모델코드"
+                        className="w-full h-7 px-2 rounded-lg border border-[#E5E8EB] font-mono text-[11px] font-bold"
+                      />
+
+                      <div className="flex items-center justify-between gap-1 flex-wrap text-[10px] font-extrabold">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={aiCutoutBusyKey === `pkg_${it.id}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleFetchPkgItemAiCutout(it.id, it.model);
+                            }}
+                            className="px-1.5 py-0.5 rounded bg-[#EFF6FF] text-[#1B64DA] cursor-pointer"
+                          >
+                            {aiCutoutBusyKey === `pkg_${it.id}` ? '추출중' : 'AI누끼'}
+                          </button>
+                          <label
+                            onClick={(e) => e.stopPropagation()}
+                            className="px-1.5 py-0.5 rounded bg-[#F2F4F6] text-[#4E5968] cursor-pointer"
+                          >
+                            사진교체
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={(e) => void handlePkgReplacePhoto(e, it.id)}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+
+                        {isSel && (
+                          <div className="flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                adjustSelectedPkgItem('bigger');
+                              }}
+                              className="p-1 rounded bg-slate-100 cursor-pointer"
+                            >
+                              <Maximize2 className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                adjustSelectedPkgItem('smaller');
+                              }}
+                              className="p-1 rounded bg-slate-100 cursor-pointer"
+                            >
+                              <Minimize2 className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                adjustSelectedPkgItem('flip');
+                              }}
+                              className="p-1 rounded bg-slate-100 cursor-pointer"
+                            >
+                              <FlipHorizontal className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                adjustSelectedPkgItem('front');
+                              }}
+                              className="p-1 rounded bg-slate-100 cursor-pointer"
+                            >
+                              <Layers className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
                 })}
               </div>
             )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className={labelCls}>서브 리드 카피</label>
-              <input
-                type="text"
-                value={spec.pkg.subKicker}
-                onChange={(e) =>
-                  setSpec((p) => ({ ...p, pkg: { ...p.pkg, subKicker: e.target.value } }))
-                }
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>행사 기간</label>
-              <input
-                type="text"
-                value={spec.pkg.period}
-                onChange={(e) =>
-                  setSpec((p) => ({ ...p, pkg: { ...p.pkg, period: e.target.value } }))
-                }
-                className={inputCls}
-              />
-            </div>
           </div>
 
           <div>
@@ -1095,12 +982,34 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className={labelCls}>서브 카피</label>
+            <input
+              type="text"
+              value={spec.pkg.subKicker}
+              onChange={(e) =>
+                setSpec((p) => ({ ...p, pkg: { ...p.pkg, subKicker: e.target.value } }))
+              }
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>행사 기간</label>
+            <input
+              type="text"
+              value={spec.pkg.period}
+              onChange={(e) =>
+                setSpec((p) => ({ ...p, pkg: { ...p.pkg, period: e.target.value } }))
+              }
+              className={inputCls}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
             <div>
               <label className={labelCls}>
-                {spec.pkg.saleMode === 'sub'
-                  ? '월 기본 구독료 합산 (만원)'
-                  : '단품 합산 기준가 (만원)'}
+                {spec.pkg.saleMode === 'sub' ? '월 기본합산' : '합산 기준가'}
               </label>
               <input
                 type="text"
@@ -1108,15 +1017,13 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                 onChange={(e) =>
                   setSpec((p) => ({ ...p, pkg: { ...p.pkg, baseTotal: e.target.value } }))
                 }
-                placeholder={spec.pkg.saleMode === 'sub' ? '예: 23.8' : '예: 815'}
+                placeholder={spec.pkg.saleMode === 'sub' ? '23.8' : '815'}
                 className={inputCls}
               />
             </div>
             <div>
               <label className={labelCls}>
-                {spec.pkg.saleMode === 'sub'
-                  ? '월 통합 체감가 (만원)'
-                  : '세트 최종 체감가 (만원)'}
+                {spec.pkg.saleMode === 'sub' ? '월 체감가' : '최종 체감가'}
               </label>
               <input
                 type="text"
@@ -1124,27 +1031,26 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                 onChange={(e) =>
                   setSpec((p) => ({ ...p, pkg: { ...p.pkg, finalTotal: e.target.value } }))
                 }
-                placeholder={spec.pkg.saleMode === 'sub' ? '예: 14.9' : '예: 689'}
+                placeholder={spec.pkg.saleMode === 'sub' ? '14.9' : '689'}
                 className={inputCls}
               />
             </div>
           </div>
 
           <div>
-            <label className={labelCls}>혜택 강조 문구 (미입력 시 자동계산)</label>
+            <label className={labelCls}>혜택 강조 문구 (자동계산)</label>
             <input
               type="text"
               value={spec.pkg.saveOverride}
               onChange={(e) =>
                 setSpec((p) => ({ ...p, pkg: { ...p.pkg, saveOverride: e.target.value } }))
               }
-              placeholder="미입력 시 차액 자동 표기"
+              placeholder="비우면 차액 자동 표기"
               className={inputCls}
             />
           </div>
 
-          {/* 세트 전용 제휴카드 혜택칸 & 프리드 결합 혜택칸 */}
-          <div className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 p-3 space-y-2.5 bg-[#F8FAFC] dark:bg-slate-900/60">
+          <div className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 p-2.5 space-y-2 bg-[#F8FAFC] dark:bg-slate-900/60">
             <label className="inline-flex items-center gap-1.5 text-xs font-black cursor-pointer">
               <input
                 type="checkbox"
@@ -1156,7 +1062,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                   }))
                 }
               />
-              <span>제휴카드 혜택칸 노출</span>
+              <span>제휴카드 혜택칸</span>
             </label>
             {spec.pkg.showCardBenefit && (
               <div className="space-y-1.5">
@@ -1169,7 +1075,6 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                       pkg: { ...p.pkg, cardBenefitTitle: e.target.value },
                     }))
                   }
-                  placeholder="제휴카드 혜택 제목"
                   className={inputCls}
                 />
                 <input
@@ -1181,7 +1086,6 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                       pkg: { ...p.pkg, cardBenefitDesc: e.target.value },
                     }))
                   }
-                  placeholder="예: 롯데·신한 제휴카드 캐시백 30만 반영"
                   className={inputCls}
                 />
               </div>
@@ -1198,7 +1102,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                   }))
                 }
               />
-              <span>프리드 결합 혜택칸 노출</span>
+              <span>프리드 결합 혜택칸</span>
             </label>
             {spec.pkg.showPreedBenefit && (
               <div className="space-y-1.5">
@@ -1211,7 +1115,6 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                       pkg: { ...p.pkg, preedBenefitTitle: e.target.value },
                     }))
                   }
-                  placeholder="프리드 혜택 제목"
                   className={inputCls}
                 />
                 <input
@@ -1223,7 +1126,6 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                       pkg: { ...p.pkg, preedBenefitDesc: e.target.value },
                     }))
                   }
-                  placeholder="예: 하이프리드 결합 지원금 반영 (만기 환급 약정)"
                   className={inputCls}
                 />
               </div>
@@ -1244,24 +1146,24 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
         </div>
       )}
 
-      {/* 3-C. 전시상품형 상세 편집 */}
+      {/* 3-C. 전시상품형 순서형 입력칸 */}
       {spec.tpl === 'display' && (
-        <div className="space-y-3 pt-2 border-t border-[#E5E8EB] dark:border-slate-800">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-black">3. 전시상품형 제품 · 진열할인가 세팅</span>
+        <div className="space-y-2.5 pt-2 border-t border-[#E5E8EB] dark:border-slate-800">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-xs font-black truncate">전시상품형 입력</span>
             <button
               type="button"
               onClick={() => setIsExcelModalOpen(true)}
-              className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#1B64DA] cursor-pointer"
+              className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-[#1B64DA] shrink-0 cursor-pointer"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>엑셀 재고 검색</span>
+              <FileSpreadsheet className="w-3 h-3" />
+              <span>엑셀 검색</span>
             </button>
           </div>
 
-          <div className="rounded-2xl border border-[#BFDBFE] dark:border-blue-500/30 bg-[#EFF6FF]/60 dark:bg-blue-950/20 p-3 space-y-2">
-            <label className={labelCls}>진열 모델코드 입력 → AI 실사 자동 누끼</label>
-            <div className="flex items-center gap-1.5">
+          <div className="rounded-2xl border border-[#BFDBFE] dark:border-blue-500/30 bg-[#EFF6FF]/60 dark:bg-blue-950/20 p-2.5 space-y-2">
+            <label className={labelCls}>진열 모델코드 → AI 실사 누끼</label>
+            <div className="flex flex-col min-[920px]:flex-row gap-1.5">
               <input
                 type="text"
                 value={spec.display.modelCode}
@@ -1277,28 +1179,28 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                     void handleFetchSingleOrDisplayAiCutout('display');
                   }
                 }}
-                placeholder="예: AF90H19D24GRS"
+                placeholder="모델명 (예: AF90H19D24GRS)"
                 className={inputCls}
               />
               <button
                 type="button"
                 disabled={aiCutoutBusyKey === 'display'}
                 onClick={() => void handleFetchSingleOrDisplayAiCutout('display')}
-                className="h-9 px-3 rounded-xl bg-[#1B64DA] text-white text-xs font-black inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-60"
+                className="h-9 px-2.5 rounded-xl bg-[#1B64DA] text-white text-xs font-black inline-flex items-center justify-center gap-1 shrink-0 cursor-pointer disabled:opacity-60"
               >
                 {aiCutoutBusyKey === 'display' ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
                   <Sparkles className="w-3.5 h-3.5" />
                 )}
-                <span>AI 실사 누끼</span>
+                <span>AI 누끼</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] text-[11px] font-extrabold cursor-pointer">
-                <Upload className="w-3.5 h-3.5 text-[#1B64DA]" />
-                <span>실물 진열사진 업로드 (자동 누끼)</span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] text-[10.5px] font-extrabold cursor-pointer">
+                <Upload className="w-3 h-3 text-[#1B64DA]" />
+                <span>실물사진 올리기</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -1312,42 +1214,11 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                   onClick={() =>
                     setSpec((p) => ({ ...p, display: { ...p.display, customImg: '' } }))
                   }
-                  className="px-2.5 py-1.5 rounded-lg border border-[#FECDD3] text-[#E60012] text-[11px] font-extrabold cursor-pointer"
+                  className="px-2 py-1 rounded-lg border border-[#FECDD3] text-[#E60012] text-[10.5px] font-extrabold cursor-pointer"
                 >
                   실사 비우기
                 </button>
               )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className={labelCls}>진열 한정도 배지</label>
-              <input
-                type="text"
-                value={spec.display.badgeText}
-                onChange={(e) =>
-                  setSpec((p) => ({
-                    ...p,
-                    display: { ...p.display, badgeText: e.target.value },
-                  }))
-                }
-                className={inputCls}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>컨디션 등급 표기</label>
-              <input
-                type="text"
-                value={spec.display.conditionGrade}
-                onChange={(e) =>
-                  setSpec((p) => ({
-                    ...p,
-                    display: { ...p.display, conditionGrade: e.target.value },
-                  }))
-                }
-                className={inputCls}
-              />
             </div>
           </div>
 
@@ -1363,26 +1234,31 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 min-[900px]:grid-cols-2 gap-1.5">
             <div>
-              <label className={labelCls}>브랜드 · 품목명</label>
+              <label className={labelCls}>진열 한정도 배지</label>
               <input
                 type="text"
-                value={spec.display.brandCat}
+                value={spec.display.badgeText}
                 onChange={(e) =>
-                  setSpec((p) => ({ ...p, display: { ...p.display, brandCat: e.target.value } }))
+                  setSpec((p) => ({
+                    ...p,
+                    display: { ...p.display, badgeText: e.target.value },
+                  }))
                 }
-                placeholder="예: LG · 오브제 김치냉장고"
                 className={inputCls}
               />
             </div>
             <div>
-              <label className={labelCls}>핵심 스펙 (쉼표 구분)</label>
+              <label className={labelCls}>컨디션 등급</label>
               <input
                 type="text"
-                value={spec.display.specs}
+                value={spec.display.conditionGrade}
                 onChange={(e) =>
-                  setSpec((p) => ({ ...p, display: { ...p.display, specs: e.target.value } }))
+                  setSpec((p) => ({
+                    ...p,
+                    display: { ...p.display, conditionGrade: e.target.value },
+                  }))
                 }
                 className={inputCls}
               />
@@ -1390,7 +1266,31 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
           </div>
 
           <div>
-            <label className={labelCls}>안심 보증 체크 문구 (쉼표 구분)</label>
+            <label className={labelCls}>브랜드 · 품목명</label>
+            <input
+              type="text"
+              value={spec.display.brandCat}
+              onChange={(e) =>
+                setSpec((p) => ({ ...p, display: { ...p.display, brandCat: e.target.value } }))
+              }
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>핵심 스펙 (쉼표 구분)</label>
+            <input
+              type="text"
+              value={spec.display.specs}
+              onChange={(e) =>
+                setSpec((p) => ({ ...p, display: { ...p.display, specs: e.target.value } }))
+              }
+              className={inputCls}
+            />
+          </div>
+
+          <div>
+            <label className={labelCls}>안심 보증 문구 (쉼표 구분)</label>
             <input
               type="text"
               value={spec.display.trustPills}
@@ -1404,7 +1304,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-1.5">
             <div>
               <label className={labelCls}>정상 출고가 (만원)</label>
               <input
@@ -1416,12 +1316,12 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                     display: { ...p.display, listPrice: e.target.value },
                   }))
                 }
-                placeholder="예: 289"
+                placeholder="289"
                 className={inputCls}
               />
             </div>
             <div>
-              <label className={labelCls}>기본 진열할인가 (만원)</label>
+              <label className={labelCls}>진열할인가 (만원)</label>
               <input
                 type="text"
                 value={spec.display.displayPrice}
@@ -1431,14 +1331,14 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                     display: { ...p.display, displayPrice: e.target.value },
                   }))
                 }
-                placeholder="예: 204"
+                placeholder="204"
                 className={inputCls}
               />
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E5E8EB] dark:border-slate-800 p-2.5 space-y-2 bg-[#F8FAFC] dark:bg-slate-900/60">
-            <label className="inline-flex items-center gap-1.5 text-xs font-black cursor-pointer">
+          <div className="rounded-xl border border-[#E5E8EB] dark:border-slate-800 p-2 space-y-1.5 bg-[#F8FAFC] dark:bg-slate-900/60">
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-black cursor-pointer">
               <input
                 type="checkbox"
                 checked={spec.display.showExtraCard}
@@ -1449,7 +1349,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                   }))
                 }
               />
-              <span>제휴카드 추가 반영 최종 진열특가 표시</span>
+              <span>제휴카드 추가 진열특가 표시</span>
             </label>
             {spec.display.showExtraCard && (
               <input
@@ -1461,7 +1361,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                     display: { ...p.display, extraCardPrice: e.target.value },
                   }))
                 }
-                placeholder="제휴 최종 진열특가 (예: 189)"
+                placeholder="최종 진열특가 (예: 189)"
                 className={inputCls}
               />
             )}
