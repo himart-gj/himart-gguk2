@@ -1,12 +1,7 @@
-import React, { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppStep, createEmptyGeneralPlanData, createInitialState, extractGeneralPlanData, getSubscriptionPeriodSummary, hasMeaningfulGeneralItems, hasMeaningfulSubItems, hasPlanMeaningfulContent, MAX_QUOTE_PLANS, normalizeSubscriptionPeriod, ProposalState, QuoteMode, resolveComparisonModePlanData, SUB_CARE_OPTIONS, SubscriptionPeriod, syncActivePlanIntoGeneralPlans } from '../types/proposal';
+import React, { Suspense, useCallback, useRef, useState } from 'react';
 import { ControlPanel } from './ControlPanel';
 import { ProposalPreview } from './ProposalPreview';
-import { fetchRemoteSchedules } from './ScheduleModal';
-import { fetchRemoteModelIncentiveSheets } from '../crm/utils/settlementEngine';
-import { decodeSharedQuoteFromHash, SharedQuotePayload } from '../utils/shareQuoteCodec';
-import { flushPendingOutbox, useOfflineSyncStatus } from '../utils/offlineDbQueue';
-import { installLifecycleResumeAndUpdateGuard, scrollToTopInstant } from '../utils/mobileQaRuntime';
+import { scrollToTopInstant } from '../utils/mobileQaRuntime';
 import { PopPrinterApp } from '../pop/PopPrinterApp';
 import { CrmApp } from '../crm/CrmApp';
 import { HiMobileView } from './HiMobileView';
@@ -14,38 +9,32 @@ import { InsuranceGuideView } from './InsuranceGuideView';
 import { CareTableView } from './CareTableView';
 import { LottePlanCalcView } from './LottePlanCalcView';
 import { AllCareGuideView } from './AllCareGuideView';
-import { CustomerShareQuoteView } from './CustomerShareQuoteView';
-import { isOwnerMarketingDbUnlocked, loadMarketingDbStore, MARKETING_DB_UPDATED_EVENT, syncLeadsFromGoogleSheet, verifyAndUnlockOwnerDb } from '../utils/marketingDbEngine';
+import { isOwnerMarketingDbUnlocked } from '../utils/marketingDbEngine';
 import MarketingDbManagerView from './MarketingDbManagerView';
-import { CustomerItem, QuoteRecord, SettlementTabId } from '../crm/types/crm';
-import { CRM_CUSTOMERS_UPDATED_EVENT, getCachedCustomers, markAllConfirmedSlipsDelivered, setCachedCustomers, syncCustomerToGas } from '../crm/services/gasApi';
-import { getPastDueDeliveryCustomers, isPendingLogisticsCustomer, isUrgentCustomer } from '../crm/utils/date';
-import { PAST_DELIVERY_POPUP_DISMISSED_KEY } from '../crm/CrmApp';
-import { CARE_TABLE_UPDATED_EVENT, CareTableDataset, fetchRemoteCareDataset, loadLocalCareDataset, saveLocalCareDataset } from '../utils/careTableParser';
-import { fetchRemoteInstallmentDataset, INSTALLMENT_UPDATED_EVENT, loadLocalInstallmentDataset, saveLocalInstallmentDataset } from '../utils/installmentParser';
-import { mapGeneralCardName, mapSubscriptionAffiliateCard, parseGeneralImageWithFallback, parseSubscriptionImageWithFallback, sanitizeFiveYearWarrantyText } from '../utils/aiImageParser';
+import { getCachedCustomers } from '../crm/services/gasApi';
 import { Columns2 } from 'lucide-react';
 import { AppHeaderAndHome } from './AppHeaderAndHome';
-import { AppGlobalModals, getStepShortLabel, ScreenErrorBoundary } from './AppGlobalModals';
-import { OPEN_ADMIN_UPLOAD_HUB_EVENT } from './StoreAdminUploadHubModal';
-import { StoreCloudKind } from '../utils/storeCloudSync';
+import { AppGlobalModals, ScreenErrorBoundary } from './AppGlobalModals';
 import {
   canAccessStoreSchedule,
-  FRIEND_ROLE_CHANGED_EVENT,
   isFriendRestrictedMode,
-  persistVerifiedOwnerStaffPin,
-  purgeLocalScheduleAndOwnerState,
 } from '../utils/friendAccessGuard';
-import { isCustomerVisibleInActiveCrm } from '../crm/utils/autoArchiveEngine';
-import { syncBidirectionalUserCrm } from '../crm/services/userCrmCloudSync';
-import {
-  BeforeInstallPromptEvent,
-  getGlobalDeferredInstallPrompt,
-  getGlobalStandaloneState,
-  subscribePwaInstallState,
-  triggerNativePwaInstallPrompt,
-} from '../utils/pwaInstallManager';
 
+const QUOTE_SPLIT_PCT_KEY = 'himart_quote_split_pct_v1';
+const DEFAULT_QUOTE_SPLIT_PCT = 44;
+
+function loadSavedQuoteSplitPct(): number {
+  if (typeof window === 'undefined') return DEFAULT_QUOTE_SPLIT_PCT;
+  try {
+    const raw = Number(localStorage.getItem(QUOTE_SPLIT_PCT_KEY));
+    if (Number.isFinite(raw) && raw >= 24 && raw <= 68) {
+      return Math.round(raw * 10) / 10;
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_QUOTE_SPLIT_PCT;
+}
 
 export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }) => {
   const {
@@ -147,66 +136,119 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
     uploadHubFocus,
     urgentCount,
   } = ctx;
+
+  const [quoteSplitPct, setQuoteSplitPct] = useState<number>(() =>
+    loadSavedQuoteSplitPct()
+  );
+  const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
+  const splitGridRef = useRef<HTMLDivElement | null>(null);
+  const splitDragRef = useRef<{ startX: number; origPct: number } | null>(null);
+
+  const updateQuoteSplitPct = useCallback((nextRaw: number) => {
+    const clamped = Math.max(24, Math.min(68, Math.round(nextRaw * 10) / 10));
+    setQuoteSplitPct(clamped);
+    try {
+      localStorage.setItem(QUOTE_SPLIT_PCT_KEY, String(clamped));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleSplitPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    splitDragRef.current = {
+      startX: e.clientX,
+      origPct: quoteSplitPct,
+    };
+    setIsDraggingSplit(true);
+  };
+
+  const handleSplitPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const ds = splitDragRef.current;
+    const container = splitGridRef.current;
+    if (!ds || !container) return;
+    const totalW = container.getBoundingClientRect().width;
+    if (totalW <= 0) return;
+    const deltaPct = ((e.clientX - ds.startX) / totalW) * 100;
+    updateQuoteSplitPct(ds.origPct + deltaPct);
+  };
+
+  const handleSplitPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!splitDragRef.current) return;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    splitDragRef.current = null;
+    setIsDraggingSplit(false);
+  };
+
   return (
     <div
       className={`app-shell-bg min-h-[100dvh] w-full flex flex-col transition-colors duration-200 ${
         isDark ? 'bg-[#0B1120] text-[#F8FAFC]' : 'bg-[#F2F4F6] text-[#191F28]'
       }`}
     >
-        <AppHeaderAndHome
-          activeCrmCustomers={activeCrmCustomers}
-          metricsCrmCustomers={metricsCrmCustomers}
-          canViewSchedule={canViewSchedule}
-          activeMode={activeMode}
-          backButtonLabel={backButtonLabel}
-          careUpdateMonthBadge={careUpdateMonthBadge}
-          currentScreenBadgeLabel={currentScreenBadgeLabel}
-          handleEnterMode={handleEnterMode}
-          handleHomeButtonClick={handleHomeButtonClick}
-          handleInstallAppClick={handleInstallAppClick}
-          handleNavigateBack={handleNavigateBack}
-          isDark={isDark}
-          isFriendMode={isFriendMode}
-          isMenuOpen={isMenuOpen}
-          isOnline={isOnline}
-          isOwnerDbUnlocked={!isFriendMode && isOwnerDbUnlocked}
-          isStandalone={isStandalone}
-          menuContainerRef={menuContainerRef}
-          navigateToStep={navigateToStep}
-          ownerDbQuickSummary={ownerDbQuickSummary}
-          pendingCount={pendingCount}
-          pushAppHistoryGuard={pushAppHistoryGuard}
-          setInitialCrmCustomerId={setInitialCrmCustomerId}
-          setInitialCrmFilterTab={setInitialCrmFilterTab}
-          setInitialCrmTab={setInitialCrmTab}
-          setIsAiCommandModalOpen={setIsAiCommandModalOpen}
-          setIsAsCenterOpen={setIsAsCenterOpen}
-          setIsCardIssueOpen={setIsCardIssueOpen}
-          setIsInstallmentModalOpen={setIsInstallmentModalOpen}
-          setIsMenuOpen={setIsMenuOpen}
-          setIsOmnibarOpen={setIsOmnibarOpen}
-          setIsPartnerLinksOpen={setIsPartnerLinksOpen}
-          setIsScheduleModalOpen={(open: boolean) => {
-            if (!canAccessStoreSchedule()) return;
-            setIsScheduleModalOpen(open);
-          }}
-          setIsUploadHubOpen={(open: boolean) => {
-            if (isFriendRestrictedMode()) return;
-            if (open) setUploadHubFocus(null);
-            setIsUploadHubOpen(open);
-          }}
-          step={step}
-          toggleUiTheme={toggleUiTheme}
-          unconfirmedLogisticsCountHome={unconfirmedLogisticsCountHome}
-          unpaidGiftCountHome={unpaidGiftCountHome}
-          urgentCount={urgentCount}
-        />
+      <AppHeaderAndHome
+        activeCrmCustomers={activeCrmCustomers}
+        metricsCrmCustomers={metricsCrmCustomers}
+        canViewSchedule={canViewSchedule}
+        activeMode={activeMode}
+        backButtonLabel={backButtonLabel}
+        careUpdateMonthBadge={careUpdateMonthBadge}
+        currentScreenBadgeLabel={currentScreenBadgeLabel}
+        handleEnterMode={handleEnterMode}
+        handleHomeButtonClick={handleHomeButtonClick}
+        handleInstallAppClick={handleInstallAppClick}
+        handleNavigateBack={handleNavigateBack}
+        isDark={isDark}
+        isFriendMode={isFriendMode}
+        isMenuOpen={isMenuOpen}
+        isOnline={isOnline}
+        isOwnerDbUnlocked={!isFriendMode && isOwnerDbUnlocked}
+        isStandalone={isStandalone}
+        menuContainerRef={menuContainerRef}
+        navigateToStep={navigateToStep}
+        ownerDbQuickSummary={ownerDbQuickSummary}
+        pendingCount={pendingCount}
+        pushAppHistoryGuard={pushAppHistoryGuard}
+        setInitialCrmCustomerId={setInitialCrmCustomerId}
+        setInitialCrmFilterTab={setInitialCrmFilterTab}
+        setInitialCrmTab={setInitialCrmTab}
+        setIsAiCommandModalOpen={setIsAiCommandModalOpen}
+        setIsAsCenterOpen={setIsAsCenterOpen}
+        setIsCardIssueOpen={setIsCardIssueOpen}
+        setIsInstallmentModalOpen={setIsInstallmentModalOpen}
+        setIsMenuOpen={setIsMenuOpen}
+        setIsOmnibarOpen={setIsOmnibarOpen}
+        setIsPartnerLinksOpen={setIsPartnerLinksOpen}
+        setIsScheduleModalOpen={(open: boolean) => {
+          if (!canAccessStoreSchedule()) return;
+          setIsScheduleModalOpen(open);
+        }}
+        setIsUploadHubOpen={(open: boolean) => {
+          if (isFriendRestrictedMode()) return;
+          if (open) setUploadHubFocus(null);
+          setIsUploadHubOpen(open);
+        }}
+        step={step}
+        toggleUiTheme={toggleUiTheme}
+        unconfirmedLogisticsCountHome={unconfirmedLogisticsCountHome}
+        unpaidGiftCountHome={unpaidGiftCountHome}
+        urgentCount={urgentCount}
+      />
 
       {/* ==================== STEP 1: 조건 입력 & 폴드/PC 3-모드 실시간 상담 스테이지 ==================== */}
       {step === 'input' && (
         <div className="flex-1 w-full flex flex-col">
           <div
-            className={`hidden min-[680px]:flex items-center justify-between gap-2 px-4 sm:px-5 py-2 border-b no-print ${
+            className={`hidden min-[680px]:flex items-center justify-between gap-2 px-4 sm:px-5 py-2 border-b no-print flex-wrap ${
               isDark
                 ? 'bg-[#131C2E] border-white/10 text-slate-300'
                 : 'bg-white border-[#E5E8EB] text-[#4E5968]'
@@ -225,7 +267,48 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
                 </strong>
               </span>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+
+            <div className="flex items-center gap-2 flex-wrap ml-auto">
+              {/* 좌우 동시 보기일 때 입력칸 : 미리보기 비율 조절 바 */}
+              {foldStageMode === 'split' && (
+                <div
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] font-extrabold ${
+                    isDark
+                      ? 'bg-[#0B1120] border-white/10 text-slate-300'
+                      : 'bg-[#F8FAFC] border-[#E5E8EB] text-[#4E5968]'
+                  }`}
+                  title="중앙 구분선을 드래그하거나 비율 버튼을 눌러 입력칸·미리보기 폭을 조절하세요"
+                >
+                  <span className="text-[10.5px] opacity-80 whitespace-nowrap">
+                    비율 {Math.round(quoteSplitPct)}:{100 - Math.round(quoteSplitPct)}
+                  </span>
+                  {[
+                    { pct: 32, label: '3:7' },
+                    { pct: 44, label: '기본' },
+                    { pct: 50, label: '5:5' },
+                    { pct: 58, label: '6:4' },
+                  ].map((preset) => {
+                    const isActivePreset = Math.abs(quoteSplitPct - preset.pct) <= 2;
+                    return (
+                      <button
+                        key={preset.pct}
+                        type="button"
+                        onClick={() => updateQuoteSplitPct(preset.pct)}
+                        className={`px-1.5 py-0.5 rounded text-[10.5px] font-black transition cursor-pointer whitespace-nowrap ${
+                          isActivePreset
+                            ? 'bg-[#1B64DA] text-white'
+                            : isDark
+                            ? 'hover:bg-slate-800 text-slate-300'
+                            : 'hover:bg-[#E5E8EB] text-[#4E5968]'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               <div
                 className={`inline-flex items-center p-0.5 rounded-lg border ${
                   isDark
@@ -279,10 +362,14 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
           </div>
 
           {foldStageMode === 'split' ? (
-            <div className="flex-1 w-full flex flex-col min-[680px]:grid min-[680px]:grid-cols-12 min-[680px]:h-[calc(100dvh-96px)] min-[680px]:overflow-hidden">
+            <div
+              ref={splitGridRef}
+              style={{ ['--quote-left-pct' as any]: `${quoteSplitPct}%` }}
+              className="flex-1 w-full flex flex-col min-[680px]:grid min-[680px]:grid-cols-[minmax(220px,var(--quote-left-pct))_10px_minmax(250px,1fr)] min-[680px]:h-[calc(100dvh-96px)] min-[680px]:overflow-hidden"
+            >
               <div
                 data-scroll-container="true"
-                className="min-[680px]:col-span-6 lg:col-span-5 min-[680px]:h-full min-[680px]:overflow-y-auto min-[680px]:border-r border-[#E5E8EB] dark:border-white/10"
+                className="min-[680px]:h-full min-[680px]:overflow-y-auto min-w-0"
               >
                 <ControlPanel
                   state={currentState}
@@ -304,9 +391,36 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
                   embeddedSplitMode
                 />
               </div>
+
+              {/* 중앙 터치·마우스 비율 조절 드래그 구분선 (더블탭/더블클릭 시 기본 44:56 복원) */}
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="입력창과 미리보기 비율 조절"
+                title="좌우로 끌어 비율 조절 (더블클릭 시 기본 비율 복원)"
+                onPointerDown={handleSplitPointerDown}
+                onPointerMove={handleSplitPointerMove}
+                onPointerUp={handleSplitPointerUp}
+                onPointerCancel={handleSplitPointerUp}
+                onDoubleClick={() => updateQuoteSplitPct(DEFAULT_QUOTE_SPLIT_PCT)}
+                className={`hidden min-[680px]:flex h-full items-center justify-center cursor-col-resize touch-none select-none border-x transition-colors no-print ${
+                  isDraggingSplit
+                    ? 'bg-[#EFF6FF] dark:bg-blue-500/20 border-[#1B64DA]'
+                    : 'bg-[#F2F4F6] dark:bg-slate-900/80 border-[#E5E8EB] dark:border-white/10 hover:bg-[#EFF6FF] dark:hover:bg-blue-500/15'
+                }`}
+              >
+                <span
+                  className={`w-1 h-12 rounded-full transition-colors ${
+                    isDraggingSplit
+                      ? 'bg-[#1B64DA]'
+                      : 'bg-[#9CA3AF] dark:bg-slate-600'
+                  }`}
+                />
+              </div>
+
               <div
                 data-scroll-container="true"
-                className="hidden min-[680px]:block min-[680px]:col-span-6 lg:col-span-7 min-[680px]:h-full min-[680px]:overflow-y-auto"
+                className="hidden min-[680px]:block min-[680px]:h-full min-[680px]:overflow-y-auto min-w-0"
               >
                 <ProposalPreview
                   state={currentState}
@@ -377,187 +491,187 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
         stepKey={step}
         onResetToHome={() => navigateToStep('home', { reset: true })}
       >
-      <Suspense
-        fallback={
-          <div className="flex-1 flex items-center justify-center py-20 text-xs sm:text-sm font-black opacity-70">
-            화면을 준비하고 있습니다...
-          </div>
-        }
-      >
-        {step === 'lotte-plan' && (
-          <LottePlanCalcView
-            onBackToHome={handleNavigateBack}
-            backLabel={backButtonLabel}
-          />
-        )}
-        {step === 'pop-printer' && (
-          <PopPrinterApp
-            onBackToHome={handleNavigateBack}
-            backLabel={backButtonLabel}
-          />
-        )}
-        {step === 'crm' && (
-          <CrmApp
-            onBackToHome={handleNavigateBack}
-            backLabel={backButtonLabel}
-            onOpenCustomerInQuoteBuilder={handleOpenCustomerInQuoteBuilder}
-            onOpenQuoteRecordInQuoteBuilder={handleOpenQuoteRecordInQuoteBuilder}
-            onCustomersChange={(list) => setCrmCustomers(list)}
-            initialSettlementTab={initialCrmTab}
-            initialFilterTab={initialCrmFilterTab}
-            initialSelectedCustomerId={initialCrmCustomerId}
-          />
-        )}
-        {!isFriendMode && step === 'marketing-db' && (isOwnerDbUnlocked || isOwnerMarketingDbUnlocked()) && (
-          <MarketingDbManagerView
-            onBackToHome={handleNavigateBack}
-            backLabel={backButtonLabel}
-            onLockAndHideMenu={() => {
-              setIsOwnerDbUnlocked(false);
-              navigateToStep('home', { reset: true });
-            }}
-            onOpenCustomerInCrm={(custId) => {
-              setInitialCrmTab(undefined);
-              setInitialCrmFilterTab(undefined);
-              setInitialCrmCustomerId(custId || null);
-              setCrmCustomers(getCachedCustomers());
-              navigateToStep('crm');
-            }}
-            onOpenCustomerInQuoteBuilder={(cust) => {
-              setCrmCustomers(getCachedCustomers());
-              handleOpenCustomerInQuoteBuilder(cust);
-            }}
-            onOpenQuoteRecordInQuoteBuilder={(cust, quote) => {
-              setCrmCustomers(getCachedCustomers());
-              handleOpenQuoteRecordInQuoteBuilder(cust, quote);
-            }}
-            isDark={isDark}
-          />
-        )}
-        {step === 'himobile' && (
-          <HiMobileView
-            onBackToHome={handleNavigateBack}
-            backLabel={backButtonLabel}
-          />
-        )}
-        {step === 'insurance' && (
-          <InsuranceGuideView
-            onBackToHome={handleNavigateBack}
-            backLabel={backButtonLabel}
-          />
-        )}
-        {step === 'allcare-guide' && (
-          <AllCareGuideView
-            onBackToHome={handleNavigateBack}
-            backLabel={backButtonLabel}
-          />
-        )}
-        {!isFriendMode && step === 'marketing-db' && !isOwnerDbUnlocked && !isOwnerMarketingDbUnlocked() && (
-          <div className="flex-1 flex flex-col items-center justify-center p-6 gap-3">
-            <p className="text-sm font-extrabold">개인 보안 코드 인증이 필요합니다.</p>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setStealthPinInput('');
-                  setStealthPinError(false);
-                  setIsStealthPinOpen(true);
-                }}
-                className="px-4 py-2 rounded-xl bg-[#191F28] dark:bg-blue-600 text-white text-xs font-extrabold cursor-pointer"
-              >
-                보안 코드 입력
-              </button>
-              <button
-                type="button"
-                onClick={handleNavigateBack}
-                className="px-4 py-2 rounded-xl bg-[#F2F4F6] dark:bg-slate-800 text-[#191F28] dark:text-slate-100 border border-[#E5E8EB] dark:border-slate-700 text-xs font-bold cursor-pointer"
-              >
-                {backButtonLabel}
-              </button>
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center py-20 text-xs sm:text-sm font-black opacity-70">
+              화면을 준비하고 있습니다...
             </div>
-          </div>
-        )}
-        {step === 'care-table' && (
-          <CareTableView
-            onBackToHome={handleNavigateBack}
-            backLabel={backButtonLabel}
-          />
-        )}
-      </Suspense>
+          }
+        >
+          {step === 'lotte-plan' && (
+            <LottePlanCalcView
+              onBackToHome={handleNavigateBack}
+              backLabel={backButtonLabel}
+            />
+          )}
+          {step === 'pop-printer' && (
+            <PopPrinterApp
+              onBackToHome={handleNavigateBack}
+              backLabel={backButtonLabel}
+            />
+          )}
+          {step === 'crm' && (
+            <CrmApp
+              onBackToHome={handleNavigateBack}
+              backLabel={backButtonLabel}
+              onOpenCustomerInQuoteBuilder={handleOpenCustomerInQuoteBuilder}
+              onOpenQuoteRecordInQuoteBuilder={handleOpenQuoteRecordInQuoteBuilder}
+              onCustomersChange={(list) => setCrmCustomers(list)}
+              initialSettlementTab={initialCrmTab}
+              initialFilterTab={initialCrmFilterTab}
+              initialSelectedCustomerId={initialCrmCustomerId}
+            />
+          )}
+          {!isFriendMode && step === 'marketing-db' && (isOwnerDbUnlocked || isOwnerMarketingDbUnlocked()) && (
+            <MarketingDbManagerView
+              onBackToHome={handleNavigateBack}
+              backLabel={backButtonLabel}
+              onLockAndHideMenu={() => {
+                setIsOwnerDbUnlocked(false);
+                navigateToStep('home', { reset: true });
+              }}
+              onOpenCustomerInCrm={(custId) => {
+                setInitialCrmTab(undefined);
+                setInitialCrmFilterTab(undefined);
+                setInitialCrmCustomerId(custId || null);
+                setCrmCustomers(getCachedCustomers());
+                navigateToStep('crm');
+              }}
+              onOpenCustomerInQuoteBuilder={(cust) => {
+                setCrmCustomers(getCachedCustomers());
+                handleOpenCustomerInQuoteBuilder(cust);
+              }}
+              onOpenQuoteRecordInQuoteBuilder={(cust, quote) => {
+                setCrmCustomers(getCachedCustomers());
+                handleOpenQuoteRecordInQuoteBuilder(cust, quote);
+              }}
+              isDark={isDark}
+            />
+          )}
+          {step === 'himobile' && (
+            <HiMobileView
+              onBackToHome={handleNavigateBack}
+              backLabel={backButtonLabel}
+            />
+          )}
+          {step === 'insurance' && (
+            <InsuranceGuideView
+              onBackToHome={handleNavigateBack}
+              backLabel={backButtonLabel}
+            />
+          )}
+          {step === 'allcare-guide' && (
+            <AllCareGuideView
+              onBackToHome={handleNavigateBack}
+              backLabel={backButtonLabel}
+            />
+          )}
+          {!isFriendMode && step === 'marketing-db' && !isOwnerDbUnlocked && !isOwnerMarketingDbUnlocked() && (
+            <div className="flex-1 flex flex-col items-center justify-center p-6 gap-3">
+              <p className="text-sm font-extrabold">개인 보안 코드 인증이 필요합니다.</p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStealthPinInput('');
+                    setStealthPinError(false);
+                    setIsStealthPinOpen(true);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#191F28] dark:bg-blue-600 text-white text-xs font-extrabold cursor-pointer"
+                >
+                  보안 코드 입력
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNavigateBack}
+                  className="px-4 py-2 rounded-xl bg-[#F2F4F6] dark:bg-slate-800 text-[#191F28] dark:text-slate-100 border border-[#E5E8EB] dark:border-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  {backButtonLabel}
+                </button>
+              </div>
+            </div>
+          )}
+          {step === 'care-table' && (
+            <CareTableView
+              onBackToHome={handleNavigateBack}
+              backLabel={backButtonLabel}
+            />
+          )}
+        </Suspense>
       </ScreenErrorBoundary>
 
-        <AppGlobalModals
-          activeCrmCustomers={activeCrmCustomers}
-          activeCustomer={activeCustomer}
-          aiInitialCommand={aiInitialCommand}
-          applyRestoredProposalState={applyRestoredProposalState}
-          careDataset={careDataset}
-          currentState={currentState}
-          handleConfirmAllDeliveredFromHome={handleConfirmAllDeliveredFromHome}
-          handleConfirmDeliveredFromHome={handleConfirmDeliveredFromHome}
-          handleConfirmStealthPin={handleConfirmStealthPin}
-          handleEnterMode={handleEnterMode}
-          handleOpenCustomerInQuoteBuilder={handleOpenCustomerInQuoteBuilder}
-          installmentDataset={installmentDataset}
-          isAiCommandModalOpen={isAiCommandModalOpen}
-          isAsCenterOpen={isAsCenterOpen}
-          isCardIssueOpen={isCardIssueOpen}
-          isDark={isDark}
-          isFriendMode={isFriendMode}
-          canViewSchedule={canViewSchedule}
-          isHomePastDeliveryOpen={isHomePastDeliveryOpen}
-          isInstallGuideOpen={isInstallGuideOpen}
-          isInstallmentModalOpen={isInstallmentModalOpen}
-          isOmnibarOpen={isOmnibarOpen}
-          isPartnerLinksOpen={isPartnerLinksOpen}
-          isSaveToCrmOpen={isSaveToCrmOpen}
-          isScheduleModalOpen={canViewSchedule && isScheduleModalOpen}
-          isOwnerDbUnlocked={!isFriendMode && isOwnerDbUnlocked}
-          isStealthPinOpen={!isFriendMode && isStealthPinOpen}
-          isUploadHubOpen={!isFriendMode && isUploadHubOpen}
-          navigateToStep={navigateToStep}
-          pastDueCustomersHome={pastDueCustomersHome}
-          setActiveCustomer={setActiveCustomer}
-          setActiveMode={setActiveMode}
-          setAiInitialCommand={setAiInitialCommand}
-          setCrmCustomers={setCrmCustomers}
-          setGeneralState={setGeneralState}
-          setHybridState={setHybridState}
-          setInitialCrmCustomerId={setInitialCrmCustomerId}
-          setInitialCrmFilterTab={setInitialCrmFilterTab}
-          setInitialCrmTab={setInitialCrmTab}
-          setIsAiCommandModalOpen={setIsAiCommandModalOpen}
-          setIsAsCenterOpen={setIsAsCenterOpen}
-          setIsCardIssueOpen={setIsCardIssueOpen}
-          setIsHomePastDeliveryOpen={setIsHomePastDeliveryOpen}
-          setIsInstallGuideOpen={setIsInstallGuideOpen}
-          setIsInstallmentModalOpen={setIsInstallmentModalOpen}
-          setIsOmnibarOpen={setIsOmnibarOpen}
-          setIsPartnerLinksOpen={setIsPartnerLinksOpen}
-          setIsSaveToCrmOpen={setIsSaveToCrmOpen}
-          setIsScheduleModalOpen={(open: boolean) => {
-            if (!canAccessStoreSchedule()) return;
-            setIsScheduleModalOpen(open);
-          }}
-          setIsStealthPinOpen={(open: boolean) => {
-            if (isFriendRestrictedMode()) return;
-            setIsStealthPinOpen(open);
-          }}
-          setIsUploadHubOpen={(open: boolean) => {
-            if (isFriendRestrictedMode()) return;
-            setIsUploadHubOpen(open);
-          }}
-          setParseError={setParseError}
-          setParseGeneralError={setParseGeneralError}
-          setStealthPinError={setStealthPinError}
-          setStealthPinInput={setStealthPinInput}
-          setSubscriptionState={setSubscriptionState}
-          stealthPinError={stealthPinError}
-          stealthPinInput={stealthPinInput}
-          step={step}
-          toggleUiTheme={toggleUiTheme}
-          uploadHubFocus={uploadHubFocus}
-        />
+      <AppGlobalModals
+        activeCrmCustomers={activeCrmCustomers}
+        activeCustomer={activeCustomer}
+        aiInitialCommand={aiInitialCommand}
+        applyRestoredProposalState={applyRestoredProposalState}
+        careDataset={careDataset}
+        currentState={currentState}
+        handleConfirmAllDeliveredFromHome={handleConfirmAllDeliveredFromHome}
+        handleConfirmDeliveredFromHome={handleConfirmDeliveredFromHome}
+        handleConfirmStealthPin={handleConfirmStealthPin}
+        handleEnterMode={handleEnterMode}
+        handleOpenCustomerInQuoteBuilder={handleOpenCustomerInQuoteBuilder}
+        installmentDataset={installmentDataset}
+        isAiCommandModalOpen={isAiCommandModalOpen}
+        isAsCenterOpen={isAsCenterOpen}
+        isCardIssueOpen={isCardIssueOpen}
+        isDark={isDark}
+        isFriendMode={isFriendMode}
+        canViewSchedule={canViewSchedule}
+        isHomePastDeliveryOpen={isHomePastDeliveryOpen}
+        isInstallGuideOpen={isInstallGuideOpen}
+        isInstallmentModalOpen={isInstallmentModalOpen}
+        isOmnibarOpen={isOmnibarOpen}
+        isPartnerLinksOpen={isPartnerLinksOpen}
+        isSaveToCrmOpen={isSaveToCrmOpen}
+        isScheduleModalOpen={canViewSchedule && isScheduleModalOpen}
+        isOwnerDbUnlocked={!isFriendMode && isOwnerDbUnlocked}
+        isStealthPinOpen={!isFriendMode && isStealthPinOpen}
+        isUploadHubOpen={!isFriendMode && isUploadHubOpen}
+        navigateToStep={navigateToStep}
+        pastDueCustomersHome={pastDueCustomersHome}
+        setActiveCustomer={setActiveCustomer}
+        setActiveMode={setActiveMode}
+        setAiInitialCommand={setAiInitialCommand}
+        setCrmCustomers={setCrmCustomers}
+        setGeneralState={setGeneralState}
+        setHybridState={setHybridState}
+        setInitialCrmCustomerId={setInitialCrmCustomerId}
+        setInitialCrmFilterTab={setInitialCrmFilterTab}
+        setInitialCrmTab={setInitialCrmTab}
+        setIsAiCommandModalOpen={setIsAiCommandModalOpen}
+        setIsAsCenterOpen={setIsAsCenterOpen}
+        setIsCardIssueOpen={setIsCardIssueOpen}
+        setIsHomePastDeliveryOpen={setIsHomePastDeliveryOpen}
+        setIsInstallGuideOpen={setIsInstallGuideOpen}
+        setIsInstallmentModalOpen={setIsInstallmentModalOpen}
+        setIsOmnibarOpen={setIsOmnibarOpen}
+        setIsPartnerLinksOpen={setIsPartnerLinksOpen}
+        setIsSaveToCrmOpen={setIsSaveToCrmOpen}
+        setIsScheduleModalOpen={(open: boolean) => {
+          if (!canAccessStoreSchedule()) return;
+          setIsScheduleModalOpen(open);
+        }}
+        setIsStealthPinOpen={(open: boolean) => {
+          if (isFriendRestrictedMode()) return;
+          setIsStealthPinOpen(open);
+        }}
+        setIsUploadHubOpen={(open: boolean) => {
+          if (isFriendRestrictedMode()) return;
+          setIsUploadHubOpen(open);
+        }}
+        setParseError={setParseError}
+        setParseGeneralError={setParseGeneralError}
+        setStealthPinError={setStealthPinError}
+        setStealthPinInput={setStealthPinInput}
+        setSubscriptionState={setSubscriptionState}
+        stealthPinError={stealthPinError}
+        stealthPinInput={stealthPinInput}
+        step={step}
+        toggleUiTheme={toggleUiTheme}
+        uploadHubFocus={uploadHubFocus}
+      />
     </div>
   );
 };

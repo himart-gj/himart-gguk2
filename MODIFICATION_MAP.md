@@ -9,7 +9,7 @@
 | **구역 3. 예약 DB 자동 유입 & 자동 문자** | 인스타·구독·일반랜딩 3대 시트 자동 유입 폴링, 첫인사 문자 템플릿·치환어 | `src/utils/marketingDbEngine.ts`, `src/utils/ownerDbSheetLinks.ts`, `src/utils/marketingDbStaticData.ts`, `src/components/MarketingDbManagerView.tsx`, `src/components/MarketingDbTabsAndGrid.tsx`, `src/components/MarketingDbModals.tsx` |
 | **구역 4. 개인 CRM · 수당 정산 · 프리드 자동메일** | 내 고객 장부, 전표·프리드 가입번호(`HI+뒷7자리`) 스캔, 프리드 계약메일(36M/60M 변경) 자동발송, 수당 정산 | `src/crm/CrmApp.tsx`, `src/crm/components/CustomerCard.tsx`, `src/crm/components/CustomerDetailModal.tsx`, `src/crm/components/PreedOrderMailModal.tsx`, `src/crm/utils/preedOrderNo.ts`, `src/crm/utils/preedContractMail.ts`, `src/crm/utils/settlementEngine.ts`, `src/crm/services/userCrmCloudSync.ts` |
 | **구역 5. 매장 공유 자료 & 친구 초대 관리** | 휴무표·안심케어·무이자·수당표 공유, 1회용 8자리 초대코드·원격 프로필·공유 AI 키 | `src/components/StoreAdminUploadHubModal.tsx`, `src/components/adminHub/StoreAdminFriendInvitesPanel.tsx`, `src/components/adminHub/useStoreAdminFriendsAndAi.ts`, `src/utils/friendAccessGuard.ts`, `src/utils/storeCloudSync.ts`, `src/utils/storeCloudAppsScriptCode.ts` |
-| **구역 6. 공통 껍데기 · 보안 게이트 · PWA 버전** | 부팅 분기(`staff-app` / `customer-quote` / `public-gate`), 서비스워커 캐시 갱신, PWA 자동 복구 워치독 | `index.html`, `src/main.tsx`, `public/sw.js`, `src/App.tsx` |
+| **구역 6. 공통 껍데기 · 보안 게이트 · PWA 버전** | 부팅 분기(`staff-app` / `customer-quote` / `public-gate`), 서비스워커 캐시 갱신, PWA 자동 복구 워치독 | `index.html`, `src/main.tsx`, `public/sw.js`, `src/App.tsx`, `src/components/AppMainShellView.tsx` |
 
 ## 2. 전용 고객 미니 뷰어(`himart-gj/quote-view`) 동시 동기화 철칙
 
@@ -37,5 +37,6 @@
 | **v89 + quote-view v49** | `himart-gguk2` `4d7fefe` / `quote-view` | 2026-12-04 | 직원 구독 제안서 단일 월 체감 히어로 카드 + 3모드 버튼 직관화, 롯데카드 5% 기준 표기 정비 |
 | **v90** | `himart-gguk2` `9989dfb` | 2026-12-04 | `구독 POP / 매장 POP` 2원 체계 개편, 세트 터치 드래그·크기조절 무대 및 4대 규격 스튜디오 탑재 |
 | **v91** | `himart-gguk2` `e405a9e` | 2026-12-04 | 기본 더미 제품 완전 삭제·통합앱 Gemini API 실사 자동 누끼 탑재, 구독 POP 4만원(`플러스72`) 단독 계산 및 `4*구좌수` 표기 |
-| **v93** | `himart-gguk2` `f4b8e1c` | 2026-12-05 | 매장 POP 4대 테마(`상시사용형`·`한정특가형`·`세트판매형`·`전시상품형`) × 각 4종 시안(총 16종 디자인) 개편, 테마 클릭 시 `[4종 디자인 시안 → 12개월 리마스터 시즌 컬러]` 2단계 팝업 선택 마법사(`StorePopDesignWizardModal`) 및 자동 타이틀·문구 세팅 엔진 탑재, Typecheck 완전 통과 및 PWA v93 배포 |
-| **v94** | `himart-gguk2` (현재 최신) | 2026-12-05 | 폴드8 울트라 최적화 매장 POP 1:3 Sticky 동반 스크롤 레이아웃, AI 설정 버튼 및 상단 중복 바 삭제, `[이대로 진행]` 컬러 확정·입력값/누끼 보존 전환, 시안 삭제·내 디자인 사진 자동인식 추가, 다중 페이지 일괄 인쇄 보강, TV 16:9 랜덤모션 `.mp4` 다운로드 탑재 및 전 메뉴 반응형·극한 자릿수 점검 완료 |
+| **v93** | `himart-gguk2` `f4b8e1c` | 2026-12-05 | 매장 POP 4대 테마(`상시사용형`·`한정특가형`·`세트판매형`·`전시상품형`) × 각 4종 시안(총 16종 디자인) 개편, 테마 클릭 시 `[4종 디자인 시안 → 12개월 리마스터 시즌 컬러]` 2단계 팝업 선택 마법사(`StorePopDesignWizardModal`) 및 자동 타이틀·문구 세팅 엔진 탑재 |
+| **v94** | `himart-gguk2` `9f71975` | 2026-12-05 | 폴드8 울트라 최적화 매장 POP 1:3 Sticky 동반 스크롤 레이아웃, AI 설정 버튼 및 상단 중복 바 삭제, `[이대로 진행]` 컬러 확정·입력값/누끼 보존 전환, 시안 삭제·내 디자인 사진 자동인식 추가, TV 16:9 랜덤모션 `.mp4` 다운로드 탑재 |
+| **v95** | `himart-gguk2` (현재 최신) | 2026-12-05 | 매장 POP 및 견적서(좌우 동시 보기) 입력칸·미리보기 비율 자유 조절(드래그 구분선+프리셋), 매장 POP 상단 버튼 `도구 메뉴` 소메뉴 정돈, 하단 보관함 중복 버튼 제거 및 상단 `인쇄`·`PDF` 버튼 보관함 자동 일괄 출력/통합 PDF 다운로드 연동 |

@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { toPng } from 'html-to-image';
-import { jsPDF } from 'jspdf';
+import React from 'react';
 import {
   ArrowLeftRight,
+  ChevronDown,
   Download,
   Eraser,
   FileSpreadsheet,
@@ -16,11 +15,16 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  SlidersHorizontal,
   Tv,
   Upload,
   X,
 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toPng } from 'html-to-image';
+import { jsPDF } from 'jspdf';
 import { FlagshipModalShell } from '../components/ui/FlagshipModalShell';
+import { ViewportSafePopover } from '../components/ui/ViewportSafePopover';
 import { parseDisplayCatalogFile } from './displayExcel';
 import { DisplayCatalogEntry } from './displayTypes';
 import { openPopTypeSelectModal } from './popModeSelector';
@@ -66,10 +70,25 @@ import {
 const STUDIO_STATE_STORAGE_KEY = 'himart_store_pop_studio_state_v4';
 const STUDIO_QUEUE_STORAGE_KEY = 'himart_store_pop_studio_queue_v4';
 const STUDIO_EXCEL_CATALOG_KEY = 'himart_display_pop_catalog_v1';
+const POP_SPLIT_PCT_KEY = 'himart_pop_split_pct_v1';
+const DEFAULT_POP_SPLIT_PCT = 28;
 
 export interface StorePopStudioViewProps {
   backLabel?: string;
   onBackToHome?: () => void;
+}
+
+function loadSavedPopSplitPct(): number {
+  if (typeof window === 'undefined') return DEFAULT_POP_SPLIT_PCT;
+  try {
+    const raw = Number(localStorage.getItem(POP_SPLIT_PCT_KEY));
+    if (Number.isFinite(raw) && raw >= 18 && raw <= 55) {
+      return Math.round(raw * 10) / 10;
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_POP_SPLIT_PCT;
 }
 
 function normalizeVariant(raw: unknown): SubVariantKind {
@@ -156,6 +175,11 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     loadHiddenBuiltinVariants()
   );
 
+  // 좌측 입력칸 : 우측 미리보기 폭 비율 상태 (18%~55%) + 상단 소메뉴 팝오버 상태
+  const [popSplitPct, setPopSplitPct] = useState<number>(() => loadSavedPopSplitPct());
+  const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
+  const [isSubMenuOpen, setIsSubMenuOpen] = useState<boolean>(false);
+
   // 팝업 모달 상태 (테마·디자인·컬러 마법사 + 출력규격 팝업)
   const [wizardTheme, setWizardTheme] = useState<StorePopMasterKind | null>(null);
   const [isFormatModalOpen, setIsFormatModalOpen] = useState<boolean>(false);
@@ -183,6 +207,9 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const mp4StageWrapRef = useRef<HTMLDivElement | null>(null);
+  const studioGridRef = useRef<HTMLDivElement | null>(null);
+  const subMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const splitDragRef = useRef<{ startX: number; origPct: number } | null>(null);
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -190,6 +217,51 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
       setToast((prev) => (prev === msg ? null : prev));
     }, 3200);
   }, []);
+
+  const updatePopSplitPct = useCallback((nextRaw: number) => {
+    const clamped = Math.max(18, Math.min(55, Math.round(nextRaw * 10) / 10));
+    setPopSplitPct(clamped);
+    try {
+      localStorage.setItem(POP_SPLIT_PCT_KEY, String(clamped));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handlePopSplitDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    splitDragRef.current = {
+      startX: e.clientX,
+      origPct: popSplitPct,
+    };
+    setIsDraggingSplit(true);
+  };
+
+  const handlePopSplitMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const ds = splitDragRef.current;
+    const gridEl = studioGridRef.current;
+    if (!ds || !gridEl) return;
+    const totalW = gridEl.getBoundingClientRect().width;
+    if (totalW <= 0) return;
+    const deltaPct = ((e.clientX - ds.startX) / totalW) * 100;
+    updatePopSplitPct(ds.origPct + deltaPct);
+  };
+
+  const handlePopSplitUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!splitDragRef.current) return;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    splitDragRef.current = null;
+    setIsDraggingSplit(false);
+  };
 
   useEffect(() => {
     void hydrateCustomTemplates().then((list) => setCustomTemplates([...list]));
@@ -219,12 +291,12 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   const recalcScale = useCallback(() => {
     const vp = viewportRef.current;
     if (!vp) return;
-    const availW = Math.max(240, vp.clientWidth - 28);
+    const availW = Math.max(220, vp.clientWidth - 28);
     const availH = Math.max(360, window.innerHeight - 195);
     const natW = spec.fmt === 'TV_16_9' ? 1280 : 840;
     const natH = spec.fmt === 'TV_16_9' ? 720 : 1188;
     const sc = Math.min(0.86, availW / natW, availH / natH);
-    setPreviewScale(Number(Math.max(0.24, sc).toFixed(4)));
+    setPreviewScale(Number(Math.max(0.22, sc).toFixed(4)));
   }, [spec.fmt]);
 
   useEffect(() => {
@@ -237,7 +309,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
       ro?.disconnect();
       window.removeEventListener('resize', recalcScale);
     };
-  }, [recalcScale]);
+  }, [recalcScale, popSplitPct]);
 
   // 클립보드(Ctrl+V) 제품 사진 붙여넣기 즉시 자동 누끼 지원
   useEffect(() => {
@@ -863,8 +935,8 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
       }
 
       const label =
-        useQueue && queue.length > 1
-          ? `일괄출력_${queue.length}건`
+        useQueue && queue.length >= 1
+          ? `보관함통합_${queue.length}건`
           : (spec.tpl === 'package'
               ? spec.pkg.title
               : spec.tpl === 'display'
@@ -874,8 +946,8 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
 
       mount.style.cssText = origCss;
       notify(
-        useQueue && queue.length > 1
-          ? `보관함 ${queue.length}건(${sheets.length}페이지) 일괄 PDF 저장이 완료되었습니다.`
+        useQueue && queue.length >= 1
+          ? `보관함 ${queue.length}건(${sheets.length}페이지) 통합 PDF 저장이 완료되었습니다.`
           : '고해상도 PDF 저장이 완료되었습니다.'
       );
     } catch {
@@ -976,6 +1048,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   const natH = isWideMode ? 720 : 1188;
   const activeFmtShort =
     STORE_POP_FORMAT_OPTIONS.find((f) => f.id === spec.fmt)?.shortLabel || spec.fmt;
+  const hasSavedQueue = queue.length > 0;
 
   const renderPrintSheets = (targets: StorePopSpec[]) => {
     if (targets.length === 0) return null;
@@ -1154,109 +1227,257 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     <div className="min-h-screen bg-[#EDECE8] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100">
       <style>{pageCssRule}</style>
 
-      {/* 상단 고정 인쇄·TV·MP4 메뉴바 (불필요한 설정 버튼 삭제 완료) */}
+      {/* 상단 고정 메뉴바: 모든 화면 비율에서 깔끔하게 1줄 유지되도록 [도구 메뉴 ▾] + [PDF] + [인쇄] 3버튼으로 정돈 */}
       <div className="no-print">
         <header
           style={{ top: 'var(--app-header-h, 0px)' }}
           className="sticky z-30 bg-white/95 dark:bg-[#131C2E]/95 backdrop-blur-md border-b border-[#D1D6DB] dark:border-slate-800 shadow-2xs"
         >
-          <div className="max-w-[1680px] mx-auto px-3 sm:px-4 py-2 flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 flex-wrap">
+          <div className="max-w-[1680px] mx-auto px-2.5 sm:px-4 py-2 flex items-center justify-between gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               {backLabel ? <span className="sr-only">{backLabel}</span> : null}
-              <span className="px-2 py-0.5 rounded-md bg-[#E60012] text-white text-[10.5px] font-black tracking-wide">
+              <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-[#E60012] text-white text-[10.5px] font-black tracking-wide shrink-0">
                 POP STUDIO
               </span>
-              <h1 className="text-sm font-black tracking-tight">매장 POP</h1>
+              <h1 className="text-xs sm:text-sm font-black tracking-tight whitespace-nowrap">
+                매장 POP
+              </h1>
               <button
                 type="button"
                 onClick={() => openPopTypeSelectModal()}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FFF1F2] dark:bg-rose-500/15 text-[#E60012] dark:text-rose-300 border border-[#FECDD3] dark:border-rose-500/30 text-[11px] font-extrabold hover:bg-rose-100 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#FFF1F2] dark:bg-rose-500/15 text-[#E60012] dark:text-rose-300 border border-[#FECDD3] dark:border-rose-500/30 text-[10.5px] sm:text-[11px] font-extrabold hover:bg-rose-100 transition cursor-pointer whitespace-nowrap shrink-0"
               >
                 <ArrowLeftRight className="w-3 h-3 shrink-0" />
-                <span>구독·매장 전환</span>
+                <span className="hidden min-[400px]:inline">구독·매장 전환</span>
+                <span className="min-[400px]:hidden">전환</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap ml-auto">
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+              {/* 1. 소메뉴 버튼 (비율 조절 · TV 화면 · MP4 영상 · PNG · 엑셀 · 비우기 통합 정돈) */}
               <button
+                ref={subMenuBtnRef}
                 type="button"
-                onClick={handleClearProductInputs}
-                title="디자인 틀은 유지하고 입력된 제품·가격만 초기화"
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-[#F2F4F6] dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-xs font-extrabold cursor-pointer"
-              >
-                <Eraser className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">비우기</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsExcelModalOpen(true)}
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-[#EFF6FF] dark:bg-blue-500/15 text-[#1B64DA] dark:text-blue-300 border border-[#BFDBFE] dark:border-blue-500/30 text-xs font-extrabold cursor-pointer"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
-                <span>엑셀</span>
-                {excelCatalog.length > 0 && (
-                  <span className="px-1.5 py-0.2 rounded bg-[#1B64DA] text-white text-[10px] font-black">
-                    {excelCatalog.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsTvOpen(true)}
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-[#191F28] text-white text-xs font-extrabold cursor-pointer"
-              >
-                <Tv className="w-3.5 h-3.5" />
-                <span>TV 화면</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={isExporting}
-                onClick={() => void handleExportTvMotionMp4(true)}
-                title="보관함(또는 현재 시안)에 랜덤 모션 효과를 자동 적용하여 MP4 동영상으로 저장"
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-black cursor-pointer disabled:opacity-50"
+                onClick={() => setIsSubMenuOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-xl border text-xs font-extrabold cursor-pointer transition whitespace-nowrap ${
+                  isSubMenuOpen
+                    ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28] dark:border-blue-500'
+                    : 'bg-[#F8FAFC] dark:bg-slate-800 text-[#191F28] dark:text-slate-100 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
+                }`}
               >
                 {mp4Progress ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#7C3AED]" />
                 ) : (
-                  <Film className="w-3.5 h-3.5" />
+                  <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                 )}
-                <span>MP4 영상{queue.length > 0 ? `(${queue.length})` : ''}</span>
+                <span>도구 메뉴</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${
+                    isSubMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
 
+              {/* 2. 통합 PDF 버튼 (보관함에 여러 개가 있으면 한 방에 통합 PDF 다운로드) */}
               <button
                 type="button"
                 disabled={isExporting}
-                onClick={exportSinglePng}
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                onClick={() => void exportStudioPdf(hasSavedQueue)}
+                title={
+                  hasSavedQueue
+                    ? `보관함에 저장된 ${queue.length}건을 한 번에 PDF로 저장합니다`
+                    : '현재 화면의 POP 시안을 PDF로 저장합니다'
+                }
+                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-xs font-extrabold hover:border-[#191F28] cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>PNG</span>
+                <FileText className="w-3.5 h-3.5 shrink-0 text-[#1B64DA] dark:text-blue-400" />
+                <span>{hasSavedQueue ? `PDF (${queue.length})` : 'PDF'}</span>
               </button>
 
+              {/* 3. 통합 인쇄 버튼 (보관함에 저장된 시안이 있으면 전체 일괄 인쇄로 즉시 작동) */}
               <button
                 type="button"
-                disabled={isExporting}
-                onClick={() => void exportStudioPdf(false)}
-                className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                onClick={() => triggerNativePrint(hasSavedQueue)}
+                title={
+                  hasSavedQueue
+                    ? `보관함에 저장된 ${queue.length}건 전체를 ${activeFmtShort} 규격으로 한 번에 인쇄합니다`
+                    : `현재 시안을 ${activeFmtShort} 규격으로 인쇄합니다`
+                }
+                className="inline-flex items-center gap-1 h-8 px-2.5 sm:px-3 rounded-xl bg-[#E60012] hover:bg-[#C8000F] text-white text-xs font-black shadow-xs cursor-pointer whitespace-nowrap"
               >
-                <FileText className="w-3.5 h-3.5" />
-                <span>PDF</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => triggerNativePrint(false)}
-                className="inline-flex items-center gap-1 h-8 px-3 rounded-xl bg-[#E60012] hover:bg-[#C8000F] text-white text-xs font-black shadow-xs cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>인쇄 ({activeFmtShort})</span>
+                <Printer className="w-3.5 h-3.5 shrink-0" />
+                {hasSavedQueue ? (
+                  <>
+                    <span className="hidden sm:inline">
+                      전체 인쇄 ({queue.length}건 · {activeFmtShort})
+                    </span>
+                    <span className="sm:hidden">인쇄({queue.length})</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="hidden sm:inline">인쇄 ({activeFmtShort})</span>
+                    <span className="sm:hidden">인쇄</span>
+                  </>
+                )}
               </button>
             </div>
           </div>
         </header>
+
+        {/* 정돈된 상단 도구 소메뉴 (ViewportSafePopover) */}
+        <ViewportSafePopover
+          isOpen={isSubMenuOpen}
+          onClose={() => setIsSubMenuOpen(false)}
+          anchorRef={subMenuBtnRef}
+          preferredWidth={312}
+          align="end"
+          className="rounded-2xl bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:border-slate-700 shadow-2xl p-3 space-y-3 text-[#191F28] dark:text-slate-100"
+        >
+          {/* 섹션 1: 입력칸 : 미리보기 화면 비율 조절 */}
+          <div className="rounded-xl bg-[#F8FAFC] dark:bg-slate-900/80 border border-[#E5E8EB] dark:border-slate-800 p-2.5 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-black text-[#191F28] dark:text-white">
+                입력칸 : 미리보기 비율
+              </span>
+              <span className="font-mono text-[11px] font-black text-[#1B64DA] dark:text-blue-400">
+                {Math.round(popSplitPct)} : {100 - Math.round(popSplitPct)}
+              </span>
+            </div>
+
+            <input
+              type="range"
+              min={18}
+              max={55}
+              step={1}
+              value={Math.round(popSplitPct)}
+              onChange={(e) => updatePopSplitPct(Number(e.target.value))}
+              className="w-full accent-[#E60012] cursor-pointer"
+            />
+
+            <div className="grid grid-cols-4 gap-1">
+              {[
+                { pct: 22, label: '22:78' },
+                { pct: 28, label: '기본' },
+                { pct: 36, label: '36:64' },
+                { pct: 45, label: '45:55' },
+              ].map((pr) => {
+                const active = Math.abs(popSplitPct - pr.pct) <= 1.5;
+                return (
+                  <button
+                    key={pr.pct}
+                    type="button"
+                    onClick={() => updatePopSplitPct(pr.pct)}
+                    className={`py-1 rounded-lg text-[10.5px] font-black border cursor-pointer transition ${
+                      active
+                        ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28] dark:border-blue-500'
+                        : 'bg-white dark:bg-slate-800 text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-slate-700'
+                    }`}
+                  >
+                    {pr.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[10.5px] font-semibold text-[#6B7684] dark:text-slate-400 leading-snug">
+              화면 가운데 세로 구분선을 손가락·마우스로 직접 끌어서도 조절할 수 있습니다.
+            </p>
+          </div>
+
+          {/* 섹션 2: TV 송출 · 모션 MP4 · 이미지 저장 */}
+          <div className="space-y-1">
+            <div className="px-1 text-[10.5px] font-black text-[#8B95A1] uppercase tracking-wider">
+              화면 송출 · 미디어 저장
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsSubMenuOpen(false);
+                setIsTvOpen(true);
+              }}
+              className="w-full px-2.5 py-2 rounded-xl hover:bg-[#F2F4F6] dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-xs font-extrabold cursor-pointer text-left"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Tv className="w-4 h-4 text-[#191F28] dark:text-slate-200 shrink-0" />
+                <span>TV · 태블릿 전체화면 띄우기</span>
+              </span>
+              {hasSavedQueue && (
+                <span className="px-1.5 py-0.5 rounded bg-[#191F28] text-white text-[10px] font-black">
+                  {queue.length}장 순환
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              disabled={isExporting}
+              onClick={() => {
+                setIsSubMenuOpen(false);
+                void handleExportTvMotionMp4(true);
+              }}
+              className="w-full px-2.5 py-2 rounded-xl hover:bg-[#F3E8FF]/70 dark:hover:bg-purple-500/15 flex items-center justify-between gap-2 text-xs font-extrabold cursor-pointer text-left disabled:opacity-50"
+            >
+              <span className="inline-flex items-center gap-2 text-[#6D28D9] dark:text-purple-300">
+                <Film className="w-4 h-4 shrink-0" />
+                <span>랜덤모션 MP4 영상 저장</span>
+              </span>
+              <span className="px-1.5 py-0.5 rounded bg-[#7C3AED] text-white text-[10px] font-black">
+                {hasSavedQueue ? `전체 ${queue.length}편` : '현재 1편'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isExporting}
+              onClick={() => {
+                setIsSubMenuOpen(false);
+                void exportSinglePng();
+              }}
+              className="w-full px-2.5 py-2 rounded-xl hover:bg-[#F2F4F6] dark:hover:bg-slate-800 flex items-center justify-between gap-2 text-xs font-extrabold cursor-pointer text-left disabled:opacity-50"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Download className="w-4 h-4 text-[#059669] shrink-0" />
+                <span>현재 시안 PNG 고화질 이미지</span>
+              </span>
+            </button>
+          </div>
+
+          {/* 섹션 3: 엑셀 연동 · 입력 비우기 */}
+          <div className="pt-2 border-t border-[#E5E8EB] dark:border-slate-800 space-y-1">
+            <button
+              type="button"
+              onClick={() => {
+                setIsSubMenuOpen(false);
+                setIsExcelModalOpen(true);
+              }}
+              className="w-full px-2.5 py-2 rounded-xl hover:bg-[#EFF6FF] dark:hover:bg-blue-500/15 flex items-center justify-between gap-2 text-xs font-extrabold cursor-pointer text-left"
+            >
+              <span className="inline-flex items-center gap-2 text-[#1B64DA] dark:text-blue-300">
+                <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                <span>엑셀 재고·행사표 업로드/검색</span>
+              </span>
+              {excelCatalog.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded bg-[#1B64DA] text-white text-[10px] font-black">
+                  {excelCatalog.length}건
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsSubMenuOpen(false);
+                handleClearProductInputs();
+              }}
+              className="w-full px-2.5 py-2 rounded-xl hover:bg-[#FFF1F2] dark:hover:bg-rose-500/15 flex items-center justify-between gap-2 text-xs font-extrabold text-[#E60012] dark:text-rose-300 cursor-pointer text-left"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Eraser className="w-4 h-4 shrink-0" />
+                <span>제품·가격 입력칸 비우기</span>
+              </span>
+            </button>
+          </div>
+        </ViewportSafePopover>
 
         {complianceHits.length > 0 && (
           <div className="bg-[#FFF6E5] border-b-2 border-[#D97706] px-4 py-2 flex items-center justify-between gap-2 flex-wrap text-xs font-bold text-[#78350F]">
@@ -1273,8 +1494,12 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           </div>
         )}
 
-        {/* 폴드8 울트라 최적화 세로 4등분 (좌 1/4 순서형 입력바 : 우 3/4 Sticky 동반 스크롤 미리보기) */}
-        <div className="max-w-[1680px] mx-auto grid grid-cols-1 min-[600px]:grid-cols-[minmax(215px,25%)_minmax(0,75%)] items-start">
+        {/* 사용자 비율 조절 지원 (기본 28:72 · 드래그 및 소메뉴로 18%~55% 자유 조절 + Sticky 동반 스크롤 유지) */}
+        <div
+          ref={studioGridRef}
+          style={{ ['--pop-left-pct' as any]: `${popSplitPct}%` }}
+          className="max-w-[1680px] mx-auto grid grid-cols-1 min-[600px]:grid-cols-[minmax(195px,var(--pop-left-pct))_10px_minmax(0,1fr)] items-start"
+        >
           <StorePopLeftSidebar
             spec={spec}
             setSpec={setSpec}
@@ -1303,10 +1528,41 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             notify={notify}
           />
 
-          {/* 우측 3/4 디자인 미리보기 & 직접 수정 패널 — 좌측 입력 스크롤 시 상단 고정바와 함께 따라 내려옴 */}
+          {/* 중앙 세로 경계선 터치·마우스 드래그 바 (더블클릭 시 기본 비율 복원) */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="입력창과 미리보기 비율 조절"
+            title="좌우로 끌어 입력칸·미리보기 폭 조절 (더블클릭 시 기본 비율 복원)"
+            onPointerDown={handlePopSplitDown}
+            onPointerMove={handlePopSplitMove}
+            onPointerUp={handlePopSplitUp}
+            onPointerCancel={handlePopSplitUp}
+            onDoubleClick={() => updatePopSplitPct(DEFAULT_POP_SPLIT_PCT)}
+            className={`hidden min-[600px]:flex self-stretch justify-center cursor-col-resize touch-none select-none border-r transition-colors ${
+              isDraggingSplit
+                ? 'bg-[#FFF1F2] dark:bg-rose-500/25 border-[#E60012]'
+                : 'bg-[#E5E8EB]/65 dark:bg-slate-800/80 border-[#D1D6DB] dark:border-slate-800 hover:bg-[#EFF6FF] dark:hover:bg-blue-500/20'
+            }`}
+          >
+            <div
+              style={{ top: 'calc(var(--app-header-h, 0px) + 230px)' }}
+              className="sticky h-14 flex items-center justify-center"
+            >
+              <span
+                className={`w-1 h-11 rounded-full transition-colors ${
+                  isDraggingSplit
+                    ? 'bg-[#E60012]'
+                    : 'bg-[#8B95A1] dark:bg-slate-500'
+                }`}
+              />
+            </div>
+          </div>
+
+          {/* 우측 디자인 미리보기 & 직접 수정 패널 — 좌측 입력 스크롤 시 상단 고정바와 함께 따라 내려옴 */}
           <div
             style={{ top: 'calc(var(--app-header-h, 0px) + 49px)' }}
-            className="min-[600px]:sticky flex flex-col min-w-0"
+            className="min-[600px]:sticky self-start flex flex-col min-w-0"
           >
             {spec.tpl === 'package' && (
               <div className="bg-[#191F28] text-white px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap text-xs">
@@ -1398,7 +1654,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
               </div>
             </div>
 
-            {/* 하단 보관함(일괄 인쇄 · 일괄 PDF · TV 랜덤모션 MP4 영상 다운로드) 트레이 */}
+            {/* 하단 보관함 트레이 (상단과 중복되던 MP4·PDF·일괄인쇄 버튼 완전 제거, 깔끔한 시안 목록만 유지) */}
             <div className="bg-white dark:bg-[#131C2E] border-t border-[#D1D6DB] dark:border-slate-800 px-3.5 py-2.5 flex items-center gap-2.5 flex-wrap">
               <button
                 type="button"
@@ -1406,7 +1662,9 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                   const clone: StorePopSpec = JSON.parse(JSON.stringify(spec));
                   clone.id = 'q_' + Date.now().toString(36);
                   setQueue((prev) => [...prev, clone]);
-                  notify('현재 시안을 보관함에 담았습니다.');
+                  notify(
+                    '보관함에 시안을 담았습니다. 상단 [인쇄] · [PDF] 클릭 시 보관함 전체가 한 번에 출력됩니다.'
+                  );
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#191F28] text-white text-xs font-extrabold cursor-pointer shrink-0"
               >
@@ -1416,74 +1674,60 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
 
               <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
                 {queue.length === 0 ? (
-                  <span className="text-[11.5px] font-medium text-[#6B7684]">
-                    여러 모델을 한 번에 일괄 인쇄하거나 랜덤 모션 TV MP4 영상으로 받으려면 시안을 보관함에 담아주세요.
+                  <span className="text-[11.5px] font-medium text-[#6B7684] dark:text-slate-400">
+                    여러 시안을 담아두면 상단 <b>인쇄</b> · <b>PDF</b> · <b>도구 메뉴(MP4)</b> 클릭 시 전체 시안이 한 번에 처리됩니다.
                   </span>
                 ) : (
-                  queue.map((qItem, idx) => {
-                    const vCode = getActiveVariantForSpec(qItem);
-                    const vShort = vCode.startsWith('custom_') ? '커스텀' : vCode;
-                    const title =
-                      qItem.tpl === 'package'
-                        ? `[세트·${vShort}] ${qItem.pkg.title}`
-                        : qItem.tpl === 'display'
-                        ? `[전시·${vShort}] ${qItem.display.modelCode || '진열특가'}`
-                        : qItem.tpl === 'limited'
-                        ? `[특가·${vShort}] ${qItem.single.modelCode || qItem.single.headline}`
-                        : `[상시·${vShort}] ${qItem.single.modelCode || qItem.single.headline}`;
-                    return (
-                      <div
-                        key={qItem.id || idx}
-                        className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-[#F2F4F6] dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[11.5px] font-bold"
+                  <>
+                    {queue.map((qItem, idx) => {
+                      const vCode = getActiveVariantForSpec(qItem);
+                      const vShort = vCode.startsWith('custom_') ? '커스텀' : vCode;
+                      const title =
+                        qItem.tpl === 'package'
+                          ? `[세트·${vShort}] ${qItem.pkg.title}`
+                          : qItem.tpl === 'display'
+                          ? `[전시·${vShort}] ${qItem.display.modelCode || '진열특가'}`
+                          : qItem.tpl === 'limited'
+                          ? `[특가·${vShort}] ${qItem.single.modelCode || qItem.single.headline}`
+                          : `[상시·${vShort}] ${qItem.single.modelCode || qItem.single.headline}`;
+                      return (
+                        <div
+                          key={qItem.id || idx}
+                          className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-[#F2F4F6] dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[11.5px] font-bold"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setSpec(JSON.parse(JSON.stringify(qItem)))}
+                            className="truncate max-w-[160px] cursor-pointer"
+                          >
+                            {idx + 1}. {title}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setQueue((prev) => prev.filter((_, i) => i !== idx))}
+                            aria-label="보관함에서 제거"
+                            className="text-[#6B7684] hover:text-[#E60012] cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                    {queue.length >= 2 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQueue([]);
+                          notify('보관함 목록을 모두 비웠습니다.');
+                        }}
+                        className="px-2 py-1 rounded-full text-[11px] font-extrabold text-[#6B7684] hover:text-[#E60012] cursor-pointer"
                       >
-                        <button
-                          type="button"
-                          onClick={() => setSpec(JSON.parse(JSON.stringify(qItem)))}
-                          className="truncate max-w-[150px] cursor-pointer"
-                        >
-                          {idx + 1}. {title}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setQueue((prev) => prev.filter((_, i) => i !== idx))}
-                          className="text-[#6B7684] hover:text-[#E60012] cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    );
-                  })
+                        목록 비우기
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
-
-              {queue.length > 0 && (
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <button
-                    type="button"
-                    disabled={isExporting}
-                    onClick={() => void handleExportTvMotionMp4(true)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#7C3AED] text-white text-xs font-black cursor-pointer disabled:opacity-50"
-                  >
-                    <Film className="w-3.5 h-3.5" />
-                    <span>랜덤모션 MP4 저장 ({queue.length}편)</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isExporting}
-                    onClick={() => void exportStudioPdf(true)}
-                    className="px-2.5 py-1.5 rounded-xl border border-[#191F28] dark:border-slate-600 text-xs font-extrabold cursor-pointer disabled:opacity-50"
-                  >
-                    일괄 PDF ({queue.length}건)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => triggerNativePrint(true)}
-                    className="px-3 py-1.5 rounded-xl bg-[#1B64DA] text-white text-xs font-extrabold cursor-pointer"
-                  >
-                    일괄 인쇄 ({queue.length}건)
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </div>
