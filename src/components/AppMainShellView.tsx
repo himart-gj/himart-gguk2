@@ -189,9 +189,16 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
     setIsDraggingSplit(false);
   };
 
+  const isLockedSplitStage =
+    step === 'input' && (foldStageMode === 'split' || foldStageMode === 'preview');
+
   return (
     <div
       className={`app-shell-bg min-h-[100dvh] w-full flex flex-col transition-colors duration-200 ${
+        isLockedSplitStage
+          ? 'min-[680px]:h-[100dvh] min-[680px]:max-h-[100dvh] min-[680px]:overflow-hidden print:h-auto print:max-h-none print:overflow-visible'
+          : ''
+      } ${
         isDark ? 'bg-[#0B1120] text-[#F8FAFC]' : 'bg-[#F2F4F6] text-[#191F28]'
       }`}
     >
@@ -246,9 +253,15 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
 
       {/* ==================== STEP 1: 조건 입력 & 폴드/PC 3-모드 실시간 상담 스테이지 ==================== */}
       {step === 'input' && (
-        <div className="flex-1 w-full flex flex-col">
+        <div
+          className={`flex-1 min-h-0 w-full flex flex-col ${
+            isLockedSplitStage
+              ? 'min-[680px]:overflow-hidden print:overflow-visible'
+              : ''
+          }`}
+        >
           <div
-            className={`hidden min-[680px]:flex items-center justify-between gap-2 px-4 sm:px-5 py-2 border-b no-print flex-wrap ${
+            className={`hidden min-[680px]:flex shrink-0 items-center justify-between gap-2 px-4 sm:px-5 py-2 border-b no-print flex-wrap ${
               isDark
                 ? 'bg-[#131C2E] border-white/10 text-slate-300'
                 : 'bg-white border-[#E5E8EB] text-[#4E5968]'
@@ -365,11 +378,13 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
             <div
               ref={splitGridRef}
               style={{ ['--quote-left-pct' as any]: `${quoteSplitPct}%` }}
-              className="flex-1 w-full flex flex-col min-[680px]:grid min-[680px]:grid-cols-[minmax(220px,var(--quote-left-pct))_10px_minmax(250px,1fr)] min-[680px]:h-[calc(100dvh-96px)] min-[680px]:overflow-hidden"
+              className="flex-1 min-h-0 w-full flex flex-col min-[680px]:grid min-[680px]:grid-cols-[minmax(220px,var(--quote-left-pct))_10px_minmax(250px,1fr)] min-[680px]:grid-rows-[minmax(0,1fr)] min-[680px]:overflow-hidden print:block print:h-auto print:overflow-visible"
             >
+              {/* 좌측 입력칸: 우측 미리보기는 화면에 고정된 채 입력칸만 단독으로 끝까지 부드럽게 스크롤 */}
               <div
+                id="quote-split-input-scroll"
                 data-scroll-container="true"
-                className="min-[680px]:h-full min-[680px]:overflow-y-auto min-w-0"
+                className="min-[680px]:h-full min-[680px]:min-h-0 min-[680px]:overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] min-w-0 pb-10 no-print"
               >
                 <ControlPanel
                   state={currentState}
@@ -403,7 +418,7 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
                 onPointerUp={handleSplitPointerUp}
                 onPointerCancel={handleSplitPointerUp}
                 onDoubleClick={() => updateQuoteSplitPct(DEFAULT_QUOTE_SPLIT_PCT)}
-                className={`hidden min-[680px]:flex h-full items-center justify-center cursor-col-resize touch-none select-none border-x transition-colors no-print ${
+                className={`hidden min-[680px]:flex h-full min-h-0 items-center justify-center cursor-col-resize touch-none select-none border-x transition-colors no-print ${
                   isDraggingSplit
                     ? 'bg-[#EFF6FF] dark:bg-blue-500/20 border-[#1B64DA]'
                     : 'bg-[#F2F4F6] dark:bg-slate-900/80 border-[#E5E8EB] dark:border-white/10 hover:bg-[#EFF6FF] dark:hover:bg-blue-500/15'
@@ -418,9 +433,10 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
                 />
               </div>
 
+              {/* 우측 제안서 미리보기: 상단 액션바 고정 + 내부 시트 독립 스크롤 */}
               <div
-                data-scroll-container="true"
-                className="hidden min-[680px]:block min-[680px]:h-full min-[680px]:overflow-y-auto min-w-0"
+                id="quote-split-preview-pane"
+                className="hidden min-[680px]:block min-[680px]:h-full min-[680px]:min-h-0 min-[680px]:overflow-hidden min-w-0 print:block print:h-auto print:overflow-visible"
               >
                 <ProposalPreview
                   state={currentState}
@@ -435,10 +451,7 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
               </div>
             </div>
           ) : foldStageMode === 'preview' ? (
-            <div
-              data-scroll-container="true"
-              className="flex-1 w-full min-[680px]:h-[calc(100dvh-96px)] min-[680px]:overflow-y-auto"
-            >
+            <div className="flex-1 min-h-0 w-full min-[680px]:overflow-hidden print:h-auto print:overflow-visible">
               <ProposalPreview
                 state={currentState}
                 onChange={setCurrentState}

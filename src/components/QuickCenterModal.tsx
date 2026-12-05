@@ -5,10 +5,16 @@ import {
   ExternalLink,
   MessageSquare,
   Phone,
+  Plus,
+  QrCode,
   Save,
   Settings,
   UserCheck,
 } from 'lucide-react';
+import HimartQrManagerModal, {
+  getQuickQrCountSync,
+  HIMART_QR_WALLET_CHANGED_EVENT,
+} from './HimartQrManagerModal';
 import { FlagshipModalShell } from './ui/FlagshipModalShell';
 
 const EMP_ID_STORAGE_KEY = 'himart_gj_emp_id';
@@ -74,8 +80,18 @@ export const CardIssueModal: React.FC<CardIssueModalProps> = ({
     }
   });
 
-  // 복사 완료 토스트 키
+  // 복사 완료 토스트 키 & 하이마트앱 QR 모달 상태
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [isQrModalOpen, setIsQrModalOpen] = useState<boolean>(false);
+  const [qrInitialAddMode, setQrInitialAddMode] = useState<boolean>(false);
+  const [qrCount, setQrCount] = useState<number>(() => getQuickQrCountSync());
+
+  useEffect(() => {
+    const syncCount = () => setQrCount(getQuickQrCountSync());
+    syncCount();
+    window.addEventListener(HIMART_QR_WALLET_CHANGED_EVENT, syncCount);
+    return () => window.removeEventListener(HIMART_QR_WALLET_CHANGED_EVENT, syncCount);
+  }, [isOpen]);
 
   const activeEmpId = (savedEmpId || empInput.trim() || DEFAULT_EMP_ID).replace(
     /\s+/g,
@@ -84,10 +100,14 @@ export const CardIssueModal: React.FC<CardIssueModalProps> = ({
   const activeLotteUrl =
     savedLotteUrl || lotteUrlInput.trim() || DEFAULT_LOTTE_URL;
 
-  // 모달 내부 하위 상태(사번·롯데주소 수정 폼) 뒤로가기 핸들러 등록
+  // 모달 내부 하위 상태(하이마트앱 QR 모달 / 사번·롯데주소 수정 폼) 뒤로가기 핸들러 등록
   useEffect(() => {
     if (!isOpen) return;
     (window as any).__modalInternalBackHandler = (): boolean => {
+      if (isQrModalOpen) {
+        setIsQrModalOpen(false);
+        return true;
+      }
       if (isEditingProfile && Boolean(savedEmpId || savedLotteUrl)) {
         setIsEditingProfile(false);
         return true;
@@ -97,7 +117,7 @@ export const CardIssueModal: React.FC<CardIssueModalProps> = ({
     return () => {
       delete (window as any).__modalInternalBackHandler;
     };
-  }, [isOpen, isEditingProfile, savedEmpId, savedLotteUrl]);
+  }, [isOpen, isQrModalOpen, isEditingProfile, savedEmpId, savedLotteUrl]);
 
   const handleSaveProfile = () => {
     const cleanEmp = (empInput.trim() || DEFAULT_EMP_ID).replace(/\s+/g, '');
@@ -128,6 +148,16 @@ export const CardIssueModal: React.FC<CardIssueModalProps> = ({
     } catch {
       // ignore
     }
+  };
+
+  const openQrManager = (addMode = false) => {
+    try {
+      window.history.pushState({ appGuard: true, tag: 'himart-qr-modal' }, '');
+    } catch {
+      // ignore
+    }
+    setQrInitialAddMode(addMode);
+    setIsQrModalOpen(true);
   };
 
   if (!isOpen) return null;
@@ -247,7 +277,7 @@ export const CardIssueModal: React.FC<CardIssueModalProps> = ({
     },
   ];
 
-  // 3번째 줄: 우리카드 단독 1종
+  // 3번째 줄 좌측: 우리카드 발급
   const row3WooriCard = {
     id: 'woori',
     title: '우리 제휴카드 발급',
@@ -270,7 +300,7 @@ export const CardIssueModal: React.FC<CardIssueModalProps> = ({
         maxWidthClass="max-w-4xl"
         bodyClassName="flex-1 overflow-y-auto p-3.5 sm:p-5 bg-[#F2F4F6] dark:bg-[#0B1120] space-y-3"
       >
-        {/* 상단 사번 / 롯데카드 개인 발급주소 설정 영역 */}
+        {/* 상단 사번 / 롯데카드 개인 발급주소 설정 영역 + 하이마트앱 QR 바로가기 버튼 */}
         {!isEditingProfile ? (
           <div className="rounded-2xl bg-white dark:bg-[#131C2E] border border-[#E5E8EB] dark:border-slate-800 px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-wrap text-xs sm:text-sm font-extrabold">
@@ -284,17 +314,33 @@ export const CardIssueModal: React.FC<CardIssueModalProps> = ({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                window.history.pushState({ appGuard: true }, '');
-                setIsEditingProfile(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#EFF6FF] dark:hover:bg-slate-700 border border-[#D1D6DB] dark:border-slate-700 text-[#191F28] dark:text-slate-200 text-xs font-extrabold transition-colors cursor-pointer"
-            >
-              <Settings className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400" />
-              <span>사번 · 롯데주소 수정</span>
-            </button>
+            <div className="flex items-center gap-1.5 flex-wrap ml-auto">
+              <button
+                type="button"
+                onClick={() => openQrManager(false)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E60012] hover:bg-[#C8000F] text-white text-xs font-extrabold transition-colors cursor-pointer shadow-2xs"
+              >
+                <QrCode className="w-3.5 h-3.5 shrink-0" />
+                <span>하이마트앱</span>
+                {qrCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-[10.5px] font-black">
+                    QR {qrCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  window.history.pushState({ appGuard: true }, '');
+                  setIsEditingProfile(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#EFF6FF] dark:hover:bg-slate-700 border border-[#D1D6DB] dark:border-slate-700 text-[#191F28] dark:text-slate-200 text-xs font-extrabold transition-colors cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400" />
+                <span>사번 · 롯데주소 수정</span>
+              </button>
+            </div>
           </div>
         ) : (
           <div className="rounded-2xl bg-white dark:bg-[#131C2E] p-4 sm:p-5 border border-[#BFDBFE] dark:border-blue-500/30 space-y-3.5">
@@ -369,9 +415,46 @@ export const CardIssueModal: React.FC<CardIssueModalProps> = ({
           {row2SamsungShinhanCards.map((card) => renderCardBox(card))}
         </div>
 
-        {/* 3번째 줄: 우리카드 단독 1종 */}
-        <div className="grid grid-cols-1">
+        {/* 3번째 줄: 우리 제휴카드 발급 + 하이마트앱(QR 코드 스캔 · 추가/삭제) 2종 */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {renderCardBox(row3WooriCard)}
+
+          <div className="rounded-2xl bg-white dark:bg-[#131C2E] border border-[#FECDD3] dark:border-rose-500/35 hover:border-[#E60012] p-3.5 sm:p-4 flex flex-col justify-between gap-3 transition-colors">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm sm:text-base font-extrabold text-[#191F28] dark:text-slate-100 flex items-center gap-1.5">
+                  <QrCode className="w-4 h-4 text-[#E60012] shrink-0" />
+                  <span>하이마트앱</span>
+                </h3>
+                <span className="px-2 py-0.5 rounded-md bg-[#FFF1F2] dark:bg-rose-500/20 text-[#E60012] dark:text-rose-300 text-[11px] font-black">
+                  등록 QR {qrCount}개
+                </span>
+              </div>
+              <p className="text-[11.5px] sm:text-xs font-medium text-[#4E5968] dark:text-slate-400 mt-0.5 leading-snug">
+                하이마트 모바일 앱 QR 스캔 및 새 QR 코드 추가 · 삭제 관리
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => openQrManager(true)}
+                className="py-2 px-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#EFF6FF] dark:hover:bg-slate-700 border border-[#D1D6DB] dark:border-slate-700 text-[#191F28] dark:text-slate-100 text-[11.5px] sm:text-xs font-extrabold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400 shrink-0" />
+                <span>QR 추가 · 삭제</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openQrManager(false)}
+                className="py-2 px-2 rounded-xl bg-[#E60012] hover:bg-[#C8000F] text-white text-[11.5px] sm:text-xs font-extrabold flex items-center justify-center gap-1 transition-colors cursor-pointer"
+              >
+                <QrCode className="w-3.5 h-3.5 shrink-0" />
+                <span>하이마트앱 QR</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* 4번째 줄: 카드번호 확인 · 특별한도 2종 */}
@@ -515,6 +598,12 @@ export const CardIssueModal: React.FC<CardIssueModalProps> = ({
           </div>
         </div>
       </FlagshipModalShell>
+
+      <HimartQrManagerModal
+        isOpen={isQrModalOpen}
+        initialAddMode={qrInitialAddMode}
+        onClose={() => setIsQrModalOpen(false)}
+      />
     </div>
   );
 };
