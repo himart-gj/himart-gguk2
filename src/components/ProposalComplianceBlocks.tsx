@@ -318,25 +318,29 @@ export interface PreedComplianceRow {
 export function getPreedComplianceRows({
   hasHiPlus,
   hasGeneralHiPreed,
+  hasWoongjinPlanFreed = false,
 }: {
   hasHiPlus: boolean;
   hasGeneralHiPreed: boolean;
+  hasWoongjinPlanFreed?: boolean;
 }): PreedComplianceRow[] {
-  if (!hasHiPlus && !hasGeneralHiPreed) return [];
+  if (!hasHiPlus && !hasGeneralHiPreed && !hasWoongjinPlanFreed) return [];
 
-  const conditionText =
-    hasHiPlus && hasGeneralHiPreed
-      ? 'Hi구독 플러스(구독 계약 유지 및 1~90회 정상 납입) · 일반 하이프리드(하이마트 제휴카드 35개월 할부 결제 및 1~35회차 자동이체 유지 필수)'
-      : hasHiPlus
-      ? '가전 구독 계약 유지 및 지원상품(Hi구독 플러스) 1~90회차 정상 납입 유지 시 구독 기간 동안 매월 고객 계좌로 지원금 입금'
-      : '하이마트 제휴카드 35개월 할부 선결제 및 1~35회차 자동이체 유지 필수 (매월 할부 원리금 100% 상쇄)';
+  const conditionText = hasWoongjinPlanFreed
+    ? '롯데플랜 제휴카드 결제 및 지원상품(Hi웅진플랜) 1~90회차 정상 납입 유지 시 36개월간 매월 카드 청구할인 적용 (청구할인 전용 · 카드납+캐시백 및 현금 캐시백 불가, 매월 카드 청구액 한도 내 차감)'
+    : hasHiPlus && hasGeneralHiPreed
+    ? 'Hi구독 플러스(구독 계약 유지 및 1~90회 정상 납입) · 일반 하이프리드(하이마트 제휴카드 35개월 할부 결제 및 1~35회차 자동이체 유지 필수)'
+    : hasHiPlus
+    ? '가전 구독 계약 유지 및 지원상품(Hi구독 플러스) 1~90회차 정상 납입 유지 시 구독 기간 동안 매월 고객 계좌로 지원금 입금'
+    : '하이마트 제휴카드 35개월 할부 선결제 및 1~35회차 자동이체 유지 필수 (매월 할부 원리금 100% 상쇄)';
 
-  const maturityText =
-    hasHiPlus && hasGeneralHiPreed
-      ? 'Hi구독 플러스(1~90회 납입 + 30개월 무납입 거치 · 120개월 만기) / 일반 하이프리드(거치기간 없이 1~150회[150개월] 납입 완료 시 만기) 도래 후 해약 신청 시 납입 원금 100% 환급 (상조·전환 서비스 미이용 시)'
-      : hasHiPlus
-      ? '1~90회 납입 + 30개월 무납입 거치 후 총 120개월 만기 도래 시 해약 신청하면 납입 원금 100% 전액 환급 (상조·전환 서비스 미이용 시)'
-      : '별도 거치기간 없이 1~150회(150개월) 납입 완료 후 해약 신청 시 납입 원금 100% 전액 환급 (상조·전환 서비스 미이용 시)';
+  const maturityText = hasWoongjinPlanFreed
+    ? '1~90회 정기 납입 + 91~120회(30개월) 무납입 거치 후 총 120개월 만기 도래 시 해약 신청하면 납입 원금 100% 전액 환급 (상조·전환 서비스 미이용 시)'
+    : hasHiPlus && hasGeneralHiPreed
+    ? 'Hi구독 플러스(1~90회 납입 + 30개월 무납입 거치 · 120개월 만기) / 일반 하이프리드(거치기간 없이 1~150회[150개월] 납입 완료 시 만기) 도래 후 해약 신청 시 납입 원금 100% 환급 (상조·전환 서비스 미이용 시)'
+    : hasHiPlus
+    ? '1~90회 납입 + 30개월 무납입 거치 후 총 120개월 만기 도래 시 해약 신청하면 납입 원금 100% 전액 환급 (상조·전환 서비스 미이용 시)'
+    : '별도 거치기간 없이 1~150회(150개월) 납입 완료 후 해약 신청 시 납입 원금 100% 전액 환급 (상조·전환 서비스 미이용 시)';
 
   return [
     { label: '가입 조건', text: conditionText },
@@ -359,13 +363,19 @@ export function getPreedComplianceRows({
 interface PreedSafetyGuideBoxProps {
   hasHiPlus: boolean;
   hasGeneralHiPreed: boolean;
+  hasWoongjinPlanFreed?: boolean;
 }
 
 export const PreedSafetyGuideBox: React.FC<PreedSafetyGuideBoxProps> = ({
   hasHiPlus,
   hasGeneralHiPreed,
+  hasWoongjinPlanFreed = false,
 }) => {
-  const rows = getPreedComplianceRows({ hasHiPlus, hasGeneralHiPreed });
+  const rows = getPreedComplianceRows({
+    hasHiPlus,
+    hasGeneralHiPreed,
+    hasWoongjinPlanFreed,
+  });
   if (rows.length === 0) return null;
 
   return (
@@ -676,6 +686,7 @@ interface UnifiedComplianceAccordionProps {
   onToggle: () => void;
   hasHiPlus: boolean;
   hasGeneralHiPreed: boolean;
+  hasWoongjinPlanFreed?: boolean;
   chevronUpIcon: React.ReactNode;
   chevronDownIcon: React.ReactNode;
 }
@@ -687,10 +698,15 @@ export const UnifiedComplianceAccordion: React.FC<
   onToggle,
   hasHiPlus,
   hasGeneralHiPreed,
+  hasWoongjinPlanFreed = false,
   chevronUpIcon,
   chevronDownIcon,
 }) => {
-  const preedRows = getPreedComplianceRows({ hasHiPlus, hasGeneralHiPreed });
+  const preedRows = getPreedComplianceRows({
+    hasHiPlus,
+    hasGeneralHiPreed,
+    hasWoongjinPlanFreed,
+  });
 
   return (
     <div className="rounded-2xl bg-white dark:bg-[#131C2E] border border-[#D1D5DB] dark:border-slate-700/80 overflow-hidden">

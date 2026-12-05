@@ -63,17 +63,28 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
   guideHiSummary,
   guideSheetRef,
   isGuideTab,
+  isWoongjinPlanMode = false,
   representativePeriod,
   scale,
   useMobileFluid = false,
   sheetId = 'sheet-freed-guide',
 }) => {
-  const isSubGuide = activeTab === 'guide-sub';
-  const safePeriod = Number(representativePeriod) === 36 ? 36 : 60;
+  const isSubGuide = activeTab === 'guide-sub' || isWoongjinPlanMode;
+  const safePeriod = isWoongjinPlanMode
+    ? 36
+    : Number(representativePeriod) === 36
+    ? 36
+    : 60;
   const subComboLabel =
     guideHiSummary?.activePlans
-      ?.map((p: any) => `${p.plan.name} × ${p.count}구좌`)
-      .join(' + ') || 'Hi구독 플러스 108 × 1구좌';
+      ?.map((p: any) => {
+        const dispName = isWoongjinPlanMode
+          ? String(p.plan.name || '').replace(/Hi구독\s*플러스/g, 'Hi웅진플랜')
+          : p.plan.name;
+        return `${dispName} × ${p.count}구좌`;
+      })
+      .join(' + ') ||
+    (isWoongjinPlanMode ? 'Hi웅진플랜 108 × 1구좌' : 'Hi구독 플러스 108 × 1구좌');
   const genComboLabel =
     guideGeneralSummary?.activePlans
       ?.map((p: any) => `${p.name} × ${p.count}건`)
@@ -108,13 +119,17 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                   LOTTE HIMART
                 </span>
                 <span className="text-xs font-extrabold text-[#1D4ED8] dark:text-blue-300 break-keep">
-                  {isSubGuide
+                  {isWoongjinPlanMode
+                    ? '웅진프리드라이프 × 롯데하이마트 롯데플랜카드 전용 결합상품 (36개월)'
+                    : isSubGuide
                     ? '웅진프리드라이프 × 롯데하이마트 구독 전용 결합상품'
                     : '웅진프리드라이프 × 롯데하이마트 가전 구매 전용 결합상품'}
                 </span>
               </div>
               <h1 className="text-xl sm:text-2xl font-black text-[#111827] dark:text-white tracking-tight break-keep">
-                {isSubGuide
+                {isWoongjinPlanMode
+                  ? '웅진프리드라이프 Hi웅진플랜 핵심 가이드'
+                  : isSubGuide
                   ? '웅진프리드라이프 Hi구독플러스 핵심 가이드'
                   : '웅진프리드라이프 하이프리드 핵심 가이드'}
               </h1>
@@ -131,7 +146,7 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
             <div className="grid mobile-keep-grid grid-cols-1 min-[420px]:grid-cols-2 @min-[700px]:grid-cols-4 gap-3 shrink-0">
               <div className="min-w-0 overflow-hidden rounded-xl bg-[#EFF6FF]/75 dark:bg-blue-950/40 border border-[#93C5FD] dark:border-blue-800 p-3.5 flex flex-col justify-between">
                 <span className="text-xs font-extrabold text-[#1E40AF] dark:text-blue-300 break-keep">
-                  ① 가전 구독 총 지원금
+                  {isWoongjinPlanMode ? '① 36개월 총 청구할인 혜택' : '① 가전 구독 총 지원금'}
                 </span>
                 <div className="text-lg @min-[700px]:text-[1.08rem] @min-[820px]:text-[1.35rem] font-black text-[#1D4ED8] dark:text-blue-300 mt-1.5 font-mono tabular-nums whitespace-nowrap tracking-tight">
                   {(guideHiSummary?.totalHiPlusSupport || 0).toLocaleString()}원
@@ -140,7 +155,9 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                   <span className="whitespace-nowrap">
                     월 -{(guideHiSummary?.monthlyHiPlusSupport || 0).toLocaleString()}원
                   </span>{' '}
-                  <span className="whitespace-nowrap">× {safePeriod}개월 별도 입금</span>
+                  <span className="whitespace-nowrap">
+                    {isWoongjinPlanMode ? '× 36개월 청구할인' : `× ${safePeriod}개월 별도 입금`}
+                  </span>
                 </span>
               </div>
 
@@ -152,7 +169,7 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                   월 {(guideHiSummary?.totalMonthlyDeposit || 0).toLocaleString()}원
                 </div>
                 <span className="text-[11px] sm:text-xs font-bold text-[#1D4ED8] dark:text-blue-300 mt-1 break-keep">
-                  제휴카드 전월실적 자동 포함
+                  {isWoongjinPlanMode ? '청구할인 전용 (현금 캐시백 불가)' : '제휴카드 전월실적 자동 포함'}
                 </span>
               </div>
 
@@ -249,21 +266,37 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
               <div className="grid mobile-keep-grid grid-cols-1 min-[520px]:grid-cols-2 @min-[680px]:grid-cols-4 gap-2">
                 <div className="rounded-xl bg-[#1D4ED8] text-white p-3.5 space-y-1">
                   <div className="text-[11px] font-bold opacity-90 font-mono tabular-nums">
-                    1 ~ {safePeriod}개월차 (구독기간)
+                    {isWoongjinPlanMode ? '1 ~ 36개월차 (청구할인 기간)' : `1 ~ ${safePeriod}개월차 (구독기간)`}
                   </div>
                   <div className="text-sm font-extrabold break-keep">
-                    가전 구독 지원금 별도 수령
+                    {isWoongjinPlanMode ? '롯데 플랜 카드 매월 청구할인' : '가전 구독 지원금 별도 수령'}
                   </div>
                   <p className="text-xs opacity-95 leading-snug break-keep">
-                    하이마트 가전 구독료를 덜어주는 지원금{' '}
-                    <strong className="font-mono tabular-nums whitespace-nowrap">
-                      월 {(guideHiSummary?.monthlyHiPlusSupport || 0).toLocaleString()}원
-                    </strong>
-                    (총 {(guideHiSummary?.totalHiPlusSupport || 0).toLocaleString()}원)이 고객 계좌로 별도 입금되며, 프리드 부금{' '}
-                    <strong className="font-mono tabular-nums whitespace-nowrap">
-                      월 {(guideHiSummary?.totalMonthlyDeposit || 0).toLocaleString()}원
-                    </strong>
-                    은 정액 납입됩니다
+                    {isWoongjinPlanMode ? (
+                      <>
+                        매월 롯데 플랜 카드 명세서에서{' '}
+                        <strong className="font-mono tabular-nums whitespace-nowrap">
+                          월 {(guideHiSummary?.monthlyHiPlusSupport || 0).toLocaleString()}원
+                        </strong>
+                        (36개월 총 {(guideHiSummary?.totalHiPlusSupport || 0).toLocaleString()}원)이 자동 청구할인되며, 프리드 부금{' '}
+                        <strong className="font-mono tabular-nums whitespace-nowrap">
+                          월 {(guideHiSummary?.totalMonthlyDeposit || 0).toLocaleString()}원
+                        </strong>
+                        은 정액 납입됩니다
+                      </>
+                    ) : (
+                      <>
+                        하이마트 가전 구독료를 덜어주는 지원금{' '}
+                        <strong className="font-mono tabular-nums whitespace-nowrap">
+                          월 {(guideHiSummary?.monthlyHiPlusSupport || 0).toLocaleString()}원
+                        </strong>
+                        (총 {(guideHiSummary?.totalHiPlusSupport || 0).toLocaleString()}원)이 고객 계좌로 별도 입금되며, 프리드 부금{' '}
+                        <strong className="font-mono tabular-nums whitespace-nowrap">
+                          월 {(guideHiSummary?.totalMonthlyDeposit || 0).toLocaleString()}원
+                        </strong>
+                        은 정액 납입됩니다
+                      </>
+                    )}
                   </p>
                 </div>
 
@@ -275,7 +308,9 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                     잔여 회차 정기 납입
                   </div>
                   <p className="text-xs text-[#4B5563] dark:text-slate-300 leading-snug break-keep">
-                    가전 구독 완납 후 프리드 잔여 회차만 정기 납입 (90회 도달 시 납입 완전 종료)
+                    {isWoongjinPlanMode
+                      ? '36개월 청구할인 완료 후 프리드 잔여 회차만 정기 납입 (90회 도달 시 납입 완전 종료)'
+                      : '가전 구독 완납 후 프리드 잔여 회차만 정기 납입 (90회 도달 시 납입 완전 종료)'}
                   </p>
                 </div>
 
