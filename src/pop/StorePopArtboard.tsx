@@ -1,14 +1,21 @@
 import React, { useRef } from 'react';
 import {
+  CustomFieldRole,
+  CustomPopFieldZone,
+  CustomPopTemplateDef,
+  getActiveVariantForSpec,
+  isBuiltinVariant,
   MONTHLY_THEMES_12,
   PackageStageItem,
   StorePopMasterKind,
   StorePopSpec,
 } from './storePopStudioConfig';
+import StorePopArtboardCustom from './StorePopArtboardCustom';
 import { StorePopArtboardDisplay } from './StorePopArtboardDisplay';
 import { StorePopArtboardEveryday } from './StorePopArtboardEveryday';
 import { StorePopArtboardLimited } from './StorePopArtboardLimited';
 import { StorePopArtboardPackage } from './StorePopArtboardPackage';
+import { getCachedCustomTemplates } from './storePopCustomTemplateEngine';
 import {
   ArtboardSharedCtx,
   HimartOfficialCiSvg,
@@ -21,8 +28,14 @@ export interface StorePopArtboardProps {
   interactive?: boolean;
   thumbnailMode?: boolean;
   selectedPkgItemId?: string | null;
+  customTemplates?: CustomPopTemplateDef[];
   onSelectPkgItem?: (id: string | null) => void;
   onUpdatePkgItemTransform?: (id: string, patch: Partial<PackageStageItem>) => void;
+  onUpdateCustomZoneRect?: (
+    templateId: string,
+    role: CustomFieldRole,
+    patch: Partial<CustomPopFieldZone>
+  ) => void;
   onInlineEdit?: (
     section: 'store' | 'single' | 'display' | 'pkg',
     field: string,
@@ -36,8 +49,10 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
   interactive = false,
   thumbnailMode = false,
   selectedPkgItemId = null,
+  customTemplates,
   onSelectPkgItem,
   onUpdatePkgItemTransform,
+  onUpdateCustomZoneRect,
   onInlineEdit,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -159,9 +174,10 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           borderBottom: opts?.noBorder ? 'none' : `1.5px solid ${borderCol}`,
+          gap: '12px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
           <HimartOfficialCiSvg white={useDark} heightPx={26} />
           <span
             {...makeEdProps('store', 'branchName')}
@@ -172,6 +188,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
               color: useDark ? '#FFFFFF' : inkColor,
               paddingLeft: '12px',
               borderLeft: `1.5px solid ${borderCol}`,
+              whiteSpace: 'nowrap',
             }}
           >
             {spec.store.branchName}
@@ -185,6 +202,8 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
             letterSpacing: '0.16em',
             color: rightCol,
             textTransform: 'uppercase',
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
           }}
         >
           {rightEditionLabel}
@@ -227,19 +246,20 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
+          gap: '16px',
           fontSize: '14px',
           fontWeight: 600,
           color: fSub,
           background: useDark ? 'rgba(0,0,0,0.32)' : 'rgba(255,255,255,0.52)',
         }}
       >
-        <span>
+        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           <b style={{ color: fInk, fontWeight: 800 }}>
             롯데하이마트 <span {...makeEdProps('store', 'branchName')}>{spec.store.branchName}</span>
           </b>{' '}
           · <span {...makeEdProps('store', 'addr')}>{spec.store.addr}</span>
         </span>
-        <span>
+        <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
           {rightPrefix}{' '}
           <b {...makeEdProps('store', 'tel')} style={{ color: fInk, fontWeight: 900 }}>
             {spec.store.tel}
@@ -324,9 +344,10 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
 
   const normalizedTpl: StorePopMasterKind =
     (spec.tpl as string) === 'monthly' ? 'everyday' : spec.tpl;
+  const normalizedSpec: StorePopSpec = { ...spec, tpl: normalizedTpl };
 
   const sharedCtx: ArtboardSharedCtx = {
-    spec: { ...spec, tpl: normalizedTpl },
+    spec: normalizedSpec,
     theme,
     isWide,
     isDark,
@@ -351,6 +372,21 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     renderFooter,
     renderTicketNotches,
   };
+
+  const activeVariant = getActiveVariantForSpec(normalizedSpec);
+  if (!isBuiltinVariant(activeVariant)) {
+    const pool = customTemplates || getCachedCustomTemplates();
+    const matchedCustom = pool.find((c) => c.id === activeVariant);
+    if (matchedCustom) {
+      return (
+        <StorePopArtboardCustom
+          ctx={sharedCtx}
+          template={matchedCustom}
+          onUpdateZoneRect={onUpdateCustomZoneRect}
+        />
+      );
+    }
+  }
 
   if (normalizedTpl === 'everyday') {
     return <StorePopArtboardEveryday ctx={sharedCtx} />;

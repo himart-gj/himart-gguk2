@@ -1,5 +1,7 @@
 import React from 'react';
-import { formatManwonDisplay, parseManwonNumber } from './storePopStudioConfig';
+import { calcHeadlineFontPx,
+  calcHeroPriceFontPx,
+  formatManwonDisplay, parseManwonNumber } from './storePopStudioConfig';
 import {
   ArtboardSharedCtx,
   EmptyProductStagePrompt,
@@ -153,9 +155,10 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             </div>
 
             <h1
+              data-pop-role="headline"
               {...makeEdProps('display', 'headline')}
               style={{
-                fontSize: isWide ? '54px' : '68px',
+                fontSize: `${calcHeadlineFontPx(dp.headline, isWide ? 54 : 68, 26)}px`,
                 fontWeight: 900,
                 lineHeight: 1.02,
                 letterSpacing: '-0.048em',
@@ -255,7 +258,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               }}
             />
             {dp.customImg ? (
-              <img
+              <img data-pop-role="product-img"
                 src={dp.customImg}
                 alt={dp.modelCode || '전시 제품'}
                 style={{
@@ -340,10 +343,12 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
 
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', color: theme.accent, flexShrink: 0 }}>
               <span
+                data-pop-role="hero-price"
                 {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
                 style={{
                   fontFamily: 'Inter, sans-serif',
-                  fontSize: hasHeroNum || thumbnailMode ? (isWide ? '90px' : '114px') : '50px',
+                  fontSize: hasHeroNum || thumbnailMode ? `${calcHeroPriceFontPx(dispHeroNum, isWide ? 90 : 114, 36)}px` : '50px',
+                  whiteSpace: 'nowrap',
                   fontWeight: 900,
                   lineHeight: 0.85,
                   letterSpacing: '-0.055em',
@@ -448,9 +453,10 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 </div>
 
                 <h1
+              data-pop-role="headline"
                   {...makeEdProps('display', 'headline')}
                   style={{
-                    fontSize: isWide ? '44px' : '54px',
+                    fontSize: `${calcHeadlineFontPx(dp.headline, isWide ? 44 : 54, 26)}px`,
                     fontWeight: 900,
                     lineHeight: 1.06,
                     letterSpacing: '-0.044em',
@@ -551,7 +557,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               }}
             />
             {dp.customImg ? (
-              <img
+              <img data-pop-role="product-img"
                 src={dp.customImg}
                 alt={dp.modelCode || '전시 제품'}
                 style={{
@@ -640,10 +646,12 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
 
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', color: theme.accent, flexShrink: 0 }}>
                 <span
-                  {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
+                  data-pop-role="hero-price"
+                {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
                   style={{
                     fontFamily: 'Inter, sans-serif',
-                    fontSize: hasHeroNum || thumbnailMode ? (isWide ? '80px' : '98px') : '46px',
+                    fontSize: hasHeroNum || thumbnailMode ? `${calcHeroPriceFontPx(dispHeroNum, isWide ? 80 : 98, 36)}px` : '46px',
+                  whiteSpace: 'nowrap',
                     fontWeight: 900,
                     lineHeight: 0.9,
                     letterSpacing: '-0.05em',
@@ -757,9 +765,10 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           >
             <div>
               <h1
+              data-pop-role="headline"
                 {...makeEdProps('display', 'headline')}
                 style={{
-                  fontSize: isWide ? '36px' : '44px',
+                  fontSize: `${calcHeadlineFontPx(dp.headline, isWide ? 36 : 44, 26)}px`,
                   fontWeight: 900,
                   lineHeight: 1.08,
                   letterSpacing: '-0.04em',
@@ -861,7 +870,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               }}
             >
               {dp.customImg ? (
-                <img
+                <img data-pop-role="product-img"
                   src={dp.customImg}
                   alt={dp.modelCode || '전시 제품'}
                   style={{
@@ -979,10 +988,12 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
 
               <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', color: theme.accent, flexShrink: 0 }}>
                 <span
-                  {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
+                  data-pop-role="hero-price"
+                {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
                   style={{
                     fontFamily: 'Inter, sans-serif',
-                    fontSize: hasHeroNum || thumbnailMode ? (isWide ? '78px' : '96px') : '46px',
+                    fontSize: hasHeroNum || thumbnailMode ? `${calcHeroPriceFontPx(dispHeroNum, isWide ? 78 : 96, 36)}px` : '46px',
+                  whiteSpace: 'nowrap',
                     fontWeight: 900,
                     lineHeight: 0.88,
                     letterSpacing: '-0.05em',
@@ -1120,9 +1131,10 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           </div>
 
           <h1
+              data-pop-role="headline"
             {...makeEdProps('display', 'headline')}
             style={{
-              fontSize: isWide ? '46px' : '56px',
+              fontSize: `${calcHeadlineFontPx(dp.headline, isWide ? 46 : 56, 26)}px`,
               fontWeight: 900,
               lineHeight: 1.05,
               letterSpacing: '-0.042em',
@@ -1198,7 +1210,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             }}
           />
           {dp.customImg ? (
-            <img
+            <img data-pop-role="product-img"
               src={dp.customImg}
               alt={dp.modelCode || '전시 제품'}
               style={{
@@ -1267,10 +1279,12 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           </span>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '6px', color: '#FFE600' }}>
             <span
-              {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
+              data-pop-role="hero-price"
+                {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
               style={{
                 fontFamily: 'Inter, sans-serif',
-                fontSize: hasHeroNum || thumbnailMode ? (isWide ? '86px' : '106px') : '50px',
+                fontSize: hasHeroNum || thumbnailMode ? `${calcHeroPriceFontPx(dispHeroNum, isWide ? 86 : 106, 36)}px` : '50px',
+                  whiteSpace: 'nowrap',
                 fontWeight: 900,
                 lineHeight: 0.88,
                 letterSpacing: '-0.05em',

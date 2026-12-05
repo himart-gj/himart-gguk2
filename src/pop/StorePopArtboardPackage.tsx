@@ -1,5 +1,7 @@
 import React from 'react';
 import {
+  calcHeadlineFontPx,
+  calcHeroPriceFontPx,
   formatManwonDisplay,
   PackageStageItem,
   parseManwonNumber,
@@ -336,7 +338,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 </span>
 
                 {it.customImg ? (
-                  <img
+                  <img data-pop-role="product-img"
                     src={it.customImg}
                     alt={it.cat || it.model}
                     draggable={false}
@@ -552,9 +554,10 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 </span>
               </div>
               <h1
+              data-pop-role="headline"
                 {...makeEdProps('pkg', 'title')}
                 style={{
-                  fontSize: isWide ? '36px' : '46px',
+                  fontSize: `${calcHeadlineFontPx(pk.title, isWide ? 36 : 46, 26)}px`,
                   fontWeight: 900,
                   lineHeight: 1.06,
                   letterSpacing: '-0.042em',
@@ -774,10 +777,12 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   <span style={{ fontSize: '28px', fontWeight: 900, color: '#0F172A', marginRight: '3px' }}>월</span>
                 )}
                 <span
-                  {...makeEdProps('pkg', 'finalTotal')}
+                  data-pop-role="hero-price"
+                {...makeEdProps('pkg', 'finalTotal')}
                   style={{
                     fontFamily: 'Inter, sans-serif',
-                    fontSize: hasFinalTotal || thumbnailMode ? (isWide ? '64px' : '82px') : '42px',
+                    fontSize: hasFinalTotal || thumbnailMode ? `${calcHeroPriceFontPx(dispFinalNum, isWide ? 64 : 82, 36)}px` : '42px',
+                  whiteSpace: 'nowrap',
                     fontWeight: 900,
                     lineHeight: 0.9,
                     letterSpacing: '-0.048em',
@@ -895,9 +900,10 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             </div>
 
             <h1
+              data-pop-role="headline"
               {...makeEdProps('pkg', 'title')}
               style={{
-                fontSize: isWide ? '42px' : '54px',
+                fontSize: `${calcHeadlineFontPx(pk.title, isWide ? 42 : 54, 26)}px`,
                 fontWeight: 900,
                 lineHeight: 1.03,
                 letterSpacing: '-0.048em',
@@ -1026,7 +1032,8 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 </span>
               </div>
               {dispBaseNum && (
-                <div style={{ fontSize: '17.5px', fontWeight: 700, color: subColor, textDecoration: 'line-through', marginTop: '4px' }}>
+                <div style={{ fontSize: '17.5px', fontWeight: 700, color: subColor, textDecoration: 'line-through',
+                    whiteSpace: 'nowrap', marginTop: '4px' }}>
                   {basePriceLabel} {isSub ? `월 ${dispBaseNum}만원` : `${dispBaseNum}만원`}
                 </div>
               )}
@@ -1042,10 +1049,12 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 <span style={{ fontSize: '30px', fontWeight: 900, color: inkColor, marginRight: '4px' }}>월</span>
               )}
               <span
+                data-pop-role="hero-price"
                 {...makeEdProps('pkg', 'finalTotal')}
                 style={{
                   fontFamily: 'Inter, sans-serif',
-                  fontSize: hasFinalTotal || thumbnailMode ? (isWide ? '74px' : '94px') : '44px',
+                  fontSize: hasFinalTotal || thumbnailMode ? `${calcHeroPriceFontPx(dispFinalNum, isWide ? 74 : 94, 36)}px` : '44px',
+                  whiteSpace: 'nowrap',
                   fontWeight: 900,
                   lineHeight: 0.86,
                   letterSpacing: '-0.052em',
@@ -1136,9 +1145,10 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             {pk.subKicker}
           </div>
           <h1
+              data-pop-role="headline"
             {...makeEdProps('pkg', 'title')}
             style={{
-              fontSize: isWide ? '34px' : '44px',
+              fontSize: `${calcHeadlineFontPx(pk.title, isWide ? 34 : 44, 26)}px`,
               fontWeight: 900,
               lineHeight: 1.06,
               letterSpacing: '-0.04em',
@@ -1254,10 +1264,12 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                     <span style={{ fontSize: '24px', fontWeight: 900, color: '#FFFFFF' }}>월</span>
                   )}
                   <span
-                    {...makeEdProps('pkg', 'finalTotal')}
+                    data-pop-role="hero-price"
+                {...makeEdProps('pkg', 'finalTotal')}
                     style={{
                       fontFamily: 'Inter, sans-serif',
-                      fontSize: hasFinalTotal || thumbnailMode ? (isWide ? '58px' : '68px') : '38px',
+                      fontSize: hasFinalTotal || thumbnailMode ? `${calcHeroPriceFontPx(dispFinalNum, isWide ? 58 : 68, 36)}px` : '38px',
+                  whiteSpace: 'nowrap',
                       fontWeight: 900,
                       lineHeight: 0.9,
                       letterSpacing: '-0.048em',
@@ -1364,9 +1376,10 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               </span>
             </div>
             <h1
+              data-pop-role="headline"
               {...makeEdProps('pkg', 'title')}
               style={{
-                fontSize: isWide ? '34px' : '42px',
+                fontSize: `${calcHeadlineFontPx(pk.title, isWide ? 34 : 42, 26)}px`,
                 fontWeight: 900,
                 lineHeight: 1.08,
                 letterSpacing: '-0.04em',
@@ -1628,10 +1641,12 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 <span style={{ fontSize: '28px', fontWeight: 900, color: '#FFFFFF', marginRight: '4px' }}>월</span>
               )}
               <span
+                data-pop-role="hero-price"
                 {...makeEdProps('pkg', 'finalTotal')}
                 style={{
                   fontFamily: 'Inter, sans-serif',
-                  fontSize: hasFinalTotal || thumbnailMode ? (isWide ? '62px' : '76px') : '42px',
+                  fontSize: hasFinalTotal || thumbnailMode ? `${calcHeroPriceFontPx(dispFinalNum, isWide ? 62 : 76, 36)}px` : '42px',
+                  whiteSpace: 'nowrap',
                   fontWeight: 900,
                   lineHeight: 0.92,
                   letterSpacing: '-0.045em',
