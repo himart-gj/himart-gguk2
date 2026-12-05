@@ -323,15 +323,20 @@ export function detectSharedQuotePreedMeta(
       : getActiveCompareModes(state);
   let hasGenPreed = false;
   let hasSubPreed = false;
+  let hasWoongjinPlanPreed = false;
   let genAccounts = 0;
   let subAccounts = 0;
 
   const inspectPlan = (plan: GeneralPlanData, mode: QuoteMode) => {
-    if (
-      (mode === 'general' || mode === 'hybrid') &&
-      !plan.hideHiPreed &&
-      !getLottePlanQuoteMeta(plan).isLottePlan
-    ) {
+    const lpMeta = getLottePlanQuoteMeta({ ...plan, quoteMode: mode });
+    if (lpMeta.isLottePlan) {
+      if (lpMeta.woongjinTotalAccounts > 0) {
+        hasWoongjinPlanPreed = true;
+        subAccounts = Math.max(subAccounts, lpMeta.woongjinTotalAccounts);
+      }
+      return;
+    }
+    if ((mode === 'general' || mode === 'hybrid') && !plan.hideHiPreed) {
       const gCnt = calculateGeneralHiPreedSummary(
         plan.generalHiPreedCounts,
         Boolean(plan.hideHiPreed)
@@ -371,15 +376,16 @@ export function detectSharedQuotePreedMeta(
     }
   }
 
-  const hasAnyPreed = hasGenPreed || hasSubPreed;
-  const guideLabel =
-    hasGenPreed && hasSubPreed
-      ? '하이프리드 · Hi구독 플러스 안내서'
-      : hasSubPreed
-      ? 'Hi구독 플러스 안내서'
-      : hasGenPreed
-      ? '하이프리드 안내서'
-      : '';
+  const hasAnyPreed = hasGenPreed || hasSubPreed || hasWoongjinPlanPreed;
+  const guideLabel = hasWoongjinPlanPreed
+    ? 'Hi웅진플랜 안내서'
+    : hasGenPreed && hasSubPreed
+    ? '하이프리드 · Hi구독 플러스 안내서'
+    : hasSubPreed
+    ? 'Hi구독 플러스 안내서'
+    : hasGenPreed
+    ? '하이프리드 안내서'
+    : '';
 
   return {
     hasGenPreed,
