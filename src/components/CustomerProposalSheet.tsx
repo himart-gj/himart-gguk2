@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { SpringNumberFlow } from './SpringNumberFlow';
+import { LottePlanMonthlyFlowSheetBox } from './LottePlanWoongjinBlocks';
 import {
   AffiliateCardId,
   getHiPlusUnitMonthlySupport,
@@ -1353,8 +1354,18 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
               <span>
                 {isLottePlanQuote
                   ? lottePlanMeta.isPlanApplied
-                    ? `롯데 플랜 카드 (월 ${lottePlanMeta.spendManwon}만 × ${lottePlanMeta.months}개월)`
-                    : '롯데 플랜 제휴카드 (기본형)'
+                    ? `롯데 플랜 카드 (월 ${lottePlanMeta.spendManwon}만 × ${lottePlanMeta.months}개월 · ${
+                        lottePlanMeta.cardUsageMode === 'no_card' ? '카드 미사용' : '카드 사용'
+                      }${
+                        lottePlanMeta.woongjinTotalAccounts > 0
+                          ? ` · 웅진플랜 ${lottePlanMeta.woongjinTotalAccounts}구좌`
+                          : ''
+                      })`
+                    : `롯데 플랜 제휴카드 (${
+                        lottePlanMeta.woongjinTotalAccounts > 0
+                          ? `웅진플랜 ${lottePlanMeta.woongjinTotalAccounts}구좌`
+                          : '기본형'
+                      })`
                   : simState.generalCardType === '미정' ||
                     simState.generalCardType === '일반카드'
                   ? '제휴카드 미적용'
@@ -1492,6 +1503,10 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
           </div>
 
           {isLottePlanQuote && (
+            <LottePlanMonthlyFlowSheetBox simState={simState} payPrice={generalSummary.payPrice} />
+          )}
+
+          {isLottePlanQuote && (
             <div className="rounded-2xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E5E8EB] dark:border-slate-700 p-3.5 space-y-2 text-xs">
               <div className="flex items-center gap-1.5 font-black text-[#191F28] dark:text-white">
                 <Info className="w-4 h-4 text-[#1B64DA]" />
@@ -1529,6 +1544,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
             <PreedSafetyGuideBox
               hasHiPlus={false}
               hasGeneralHiPreed={!simState.hideHiPreed && generalHiPreed.totalAccounts > 0}
+              hasWoongjinPlanFreed={isLottePlanQuote && lottePlanMeta.woongjinTotalAccounts > 0}
             />
           )}
         </div>
