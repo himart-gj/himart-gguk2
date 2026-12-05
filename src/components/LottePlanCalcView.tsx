@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  Calculator,
+  BookOpen,
   Check,
   ChevronDown,
   CheckCircle2,
@@ -18,12 +18,23 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   X,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
-import { buildProposalStateFromLottePlan } from '../types/proposal';
+import {
+  buildProposalStateFromLottePlan,
+  calculateLottePlanBillingBreakdown,
+  getRecommendedWoongjinCountsForSpend,
+  HiPlusCounts,
+  HiPlusKey,
+  LOTTE_PLAN_TIER_MATRIX,
+  LottePlanCardUsageMode,
+  MAX_FREED_ACCOUNTS,
+  WOONGJIN_PLAN_FREED_PLANS,
+} from '../types/proposal';
 import { scrollToTopInstant } from '../utils/mobileQaRuntime';
 import {
   maskEmbeddedModelInCategory,
@@ -36,6 +47,8 @@ import { LedgerRow } from './ui/LedgerRow';
 import { ViewportSafePopover } from './ui/ViewportSafePopover';
 import { FormattedMoneyInput } from './FormattedMoneyInput';
 import { ShareQuoteLinkModal } from './ShareQuoteLinkModal';
+import { ProposalPreviewFreedGuide } from './ProposalPreviewFreedGuide';
+import { PreedSafetyGuideBox } from './ProposalComplianceBlocks';
 
 interface LottePlanCalcViewProps {
   onBackToHome: () => void;
@@ -52,27 +65,6 @@ interface LotteItem {
 
 type PlanSpendTarget = 70 | 120 | 200;
 type PlanMonths = 12 | 24 | 36;
-
-interface PlanTierOption {
-  spend: PlanSpendTarget;
-  months: PlanMonths;
-  discount: number;
-}
-
-const PLAN_MATRIX: PlanTierOption[] = [
-  // 70만원 사용조건
-  { spend: 70, months: 12, discount: 240000 },
-  { spend: 70, months: 24, discount: 480000 },
-  { spend: 70, months: 36, discount: 720000 },
-  // 120만원 사용조건
-  { spend: 120, months: 12, discount: 300000 },
-  { spend: 120, months: 24, discount: 600000 },
-  { spend: 120, months: 36, discount: 900000 },
-  // 200만원 사용조건
-  { spend: 200, months: 12, discount: 360000 },
-  { spend: 200, months: 24, discount: 720000 },
-  { spend: 200, months: 36, discount: 1080000 },
-];
 
 const GENERAL_CATEGORY_PRESETS = [
   'TV',
@@ -95,12 +87,21 @@ const GENERAL_CATEGORY_PRESETS = [
   '모바일',
 ];
 
+const EMPTY_WOONGJIN_COUNTS: HiPlusCounts = {
+  hi72: 0,
+  hi90: 0,
+  hi108: 0,
+};
+
 export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
-  onBackToHome,
-  backLabel,
+  onBackToHome: _onBackToHome,
+  backLabel: _backLabel,
 }) => {
   // 단계 전환 상태 ('input' | 'preview', 기본값 'input')
   const [step, setStep] = useState<'input' | 'preview'>('input');
+  const [previewDocTab, setPreviewDocTab] = useState<'proposal' | 'freed-guide'>(
+    'proposal'
+  );
 
   // 스마트폰 물리 뒤로가기 연동: 제안서 화면('preview')일 때 뒤로가기를 누르면 조건 입력('input')으로 복귀
   useEffect(() => {
@@ -113,6 +114,11 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     }
     (window as any).__subViewBackHandler = () => {
       if (step === 'preview') {
+        if (previewDocTab === 'freed-guide') {
+          setPreviewDocTab('proposal');
+          scrollToTopInstant();
+          return true;
+        }
         setStep('input');
         scrollToTopInstant();
         return true;
@@ -122,7 +128,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     return () => {
       delete (window as any).__subViewBackHandler;
     };
-  }, [step]);
+  }, [step, previewDocTab]);
 
   // 1) 품목 및 할인 상태
   const [items, setItems] = useState<LotteItem[]>([
@@ -148,12 +154,33 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
   const [selectedSpend, setSelectedSpend] = useState<PlanSpendTarget>(120);
   const [selectedMonths, setSelectedMonths] = useState<PlanMonths>(24);
 
+  // 4) 웅진플랜프리드 (Hi웅진플랜 · 36개월 청구할인 전용 · 최대 12구좌) 및 카드 사용 여부
+  const [cardUsageMode, setCardUsageMode] =
+    useState<LottePlanCardUsageMode>('use_card');
+  const [woongjinCounts, setWoongjinCounts] = useState<HiPlusCounts>({
+    ...EMPTY_WOONGJIN_COUNTS,
+  });
+
+  const woongjinTotalAccounts =
+    (woongjinCounts.hi72 || 0) +
+    (woongjinCounts.hi90 || 0) +
+    (woongjinCounts.hi108 || 0);
+  const canAddMoreWoongjin = woongjinTotalAccounts < MAX_FREED_ACCOUNTS;
+
+  // 웅진플랜프리드 구좌가 없어지면 프리드 가이드 탭 자동 복귀
+  useEffect(() => {
+    if (woongjinTotalAccounts === 0 && previewDocTab === 'freed-guide') {
+      setPreviewDocTab('proposal');
+    }
+  }, [woongjinTotalAccounts, previewDocTab]);
+
   // 내보내기 / 복사 / 고객 견적 링크 공유 상태
   const proposalRef = useRef<HTMLDivElement>(null);
+  const freedGuideRef = useRef<HTMLDivElement>(null);
   const savePrintBtnRef = useRef<HTMLButtonElement>(null);
   const shareLinkBtnRef = useRef<HTMLButtonElement>(null);
   const [isExporting, setIsExporting] = useState(false);
-  const [exportingMode, setExportingMode] = useState<'full' | 'masked' | null>(null);
+  const [, setExportingMode] = useState<'full' | 'masked' | null>(null);
   const [isModelMasked, setIsModelMasked] = useState(false);
   const [tempMaskOverride, setTempMaskOverride] = useState<boolean | null>(null);
   const [isSavePrintOpen, setIsSavePrintOpen] = useState(false);
@@ -196,6 +223,55 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     setIsPlanServiceApplied(true);
     setSelectedSpend(120);
     setSelectedMonths(24);
+    setCardUsageMode('use_card');
+    setWoongjinCounts({ ...EMPTY_WOONGJIN_COUNTS });
+    setPreviewDocTab('proposal');
+  };
+
+  // 웅진플랜프리드 구좌 증감 (1구좌 이상 시 플랜 기간 36개월 자동 고정)
+  const handleAdjustWoongjin = (key: HiPlusKey, delta: number) => {
+    setWoongjinCounts((prev) => {
+      const curTotal =
+        (prev.hi72 || 0) + (prev.hi90 || 0) + (prev.hi108 || 0);
+      const curVal = prev[key] || 0;
+      const nextVal = curVal + delta;
+      if (nextVal < 0) return prev;
+      if (delta > 0 && curTotal >= MAX_FREED_ACCOUNTS) return prev;
+      const nextCounts = { ...prev, [key]: nextVal };
+      const nextTotal =
+        (nextCounts.hi72 || 0) +
+        (nextCounts.hi90 || 0) +
+        (nextCounts.hi108 || 0);
+      if (nextTotal > 0) {
+        setSelectedMonths(36);
+      }
+      return nextCounts;
+    });
+  };
+
+  const handleSelectCardUsageMode = (nextMode: LottePlanCardUsageMode) => {
+    setCardUsageMode(nextMode);
+    if (nextMode === 'no_card') {
+      setSelectedMonths(36);
+      // 아직 구좌가 0개일 때 '카드 사용 안 하는 경우'를 누르면 현재 플랜 구간과 1:1 상쇄되는 기본 1구좌를 자동 세팅해 편의성 극대화
+      if (woongjinTotalAccounts === 0 && isPlanServiceApplied) {
+        setWoongjinCounts(getRecommendedWoongjinCountsForSpend(selectedSpend));
+      }
+    }
+  };
+
+  const handleApplyOneToOneMatchPreset = () => {
+    setIsPlanServiceApplied(true);
+    setSelectedMonths(36);
+    setWoongjinCounts(getRecommendedWoongjinCountsForSpend(selectedSpend));
+  };
+
+  const handleApplyNoCardMax108Preset = () => {
+    setIsPlanServiceApplied(true);
+    setSelectedSpend(200);
+    setSelectedMonths(36);
+    setCardUsageMode('no_card');
+    setWoongjinCounts({ hi72: 0, hi90: 0, hi108: 1 });
   };
 
   // 품목 조작 (ControlPanel.tsx의 일반구매 품목 조작과 동일)
@@ -272,28 +348,33 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     const rawLola3p = Math.min(Math.floor(cardPayAmount * 0.03), 30000);
     const lolaMoney3p = useLolaMoney3p ? rawLola3p : 0;
 
-    // 플랜 서비스 신청 시: 추가 2만원 캐시백 자동 합산 + 약정 구간 선 청구할인
+    // 플랜 서비스 신청 시: 추가 2만원 캐시백 자동 합산
     const planExtraCashback20k =
       isPlanServiceApplied && cardPayAmount > 0 ? 20000 : 0;
 
-    const matchedTier =
-      PLAN_MATRIX.find(
-        (t) => t.spend === selectedSpend && t.months === selectedMonths
-      ) || PLAN_MATRIX[4];
+    // 플랜 선할인 + 웅진플랜프리드(36개월 청구할인 · 카드 사용/미사용 2모드) 정밀 계산
+    const billingBreakdown = calculateLottePlanBillingBreakdown({
+      cardPayAmount,
+      isPlanServiceApplied,
+      selectedSpend,
+      selectedMonths,
+      cardUsageMode,
+      woongjinCounts,
+    });
 
-    const planPreDiscount =
-      isPlanServiceApplied && cardPayAmount > 0 ? matchedTier.discount : 0;
+    const planPreDiscount = billingBreakdown.rawPlanPreDiscount;
 
     // 혜택 합산
     const totalCashbackBenefit =
       baseCashback40k + planExtraCashback20k + Math.max(0, extraCashback);
-    const totalBillingBenefit = billingDiscount5p + planPreDiscount;
+    const totalBillingBenefit =
+      billingDiscount5p + billingBreakdown.combinedPlanAndWoongjinBenefit;
     const totalLotteCardBenefit =
       baseCashback40k +
       billingDiscount5p +
       lolaMoney3p +
       planExtraCashback20k +
-      planPreDiscount +
+      billingBreakdown.combinedPlanAndWoongjinBenefit +
       Math.max(0, extraCashback);
 
     const finalNetPrice = cardPayAmount - totalLotteCardBenefit;
@@ -306,8 +387,10 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
       billingDiscount5p,
       lolaMoney3p,
       planExtraCashback20k,
-      matchedTier,
+      matchedTier: billingBreakdown.matchedTier,
+      effectiveMonths: billingBreakdown.effectiveMonths,
       planPreDiscount,
+      billingBreakdown,
       totalCashbackBenefit,
       totalBillingBenefit,
       totalLotteCardBenefit,
@@ -324,6 +407,8 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     isPlanServiceApplied,
     selectedSpend,
     selectedMonths,
+    cardUsageMode,
+    woongjinCounts,
   ]);
 
   const lotteProposalState = useMemo(
@@ -340,7 +425,9 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
         planPreDiscount: calc.planPreDiscount,
         isPlanServiceApplied,
         selectedSpend,
-        selectedMonths,
+        selectedMonths: calc.effectiveMonths,
+        cardUsageMode,
+        woongjinCounts,
       }),
     [
       items,
@@ -354,7 +441,9 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
       calc.planPreDiscount,
       isPlanServiceApplied,
       selectedSpend,
-      selectedMonths,
+      calc.effectiveMonths,
+      cardUsageMode,
+      woongjinCounts,
     ]
   );
 
@@ -371,6 +460,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
 
   // 카카오톡 안내문 생성
   const buildKakaoText = () => {
+    const bd = calc.billingBreakdown;
     const itemLines = items
       .filter((it) => it.category.trim() || it.unitPrice > 0)
       .map((it, idx) => {
@@ -407,7 +497,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     }
     lines.push(`▶ 카드 실결제 금액: ${calc.cardPayAmount.toLocaleString()}원`);
     lines.push('');
-    lines.push('■ 롯데 플랜 제휴카드 혜택 상세');
+    lines.push('■ 롯데 플랜 · Hi웅진플랜 혜택 상세');
     if (calc.baseCashback40k > 0) {
       lines.push(
         `  • 기본 캐시백 (20만원 이상 결제): -${calc.baseCashback40k.toLocaleString()}원`
@@ -429,9 +519,24 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
           `  • 플랜 서비스 신청 추가 캐시백: -${calc.planExtraCashback20k.toLocaleString()}원`
         );
       }
-      if (calc.planPreDiscount > 0) {
+      if (cardUsageMode === 'use_card' && calc.planPreDiscount > 0) {
         lines.push(
-          `  • 플랜 서비스 선할인 (${selectedSpend}만원 사용조건 / ${selectedMonths}개월): -${calc.planPreDiscount.toLocaleString()}원`
+          `  • 플랜 서비스 선할인 (${selectedSpend}만원 사용조건 / ${calc.effectiveMonths}개월 · 월 청구 면제): -${calc.planPreDiscount.toLocaleString()}원`
+        );
+      } else if (cardUsageMode === 'no_card' && calc.planPreDiscount > 0) {
+        lines.push(
+          `  • 플랜 서비스 선할인 (${selectedSpend}만원 / ${calc.effectiveMonths}개월 · 카드 미사용): 결제 시 -${calc.planPreDiscount.toLocaleString()}원 선할인 후 매월 +${bd.planMonthlyChargeIfNoCard.toLocaleString()}원 청구`
+        );
+      }
+    }
+    if (bd.woongjinSummary.totalAccounts > 0) {
+      if (cardUsageMode === 'no_card') {
+        lines.push(
+          `  • Hi웅진플랜 청구할인 상쇄 (${bd.woongjinSummary.shortComboLabel} · 카드 미사용): 매월 -${bd.scheduledWoongjinMonthly.toLocaleString()}원 × 36개월 (총 -${bd.woongjinTotalDiscount.toLocaleString()}원 청구할인)`
+        );
+      } else {
+        lines.push(
+          `  • Hi웅진플랜 추가 청구할인 (${bd.woongjinSummary.shortComboLabel} · 카드 사용): 매월 -${bd.scheduledWoongjinMonthly.toLocaleString()}원 × 36개월 (총 -${bd.woongjinTotalDiscount.toLocaleString()}원 추가 청구할인)`
         );
       }
     }
@@ -442,12 +547,24 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     lines.push('');
     lines.push('==============================');
     lines.push(
-      `🎁 총 카드 혜택 합계: -${calc.totalLotteCardBenefit.toLocaleString()}원`
+      `🎁 총 카드·프리드 혜택 합계: -${calc.totalLotteCardBenefit.toLocaleString()}원`
     );
     lines.push(
       `🎯 고객 최종 체감가: ${calc.finalNetPrice.toLocaleString()}원`
     );
     lines.push('==============================');
+
+    if (bd.woongjinSummary.totalAccounts > 0) {
+      lines.push('');
+      lines.push('[📘 웅진프리드라이프 Hi웅진플랜 안내]');
+      lines.push(
+        `• 가입 구성: ${bd.woongjinSummary.shortComboLabel} (청구할인 전용 · 현금 캐시백 불가)`
+      );
+      lines.push(
+        `• 납입 및 환급: 1~90회 월 ${bd.woongjinSummary.totalMonthlyDeposit.toLocaleString()}원 납입 + 91~120회(30개월) 0원 거치 후 120개월 만기 시 납입 원금 ${bd.woongjinSummary.totalMaturityRefund.toLocaleString()}원 100% 전액 환급 (미이용 시)`
+      );
+    }
+
     lines.push('');
     lines.push('[📌 필수 고객 안내사항]');
     lines.push('• 캐시백 입금: 결제일 다음 달 말일 입금');
@@ -456,7 +573,9 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
       '• 롤라머니 현금교환 방법: 로카앱 > 포인트·캐시백 메뉴 > 롤라머니 캐시백'
     );
     lines.push(
-      `• 플랜 카드 사용기간: 약정 월 사용금액(${selectedSpend}만원)은 결제 다음 달부터 매월 1일 ~ 말일까지 사용 기준`
+      cardUsageMode === 'no_card'
+        ? '• 카드 미사용 상쇄 안내: 월 약정실적을 사용하지 않아 청구되는 플랜 금액을 Hi웅진플랜 월 청구할인으로 상쇄합니다 (초과 청구할인분은 매월 카드 청구액 한도 내에서만 차감)'
+        : `• 플랜 카드 사용기간: 약정 월 사용금액(${selectedSpend}만원)은 결제 다음 달부터 매월 1일 ~ 말일까지 사용 기준`
     );
 
     return lines.join('\n');
@@ -474,7 +593,11 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
 
   const handleDownloadImage = async (maskModels = false) => {
     setIsSavePrintOpen(false);
-    if (!proposalRef.current || isExporting) return;
+    const targetNode =
+      previewDocTab === 'freed-guide' && freedGuideRef.current
+        ? freedGuideRef.current
+        : proposalRef.current;
+    if (!targetNode || isExporting) return;
     setIsExporting(true);
     setExportingMode(maskModels ? 'masked' : 'full');
     setTempMaskOverride(maskModels);
@@ -484,13 +607,18 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
       );
       await new Promise((resolve) => setTimeout(resolve, 60));
 
-      const dataUrl = await toPng(proposalRef.current, {
+      const dataUrl = await toPng(targetNode, {
         quality: 1,
         pixelRatio: 2,
         backgroundColor: '#ffffff',
       });
       const link = document.createElement('a');
-      const suffix = maskModels ? '롯데플랜_맞춤제안서_모델가림' : '롯데플랜_맞춤제안서';
+      const suffix =
+        previewDocTab === 'freed-guide'
+          ? 'Hi웅진플랜_핵심가이드'
+          : maskModels
+          ? '롯데플랜_맞춤제안서_모델가림'
+          : '롯데플랜_맞춤제안서';
       link.download = `${suffix}_${new Date()
         .toISOString()
         .slice(0, 10)}.png`;
@@ -519,6 +647,8 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     }
     window.print();
   };
+
+  const bd = calc.billingBreakdown;
 
   return (
     <div className="min-h-[calc(100dvh-54px)] w-full bg-[#F2F4F6] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100 flex flex-col items-stretch justify-start pb-12 transition-colors">
@@ -755,17 +885,17 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
             {/* 단일 입력 카드 */}
             <SurfaceCard className="p-4 sm:p-6 space-y-5 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E5E8EB] dark:border-slate-800">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="w-2 h-2 rounded-full bg-[#E60012]" />
                   <h2 className="text-sm sm:text-base font-black text-[#191F28] dark:text-white tracking-tight">
                     롯데 플랜 제휴카드 계산기
                   </h2>
                   <span className="px-2 py-0.5 rounded-md bg-[#EFF6FF] dark:bg-blue-500/15 border border-[#BFDBFE] dark:border-blue-500/30 text-[#1B64DA] dark:text-blue-300 text-[11px] font-extrabold">
-                    선할인 · 캐시백
+                    선할인 · 캐시백 · 웅진플랜프리드
                   </span>
                 </div>
                 <span className="text-[11px] font-semibold text-[#8B95A1] dark:text-slate-400">
-                  품목 · 약정 구간별 최종 체감가 산출
+                  카드 사용 · 미사용 및 최대 12구좌 실시간 산출
                 </span>
               </div>
 
@@ -809,7 +939,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                   ))}
                 </div>
 
-                {/* 품목 입력 행 (내부 스크롤 함정 제거 + 모델코드 자동 품목 추론 연동) */}
+                {/* 품목 입력 행 */}
                 <div className="space-y-2">
                   {items.map((item, idx) => (
                     <div
@@ -1060,9 +1190,16 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     <Sparkles className="w-4 h-4 text-[#1B64DA] dark:text-blue-400" />
                     3. 플랜 서비스 신청 (ON/OFF 선택)
                   </label>
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-[#059669] dark:text-emerald-300 text-[11.5px] font-black">
-                    신청 시 추가 2만원 캐시백 자동 합산!
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {woongjinTotalAccounts > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-[#FFF1F2] dark:bg-rose-500/15 border border-[#FECDD3] dark:border-rose-500/30 text-[#E60012] dark:text-rose-300 text-[11px] font-black">
+                        웅진플랜프리드 적용 · 36개월 전용
+                      </span>
+                    )}
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-[#059669] dark:text-emerald-300 text-[11.5px] font-black">
+                      신청 시 추가 2만원 캐시백 자동 합산!
+                    </span>
+                  </div>
                 </div>
 
                 {/* ON/OFF 버튼 */}
@@ -1095,7 +1232,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                 {isPlanServiceApplied && (
                   <div className="space-y-2 pt-1">
                     {([70, 120, 200] as PlanSpendTarget[]).map((spend) => {
-                      const rowTiers = PLAN_MATRIX.filter(
+                      const rowTiers = LOTTE_PLAN_TIER_MATRIX.filter(
                         (t) => t.spend === spend
                       );
                       const isRowActive = selectedSpend === spend;
@@ -1108,35 +1245,42 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                               : 'bg-[#F8FAFC] dark:bg-slate-900/70 border-[#E5E8EB] dark:border-slate-800'
                           }`}
                         >
-                          <div className="flex items-center justify-between mb-1.5 px-1">
+                          <div className="flex items-center justify-between mb-1.5 px-1 gap-2 flex-wrap">
                             <span className="text-xs font-black text-[#191F28] dark:text-slate-100">
                               • {spend}만원 사용조건
                             </span>
                             {isRowActive && (
                               <span className="text-[11.5px] font-black font-mono tabular-nums text-[#1B64DA] dark:text-blue-400">
-                                선택됨 ({selectedMonths}개월 ·{' '}
-                                {(calc.planPreDiscount / 10000).toLocaleString()}
+                                선택됨 ({calc.effectiveMonths}개월 · 선할인{' '}
+                                {(calc.matchedTier.discount / 10000).toLocaleString()}
                                 만원)
                               </span>
                             )}
                           </div>
                           <div className="grid grid-cols-3 gap-1.5">
                             {rowTiers.map((tier) => {
+                              const lockedTo36 =
+                                woongjinTotalAccounts > 0 && tier.months !== 36;
                               const active =
                                 selectedSpend === tier.spend &&
-                                selectedMonths === tier.months;
+                                calc.effectiveMonths === tier.months;
                               return (
                                 <button
                                   key={`${tier.spend}-${tier.months}`}
                                   type="button"
+                                  disabled={lockedTo36}
                                   onClick={() => {
                                     setSelectedSpend(tier.spend);
-                                    setSelectedMonths(tier.months);
+                                    setSelectedMonths(
+                                      woongjinTotalAccounts > 0 ? 36 : tier.months
+                                    );
                                   }}
-                                  className={`py-2 px-2 rounded-xl border text-center transition cursor-pointer ${
-                                    active
-                                      ? 'bg-[#1B64DA] text-white border-[#1B64DA] shadow-xs'
-                                      : 'bg-white dark:bg-[#131C2E] text-[#191F28] dark:text-slate-100 border-[#D1D6DB] dark:border-slate-700 hover:border-[#1B64DA]'
+                                  className={`py-2 px-2 rounded-xl border text-center transition ${
+                                    lockedTo36
+                                      ? 'bg-[#F2F4F6] dark:bg-slate-900/40 text-[#9CA3AF] dark:text-slate-600 border-[#E5E8EB] dark:border-slate-800 opacity-50 cursor-not-allowed'
+                                      : active
+                                      ? 'bg-[#1B64DA] text-white border-[#1B64DA] shadow-xs cursor-pointer'
+                                      : 'bg-white dark:bg-[#131C2E] text-[#191F28] dark:text-slate-100 border-[#D1D6DB] dark:border-slate-700 hover:border-[#1B64DA] cursor-pointer'
                                   }`}
                                 >
                                   <div
@@ -1162,6 +1306,309 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                 )}
               </div>
 
+              {/* 4. 웅진플랜프리드 서비스 (Hi웅진플랜 · 36개월 청구할인 전용 · 최대 12구좌) */}
+              <div className="space-y-3 pt-3 border-t border-[#E5E8EB] dark:border-slate-800">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
+                    <label className="text-xs sm:text-sm font-black text-[#191F28] dark:text-slate-50 flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-[#E60012] dark:text-[#FF3B47]" />
+                      4. 웅진플랜프리드 서비스 (Hi웅진플랜 · 36개월 청구할인 전용)
+                    </label>
+                    <p className="text-[11px] font-semibold text-[#6B7684] dark:text-slate-400 mt-0.5 break-keep">
+                      구독프리드와 동일한 월 납입금·할인율로 36개월간 매월 카드 청구할인이 적용됩니다 (현금 캐시백 불가 · 최대 {MAX_FREED_ACCOUNTS}구좌)
+                    </p>
+                  </div>
+
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full border text-xs font-black font-mono tabular-nums ${
+                      woongjinTotalAccounts >= MAX_FREED_ACCOUNTS
+                        ? 'bg-[#FFF1F2] dark:bg-rose-500/20 border-[#FECDD3] text-[#E60012] dark:text-rose-300'
+                        : woongjinTotalAccounts > 0
+                        ? 'bg-[#EFF6FF] dark:bg-blue-500/20 border-[#BFDBFE] text-[#1B64DA] dark:text-blue-300'
+                        : 'bg-[#F8FAFC] dark:bg-slate-800 border-[#E5E8EB] dark:border-slate-700 text-[#6B7684] dark:text-slate-300'
+                    }`}
+                  >
+                    합산 {woongjinTotalAccounts} / {MAX_FREED_ACCOUNTS}구좌
+                  </span>
+                </div>
+
+                {/* 카드 사용하는 경우 vs 카드 사용 안 하는 경우 2가지 선택 버튼 */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCardUsageMode('use_card')}
+                    className={`p-3 rounded-2xl border-2 text-left transition cursor-pointer ${
+                      cardUsageMode === 'use_card'
+                        ? 'bg-[#EFF6FF] dark:bg-blue-500/15 border-[#1B64DA] dark:border-[#60A5FA] shadow-2xs'
+                        : 'bg-white dark:bg-[#131C2E] border-[#E5E8EB] dark:border-slate-800 hover:border-[#1B64DA]/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs sm:text-sm font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
+                        <CreditCard className="w-4 h-4 text-[#1B64DA] dark:text-blue-400 shrink-0" />
+                        <span>카드 사용하는 경우</span>
+                      </span>
+                      {cardUsageMode === 'use_card' && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#1B64DA] text-white text-[10.5px] font-black">
+                          선택됨
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] font-semibold text-[#4E5968] dark:text-slate-300 mt-1 leading-snug break-keep">
+                      약정 실적(월 {selectedSpend}만) 충족으로{' '}
+                      <strong className="text-[#1B64DA] dark:text-blue-300">
+                        플랜 선할인 유지 + 매월 프리드 추가 청구할인
+                      </strong>{' '}
+                      더블 적용
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleSelectCardUsageMode('no_card')}
+                    className={`p-3 rounded-2xl border-2 text-left transition cursor-pointer ${
+                      cardUsageMode === 'no_card'
+                        ? 'bg-[#FFF1F2] dark:bg-rose-500/15 border-[#E60012] dark:border-rose-400 shadow-2xs'
+                        : 'bg-white dark:bg-[#131C2E] border-[#E5E8EB] dark:border-slate-800 hover:border-[#E60012]/50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs sm:text-sm font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-[#E60012] dark:text-rose-400 shrink-0" />
+                        <span>카드 사용 안 하는 경우</span>
+                      </span>
+                      {cardUsageMode === 'no_card' && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#E60012] text-white text-[10.5px] font-black">
+                          선택됨
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] font-semibold text-[#4E5968] dark:text-slate-300 mt-1 leading-snug break-keep">
+                      실적 미사용으로 매월 청구되는 금액을{' '}
+                      <strong className="text-[#E60012] dark:text-rose-300">
+                        프리드 월 청구할인으로 0원 상쇄
+                      </strong>{' '}
+                      (실적 부담 없이 혜택 수령)
+                    </p>
+                  </button>
+                </div>
+
+                {/* 원터치 추천 프리셋 버튼 바 */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {isPlanServiceApplied && (
+                    <button
+                      type="button"
+                      onClick={handleApplyOneToOneMatchPreset}
+                      className="px-2.5 py-1.5 rounded-xl bg-[#EFF6FF] dark:bg-blue-500/15 hover:bg-[#DBEAFE] border border-[#BFDBFE] dark:border-blue-500/30 text-[#1B64DA] dark:text-blue-300 text-[11.5px] font-extrabold cursor-pointer"
+                    >
+                      ⚡ 현재 플랜({selectedSpend}만) 1:1 구좌 맞춤
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleApplyNoCardMax108Preset}
+                    className="px-2.5 py-1.5 rounded-xl bg-[#FFF1F2] dark:bg-rose-500/15 hover:bg-[#FFE4E6] border border-[#FECDD3] dark:border-rose-500/30 text-[#E60012] dark:text-rose-300 text-[11.5px] font-extrabold cursor-pointer"
+                  >
+                    💎 카드 미사용 최대혜택 (200만·108만 상쇄)
+                  </button>
+                  {woongjinTotalAccounts > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setWoongjinCounts({ ...EMPTY_WOONGJIN_COUNTS })}
+                      className="px-2.5 py-1.5 rounded-xl bg-[#F2F4F6] dark:bg-slate-800 hover:bg-[#E5E8EB] border border-[#D1D6DB] dark:border-slate-700 text-[#4E5968] dark:text-slate-300 text-[11.5px] font-bold cursor-pointer ml-auto"
+                    >
+                      프리드 해제 (0구좌)
+                    </button>
+                  )}
+                </div>
+
+                {/* Hi웅진플랜 72 / 90 / 108 구좌 조절 카드 */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {WOONGJIN_PLAN_FREED_PLANS.map((plan) => {
+                    const count = woongjinCounts[plan.id] || 0;
+                    const active = count > 0;
+                    return (
+                      <div
+                        key={plan.id}
+                        className={`rounded-2xl border p-3 flex flex-col justify-between gap-2.5 transition ${
+                          active
+                            ? 'bg-white dark:bg-[#131C2E] border-2 border-[#1B64DA] dark:border-[#60A5FA] shadow-2xs'
+                            : 'bg-[#F8FAFC] dark:bg-slate-900/60 border-[#E5E8EB] dark:border-slate-800'
+                        }`}
+                      >
+                        <div className="space-y-0.5">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-xs sm:text-sm font-black text-[#191F28] dark:text-white">
+                              {plan.buttonLabel}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-[#EFF6FF] dark:bg-blue-500/20 text-[#1B64DA] dark:text-blue-300 text-[10.5px] font-black font-mono tabular-nums">
+                              총 {plan.totalSupport / 10000}만 할인
+                            </span>
+                          </div>
+                          <div className="text-xs font-black text-[#E60012] dark:text-[#FF3B47] font-mono tabular-nums">
+                            월 -{plan.monthlySupport36.toLocaleString()}원 청구할인 (36M)
+                          </div>
+                          <div className="text-[11px] font-semibold text-[#6B7684] dark:text-slate-400 font-mono tabular-nums">
+                            프리드 월 {plan.monthlyDeposit1to90.toLocaleString()}원 · 만기{' '}
+                            {(plan.maturityRefund / 10000).toLocaleString()}만 환급
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#E5E8EB] dark:border-slate-800">
+                          <button
+                            type="button"
+                            disabled={count === 0}
+                            onClick={() => handleAdjustWoongjin(plan.id, -1)}
+                            aria-label={`${plan.buttonLabel} 감소`}
+                            className="w-9 h-9 rounded-xl bg-[#F2F4F6] dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 font-black text-base flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                          >
+                            −
+                          </button>
+                          <span className="text-sm font-black font-mono tabular-nums text-[#191F28] dark:text-white">
+                            {count}구좌
+                          </span>
+                          <button
+                            type="button"
+                            disabled={!canAddMoreWoongjin}
+                            onClick={() => handleAdjustWoongjin(plan.id, 1)}
+                            aria-label={`${plan.buttonLabel} 추가`}
+                            className="w-9 h-9 rounded-xl bg-[#191F28] dark:bg-[#1B64DA] text-white font-black text-base flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* 실시간 36개월 매월 카드 명세서 시뮬레이션 & 만기 100% 환급 브리핑 박스 */}
+                {(woongjinTotalAccounts > 0 || cardUsageMode === 'no_card') && (
+                  <div className="rounded-2xl bg-[#F8FAFC] dark:bg-slate-900/80 border border-[#D1D6DB] dark:border-slate-700 p-3.5 space-y-2.5 text-xs">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-black text-[#191F28] dark:text-white flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400 shrink-0" />
+                        <span>
+                          {cardUsageMode === 'no_card'
+                            ? '카드 사용 안 하는 경우 · 36개월 월별 청구 상쇄 구조'
+                            : '카드 사용하는 경우 · 36개월 더블 할인 구조'}
+                        </span>
+                      </span>
+                      {woongjinTotalAccounts > 0 && (
+                        <span className="text-[11px] font-extrabold text-[#1B64DA] dark:text-blue-300 font-mono tabular-nums">
+                          {bd.woongjinSummary.shortComboLabel}
+                        </span>
+                      )}
+                    </div>
+
+                    {cardUsageMode === 'no_card' ? (
+                      <div className="rounded-xl bg-white dark:bg-[#131C2E] border border-[#E5E8EB] dark:border-slate-800 p-3 space-y-1.5">
+                        {isPlanServiceApplied && (
+                          <>
+                            <div className="flex items-center justify-between gap-2 font-bold text-[#4E5968] dark:text-slate-300">
+                              <span>① 결제 시 먼저 받는 플랜 선할인 ({selectedSpend}만/36개월)</span>
+                              <span className="font-mono tabular-nums font-extrabold text-[#191F28] dark:text-white">
+                                -{bd.scheduledPlanPreDiscount.toLocaleString()}원
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 font-bold text-[#DC2626] dark:text-rose-400">
+                              <span>② 카드 미사용 시 매월 나오는 플랜 청구금 (×36개월)</span>
+                              <span className="font-mono tabular-nums font-extrabold">
+                                월 +{bd.scheduledPlanMonthlyCharge.toLocaleString()}원 (총 +
+                                {bd.scheduledPlanPreDiscount.toLocaleString()}원)
+                              </span>
+                            </div>
+                          </>
+                        )}
+                        <div className="flex items-center justify-between gap-2 font-bold text-[#1B64DA] dark:text-blue-300">
+                          <span>③ 웅진플랜프리드 매월 카드 청구할인 (×36개월)</span>
+                          <span className="font-mono tabular-nums font-extrabold">
+                            월 -{bd.scheduledWoongjinMonthly.toLocaleString()}원 (총 -
+                            {bd.scheduledWoongjinTotal.toLocaleString()}원)
+                          </span>
+                        </div>
+
+                        <div className="pt-2 border-t border-[#E5E8EB] dark:border-slate-800 text-[11.5px] font-bold leading-relaxed break-keep">
+                          {woongjinTotalAccounts === 0 ? (
+                            <span className="text-[#DC2626] dark:text-rose-400">
+                              ⚠️ 프리드 구좌 없이 카드를 안 쓰면 선할인받은{' '}
+                              {bd.scheduledPlanPreDiscount.toLocaleString()}원이 매월 +
+                              {bd.scheduledPlanMonthlyCharge.toLocaleString()}원씩 다시 청구되어 선할인 혜택이 0원이 됩니다. 위 웅진플랜 구좌를 선택해 주세요.
+                            </span>
+                          ) : bd.extraMonthlyNeedBillInNoCard > 0 ? (
+                            <span className="text-[#191F28] dark:text-slate-200">
+                              ✅ 플랜 미사용 청구금(월 +{bd.scheduledPlanMonthlyCharge.toLocaleString()}원)을{' '}
+                              <strong className="text-[#059669] dark:text-emerald-400">0원으로 전액 상쇄</strong>하고도 매월{' '}
+                              <strong className="text-[#1B64DA] dark:text-blue-300">
+                                -{bd.extraMonthlyNeedBillInNoCard.toLocaleString()}원
+                              </strong>{' '}
+                              추가 청구할인이 적용됩니다.{' '}
+                              <span className="text-[#6B7684] dark:text-slate-400">
+                                (※ 청구할인 전용·캐시백 불가이므로 초과분은 할부금 등 월 카드 청구액 한도 내에서 차감)
+                              </span>
+                            </span>
+                          ) : bd.unoffsetMonthlyChargeInNoCard === 0 ? (
+                            <span className="text-[#059669] dark:text-emerald-400">
+                              ✅ 완벽 1:1 상쇄! 카드를 전혀 쓰지 않아도 매월 +{bd.scheduledPlanMonthlyCharge.toLocaleString()}원 청구되고 다시 -{bd.scheduledWoongjinMonthly.toLocaleString()}원 청구할인되어 월 실청구 0원, 선할인 -{bd.scheduledPlanPreDiscount.toLocaleString()}원 혜택을 그대로 다 받습니다.
+                            </span>
+                          ) : (
+                            <span className="text-[#191F28] dark:text-slate-200">
+                              ℹ️ 매월 청구금(+{bd.scheduledPlanMonthlyCharge.toLocaleString()}원) 중 -{bd.scheduledWoongjinMonthly.toLocaleString()}원이 청구할인되어 매월 차액{' '}
+                              <strong>{bd.unoffsetMonthlyChargeInNoCard.toLocaleString()}원</strong>만 청구되며, 36개월 순할인 혜택은{' '}
+                              <strong className="text-[#1B64DA] dark:text-blue-300">
+                                -{bd.scheduledWoongjinTotal.toLocaleString()}원
+                              </strong>
+                              입니다.
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl bg-white dark:bg-[#131C2E] border border-[#E5E8EB] dark:border-slate-800 p-3 space-y-1.5">
+                        {isPlanServiceApplied && (
+                          <div className="flex items-center justify-between gap-2 font-bold text-[#059669] dark:text-emerald-400">
+                            <span>
+                              ① 월 {selectedSpend}만원 사용 시 플랜 선할인 그대로 유지 (월 청구 0원 면제)
+                            </span>
+                            <span className="font-mono tabular-nums font-extrabold">
+                              -{bd.scheduledPlanPreDiscount.toLocaleString()}원
+                            </span>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between gap-2 font-bold text-[#1B64DA] dark:text-blue-300">
+                          <span>② 매월 카드 결제대금에서 웅진플랜 추가 청구할인 (×36개월)</span>
+                          <span className="font-mono tabular-nums font-extrabold">
+                            월 -{bd.scheduledWoongjinMonthly.toLocaleString()}원 (총 -
+                            {bd.scheduledWoongjinTotal.toLocaleString()}원)
+                          </span>
+                        </div>
+                        <div className="pt-2 border-t border-[#E5E8EB] dark:border-slate-800 flex items-center justify-between font-black text-[#191F28] dark:text-white">
+                          <span>▶ 플랜 선할인 + 웅진플랜 추가 청구할인 합산</span>
+                          <span className="text-sm font-mono tabular-nums text-[#E60012] dark:text-[#FF3B47]">
+                            -{(bd.scheduledPlanPreDiscount + bd.scheduledWoongjinTotal).toLocaleString()}원
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    {woongjinTotalAccounts > 0 && (
+                      <div className="rounded-xl bg-[#F0FDFA] dark:bg-teal-950/40 border border-[#0F766E]/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                        <span className="font-bold text-[#115E59] dark:text-teal-200 break-keep">
+                          프리드 별도 납입 (1~90회):{' '}
+                          <strong className="font-mono tabular-nums">
+                            월 {bd.woongjinSummary.totalMonthlyDeposit.toLocaleString()}원
+                          </strong>{' '}
+                          · 91~120회 0원 거치
+                        </span>
+                        <span className="font-black text-[#0F766E] dark:text-teal-300 font-mono tabular-nums whitespace-nowrap">
+                          120개월 만기 {bd.woongjinSummary.totalMaturityRefund.toLocaleString()}원 100% 환급
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {/* 하단 원장 요약 및 [맞춤 제안서 보기 ➔] 대형 버튼 */}
               <div className="pt-3 border-t border-[#E5E8EB] dark:border-slate-800 space-y-3">
                 <SurfaceCard tone="sub" padded={false} className="px-4 py-3 space-y-0.5">
@@ -1182,12 +1629,38 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     value={`${calc.cardPayAmount.toLocaleString()}원`}
                     bold
                   />
-                  <LedgerRow
-                    label="롯데 플랜 총 카드 혜택 (청구할인 · 캐시백 · 적립)"
-                    value={`-${calc.totalLotteCardBenefit.toLocaleString()}원`}
-                    tone="benefit"
-                    bold
-                  />
+                  {woongjinTotalAccounts > 0 ? (
+                    <>
+                      <LedgerRow
+                        label="기본·신청 캐시백 · 5%할인 · 롤라머니"
+                        value={`-${(
+                          calc.totalCashbackBenefit +
+                          calc.billingDiscount5p +
+                          calc.lolaMoney3p
+                        ).toLocaleString()}원`}
+                        tone="benefit"
+                      />
+                      <LedgerRow
+                        label={
+                          cardUsageMode === 'no_card'
+                            ? `플랜 선할인 · 웅진플랜 상쇄 (${woongjinTotalAccounts}구좌 · 카드 미사용)`
+                            : `플랜 선할인 + 웅진플랜 추가할인 (${woongjinTotalAccounts}구좌 · 카드 사용)`
+                        }
+                        value={`-${bd.combinedPlanAndWoongjinBenefit.toLocaleString()}원`}
+                        tone="benefit"
+                        bold
+                      />
+                    </>
+                  ) : (
+                    <LedgerRow
+                      label={`롯데 플랜 총 카드 혜택 (${
+                        cardUsageMode === 'no_card' ? '카드 미사용 기준' : '청구할인 · 캐시백 · 적립'
+                      })`}
+                      value={`-${calc.totalLotteCardBenefit.toLocaleString()}원`}
+                      tone="benefit"
+                      bold
+                    />
+                  )}
                   <div className="pt-2 mt-1.5 border-t border-[#E5E8EB] dark:border-slate-700 flex items-baseline justify-between gap-2">
                     <span className="text-xs sm:text-sm font-black text-[#191F28] dark:text-slate-50">
                       고객 최종 체감가
@@ -1211,6 +1684,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      setPreviewDocTab('proposal');
                       setStep('preview');
                       scrollToTopInstant();
                     }}
@@ -1227,302 +1701,481 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
 
         {/* ==================== STEP 2: 제안서 미리보기 화면 ==================== */}
         {step === 'preview' && (
-          <div className="w-full max-w-4xl mx-auto space-y-4">
-            {/* 제안서 본문 시트 (인쇄·PNG 내보내기 고정 라이트 페이퍼 규격) */}
-            <div
-              ref={proposalRef}
-              className="print-sheet bg-white rounded-3xl border border-[#E5E8EB] border-t-[4px] border-t-[#E60012] shadow-lg p-5 sm:p-7 space-y-5 text-[#191F28]"
-            >
-              {/* 1) 상단 헤더 */}
-              <div className="bg-[#191F28] text-white rounded-2xl px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E60012] text-white text-[11.5px] font-extrabold">
-                      <CreditCard className="w-3.5 h-3.5" />
-                      {storeDisplayName}
-                    </span>
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-[11.5px] font-extrabold">
-                      롯데 플랜 제휴카드 맞춤 혜택안
-                    </span>
-                  </div>
-                  <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-                    {proposalTitle}
-                  </h2>
-                </div>
-
-                <div className="text-right">
-                  <div className="inline-flex flex-col items-end px-4 py-2 rounded-xl bg-slate-800 border border-slate-700">
-                    <span className="text-[11.5px] font-bold text-slate-300">
-                      플랜 서비스 약정 조건
-                    </span>
-                    <span className="text-xs sm:text-sm font-black font-mono tabular-nums text-blue-300">
-                      {isPlanServiceApplied
-                        ? `월 ${selectedSpend}만원 사용조건 × ${selectedMonths}개월`
-                        : '플랜 서비스 미신청 (기본 혜택형)'}
-                    </span>
-                  </div>
-                </div>
+          <div className="w-full max-w-4xl mx-auto space-y-3">
+            {woongjinTotalAccounts > 0 && (
+              <div className="no-print grid grid-cols-2 gap-1 bg-[#E5E7EB]/85 dark:bg-slate-800 p-1 rounded-xl border border-[#D1D5DB] dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setPreviewDocTab('proposal')}
+                  className={`min-h-[40px] px-3 py-2 rounded-lg text-xs sm:text-sm transition cursor-pointer ${
+                    previewDocTab === 'proposal'
+                      ? 'font-black bg-white dark:bg-[#131C2E] text-[#191F28] dark:text-white shadow-xs'
+                      : 'font-bold text-[#6B7280] dark:text-slate-400 hover:text-[#191F28]'
+                  }`}
+                >
+                  롯데 플랜 맞춤 제안서
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDocTab('freed-guide')}
+                  className={`min-h-[40px] px-3 py-2 rounded-lg text-xs sm:text-sm transition cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                    previewDocTab === 'freed-guide'
+                      ? 'font-black bg-white dark:bg-[#131C2E] text-[#191F28] dark:text-white shadow-xs'
+                      : 'font-bold text-[#6B7280] dark:text-slate-400 hover:text-[#191F28]'
+                  }`}
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-400 shrink-0" />
+                  <span>Hi웅진플랜 100% 환급 안내서</span>
+                </button>
               </div>
+            )}
 
-              {/* 2) 구매 품목 내역 및 카드 실결제가 요약 */}
-              <div className="bg-[#F8FAFC] rounded-2xl border border-[#E5E8EB] p-4 space-y-3">
-                <div className="flex items-center justify-between px-1">
-                  <span className="text-xs font-extrabold text-[#4E5968] flex items-center gap-1.5">
-                    <ShoppingBag className="w-3.5 h-3.5 text-[#E60012]" />
-                    구매 품목 및 카드 결제 금액
-                  </span>
-                  <span className="text-xs font-bold font-mono tabular-nums text-[#8B95A1]">
-                    총 {items.length}개 품목
-                  </span>
-                </div>
-
-                <div className="space-y-1.5">
-                  {items.map((item, idx) => {
-                    const lineTotal =
-                      (Number(item.unitPrice) || 0) *
-                      Math.max(1, Number(item.quantity) || 1);
-                    return (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between bg-white px-4 py-2.5 rounded-xl border border-[#E5E8EB]"
-                      >
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="w-5 h-5 rounded-full bg-[#191F28] text-white text-[11.5px] font-black font-mono flex items-center justify-center">
-                            {idx + 1}
-                          </span>
-                          <span className="text-sm font-black text-[#191F28]">
-                            {fmtCat(item.category) || `품목 ${idx + 1}`}
-                          </span>
-                          {item.modelName && (
-                            <span className="text-xs font-bold text-[#4E5968] bg-[#F2F4F6] px-2 py-0.5 rounded-md font-mono">
-                              {fmtModel(item.modelName)}
-                            </span>
-                          )}
-                          {item.quantity > 1 && (
-                            <span className="text-xs font-extrabold font-mono tabular-nums text-[#1B64DA]">
-                              × {item.quantity}개
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-base font-black font-mono tabular-nums text-[#191F28] whitespace-nowrap shrink-0">
-                          {lineTotal.toLocaleString()}원
+            {woongjinTotalAccounts > 0 && previewDocTab === 'freed-guide' ? (
+              <ProposalPreviewFreedGuide
+                activeTab="guide-sub"
+                guideHiSummary={bd.woongjinSummary}
+                guideSheetRef={freedGuideRef}
+                isGuideTab={true}
+                isWoongjinPlanMode={true}
+                representativePeriod={36}
+                scale={1}
+                useMobileFluid={true}
+              />
+            ) : (
+              /* 제안서 본문 시트 (인쇄·PNG 내보내기 고정 라이트 페이퍼 규격) */
+              <div
+                ref={proposalRef}
+                className="print-sheet bg-white rounded-3xl border border-[#E5E8EB] border-t-[4px] border-t-[#E60012] shadow-lg p-5 sm:p-7 space-y-5 text-[#191F28]"
+              >
+                {/* 1) 상단 헤더 */}
+                <div className="bg-[#191F28] text-white rounded-2xl px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E60012] text-white text-[11.5px] font-extrabold">
+                        <CreditCard className="w-3.5 h-3.5" />
+                        {storeDisplayName}
+                      </span>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 text-[11.5px] font-extrabold">
+                        롯데 플랜 제휴카드 맞춤 혜택안
+                      </span>
+                      {woongjinTotalAccounts > 0 && (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-[11.5px] font-extrabold">
+                          Hi웅진플랜 {woongjinTotalAccounts}구좌 결합
                         </span>
-                      </div>
-                    );
-                  })}
+                      )}
+                    </div>
+                    <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                      {proposalTitle}
+                    </h2>
+                  </div>
+
+                  <div className="text-right">
+                    <div className="inline-flex flex-col items-end px-4 py-2 rounded-xl bg-slate-800 border border-slate-700">
+                      <span className="text-[11.5px] font-bold text-slate-300">
+                        {cardUsageMode === 'no_card'
+                          ? '카드 미사용 · 무실적 상쇄 조건'
+                          : '플랜 서비스 약정 조건'}
+                      </span>
+                      <span className="text-xs sm:text-sm font-black font-mono tabular-nums text-blue-300">
+                        {isPlanServiceApplied
+                          ? cardUsageMode === 'no_card'
+                            ? `실적 미사용 (${selectedSpend}만 구간 × ${calc.effectiveMonths}개월 상쇄)`
+                            : `월 ${selectedSpend}만원 사용조건 × ${calc.effectiveMonths}개월`
+                          : '플랜 서비스 미신청 (기본 혜택형)'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                {calc.step1Deduction > 0 && (
-                  <div className="ledger-row px-4 py-2 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs font-bold text-[#1B64DA]">
-                    <span className="ledger-row-label">
-                      선차감 할인 (
-                      {[
-                        instantDiscount > 0
-                          ? `즉시할인 -${instantDiscount.toLocaleString()}원`
-                          : '',
-                        lpointUsed > 0
-                          ? `L.Point -${lpointUsed.toLocaleString()}원`
-                          : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                      )
+                {/* 2) 구매 품목 내역 및 카드 실결제가 요약 */}
+                <div className="bg-[#F8FAFC] rounded-2xl border border-[#E5E8EB] p-4 space-y-3">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-xs font-extrabold text-[#4E5968] flex items-center gap-1.5">
+                      <ShoppingBag className="w-3.5 h-3.5 text-[#E60012]" />
+                      구매 품목 및 카드 결제 금액
                     </span>
-                    <span className="ledger-row-value font-mono font-black text-[#1B64DA]">
-                      -{calc.step1Deduction.toLocaleString()}원
+                    <span className="text-xs font-bold font-mono tabular-nums text-[#8B95A1]">
+                      총 {items.length}개 품목
                     </span>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    {items.map((item, idx) => {
+                      const lineTotal =
+                        (Number(item.unitPrice) || 0) *
+                        Math.max(1, Number(item.quantity) || 1);
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between bg-white px-4 py-2.5 rounded-xl border border-[#E5E8EB]"
+                        >
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="w-5 h-5 rounded-full bg-[#191F28] text-white text-[11.5px] font-black font-mono flex items-center justify-center">
+                              {idx + 1}
+                            </span>
+                            <span className="text-sm font-black text-[#191F28]">
+                              {fmtCat(item.category) || `품목 ${idx + 1}`}
+                            </span>
+                            {item.modelName && (
+                              <span className="text-xs font-bold text-[#4E5968] bg-[#F2F4F6] px-2 py-0.5 rounded-md font-mono">
+                                {fmtModel(item.modelName)}
+                              </span>
+                            )}
+                            {item.quantity > 1 && (
+                              <span className="text-xs font-extrabold font-mono tabular-nums text-[#1B64DA]">
+                                × {item.quantity}개
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-base font-black font-mono tabular-nums text-[#191F28] whitespace-nowrap shrink-0">
+                            {lineTotal.toLocaleString()}원
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {calc.step1Deduction > 0 && (
+                    <div className="ledger-row px-4 py-2 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs font-bold text-[#1B64DA]">
+                      <span className="ledger-row-label">
+                        선차감 할인 (
+                        {[
+                          instantDiscount > 0
+                            ? `즉시할인 -${instantDiscount.toLocaleString()}원`
+                            : '',
+                          lpointUsed > 0
+                            ? `L.Point -${lpointUsed.toLocaleString()}원`
+                            : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                        )
+                      </span>
+                      <span className="ledger-row-value font-mono font-black text-[#1B64DA]">
+                        -{calc.step1Deduction.toLocaleString()}원
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="bg-[#191F28] text-white rounded-xl px-5 py-3 flex items-center justify-between">
+                    <span className="text-sm sm:text-base font-black text-white flex items-center gap-2">
+                      <CreditCard className="w-4 h-4 text-blue-300 shrink-0" />
+                      <span>롯데 플랜 제휴카드 실결제 금액</span>
+                    </span>
+                    <span className="text-xl sm:text-2xl font-black font-mono tabular-nums text-white whitespace-nowrap shrink-0">
+                      {calc.cardPayAmount.toLocaleString()}원
+                    </span>
+                  </div>
+                </div>
+
+                {/* 3) 롯데 플랜 제휴카드 혜택 3단 요약 */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {/* 캐시백 혜택 */}
+                  <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-2xl p-4 flex flex-col justify-between space-y-2">
+                    <div className="space-y-1">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#1B64DA]">
+                        <CreditCard className="w-4 h-4" />
+                        캐시백 혜택
+                      </div>
+                      <div className="text-xs font-bold text-[#4E5968] leading-relaxed font-mono tabular-nums">
+                        • 기본 캐시백 (20만원 이상):{' '}
+                        {calc.baseCashback40k.toLocaleString()}원
+                        {isPlanServiceApplied && (
+                          <>
+                            <br />• 플랜 신청 추가 캐시백:{' '}
+                            {calc.planExtraCashback20k.toLocaleString()}원
+                          </>
+                        )}
+                        {extraCashback > 0 && (
+                          <>
+                            <br />• 추가 캐시백: {extraCashback.toLocaleString()}원
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-[#BFDBFE] flex items-baseline justify-between">
+                      <span className="text-[11.5px] font-extrabold text-[#1B64DA]">
+                        결제일 다음 달 말일 입금
+                      </span>
+                      <span className="text-lg font-black font-mono tabular-nums text-[#1B64DA]">
+                        -{calc.totalCashbackBenefit.toLocaleString()}원
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 청구할인 혜택 */}
+                  <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-2xl p-4 flex flex-col justify-between space-y-2">
+                    <div className="space-y-1">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#1B64DA]">
+                        <Sparkles className="w-4 h-4" />
+                        청구할인 혜택
+                      </div>
+                      <div className="text-xs font-bold text-[#4E5968] leading-relaxed font-mono tabular-nums">
+                        • 5% 청구할인 (최대 5만원):{' '}
+                        {calc.billingDiscount5p.toLocaleString()}원
+                        {isPlanServiceApplied && cardUsageMode === 'use_card' && (
+                          <>
+                            <br />• 플랜 선할인 ({selectedSpend}만/
+                            {calc.effectiveMonths}개월):{' '}
+                            {calc.planPreDiscount.toLocaleString()}원
+                          </>
+                        )}
+                        {isPlanServiceApplied && cardUsageMode === 'no_card' && (
+                          <>
+                            <br />• 플랜 선할인 (-
+                            {(calc.planPreDiscount / 10000).toLocaleString()}만) ↔ 미사용 청구 (+
+                            {(calc.planPreDiscount / 10000).toLocaleString()}만)
+                          </>
+                        )}
+                        {woongjinTotalAccounts > 0 && (
+                          <>
+                            <br />• Hi웅진플랜{' '}
+                            {cardUsageMode === 'no_card' ? '상쇄·청구할인' : '추가 청구할인'}{' '}
+                            (36M): {bd.woongjinTotalDiscount.toLocaleString()}원
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-[#BFDBFE] flex items-baseline justify-between">
+                      <span className="text-[11.5px] font-extrabold text-[#1B64DA]">
+                        순 청구할인 합계
+                      </span>
+                      <span className="text-lg font-black font-mono tabular-nums text-[#1B64DA]">
+                        -{calc.totalBillingBenefit.toLocaleString()}원
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 3% 롤라머니 적립 */}
+                  <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-2xl p-4 flex flex-col justify-between space-y-2">
+                    <div className="space-y-1">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#1B64DA]">
+                        <Coins className="w-4 h-4" />
+                        3% 롤라머니 적립
+                      </div>
+                      <div className="text-xs font-bold text-[#4E5968] leading-relaxed">
+                        • 최대 3만점 적립 (현금 교환 가능)
+                        <br />• 결제 후 일주일 이내 적립
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-[#BFDBFE] flex items-baseline justify-between">
+                      <span className="text-[11.5px] font-extrabold text-[#1B64DA]">
+                        로카앱 현금 교환
+                      </span>
+                      <span className="text-lg font-black font-mono tabular-nums text-[#1B64DA]">
+                        -{calc.lolaMoney3p.toLocaleString()}원
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3-B) 웅진플랜프리드 (Hi웅진플랜) 청구할인 & 100% 만기 환급 요약 박스 */}
+                {(woongjinTotalAccounts > 0 || cardUsageMode === 'no_card') && (
+                  <div className="rounded-2xl bg-[#F8FAFC] border border-[#BFDBFE] p-4 sm:p-5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E5E8EB]">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-[#1B64DA] shrink-0" />
+                        <h3 className="text-xs sm:text-sm font-black text-[#191F28]">
+                          웅진플랜프리드 (Hi웅진플랜) 36개월 청구할인 &amp; 만기 100% 환급 안내
+                        </h3>
+                      </div>
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1B64DA] text-[11px] font-black">
+                        {cardUsageMode === 'no_card'
+                          ? '카드 사용 안 함 · 무실적 상쇄형'
+                          : `월 ${selectedSpend}만원 카드 사용 · 추가할인형`}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div className="rounded-xl bg-white border border-[#E5E8EB] p-3.5 space-y-1.5">
+                        <div className="font-black text-[#191F28]">
+                          A. 36개월 매월 롯데 플랜 카드 청구 구조
+                        </div>
+                        {cardUsageMode === 'no_card' ? (
+                          <div className="space-y-1 text-[#4E5968] font-semibold leading-relaxed">
+                            {isPlanServiceApplied && (
+                              <p>
+                                • 결제 시 플랜 선할인(-
+                                {bd.scheduledPlanPreDiscount.toLocaleString()}원) 적용 후, 카드를 사용하지 않아 매월{' '}
+                                <strong className="text-[#DC2626] font-mono">
+                                  +{bd.scheduledPlanMonthlyCharge.toLocaleString()}원
+                                </strong>
+                                씩 청구됩니다.
+                              </p>
+                            )}
+                            <p>
+                              • Hi웅진플랜({bd.woongjinSummary.shortComboLabel || '미선택'})이 매월{' '}
+                              <strong className="text-[#1B64DA] font-mono">
+                                -{bd.scheduledWoongjinMonthly.toLocaleString()}원
+                              </strong>
+                              을 청구할인해 주어{' '}
+                              {bd.extraMonthlyNeedBillInNoCard > 0
+                                ? `플랜 청구금을 0원으로 상쇄하고도 월 -${bd.extraMonthlyNeedBillInNoCard.toLocaleString()}원 추가 청구할인이 적용됩니다 (초과분은 월 카드 청구액 한도 내 차감 · 캐시백 불가).`
+                                : '실적 부담 없이 선할인 혜택을 온전히 유지합니다.'}
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="space-y-1 text-[#4E5968] font-semibold leading-relaxed">
+                            {isPlanServiceApplied && (
+                              <p>
+                                • 월 {selectedSpend}만원 이상 사용 시 플랜 선할인{' '}
+                                <strong className="text-[#059669] font-mono">
+                                  -{bd.scheduledPlanPreDiscount.toLocaleString()}원
+                                </strong>
+                                에 대한 월 청구금이 면제됩니다.
+                              </p>
+                            )}
+                            <p>
+                              • 여기에 Hi웅진플랜({bd.woongjinSummary.shortComboLabel})으로 매월 카드 사용대금에서{' '}
+                              <strong className="text-[#1B64DA] font-mono">
+                                -{bd.scheduledWoongjinMonthly.toLocaleString()}원
+                              </strong>
+                              씩 36개월간 총{' '}
+                              <strong className="text-[#1B64DA] font-mono">
+                                -{bd.scheduledWoongjinTotal.toLocaleString()}원
+                              </strong>{' '}
+                              추가 청구할인을 더 받으십니다.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {woongjinTotalAccounts > 0 && (
+                        <div className="rounded-xl bg-[#F0FDFA] border border-[#0F766E]/35 p-3.5 space-y-1.5">
+                          <div className="font-black text-[#115E59]">
+                            B. 프리드 납입 원금 120개월 만기 100% 환급
+                          </div>
+                          <div className="space-y-1 text-[#134E4A] font-semibold leading-relaxed">
+                            <p>
+                              • 1~90회(7년 6개월):{' '}
+                              <strong className="font-mono">
+                                월 {bd.woongjinSummary.totalMonthlyDeposit.toLocaleString()}원
+                              </strong>{' '}
+                              정기 납입 ({bd.woongjinSummary.shortComboLabel})
+                            </p>
+                            <p>• 91~120회(30개월): 추가 납입 0원 무납입 거치</p>
+                            <p>
+                              • 120개월 만기 시: 상조·전환 미이용 구좌는 납입 원금{' '}
+                              <strong className="text-[#0F766E] font-black font-mono">
+                                {bd.woongjinSummary.totalMaturityRefund.toLocaleString()}원 100% 전액 환급
+                              </strong>
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
 
-                <div className="bg-[#191F28] text-white rounded-xl px-5 py-3 flex items-center justify-between">
-                  <span className="text-sm sm:text-base font-black text-white flex items-center gap-2">
-                    <CreditCard className="w-4 h-4 text-blue-300 shrink-0" />
-                    <span>롯데 플랜 제휴카드 실결제 금액</span>
-                  </span>
-                  <span className="text-xl sm:text-2xl font-black font-mono tabular-nums text-white whitespace-nowrap shrink-0">
-                    {calc.cardPayAmount.toLocaleString()}원
-                  </span>
-                </div>
-              </div>
-
-              {/* 3) 롯데 플랜 제휴카드 혜택 3단 요약 */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {/* 캐시백 혜택 */}
-                <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-2xl p-4 flex flex-col justify-between space-y-2">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#1B64DA]">
-                      <CreditCard className="w-4 h-4" />
-                      캐시백 혜택
-                    </div>
-                    <div className="text-xs font-bold text-[#4E5968] leading-relaxed font-mono tabular-nums">
-                      • 기본 캐시백 (20만원 이상):{' '}
-                      {calc.baseCashback40k.toLocaleString()}원
-                      {isPlanServiceApplied && (
-                        <>
-                          <br />• 플랜 신청 추가 캐시백:{' '}
-                          {calc.planExtraCashback20k.toLocaleString()}원
-                        </>
-                      )}
-                      {extraCashback > 0 && (
-                        <>
-                          <br />• 추가 캐시백: {extraCashback.toLocaleString()}원
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <div className="pt-2 border-t border-[#BFDBFE] flex items-baseline justify-between">
-                    <span className="text-[11.5px] font-extrabold text-[#1B64DA]">
-                      결제일 다음 달 말일 입금
-                    </span>
-                    <span className="text-lg font-black font-mono tabular-nums text-[#1B64DA]">
-                      -{calc.totalCashbackBenefit.toLocaleString()}원
+                {/* 4) 최종 체감가 히어로 박스 */}
+                <div className="bg-[#FFF8F8] border-2 border-[#E60012] rounded-3xl p-6 text-center space-y-2 shadow-2xs">
+                  <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#E60012] text-white text-xs font-black">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>
+                      고객 최종 체감가 (총 혜택 -
+                      {calc.totalLotteCardBenefit.toLocaleString()}원)
                     </span>
                   </div>
-                </div>
 
-                {/* 청구할인 혜택 */}
-                <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-2xl p-4 flex flex-col justify-between space-y-2">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#1B64DA]">
-                      <Sparkles className="w-4 h-4" />
-                      청구할인 혜택
-                    </div>
-                    <div className="text-xs font-bold text-[#4E5968] leading-relaxed font-mono tabular-nums">
-                      • 5% 청구할인 (최대 5만원):{' '}
-                      {calc.billingDiscount5p.toLocaleString()}원
-                      {isPlanServiceApplied && (
-                        <>
-                          <br />• 플랜 선할인 ({selectedSpend}만/{selectedMonths}
-                          개월): {calc.planPreDiscount.toLocaleString()}원
-                        </>
-                      )}
-                    </div>
+                  <div className="text-4xl sm:text-5xl font-black font-mono tabular-nums text-[#E60012] tracking-tight py-1">
+                    {calc.finalNetPrice.toLocaleString()}원
                   </div>
-                  <div className="pt-2 border-t border-[#BFDBFE] flex items-baseline justify-between">
-                    <span className="text-[11.5px] font-extrabold text-[#1B64DA]">
-                      청구할인 합계
-                    </span>
-                    <span className="text-lg font-black font-mono tabular-nums text-[#1B64DA]">
-                      -{calc.totalBillingBenefit.toLocaleString()}원
-                    </span>
+
+                  <div className="text-xs font-bold font-mono tabular-nums text-[#4E5968]">
+                    카드 실결제가 {calc.cardPayAmount.toLocaleString()}원 - 총 카드·프리드 혜택{' '}
+                    {calc.totalLotteCardBenefit.toLocaleString()}원 차감 기준
                   </div>
                 </div>
 
-                {/* 3% 롤라머니 적립 */}
-                <div className="bg-[#EFF6FF] border border-[#BFDBFE] rounded-2xl p-4 flex flex-col justify-between space-y-2">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-black text-[#1B64DA]">
-                      <Coins className="w-4 h-4" />
-                      3% 롤라머니 적립
-                    </div>
-                    <div className="text-xs font-bold text-[#4E5968] leading-relaxed">
-                      • 최대 3만점 적립 (현금 교환 가능)
-                      <br />• 결제 후 일주일 이내 적립
-                    </div>
-                  </div>
-                  <div className="pt-2 border-t border-[#BFDBFE] flex items-baseline justify-between">
-                    <span className="text-[11.5px] font-extrabold text-[#1B64DA]">
-                      로카앱 현금 교환
-                    </span>
-                    <span className="text-lg font-black font-mono tabular-nums text-[#1B64DA]">
-                      -{calc.lolaMoney3p.toLocaleString()}원
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* 4) 최종 체감가 히어로 박스 */}
-              <div className="bg-[#FFF8F8] border-2 border-[#E60012] rounded-3xl p-6 text-center space-y-2 shadow-2xs">
-                <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#E60012] text-white text-xs font-black">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>
-                    고객 최종 체감가 (총 카드 혜택 -
-                    {calc.totalLotteCardBenefit.toLocaleString()}원)
-                  </span>
-                </div>
-
-                <div className="text-4xl sm:text-5xl font-black font-mono tabular-nums text-[#E60012] tracking-tight py-1">
-                  {calc.finalNetPrice.toLocaleString()}원
-                </div>
-
-                <div className="text-xs font-bold font-mono tabular-nums text-[#4E5968]">
-                  카드 실결제가 {calc.cardPayAmount.toLocaleString()}원 - 총 카드 혜택{' '}
-                  {calc.totalLotteCardBenefit.toLocaleString()}원 차감 기준
-                </div>
-              </div>
-
-              {/* 5) 필수 고객 안내사항 (인쇄 친화 라이트 슬레이트 카드) */}
-              <div className="bg-[#F8FAFC] border border-[#E5E8EB] rounded-2xl p-4 sm:p-5 space-y-3">
-                <div className="flex items-center gap-2 border-b border-[#E5E8EB] pb-2">
-                  <Info className="w-4 h-4 text-[#1B64DA] shrink-0" />
-                  <h3 className="text-xs sm:text-sm font-black text-[#191F28]">
-                    롯데 플랜 제휴카드 필수 안내사항
-                  </h3>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs leading-relaxed">
-                  <div className="p-3 rounded-xl bg-white border border-[#E5E8EB] space-y-0.5">
-                    <div className="font-black text-[#1B64DA] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>캐시백 입금 시기</span>
-                    </div>
-                    <p className="text-[#4E5968] font-semibold">
-                      <strong className="text-[#191F28] font-extrabold">
-                        결제일 다음 달 말일
-                      </strong>{' '}
-                      입금
-                    </p>
+                {/* 5) 필수 고객 안내사항 */}
+                <div className="bg-[#F8FAFC] border border-[#E5E8EB] rounded-2xl p-4 sm:p-5 space-y-3">
+                  <div className="flex items-center gap-2 border-b border-[#E5E8EB] pb-2">
+                    <Info className="w-4 h-4 text-[#1B64DA] shrink-0" />
+                    <h3 className="text-xs sm:text-sm font-black text-[#191F28]">
+                      롯데 플랜 제휴카드 필수 안내사항
+                    </h3>
                   </div>
 
-                  <div className="p-3 rounded-xl bg-white border border-[#E5E8EB] space-y-0.5">
-                    <div className="font-black text-[#1B64DA] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>롤라머니 적립 시기</span>
-                    </div>
-                    <p className="text-[#4E5968] font-semibold">
-                      <strong className="text-[#191F28] font-extrabold">
-                        결제 후 일주일 이내
-                      </strong>{' '}
-                      적립
-                    </p>
-                  </div>
-
-                  <div className="p-3 rounded-xl bg-white border border-[#E5E8EB] space-y-0.5">
-                    <div className="font-black text-[#1B64DA] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>롤라머니 현금교환 방법</span>
-                    </div>
-                    <p className="text-[#191F28] font-extrabold">
-                      로카앱 &gt; 포인트·캐시백 메뉴 &gt; 롤라머니 캐시백
-                    </p>
-                  </div>
-
-                  <div className="p-3 rounded-xl bg-white border border-[#E5E8EB] space-y-0.5">
-                    <div className="font-black text-[#1B64DA] flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>플랜 월 사용금액 산정 기간</span>
-                    </div>
-                    {isPlanServiceApplied ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs leading-relaxed">
+                    <div className="p-3 rounded-xl bg-white border border-[#E5E8EB] space-y-0.5">
+                      <div className="font-black text-[#1B64DA] flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>캐시백 입금 시기</span>
+                      </div>
                       <p className="text-[#4E5968] font-semibold">
-                        약정 월 사용금액(월 {selectedSpend}만원 이상)은{' '}
                         <strong className="text-[#191F28] font-extrabold">
-                          결제 다음 달부터 매월 1일 ~ 말일까지
+                          결제일 다음 달 말일
                         </strong>{' '}
-                        기준으로 산정됩니다.
+                        입금
                       </p>
-                    ) : (
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white border border-[#E5E8EB] space-y-0.5">
+                      <div className="font-black text-[#1B64DA] flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>롤라머니 적립 시기</span>
+                      </div>
                       <p className="text-[#4E5968] font-semibold">
-                        플랜 서비스 신청 시 약정 월 사용금액은{' '}
                         <strong className="text-[#191F28] font-extrabold">
-                          결제 다음 달부터 매월 1일 ~ 말일까지
+                          결제 후 일주일 이내
                         </strong>{' '}
-                        기준으로 산정됩니다.
+                        적립
                       </p>
-                    )}
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white border border-[#E5E8EB] space-y-0.5">
+                      <div className="font-black text-[#1B64DA] flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>롤라머니 현금교환 방법</span>
+                      </div>
+                      <p className="text-[#191F28] font-extrabold">
+                        로카앱 &gt; 포인트·캐시백 메뉴 &gt; 롤라머니 캐시백
+                      </p>
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white border border-[#E5E8EB] space-y-0.5">
+                      <div className="font-black text-[#1B64DA] flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>플랜 월 사용금액 산정 기준</span>
+                      </div>
+                      {cardUsageMode === 'no_card' ? (
+                        <p className="text-[#4E5968] font-semibold">
+                          카드 미사용 선택 시 약정 월 실적 없이 매월 청구되는 플랜 금액을{' '}
+                          <strong className="text-[#191F28] font-extrabold">
+                            Hi웅진플랜 월 청구할인
+                          </strong>
+                          으로 상쇄합니다.
+                        </p>
+                      ) : isPlanServiceApplied ? (
+                        <p className="text-[#4E5968] font-semibold">
+                          약정 월 사용금액(월 {selectedSpend}만원 이상)은{' '}
+                          <strong className="text-[#191F28] font-extrabold">
+                            결제 다음 달부터 매월 1일 ~ 말일까지
+                          </strong>{' '}
+                          기준으로 산정됩니다.
+                        </p>
+                      ) : (
+                        <p className="text-[#4E5968] font-semibold">
+                          플랜 서비스 신청 시 약정 월 사용금액은{' '}
+                          <strong className="text-[#191F28] font-extrabold">
+                            결제 다음 달부터 매월 1일 ~ 말일까지
+                          </strong>{' '}
+                          기준으로 산정됩니다.
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
+
+                {woongjinTotalAccounts > 0 && (
+                  <PreedSafetyGuideBox
+                    hasHiPlus={false}
+                    hasGeneralHiPreed={false}
+                    hasWoongjinPlanFreed={true}
+                  />
+                )}
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>
