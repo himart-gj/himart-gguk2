@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { SpringNumberFlow } from './SpringNumberFlow';
+import { HybridProposalSection } from './HybridProposalSection';
 import { LottePlanMonthlyFlowSheetBox } from './LottePlanWoongjinBlocks';
 import {
   AffiliateCardId,
@@ -2098,235 +2099,24 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
 
       {/* ==================== CASE C: 일반+구독 혼합 제안서 ==================== */}
       {simState.quoteMode === 'hybrid' && (
-        <div className="space-y-3.5 sm:space-y-4">
-          <div className="border-b-2 border-[#111827] pb-3 flex flex-wrap items-end justify-between gap-2">
-            <div className="min-w-0 flex-1 basis-48 space-y-0.5">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {!embeddedInViewer && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#DC2626] text-white text-[10.5px] font-black tracking-wider">
-                    LOTTE HIMART
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#4B5563]">
-                  <Layers className="w-3 h-3 text-[#1D4ED8]" />
-                  일반 + 구독 통합 제안서
-                </span>
-                {hasBothPlans && (
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#111827] text-white text-[11px] font-extrabold">
-                    견적 {activePlan}안
-                  </span>
-                )}
-              </div>
-              <h2 className="text-base sm:text-xl font-black tracking-tight text-[#111827] dark:text-white break-keep leading-snug">
-                일반구매 · 구독구매 통합 맞춤 제안서
-              </h2>
-            </div>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="px-2 py-0.5 rounded-lg bg-[#F9FAFB] border border-[#D1D5DB] text-[11px] sm:text-xs font-extrabold text-[#111827] whitespace-nowrap">
-                일반카드: {simState.generalCardType === '미정' || simState.generalCardType === '일반카드' ? '미적용' : simState.generalCardType}
-              </span>
-              <span className="px-2 py-0.5 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE] text-[11px] sm:text-xs font-extrabold text-[#1D4ED8] whitespace-nowrap">
-                구독: {subSummary.periodLabel}
-              </span>
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-[#EFF6FF]/90 dark:bg-blue-950/30 border-2 border-[#1D4ED8] dark:border-blue-500 p-3.5 sm:p-4 space-y-2.5">
-            <div className="flex items-center justify-between gap-1.5 flex-wrap">
-              <span className="inline-flex items-center gap-1 text-xs font-black text-[#1D4ED8] dark:text-blue-300 break-keep">
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                일반구매 {generalSummary.displayItems.length}품목 + 구독케어 {subSummary.displayItems.length}품목 핵심 요약
-              </span>
-              {hybridTotalDiscountAndSupport > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-white border border-[#BFDBFE] text-[#1D4ED8] text-[11px] font-extrabold font-mono tabular-nums whitespace-nowrap">
-                  통합 총 -{hybridTotalDiscountAndSupport.toLocaleString()}원 혜택
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 min-[480px]:grid-cols-2 gap-2.5">
-              <div className="rounded-xl bg-white px-3 py-2.5 border border-[#D1D5DB] space-y-1 min-w-0 overflow-hidden">
-                <div className="flex items-center justify-between gap-1 flex-wrap">
-                  <span className="text-[11px] font-extrabold text-[#4B5563]">
-                    ① 일반구매 일시불 체감가
-                  </span>
-                  <span className="text-[10.5px] font-bold text-[#6B7280] font-mono tabular-nums whitespace-nowrap">
-                    실결제 {generalSummary.payPrice.toLocaleString()}원
-                  </span>
-                </div>
-                <div className="text-lg sm:text-xl font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap tracking-tight">
-                  <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-white px-3 py-2.5 border border-[#BFDBFE] space-y-1 min-w-0 overflow-hidden">
-                <div className="flex items-center justify-between gap-1 flex-wrap">
-                  <span className="text-[11px] font-extrabold text-[#1D4ED8]">
-                    ② 매월 구독 체감 ({subSummary.periodLabel})
-                  </span>
-                  <span className="text-[10.5px] font-bold text-[#6B7280] font-mono tabular-nums whitespace-nowrap">
-                    {subSurplus.isSurplusZone || subSummary.finalTotalFee <= 0
-                      ? '총 체감 0원'
-                      : `약정 총 ${subSummary.finalTotalFee.toLocaleString()}원`}
-                  </span>
-                </div>
-                <div
-                  className={`${
-                    subSummary.finalMonthlyFee >= 100_000
-                      ? 'text-lg sm:text-xl tracking-tighter'
-                      : 'text-xl sm:text-2xl tracking-tight'
-                  } font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap leading-tight`}
-                >
-                  {subSurplus.isSurplusZone
-                    ? '월 0원'
-                    : `월 ${subSummary.finalMonthlyFee.toLocaleString()}원`}
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-[#BFDBFE] flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-extrabold text-[#111827] break-keep">
-                {subSummary.periodLabel} 만기 기준 통합 최종 체감 합계
-              </div>
-              <div className="text-lg sm:text-2xl font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap ml-auto">
-                <SpringNumberFlow value={hybridCombinedNetTotal} suffix="원" />
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 @min-[760px]:grid-cols-2 gap-3.5 items-start">
-            <div className="rounded-2xl border border-[#D1D5DB] bg-white overflow-hidden">
-              <div className="px-3.5 py-2.5 bg-[#F9FAFB] border-b border-[#E5E7EB] flex items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-[#111827] flex items-center gap-1.5">
-                  <ShoppingBag className="w-3.5 h-3.5" />
-                  일반구매 ({generalSummary.displayItems.length}품목)
-                </span>
-                <span className="text-[11px] font-bold text-[#6B7280] font-mono tabular-nums whitespace-nowrap">
-                  합계 {generalSummary.sum.toLocaleString()}원
-                </span>
-              </div>
-              <div className="divide-y divide-[#E5E7EB]">
-                {generalSummary.displayItems.map((it: any, idx: number) => {
-                  const amt =
-                    (Number(it.unitPrice) || 0) * Math.max(1, Number(it.quantity) || 1);
-                  const validModel = getValidDisplayModelName(it.modelName, it.unitPrice);
-                  return (
-                    <div key={it.id || idx} className="ledger-row px-3.5 py-2.5 text-xs">
-                      <span className="ledger-row-label font-extrabold text-[#111827]">
-                        {idx + 1}. {it.category || `일반가전 ${idx + 1}`}{' '}
-                        {validModel ? `(${validModel})` : ''}
-                      </span>
-                      <span className="ledger-row-value font-black text-[#111827] font-mono tabular-nums">
-                        {amt.toLocaleString()}원
-                      </span>
-                    </div>
-                  );
-                })}
-                <div className="ledger-row px-3.5 py-3 bg-[#EFF6FF]/80 border-t border-[#BFDBFE]">
-                  <span className="ledger-row-label text-xs font-black text-[#1D4ED8]">일반구매 최종 혜택가</span>
-                  <span className="ledger-row-value text-base font-black text-[#1D4ED8] font-mono tabular-nums">
-                    {generalSummary.rawNet.toLocaleString()}원
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              <div className="rounded-2xl border border-[#D1D5DB] bg-white p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2 text-xs">
-                  <span className="font-extrabold text-[#111827] break-keep">
-                    구독구매 단계별 월 체감 ({subSummary.periodLabel})
-                  </span>
-                  {lotteBillingDiscount > 0 ? (
-                    <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
-                      <span className="text-[#9CA3AF] line-through mr-1">
-                        월 {rawTotalBaseMonthly.toLocaleString()}원
-                      </span>
-                      <span className="font-extrabold text-[#111827]">
-                        월 {(Number(subSummary.totalBaseMonthly) || 0).toLocaleString()}원
-                      </span>
-                    </span>
-                  ) : (
-                    <span className="font-bold text-[#6B7280] font-mono tabular-nums whitespace-nowrap shrink-0">
-                      원 월 {rawTotalBaseMonthly.toLocaleString()}원
-                    </span>
-                  )}
-                </div>
-                {hasPreedBenefit && (
-                  <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F9FAFB] border border-[#D1D5DB] px-3 py-2 text-xs">
-                    <span className="font-extrabold text-[#111827] break-keep">
-                      1단계 · 프리드 단독 ({hiPlusSummary?.totalAccounts || 0}구좌)
-                    </span>
-                    <span className="font-black text-[#111827] font-mono tabular-nums whitespace-nowrap shrink-0">
-                      {preedSurplus.isSurplusZone
-                        ? '월 0원'
-                        : `월 ${preedSurplus.displayNetMonthly.toLocaleString()}원`}
-                    </span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between gap-2 rounded-xl bg-[#EFF6FF] border-2 border-[#1D4ED8] px-3 py-2.5">
-                  <span className="text-xs font-extrabold text-[#1E40AF] break-keep">
-                    {hasPreedBenefit && hasSubCardActive
-                      ? `2단계 · +${currentCard?.shortName || '제휴카드'} ${resolvedSubCardBenefitLabel} 최종`
-                      : hasSubCardActive
-                      ? `${currentCard?.shortName || '제휴카드'} ${resolvedSubCardBenefitLabel} 월 체감가`
-                      : hasPreedBenefit
-                      ? '구독프리드 적용 월 체감 구독료'
-                      : '최종 월 체감 구독료'}
-                  </span>
-                  <span className="text-base sm:text-lg font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap shrink-0">
-                    {subSurplus.isSurplusZone
-                      ? '월 0원'
-                      : `월 ${Math.max(0, subSummary.finalMonthlyFee).toLocaleString()}원`}
-                  </span>
-                </div>
-              </div>
-
-              <SheetSubItemsBlock
-                compact
-                items={subSummary.displayItems}
-                fallbackPeriod={subSummary.representativePeriod}
-                fallbackCare={simState.careService}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            {hasSubPreedActive && (
-              <SubscriptionRefundTimelineCard
-                hiSummary={hiPlusSummary}
-                payoutMethod={subSummary.hiPlusPayoutMethod}
-                onSelectPayoutMethod={handlePayoutSelect}
-                useMobileFluid
-                showGeneralLine={!simState.hideHiPreed && generalHiPreed.totalAccounts > 0}
-                generalHiPreedSummary={!simState.hideHiPreed ? generalHiPreed : null}
-              />
-            )}
-
-            {hasSubCardActive && currentCard && currentCardTier && (
-              <SubscriptionCardSpendGaugeCard
-                cardName={currentCard.name}
-                benefitLabel={resolvedSubCardBenefitLabel}
-                cardDiscount={subSummary.cardDiscount}
-                minSpendLabel={currentCardTier.minSpendLabel}
-                targetCardMinSpend={subSummary.targetCardMinSpend || 0}
-                countPreedTowardCardSpend={subSummary.countPreedTowardCardSpend}
-                hasSubPreedActive={hasSubPreedActive}
-                payoutMethod={subSummary.hiPlusPayoutMethod}
-                recognizedPreedSpend={subSummary.recognizedPreedSpend || 0}
-                additionalCardSpendNeeded={subSummary.additionalCardSpendNeeded || 0}
-                representativePeriod={subSummary.representativePeriod}
-              />
-            )}
-          </div>
-
-          {!hideInlineSafetyBox && (
-            <PreedSafetyGuideBox
-              hasHiPlus={hasSubPreedActive}
-              hasGeneralHiPreed={!simState.hideHiPreed && generalHiPreed.totalAccounts > 0}
-            />
-          )}
-        </div>
+        <HybridProposalSection
+          variant="customer"
+          planState={simState}
+          activePlan={activePlan}
+          hasBothPlans={hasBothPlans}
+          embeddedInViewer={embeddedInViewer}
+          hideInlineSafetyBox={hideInlineSafetyBox}
+          generalSummary={generalSummary}
+          generalHiPreedSummary={generalHiPreed}
+          subSummary={subSummary}
+          hiPlusSummary={hiPlusSummary}
+          currentCard={currentCard}
+          currentCardTier={currentCardTier}
+          subCardBenefitLabel={resolvedSubCardBenefitLabel}
+          hybridTotalDiscountAndSupport={hybridTotalDiscountAndSupport}
+          hybridCombinedNetTotal={hybridCombinedNetTotal}
+          onSelectPayoutMethod={handlePayoutSelect}
+        />
       )}
     </section>
   );
