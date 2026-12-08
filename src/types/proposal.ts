@@ -262,6 +262,18 @@ export function isSubTierCashbackEligibleCard(
   return cardId === 'samsung' || cardId === 'shinhan';
 }
 
+export function normalizeSelectedCardTierId(
+  cardId?: AffiliateCardId | string,
+  tierId?: string | null
+): string {
+  const raw = String(tierId || '').trim();
+  if (!raw) return '';
+  if (raw === 'samsung-40') return 'samsung-30';
+  if (raw === 'samsung-70') return 'samsung-80';
+  if (cardId === 'samsung' && raw === '40') return 'samsung-30';
+  return raw;
+}
+
 export function calculateAutoSubscriptionTierCashback(
   totalPrincipal: number,
   cardId?: AffiliateCardId | string
@@ -296,7 +308,8 @@ export function getSubLotteBilling5pMeta(
   items: SubscriptionItem[],
   fallbackPeriod: SubscriptionPeriod = 60,
   cardId?: AffiliateCardId | string,
-  enabled?: boolean
+  enabled?: boolean,
+  subInstantDiscount: number = 0
 ): {
   targetPeriod: SubscriptionPeriod;
   eligiblePrincipal: number;
@@ -329,8 +342,13 @@ export function getSubLotteBilling5pMeta(
     return sum + getSubscriptionItemPrincipal(it, safeFallback);
   }, 0);
 
-  const discountAmount = calculateSubLotteBilling5pDiscount(
+  const safeInstantOnTarget = Math.min(
     eligiblePrincipal,
+    Math.max(0, Math.round(Number(subInstantDiscount) || 0))
+  );
+  const eligibleAfterInstant = Math.max(0, eligiblePrincipal - safeInstantOnTarget);
+  const discountAmount = calculateSubLotteBilling5pDiscount(
+    eligibleAfterInstant,
     cardId,
     enabled
   );
@@ -371,6 +389,7 @@ export interface GeneralPlanData {
   subAutoTierCashback?: boolean;
   subManualTierCashback?: number;
   subExtraCashback?: number;
+  subInstantDiscount?: number;
   subLotteBilling5p?: boolean;
 }
 
@@ -410,7 +429,7 @@ export function extractGeneralPlanData(
     warrantyYears: 5,
     allCare: s.allCare ?? false,
     selectedCardId: s.selectedCardId || 'none',
-    selectedCardTierId: s.selectedCardTierId || '',
+    selectedCardTierId: normalizeSelectedCardTierId(s.selectedCardId, s.selectedCardTierId),
     hiPlusCounts: {
       hi72: 0,
       hi90: 0,
@@ -423,6 +442,7 @@ export function extractGeneralPlanData(
     subAutoTierCashback: s.subAutoTierCashback ?? true,
     subManualTierCashback: Math.max(0, Number(s.subManualTierCashback) || 0),
     subExtraCashback: Math.max(0, Number(s.subExtraCashback) || 0),
+    subInstantDiscount: Math.max(0, Number(s.subInstantDiscount) || 0),
     subLotteBilling5p: Boolean(s.subLotteBilling5p),
   };
 }
@@ -476,7 +496,7 @@ export function cloneGeneralPlanData(
     warrantyYears: 5,
     allCare: source.allCare ?? false,
     selectedCardId: source.selectedCardId || 'none',
-    selectedCardTierId: source.selectedCardTierId || '',
+    selectedCardTierId: normalizeSelectedCardTierId(source.selectedCardId, source.selectedCardTierId),
     hiPlusCounts: {
       hi72: 0,
       hi90: 0,
@@ -489,6 +509,7 @@ export function cloneGeneralPlanData(
     subAutoTierCashback: source.subAutoTierCashback ?? true,
     subManualTierCashback: Math.max(0, Number(source.subManualTierCashback) || 0),
     subExtraCashback: Math.max(0, Number(source.subExtraCashback) || 0),
+    subInstantDiscount: Math.max(0, Number(source.subInstantDiscount) || 0),
     subLotteBilling5p: Boolean(source.subLotteBilling5p),
   };
 }
@@ -518,6 +539,7 @@ export function hasPlanMeaningfulContent(
     (Number(plan.instantDiscount) || 0) > 0 ||
     (Number(plan.extraCashback) || 0) > 0 ||
     (Number(plan.subExtraCashback) || 0) > 0 ||
+    (Number(plan.subInstantDiscount) || 0) > 0 ||
     Boolean(plan.subLotteBilling5p)
   ) {
     return true;
@@ -1115,12 +1137,16 @@ export function calculateSubscriptionPhases(
         : sum,
     0
   );
-  const safeLotteDisc = Math.max(
+  const totalSourcePrincipal = sourcePrincipals.reduce((a, b) => a + b, 0);
+  const safeTotalPrincipalDisc = Math.max(
     0,
-    Math.min(Math.round(subLotteBillingDiscount || 0), targetPrincipalSum)
+    Math.min(Math.round(subLotteBillingDiscount || 0), totalSourcePrincipal)
   );
+  const safeLotteDisc = Math.min(safeTotalPrincipalDisc, targetPrincipalSum);
+  const spilloverNonTargetDisc = Math.max(0, safeTotalPrincipalDisc - safeLotteDisc);
+  const nonTargetPrincipalSum = Math.max(0, totalSourcePrincipal - targetPrincipalSum);
 
-  // 60개월 포함 시 60개월 품목 합산 계약금에서만 5%(최대 5만원) 차감 (단독 개월수일 때는 해당 개월수 총 계약금에서 차감)
+  // 60개월 포함 시 60개월 품목 합산 계약금에서 우선 차감, 초과분은 단기 품목 원금에서 차감
   const targetBilledMonthlySum =
     safeLotteDisc > 0 && targetPrincipalSum > 0 && lotteTargetPeriod > 0
       ? Math.round(Math.max(0, targetPrincipalSum - safeLotteDisc) / lotteTargetPeriod)
@@ -1151,10 +1177,15 @@ export function calculateSubscriptionPhases(
     const hasActiveTargetItems = activeIndices.some(
       (idx) => itemPeriods[idx] === lotteTargetPeriod
     );
+    const nonTargetPeriod = uniquePeriods[0] || 36;
+    const adjustedNonTargetMonthly =
+      spilloverNonTargetDisc > 0 && nonTargetActiveMonthly > 0 && nonTargetPrincipalSum > 0
+        ? Math.round(Math.max(0, nonTargetPrincipalSum - spilloverNonTargetDisc) / nonTargetPeriod)
+        : nonTargetActiveMonthly;
     const baseMonthly =
-      safeLotteDisc <= 0 || targetPrincipalSum <= 0
+      safeTotalPrincipalDisc <= 0
         ? rawBaseMonthly
-        : nonTargetActiveMonthly + (hasActiveTargetItems ? targetBilledMonthlySum : 0);
+        : adjustedNonTargetMonthly + (hasActiveTargetItems ? targetBilledMonthlySum : 0);
 
     const rawAfterPreed = baseMonthly - hiPlusMonthly;
     const effectiveAfterPreed = Math.max(0, rawAfterPreed);
@@ -1282,8 +1313,12 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   const currentCard = AFFILIATE_CARDS.find(
     (c) => c.id === planData.selectedCardId
   );
+  const normalizedSelectedTierId = normalizeSelectedCardTierId(
+    planData.selectedCardId,
+    planData.selectedCardTierId
+  );
   const currentCardTier = currentCard?.tiers.find(
-    (t) => t.id === planData.selectedCardTierId
+    (t) => t.id === normalizedSelectedTierId
   );
   const cardDiscount = currentCardTier?.monthlyDiscount || 0;
 
@@ -1315,35 +1350,49 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
     totalPrincipal,
     planData.selectedCardId
   );
-  const subTierCashback =
-    planData.subAutoTierCashback !== false
+  const subTierCashback = isTierCashbackCard
+    ? planData.subAutoTierCashback !== false
       ? autoSubTierCashback
-      : Math.max(0, Number(planData.subManualTierCashback) || 0);
+      : Math.max(0, Number(planData.subManualTierCashback) || 0)
+    : 0;
   const subExtraCashback = Math.max(0, Number(planData.subExtraCashback) || 0);
   const totalSubCashback = subTierCashback + subExtraCashback;
+
+  const rawSubInstantDiscount = Math.max(
+    0,
+    Math.round(Number(planData.subInstantDiscount) || 0)
+  );
+  const effectiveSubInstantDiscount = Math.min(rawSubInstantDiscount, totalPrincipal);
+  const subInstantDiscount =
+    totalPrincipal > 0 ? effectiveSubInstantDiscount : rawSubInstantDiscount;
 
   const subLotteBilling5p = Boolean(planData.subLotteBilling5p);
   const lotte5pMeta = getSubLotteBilling5pMeta(
     items,
     fallbackPeriod,
     planData.selectedCardId,
-    subLotteBilling5p
+    subLotteBilling5p,
+    effectiveSubInstantDiscount
   );
   const subLotteTargetPeriod = lotte5pMeta.targetPeriod;
   const subLotteEligiblePrincipal = lotte5pMeta.eligiblePrincipal;
   const subLotteBillingDiscount = lotte5pMeta.discountAmount;
-  const billedPrincipal = Math.max(0, totalPrincipal - subLotteBillingDiscount);
+  const subPrincipalDiscount = Math.min(
+    totalPrincipal,
+    effectiveSubInstantDiscount + subLotteBillingDiscount
+  );
+  const billedPrincipal = Math.max(0, totalPrincipal - subPrincipalDiscount);
 
   const phaseSegments = calculateSubscriptionPhases(
     items,
     fallbackPeriod,
     hiPlusMonthly,
     cardDiscount,
-    subLotteBillingDiscount
+    subPrincipalDiscount
   );
 
   const billedBaseMonthly =
-    subLotteBillingDiscount > 0
+    subPrincipalDiscount > 0
       ? isMixedPeriod
         ? phaseSegments[0]?.baseMonthly ?? rawTotalBaseMonthly
         : representativePeriod > 0
@@ -1432,6 +1481,8 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
     autoSubTierCashback,
     subTierCashback,
     subExtraCashback,
+    subInstantDiscount,
+    subPrincipalDiscount,
     totalSubCashback,
     subLotteBilling5p,
     subLotteTargetPeriod,
@@ -1691,6 +1742,7 @@ export interface ProposalState {
   subAutoTierCashback?: boolean;
   subManualTierCashback?: number;
   subExtraCashback?: number;
+  subInstantDiscount?: number;
   subLotteBilling5p?: boolean;
 }
 
@@ -1730,7 +1782,7 @@ export const AFFILIATE_CARDS: AffiliateCardSpec[] = [
     shortName: '삼성 제휴카드',
     benefitType: '청구할인',
     tiers: [
-      { id: 'samsung-40', minSpendLabel: '전월 실적 40만원 이상', minSpendShort: '40만원', minSpendAmount: 400000, monthlyDiscount: 13000 },
+      { id: 'samsung-30', minSpendLabel: '전월 실적 30만원 이상', minSpendShort: '30만원', minSpendAmount: 300000, monthlyDiscount: 13000 },
       { id: 'samsung-80', minSpendLabel: '전월 실적 80만원 이상', minSpendShort: '80만원', minSpendAmount: 800000, monthlyDiscount: 17000 },
       { id: 'samsung-150', minSpendLabel: '전월 실적 150만원 이상', minSpendShort: '150만원', minSpendAmount: 1500000, monthlyDiscount: 20000 },
     ],
@@ -1995,6 +2047,7 @@ export function resolveComparisonModePlanData(
       subAutoTierCashback: subFallback.subAutoTierCashback,
       subManualTierCashback: subFallback.subManualTierCashback,
       subExtraCashback: subFallback.subExtraCashback,
+      subInstantDiscount: subFallback.subInstantDiscount,
       subLotteBilling5p: subFallback.subLotteBilling5p,
     };
   }
@@ -2042,6 +2095,7 @@ export function resolveComparisonModePlanData(
           subAutoTierCashback: subFallback.subAutoTierCashback,
           subManualTierCashback: subFallback.subManualTierCashback,
           subExtraCashback: subFallback.subExtraCashback,
+          subInstantDiscount: subFallback.subInstantDiscount,
           subLotteBilling5p: subFallback.subLotteBilling5p,
         }
       : {}),
@@ -2128,6 +2182,7 @@ export const createEmptyGeneralPlanData = (
   subAutoTierCashback: true,
   subManualTierCashback: 0,
   subExtraCashback: 0,
+  subInstantDiscount: 0,
   subLotteBilling5p: false,
 });
 
@@ -2245,6 +2300,7 @@ export function buildProposalStateFromHisisSlip(
       subAutoTierCashback: false,
       subManualTierCashback: 0,
       subExtraCashback: 0,
+      subInstantDiscount: 0,
       subLotteBilling5p: false,
     };
 
@@ -2461,3 +2517,5 @@ export function rebuildLottePlanSimState(
 ): ProposalState {
   return applyLottePlanSimPatch(prev, patch, extractGeneralPlanData);
 }
+
+export * from './quoteWaterfallEngine';
