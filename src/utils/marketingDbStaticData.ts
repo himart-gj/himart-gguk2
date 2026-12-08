@@ -1,6 +1,15 @@
 import { ADMIN_PIN_CODE, refreshAdminPinBinding } from './careTableParser';
-import { isFriendRestrictedMode } from './friendAccessGuard';
-import { getOwnerReservationDbSheetIds } from './ownerDbSheetLinks';
+import {
+  CLOUD_MASTER_ADMIN_PIN_KEY,
+  buildCandidateGasUrls,
+  collectCandidateAdminPins,
+  hydrateCloudMasterPinFromIdb,
+  isFriendRestrictedMode,
+} from './friendAccessGuard';
+import {
+  getOwnerReservationDbSheetIds,
+  getOwnerReservationDbSheetSpecs,
+} from './ownerDbSheetLinks';
 import { extractGoogleSheetId, getStoreCloudAppsScriptCode, loadSavedSpreadsheetId, normalizeGasWebAppUrl, readRawSyncConfig, saveInstaSpreadsheetId } from './storeCloudSync';
 import { pullUserCrmSnapshotFromCloud, pushUserCrmSnapshotToCloud, writeLocalOwnerMdbShadowBackup } from '../crm/services/userCrmCloudSync';
 import { DEFAULT_OWNER_BUSINESS_CARD_DATA_URI } from './ownerBusinessCardAsset';
@@ -134,6 +143,14 @@ export function resolveOwnerDefaultLeadSheetIds(): {
     isOwnerMarketingDbUnlocked(),
     isFriendRestrictedMode()
   );
+}
+
+export function resolveDefaultOwnerInstaSheetUrl(): string {
+  const specs = getOwnerReservationDbSheetSpecs(
+    isOwnerMarketingDbUnlocked(),
+    isFriendRestrictedMode()
+  );
+  return specs[0]?.url || '';
 }
 
 export function getReadyMadeAppsScriptCode(instaSheetUrlOrId?: string): string {
@@ -407,10 +424,16 @@ export function isOwnerMarketingDbUnlocked(): boolean {
       return true;
     }
     if (localStorage.getItem(OWNER_DB_UNLOCKED_KEY) === '1') return true;
-    // 관리자 PIN이 저장되어 있고 관리자 잠금 해제가 활성화된 오너 기기는 동일 오너 세션으로 인정
+    // 관리자 PIN이 저장되어 있고 관리자·신뢰된 직원 오너 인증이 완료된 기기는 동일 오너 세션으로 인정
+    const syncToken = readRawSyncConfig().token.trim();
+    const masterPin = (localStorage.getItem(CLOUD_MASTER_ADMIN_PIN_KEY) || '').trim();
+    const hasEightDigitMasterPin = /^\d{8}$/.test(masterPin) || /^\d{8}$/.test(syncToken);
     if (
-      localStorage.getItem('himart_gj_admin_unlocked') === 'true' &&
-      readRawSyncConfig().token.trim().length >= 4
+      (localStorage.getItem('himart_gj_admin_unlocked') === 'true' &&
+        (syncToken.length >= 4 || hasEightDigitMasterPin)) ||
+      ((localStorage.getItem('himart_staff_trusted_device_v1') === '1' ||
+        localStorage.getItem('himart_staff_verified_gate_v2') === '1') &&
+        hasEightDigitMasterPin)
     ) {
       localStorage.setItem(OWNER_DB_UNLOCKED_KEY, '1');
       return true;
@@ -1344,9 +1367,13 @@ export function consolidateIncomingLeadsAcrossTabs(
     const digits = getCanonicalPhoneDigits(inc.phone);
     const cleanName = String(inc.customerName || '').trim().toLowerCase();
     const date10 = String(inc.createdAt || '').slice(0, 10);
+    // 동일 일자(한글명부 탭 ↔ 메타원본 탭 ↔ 당일 구독예약)는 하나로 통합하되,
+    // 다른 날짜에 재접수된 신규 문의가 과거 삭제된 metaId에 덮어씌워지지 않도록 접수일(date10) 단위로 분리
     const key =
       digits.length >= 7
-        ? `ph_${digits}`
+        ? date10
+          ? `ph_${digits}_${date10}`
+          : `ph_${digits}`
         : cleanName && !isBogusMetaSystemName(cleanName)
         ? `nm_${cleanName}_${date10}`
         : `meta_${inc.metaId || Math.random()}`;
@@ -1355,6 +1382,10 @@ export function consolidateIncomingLeadsAcrossTabs(
     if (!prev) {
       consolidatedMap.set(key, { ...inc });
     } else {
+      const isIncNewer =
+        Boolean(inc.createdAt) && (!prev.createdAt || inc.createdAt >= prev.createdAt);
+      const newer = isIncNewer ? inc : prev;
+      const older = isIncNewer ? prev : inc;
       const mergedPlatform = mergeLeadChannelsDisplay(prev.platform, inc.platform);
       const mergedBenefit = combineDistinctLeadBenefits(
         prev.interestBenefit,
@@ -1369,14 +1400,9 @@ export function consolidateIncomingLeadsAcrossTabs(
         .join(' / ');
 
       consolidatedMap.set(key, {
-        metaId: prev.metaId || inc.metaId,
-        createdAt:
-          prev.createdAt && inc.createdAt
-            ? prev.createdAt >= inc.createdAt
-              ? prev.createdAt
-              : inc.createdAt
-            : prev.createdAt || inc.createdAt,
-        yearMonth: prev.yearMonth || inc.yearMonth,
+        metaId: newer.metaId || older.metaId,
+        createdAt: newer.createdAt || older.createdAt,
+        yearMonth: newer.yearMonth || older.yearMonth,
         customerName: !isBogusMetaSystemName(prev.customerName)
           ? prev.customerName
           : inc.customerName,
@@ -1384,7 +1410,7 @@ export function consolidateIncomingLeadsAcrossTabs(
         interestBenefit: mergedBenefit,
         preferredContact: prev.preferredContact || inc.preferredContact,
         platform: mergedPlatform,
-        campaignName: prev.campaignName || inc.campaignName,
+        campaignName: newer.campaignName || older.campaignName,
         initialStatus:
           prev.initialStatus !== '신규' ? prev.initialStatus : inc.initialStatus,
         initialMemo: mergedMemo,
@@ -1392,6 +1418,23 @@ export function consolidateIncomingLeadsAcrossTabs(
     }
   }
   return Array.from(consolidatedMap.values());
+}
+
+async function fetchMarketingGasWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 20000
+): Promise<Response> {
+  if (typeof AbortController === 'undefined') {
+    return fetch(url, init);
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function pushMarketingStateToGasBackup(
@@ -1404,30 +1447,48 @@ export async function pushMarketingStateToGasBackup(
   };
   writeLocalOwnerMdbShadowBackup(backupObj);
 
+  await hydrateCloudMasterPinFromIdb();
   const { gasUrl, pin } = resolveEffectiveMarketingGasAuth(store);
-  if (!gasUrl || !pin) return;
+  const candidateUrls = buildCandidateGasUrls(gasUrl).filter((u) => /^https?:\/\//i.test(u));
+  const candidatePins = collectCandidateAdminPins(pin);
+  if (candidateUrls.length === 0 || candidatePins.length === 0) return;
+
   const ownerIds = resolveOwnerDefaultLeadSheetIds();
   const targetInstaId =
     extractGoogleSheetId(store?.config?.sheetCsvOrShareUrl) || ownerIds.instaId;
+  const backupPayload = {
+    leads: store.leads,
+    deletedFingerprints: store.deletedFingerprints,
+    updatedAt: new Date().toISOString(),
+    updatedAtMs: backupObj.updatedAtMs,
+  };
 
-  try {
-    await fetch(gasUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'saveBackupState',
-        pin,
-        ...(targetInstaId ? { instaSpreadsheetId: targetInstaId } : {}),
-        backupState: {
-          leads: store.leads,
-          deletedFingerprints: store.deletedFingerprints,
-          updatedAt: new Date().toISOString(),
-          updatedAtMs: backupObj.updatedAtMs,
-        },
-      }),
-    });
-  } catch {
-    // 정적/오프라인 시 무시
+  outerBackupLoop: for (const candidateUrl of candidateUrls) {
+    for (const candidatePin of candidatePins) {
+      try {
+        const res = await fetchMarketingGasWithTimeout(candidateUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'saveBackupState',
+            pin: candidatePin,
+            ...(targetInstaId ? { instaSpreadsheetId: targetInstaId } : {}),
+            backupState: backupPayload,
+          }),
+        });
+        if (!res.ok) break;
+        const parsed = await res.json().catch(() => null);
+        if (parsed?.ok !== false) {
+          break outerBackupLoop;
+        }
+        const errStr = String(parsed?.error || '');
+        if (!errStr.includes('비밀번호') && !errStr.includes('PIN')) {
+          break;
+        }
+      } catch {
+        break;
+      }
+    }
   }
 
   // STAFF_OWNER 개인 CRM 클라우드 스냅샷에도 마케팅 DB 백업 미러링 (다중기기 즉시 복원 보장)
