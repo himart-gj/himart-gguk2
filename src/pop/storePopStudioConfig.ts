@@ -185,6 +185,7 @@ export interface PackagePopFields {
   freePlaced: boolean;
   subHiPlusCounts?: PackageHiPlusCounts;
   subCardMonthlyDiscount?: number;
+  subCardMinSpendWon?: number;
   items: PackageStageItem[];
 }
 
@@ -1057,6 +1058,7 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       freePlaced: false,
       subHiPlusCounts: { hi72: 0, hi90: 0, hi108: 0 },
       subCardMonthlyDiscount: 0,
+      subCardMinSpendWon: 300000,
       items: [],
     },
   };
@@ -1355,6 +1357,16 @@ export function formatWonToManwonStr(won: number): string {
   return Number.isInteger(man) ? String(man) : man.toFixed(1);
 }
 
+export function formatWonToManwonCommaStr(won: number): string {
+  const safeWon = Math.max(0, Number(won) || 0);
+  const man = Math.round((safeWon / 10000) * 10) / 10;
+  if (Number.isInteger(man)) {
+    return man.toLocaleString('ko-KR');
+  }
+  const [intPart, decPart] = man.toFixed(1).split('.');
+  return `${Number(intPart).toLocaleString('ko-KR')}.${decPart}`;
+}
+
 export interface PackageSubCalculationResult {
   defaultPeriod: PackageSubPeriod;
   representativePeriod: PackageSubPeriod;
@@ -1372,6 +1384,11 @@ export interface PackageSubCalculationResult {
   baseMonthlyWon: number;
   rawCardMonthlyDiscountWon: number;
   cardMonthlyDiscountWon: number;
+  cardMinSpendWon: number;
+  recognizedPreedSpendWon: number;
+  additionalCardSpendNeededWon: number;
+  isCardSpendSatisfiedByPreed: boolean;
+  cardSpendStatusText: string;
   finalMonthlyWon: number;
   phase1BaseWon: number;
   phase1FinalWon: number;
@@ -1380,10 +1397,14 @@ export interface PackageSubCalculationResult {
   phase2FinalWon: number;
   phase2SurplusWon: number;
   totalPrincipalWon: number;
+  totalNetPrincipalWon: number;
+  totalNetSurplusWon: number;
   totalMonthlyBenefitWon: number;
   hiPlusSummaryText: string;
   autoPreedTitle: string;
   autoPreedDesc: string;
+  autoCardTitle: string;
+  autoCardDesc: string;
 }
 
 export function computePackageSubCalculation(
@@ -1464,13 +1485,39 @@ export function computePackageSubCalculation(
     ? Math.max(0, Math.round(Number(pkg.subCardMonthlyDiscount) || 0))
     : 0;
   const cardMonthlyDiscountWon =
-    baseMonthlyWon > 0
-      ? Math.min(rawCardMonthlyDiscountWon, baseMonthlyWon)
-      : 0;
+    baseMonthlyWon > 0 ? rawCardMonthlyDiscountWon : 0;
   const phase2CardDiscountWon =
-    phase2BaseWon > 0
-      ? Math.min(rawCardMonthlyDiscountWon, phase2BaseWon)
+    baseMonthlyWon > 0 ? rawCardMonthlyDiscountWon : 0;
+
+  const rawCardMinSpend = Math.round(Number(pkg.subCardMinSpendWon) || 0);
+  const resolvedMinSpend = rawCardMinSpend > 0 ? rawCardMinSpend : 300000;
+  const cardMinSpendWon =
+    pkg.showCardBenefit && rawCardMonthlyDiscountWon > 0 ? resolvedMinSpend : 0;
+  const recognizedPreedSpendWon =
+    pkg.showPreedBenefit && totalHiPlusAccounts > 0
+      ? hiPlusMonthlyDepositWon
       : 0;
+  const additionalCardSpendNeededWon =
+    cardMinSpendWon > 0
+      ? Math.max(0, cardMinSpendWon - recognizedPreedSpendWon)
+      : 0;
+  const isCardSpendSatisfiedByPreed =
+    cardMinSpendWon > 0 && recognizedPreedSpendWon >= cardMinSpendWon;
+
+  const cardSpendStatusText =
+    cardMinSpendWon <= 0
+      ? ''
+      : recognizedPreedSpendWon > 0 && isCardSpendSatisfiedByPreed
+      ? `프리드 월 ${formatWonToManwonStr(
+          recognizedPreedSpendWon
+        )}만원 납입으로 사용실적 충족 (추가 사용 0원)`
+      : recognizedPreedSpendWon > 0
+      ? `프리드 월 ${formatWonToManwonStr(
+          recognizedPreedSpendWon
+        )}만원 실적 인정 · 월 ${formatWonToManwonStr(
+          additionalCardSpendNeededWon
+        )}만원 추가 사용 시 충족`
+      : `전월 실적 ${formatWonToManwonStr(cardMinSpendWon)}만원 이상 사용 시 적용`;
 
   const rawPhase1Net =
     phase1BaseWon - cardMonthlyDiscountWon - hiPlusMonthlySupportWon;
@@ -1482,20 +1529,38 @@ export function computePackageSubCalculation(
   const phase2FinalWon = Math.max(0, rawPhase2Net);
   const phase2SurplusWon = rawPhase2Net < 0 ? Math.abs(rawPhase2Net) : 0;
 
+  const rawTotalNetPrincipalWon =
+    baseMonthlyWon > 0 || totalPrincipalWon > 0
+      ? isMixedPeriod
+        ? rawPhase1Net * 36 + rawPhase2Net * 24
+        : rawPhase1Net * representativePeriod
+      : 0;
+  const totalNetPrincipalWon = Math.max(0, rawTotalNetPrincipalWon);
+  const totalNetSurplusWon =
+    rawTotalNetPrincipalWon < 0 ? Math.abs(rawTotalNetPrincipalWon) : 0;
+
   const finalMonthlyWon = phase1FinalWon;
   const totalMonthlyBenefitWon = Math.max(0, baseMonthlyWon - finalMonthlyWon);
 
   const hiPlusSummaryText = activePlanParts.join(' + ');
   const autoPreedTitle =
     totalHiPlusAccounts > 0
-      ? `Hi구독플러스 결합 (${totalHiPlusAccounts}구좌)`
+      ? `Hi구독플러스 결합 (${totalHiPlusAccounts}구좌 · 만기 100% 환급)`
       : 'Hi구독플러스 결합 혜택';
   const autoPreedDesc =
     totalHiPlusAccounts > 0
-      ? `${hiPlusSummaryText} · 매월 ${formatWonToManwonStr(
-          rawHiPlusMonthlySupportWon
-        )}만원 가전지원금 (만기 100% 환급 약정)`
-      : 'Hi구독플러스(4만·5만·6만) 결합 가전지원금 반영 (도합 최대 12구좌 · 만기 100% 환급 약정)';
+      ? `${hiPlusSummaryText} · 120개월 만기 시 ${formatWonToManwonCommaStr(
+          hiPlusMaturityRefundWon
+        )}만원 100% 전액 환급`
+      : 'Hi구독플러스(4만·5만·6만) 결합 시 120개월 만기 납입원금 100% 전액 환급 (도합 최대 12구좌)';
+
+  const autoCardTitle = '제휴카드 혜택 · 실적 안내';
+  const autoCardDesc =
+    rawCardMonthlyDiscountWon > 0
+      ? `월 -${formatWonToManwonStr(rawCardMonthlyDiscountWon)}만원 캐시백${
+          cardSpendStatusText ? ` · ${cardSpendStatusText}` : ''
+        }`
+      : '제휴카드 전월 실적 조건 충족 시 매월 캐시백 혜택';
 
   return {
     defaultPeriod,
@@ -1514,6 +1579,11 @@ export function computePackageSubCalculation(
     baseMonthlyWon,
     rawCardMonthlyDiscountWon,
     cardMonthlyDiscountWon,
+    cardMinSpendWon,
+    recognizedPreedSpendWon,
+    additionalCardSpendNeededWon,
+    isCardSpendSatisfiedByPreed,
+    cardSpendStatusText,
     finalMonthlyWon,
     phase1BaseWon,
     phase1FinalWon,
@@ -1522,10 +1592,14 @@ export function computePackageSubCalculation(
     phase2FinalWon,
     phase2SurplusWon,
     totalPrincipalWon,
+    totalNetPrincipalWon,
+    totalNetSurplusWon,
     totalMonthlyBenefitWon,
     hiPlusSummaryText,
     autoPreedTitle,
     autoPreedDesc,
+    autoCardTitle,
+    autoCardDesc,
   };
 }
 
@@ -1544,12 +1618,15 @@ export function syncPackageSubAutoFields(pkg: PackagePopFields): PackagePopField
     0,
     Math.round(Number(pkg.subCardMonthlyDiscount) || 0)
   );
+  const rawMinSpend = Math.round(Number(pkg.subCardMinSpendWon) || 0);
+  const normalizedMinSpendWon = rawMinSpend > 0 ? rawMinSpend : 300000;
 
   const nextBase: PackagePopFields = {
     ...pkg,
     subMonths: `${defaultPeriod}개월`,
     subHiPlusCounts: normalizedCounts,
     subCardMonthlyDiscount: normalizedCardWon,
+    subCardMinSpendWon: normalizedMinSpendWon,
     items: normalizedItems,
   };
 
@@ -1588,10 +1665,8 @@ export function syncPackageSubAutoFields(pkg: PackagePopFields): PackagePopField
   }
 
   if (nextBase.showCardBenefit && calc.rawCardMonthlyDiscountWon > 0) {
-    updated.cardBenefitTitle = '제휴카드 월 캐시백 혜택';
-    updated.cardBenefitDesc = `제휴카드 월 ${formatWonToManwonStr(
-      calc.rawCardMonthlyDiscountWon
-    )}만원 캐시백 반영 (전월 실적 조건 충족 시)`;
+    updated.cardBenefitTitle = calc.autoCardTitle;
+    updated.cardBenefitDesc = calc.autoCardDesc;
   }
 
   return updated;

@@ -271,7 +271,8 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
             ).toLocaleString()}만원 구간)`,
             amount: subSummary.subTierCashback,
           },
-        ]
+        ],
+      )
       : []),
     ...(subSummary.subExtraCashback > 0
       ? [
@@ -379,10 +380,15 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
     subSummary.hiPlusPayoutMethod
   );
 
+  const viewSubInstantDiscount = Math.max(
+    0,
+    Number(viewSubSummary.subInstantDiscount) || 0
+  );
   const lotteBillingDiscount = Math.max(
     0,
     Number(viewSubSummary.subLotteBillingDiscount) || 0
   );
+  const viewPrincipalDiscount = viewSubInstantDiscount + lotteBillingDiscount;
   const hybridLotteBillingDiscount = Math.max(
     0,
     Number(subSummary.subLotteBillingDiscount) || 0
@@ -697,13 +703,23 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                             <span className="break-keep block">
                               가전 원 구독료 ({viewSubSummary.displayItems.length}품목)
                             </span>
-                            {lotteBillingDiscount > 0 && (
+                            {viewPrincipalDiscount > 0 && (
                               <span className="text-[11px] font-bold text-[#1D4ED8] break-keep block mt-0.5">
-                                롯데카드 5% 할인(최대 5만원{isMixed ? ` · ${viewSubSummary.subLotteTargetPeriod}개월 기준` : ''}) 반영
+                                {[
+                                  viewSubInstantDiscount > 0
+                                    ? `추가 즉시할인(-${viewSubInstantDiscount.toLocaleString()}원)`
+                                    : '',
+                                  lotteBillingDiscount > 0
+                                    ? `롯데카드 5% 할인(최대 5만원${isMixed ? ` · ${viewSubSummary.subLotteTargetPeriod}개월 기준` : ''})`
+                                    : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}{' '}
+                                반영
                               </span>
                             )}
                           </div>
-                          {lotteBillingDiscount > 0 ? (
+                          {viewPrincipalDiscount > 0 ? (
                             <div className="text-right font-mono tabular-nums shrink-0">
                               <span className="text-xs text-[#9CA3AF] line-through mr-1.5 whitespace-nowrap">
                                 월 {rawTotalBaseMonthly.toLocaleString()}원
@@ -830,13 +846,23 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                               <span className="break-keep block">
                                 가전 원 구독료 ({viewSubSummary.displayItems.length}품목)
                               </span>
-                              {lotteBillingDiscount > 0 && (
+                              {viewPrincipalDiscount > 0 && (
                                 <span className="text-[11px] font-bold text-[#1D4ED8] break-keep block mt-0.5">
-                                  롯데카드 5% 할인(최대 5만원{isMixed ? ` · ${viewSubSummary.subLotteTargetPeriod}개월 기준` : ''}) 반영
+                                  {[
+                                    viewSubInstantDiscount > 0
+                                      ? `추가 즉시할인(-${viewSubInstantDiscount.toLocaleString()}원)`
+                                      : '',
+                                    lotteBillingDiscount > 0
+                                      ? `롯데카드 5% 할인(최대 5만원${isMixed ? ` · ${viewSubSummary.subLotteTargetPeriod}개월 기준` : ''})`
+                                      : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}{' '}
+                                  반영
                                 </span>
                               )}
                             </div>
-                            {lotteBillingDiscount > 0 ? (
+                            {viewPrincipalDiscount > 0 ? (
                               <div className="text-right font-mono tabular-nums shrink-0">
                                 <span className="text-xs text-[#9CA3AF] line-through mr-1.5 whitespace-nowrap">
                                   월 {rawTotalBaseMonthly.toLocaleString()}원
