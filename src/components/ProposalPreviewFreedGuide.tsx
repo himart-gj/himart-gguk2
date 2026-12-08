@@ -63,6 +63,7 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
   guideHiSummary,
   guideSheetRef,
   isGuideTab,
+  isPrinting = false,
   isWoongjinPlanMode = false,
   representativePeriod,
   scale,
@@ -97,7 +98,7 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
           id={sheetId}
           ref={guideSheetRef}
           style={
-            useMobileFluid
+            useMobileFluid || isPrinting
               ? { width: '100%', minWidth: 0, height: 'auto', transform: 'none' }
               : {
                   width: '920px',

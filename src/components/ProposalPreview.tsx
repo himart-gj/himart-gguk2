@@ -33,6 +33,11 @@ import {
   User,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
+import {
+  exportNodeToHighDpiA4Pdf,
+  HIGH_DPI_PIXEL_RATIO,
+  waitForPrintFontsAndPaint,
+} from '../utils/highDpiPrintExport';
 import { SpringNumberFlow } from './SpringNumberFlow';
 import { ShareQuoteLinkModal } from './CustomerShareQuoteView';
 import { maskEmbeddedModelInCategory, maskModelCodeAfter3 } from '../utils/modelMasker';
@@ -99,7 +104,23 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
   );
   const [mobileReadableMode, setMobileReadableMode] = useState<boolean>(true);
   const [isExporting, setIsExporting] = useState(false);
-  const useMobileFluid = (isMobilePhone || isCompactStage) && mobileReadableMode && !isExporting;
+  const [isPrinting, setIsPrinting] = useState(false);
+  const useMobileFluid =
+    (isMobilePhone || isCompactStage) &&
+    mobileReadableMode &&
+    !isExporting &&
+    !isPrinting;
+
+  useEffect(() => {
+    const onBeforePrint = () => setIsPrinting(true);
+    const onAfterPrint = () => setIsPrinting(false);
+    window.addEventListener('beforeprint', onBeforePrint);
+    window.addEventListener('afterprint', onAfterPrint);
+    return () => {
+      window.removeEventListener('beforeprint', onBeforePrint);
+      window.removeEventListener('afterprint', onAfterPrint);
+    };
+  }, []);
   const [exportingMode, setExportingMode] = useState<'full' | 'masked' | null>(null);
   const [isModelMasked, setIsModelMasked] = useState(false);
   const [tempMaskOverride, setTempMaskOverride] = useState<boolean | null>(null);
@@ -347,10 +368,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
     setTempMaskOverride(maskModels);
 
     try {
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      );
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      await waitForPrintFontsAndPaint();
 
       const exportW = SHEET_WIDTH;
       const exportH = Math.max(
@@ -360,12 +378,14 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
 
       const dataUrl = await toPng(targetNode, {
         quality: 1,
-        pixelRatio: 2,
+        pixelRatio: 3.2,
         backgroundColor: '#ffffff',
         width: exportW,
         height: exportH,
+        cacheBust: true,
         style: {
           transform: 'none',
+          boxShadow: 'none',
         },
       });
       const link = document.createElement('a');
@@ -391,19 +411,54 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
     }
   };
 
+  const handleDownloadPdf = async (maskModels = false) => {
+    setIsSavePrintOpen(false);
+    const targetNode = isGuideTab
+      ? guideSheetRef.current
+      : proposalSheetRef.current;
+    if (!targetNode || isExporting) return;
+
+    setIsExporting(true);
+    setExportingMode(maskModels ? 'masked' : 'full');
+    setTempMaskOverride(maskModels);
+
+    try {
+      await waitForPrintFontsAndPaint();
+      const suffix =
+        activeTab === 'guide-general'
+          ? '하이프리드안내서_A4고화질'
+          : activeTab === 'guide-sub'
+          ? '구독프리드안내서_A4고화질'
+          : maskModels
+          ? '맞춤제안서_모델가림_A4고화질'
+          : '맞춤제안서_A4고화질';
+      await exportNodeToHighDpiA4Pdf(
+        targetNode,
+        `고객_${suffix}_${new Date().toISOString().slice(0, 10)}.pdf`,
+        { fixedWidth: SHEET_WIDTH, pixelRatio: HIGH_DPI_PIXEL_RATIO }
+      );
+    } catch (error) {
+      console.error('A4 PDF 저장 실패:', error);
+    } finally {
+      setTempMaskOverride(null);
+      setExportingMode(null);
+      setIsExporting(false);
+    }
+  };
+
   const handlePrint = async (maskOverride?: boolean) => {
     setIsSavePrintOpen(false);
+    setIsPrinting(true);
     if (typeof maskOverride === 'boolean' && !isGuideTab) {
       setTempMaskOverride(maskOverride);
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      );
-      await new Promise((resolve) => setTimeout(resolve, 60));
-      window.print();
-      setTempMaskOverride(null);
-      return;
     }
-    window.print();
+    try {
+      await waitForPrintFontsAndPaint();
+      window.print();
+    } finally {
+      setTempMaskOverride(null);
+      setIsPrinting(false);
+    }
   };
 
   const validGeneralNames = state.generalItems
@@ -1003,8 +1058,35 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     }`}
                   >
                     <Download className="w-3.5 h-3.5 text-[#1B64DA] dark:text-[#60A5FA]" />
-                    <span>원본 이미지 저장 (전체 모델명)</span>
+                    <span>원본 초고화질 이미지 저장 (350DPI)</span>
                   </button>
+
+                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPdf(true)}
+                      className={`px-2.5 py-2 rounded-xl border transition flex items-center justify-center gap-1 text-[11px] font-extrabold cursor-pointer ${
+                        isDark
+                          ? 'bg-[#1E293B] hover:bg-slate-700 border-white/10 text-slate-100'
+                          : 'bg-[#FFF1F2] hover:bg-[#FFE4E6] border-[#FECDD3] text-[#E60012]'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0" />
+                      <span>모델가림 A4 PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPdf(false)}
+                      className={`px-2.5 py-2 rounded-xl border transition flex items-center justify-center gap-1 text-[11px] font-extrabold cursor-pointer ${
+                        isDark
+                          ? 'bg-[#1E293B] hover:bg-slate-700 border-white/10 text-slate-100'
+                          : 'bg-[#EFF6FF] hover:bg-[#DBEAFE] border-[#BFDBFE] text-[#1D4ED8]'
+                      }`}
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0" />
+                      <span>원본 A4 PDF</span>
+                    </button>
+                  </div>
 
                   <div
                     className={`border-t my-1 ${
@@ -1084,7 +1166,19 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     className="w-full text-left px-3 py-2.5 rounded-xl bg-[#191F28] hover:bg-[#262F3D] text-white text-xs font-black flex items-center gap-2 cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
-                    <span>안내서 이미지 저장</span>
+                    <span>안내서 초고화질 이미지 저장 (350DPI)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadPdf(false)}
+                    className={`w-full text-left px-3 py-2.5 rounded-xl border text-xs font-black flex items-center gap-2 cursor-pointer ${
+                      isDark
+                        ? 'bg-[#1E293B] hover:bg-slate-700 border-white/10 text-slate-100'
+                        : 'bg-[#EFF6FF] hover:bg-[#DBEAFE] border-[#BFDBFE] text-[#1D4ED8]'
+                    }`}
+                  >
+                    <FileText className="w-4 h-4" />
+                    <span>안내서 고화질 A4 PDF 저장</span>
                   </button>
                   <button
                     type="button"
@@ -1130,7 +1224,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       >
         <div
           style={
-            useMobileFluid
+            useMobileFluid || isPrinting
               ? { width: '100%', height: 'auto' }
               : {
                   width: `${Math.round(920 * scale)}px`,
@@ -1138,7 +1232,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                 }
           }
           className={`sheet-scale-wrapper relative shrink-0 ${
-            useMobileFluid ? 'w-full overflow-visible' : 'overflow-hidden'
+            useMobileFluid || isPrinting ? 'w-full overflow-visible' : 'overflow-hidden'
           }`}
         >
           {/* ===================================================================== */}
@@ -1149,7 +1243,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
               id="sheet-proposal"
               ref={proposalSheetRef}
               style={
-                useMobileFluid
+                useMobileFluid || isPrinting
                   ? { width: '100%', minWidth: 0, height: 'auto', transform: 'none' }
                   : {
                       width: '920px',
@@ -1461,6 +1555,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
             guideHiSummary={guideHiSummary}
             guideSheetRef={guideSheetRef}
             isGuideTab={isGuideTab}
+            isPrinting={isPrinting}
             representativePeriod={representativePeriod}
             scale={scale}
             useMobileFluid={useMobileFluid}
