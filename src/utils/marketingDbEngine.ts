@@ -207,6 +207,8 @@ export interface MarketingDbConfig {
   lastSyncStatus?: 'connected' | 'locked' | 'idle';
   /** 구버전 GAS 스크립트(getDisplayValues 오류) 감지 시 1클릭 업데이트 배너 표시 플래그 */
   needsGasScriptUpgrade?: boolean;
+  /** Apps Script v3 백업 분리(_앱DB관리백업 -> 스마트상담 통합 클라우드 DB) 적용 확인 플래그 */
+  gasBackupSeparatedV3?: boolean;
 }
 
 export interface MarketingDbStore {
@@ -1508,10 +1510,35 @@ export async function syncLeadsFromGoogleSheet(
             allIncoming = extractLeadsFromMatrix(strMatrix);
           }
 
+          const isBackupSeparatedV3 = Number(data?.scriptSyncVersion) >= 3;
+          let effectiveBackupState = data?.backupState;
+          if (!isBackupSeparatedV3) {
+            const separatedOwnerBackup = await pullOwnerMarketingBackupFallback().catch(() => null);
+            if (separatedOwnerBackup && Array.isArray(separatedOwnerBackup.leads)) {
+              const ownerTs = Number(separatedOwnerBackup.updatedAtMs) || 0;
+              const gasTs = Number(effectiveBackupState?.updatedAtMs) || 0;
+              if (!effectiveBackupState || !Array.isArray(effectiveBackupState.leads) || ownerTs >= gasTs) {
+                effectiveBackupState = {
+                  leads: [
+                    ...separatedOwnerBackup.leads,
+                    ...(Array.isArray(effectiveBackupState?.leads) ? effectiveBackupState.leads : []),
+                  ],
+                  deletedFingerprints: Array.from(
+                    new Set([
+                      ...(separatedOwnerBackup.deletedFingerprints || []),
+                      ...(effectiveBackupState?.deletedFingerprints || []),
+                    ])
+                  ),
+                  updatedAtMs: Math.max(ownerTs, gasTs),
+                };
+              }
+            }
+          }
+
           // 네트워크 대기 중 사용자가 휴지통 이동·상태 변경한 최신 상태를 즉시 다시 읽어와 절대 덮어쓰지 않음!
           let workingStore = loadMarketingDbStore();
-          if (data?.backupState && Array.isArray(data.backupState.leads)) {
-            const cloudLeads = (data.backupState.leads as MarketingLeadItem[]).filter(Boolean);
+          if (effectiveBackupState && Array.isArray(effectiveBackupState.leads)) {
+            const cloudLeads = (effectiveBackupState.leads as MarketingLeadItem[]).filter(Boolean);
             const cloudByFp = new Map<string, MarketingLeadItem>();
             const cloudByDigits = new Map<string, MarketingLeadItem>();
             for (const cl of cloudLeads) {
@@ -1522,7 +1549,7 @@ export async function syncLeadsFromGoogleSheet(
             const combinedDeleted = Array.from(
               new Set([
                 ...(workingStore.deletedFingerprints || []),
-                ...(data.backupState.deletedFingerprints || []),
+                ...(effectiveBackupState.deletedFingerprints || []),
               ])
             );
             const cloudTombstones = buildExpandedTombstoneSet(combinedDeleted, [
@@ -1579,14 +1606,14 @@ export async function syncLeadsFromGoogleSheet(
           }
 
           // 또한 클라우드 백업에만 존재하는 리드(타 기기 등록 등)도 무손실 통합
-          if (data?.backupState && Array.isArray(data.backupState.leads)) {
+          if (effectiveBackupState && Array.isArray(effectiveBackupState.leads)) {
             const existingPh = new Set(
               workingStore.leads.map((l) => getCanonicalPhoneDigits(l.phone)).filter(Boolean)
             );
             const existingFp = new Set(
               workingStore.leads.map((l) => l.fingerprint).filter(Boolean)
             );
-            const extraFromBackup = (data.backupState.leads as MarketingLeadItem[]).filter((cl) => {
+            const extraFromBackup = (effectiveBackupState.leads as MarketingLeadItem[]).filter((cl) => {
               if (!cl) return false;
               const cd = getCanonicalPhoneDigits(cl.phone);
               if (cl.fingerprint && existingFp.has(cl.fingerprint)) return false;
@@ -1615,12 +1642,14 @@ export async function syncLeadsFromGoogleSheet(
 
           merged.nextStore.config.lastSyncStatus = 'connected';
           merged.nextStore.config.needsGasScriptUpgrade = !hasModernSyncScript;
+          merged.nextStore.config.gasBackupSeparatedV3 = isBackupSeparatedV3;
           if (shouldClearStaleCustomGasUrl) {
             merged.nextStore.config.gasWebAppUrl = '';
           }
           const configHealed =
             shouldClearStaleCustomGasUrl ||
-            Boolean(workingStore.config.needsGasScriptUpgrade) !== !hasModernSyncScript;
+            Boolean(workingStore.config.needsGasScriptUpgrade) !== !hasModernSyncScript ||
+            Boolean(workingStore.config.gasBackupSeparatedV3) !== isBackupSeparatedV3;
           const saved = saveMarketingDbStore(merged.nextStore, {
             preserveTimestamp:
               merged.addedCount === 0 && merged.updatedCount === 0 && !configHealed,
