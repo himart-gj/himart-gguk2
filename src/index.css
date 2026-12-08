@@ -137,7 +137,7 @@ html[data-theme="dark"] textarea:not(.print-sheet *):not(.pop-card-print *):not(
 
 @page {
   size: A4 portrait;
-  margin: 5mm;
+  margin: 5.5mm;
 }
 
 @media print {
@@ -153,6 +153,8 @@ html[data-theme="dark"] textarea:not(.print-sheet *):not(.pop-card-print *):not(
     color: #111315 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+    text-rendering: geometricPrecision !important;
+    -webkit-font-smoothing: antialiased !important;
   }
 
   * {
@@ -164,32 +166,82 @@ html[data-theme="dark"] textarea:not(.print-sheet *):not(.pop-card-print *):not(
     display: none !important;
   }
 
+  .no-print-number-anim {
+    display: none !important;
+  }
+
+  .only-print-number-static {
+    display: inline !important;
+  }
+
   .print-page {
     transform: scale(0.94) !important;
     transform-origin: center center !important;
   }
 
   .print-stage {
+    width: 100% !important;
     height: auto !important;
+    min-height: 0 !important;
     overflow: visible !important;
     padding: 0 !important;
+    margin: 0 !important;
     display: block !important;
+    background: #ffffff !important;
   }
 
   .sheet-scale-wrapper {
-    width: 920px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
     height: auto !important;
     margin: 0 auto !important;
+    overflow: visible !important;
+    transform: none !important;
   }
 
   .print-sheet {
-    width: 920px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
     height: auto !important;
     transform: none !important;
     box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
     margin: 0 !important;
+    padding: 14px 18px !important;
+    border-radius: 14px !important;
+    overflow: visible !important;
     box-sizing: border-box !important;
-    page-break-inside: avoid !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .print-sheet *,
+  .customer-print-root * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    filter: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .customer-print-root {
+    min-height: auto !important;
+    height: auto !important;
+    padding-bottom: 0 !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .customer-print-root main {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
   }
 }
 
