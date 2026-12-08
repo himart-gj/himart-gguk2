@@ -799,7 +799,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
       : 'max-w-2xl min-[640px]:max-w-3xl lg:max-w-4xl';
 
   return (
-    <div className="min-h-[100dvh] bg-[#F2F4F6] dark:bg-[#0B1120] text-[#191F28] dark:text-[#F1F5F9] pb-36 min-[480px]:pb-28">
+    <div className="customer-print-root min-h-[100dvh] bg-[#F2F4F6] dark:bg-[#0B1120] text-[#191F28] dark:text-[#F1F5F9] pb-36 min-[480px]:pb-28">
       {/* 공식 롯데하이마트 플래그십 헤더 */}
       <header className="safe-top-header no-print sticky top-0 z-30 bg-white/95 dark:bg-[#131C2E]/95 backdrop-blur-md border-b border-[#E5E8EB] dark:border-white/10 border-t-[3px] border-t-[#111827] px-3 sm:px-5 py-1.5 sm:py-2 shadow-[0_1px_6px_rgba(25,31,40,0.03)]">
         <div className={`${containerMaxW} mx-auto flex items-center justify-between gap-2`}>
@@ -824,7 +824,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
               type="button"
               onClick={() => window.print()}
               title="견적서 인쇄 / PDF 저장"
-              className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F8FAFC] dark:bg-[#1E293B] hover:bg-[#F2F4F6] text-[#4E5968] dark:text-slate-200 border border-[#D1D6DB] dark:border-white/10 text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F8FAFC] dark:bg-[#1E293B] hover:bg-[#F2F4F6] text-[#4E5968] dark:text-slate-200 border border-[#D1D6DB] dark:border-white/10 text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
             >
               <Printer className="w-3.5 h-3.5 shrink-0" />
               <span>인쇄</span>
