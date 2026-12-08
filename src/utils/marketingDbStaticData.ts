@@ -1448,52 +1448,62 @@ export async function pushMarketingStateToGasBackup(
   writeLocalOwnerMdbShadowBackup(backupObj);
 
   await hydrateCloudMasterPinFromIdb();
-  const { gasUrl, pin } = resolveEffectiveMarketingGasAuth(store);
-  const candidateUrls = buildCandidateGasUrls(gasUrl).filter((u) => /^https?:\/\//i.test(u));
-  const candidatePins = collectCandidateAdminPins(pin);
-  if (candidateUrls.length === 0 || candidatePins.length === 0) return;
 
-  const ownerIds = resolveOwnerDefaultLeadSheetIds();
-  const targetInstaId =
-    extractGoogleSheetId(store?.config?.sheetCsvOrShareUrl) || ownerIds.instaId;
-  const backupPayload = {
-    leads: store.leads,
-    deletedFingerprints: store.deletedFingerprints,
-    updatedAt: new Date().toISOString(),
-    updatedAtMs: backupObj.updatedAtMs,
-  };
+  // [백업 탭 완전 분리 보호]
+  // Apps Script v3(통합 클라우드 DB로 _앱DB관리백업 분리 완료) 확인 시에만 saveBackupState를 호출하여
+  // [인스타 광고 전용 DB] 시트에 백업 탭을 쓰거나 덮어쓰는 간섭을 100% 차단합니다.
+  // v2 이하 서버 상태에서도 아래 pushUserCrmSnapshotToCloud를 통해 [스마트상담 통합 클라우드 DB]의
+  // _개인별_CRM클라우드 탭으로 즉시 분리 백업이 수행됩니다.
+  if (store?.config?.gasBackupSeparatedV3 === true) {
+    const { gasUrl, pin } = resolveEffectiveMarketingGasAuth(store);
+    const candidateUrls = buildCandidateGasUrls(gasUrl).filter((u) => /^https?:\/\//i.test(u));
+    const candidatePins = collectCandidateAdminPins(pin);
+    if (candidateUrls.length > 0 && candidatePins.length > 0) {
+      const masterSheetId = loadSavedSpreadsheetId();
+      const ownerIds = resolveOwnerDefaultLeadSheetIds();
+      const targetInstaId =
+        extractGoogleSheetId(store?.config?.sheetCsvOrShareUrl) || ownerIds.instaId;
+      const backupPayload = {
+        leads: store.leads,
+        deletedFingerprints: store.deletedFingerprints,
+        updatedAt: new Date().toISOString(),
+        updatedAtMs: backupObj.updatedAtMs,
+      };
 
-  outerBackupLoop: for (const candidateUrl of candidateUrls) {
-    for (const candidatePin of candidatePins) {
-      try {
-        const res = await fetchMarketingGasWithTimeout(candidateUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'saveBackupState',
-            pin: candidatePin,
-            ...(targetInstaId ? { instaSpreadsheetId: targetInstaId } : {}),
-            backupState: backupPayload,
-          }),
-        });
-        if (!res.ok) break;
-        const parsed = await res.json().catch(() => null);
-        if (parsed?.ok !== false) {
-          break outerBackupLoop;
+      outerBackupLoop: for (const candidateUrl of candidateUrls) {
+        for (const candidatePin of candidatePins) {
+          try {
+            const res = await fetchMarketingGasWithTimeout(candidateUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+              body: JSON.stringify({
+                action: 'saveBackupState',
+                pin: candidatePin,
+                ...(masterSheetId ? { spreadsheetId: masterSheetId } : {}),
+                ...(targetInstaId ? { instaSpreadsheetId: targetInstaId } : {}),
+                backupState: backupPayload,
+              }),
+            });
+            if (!res.ok) break;
+            const parsed = await res.json().catch(() => null);
+            if (parsed?.ok !== false) {
+              break outerBackupLoop;
+            }
+            const errStr = String(parsed?.error || '');
+            if (!errStr.includes('비밀번호') && !errStr.includes('PIN')) {
+              break;
+            }
+          } catch {
+            break;
+          }
         }
-        const errStr = String(parsed?.error || '');
-        if (!errStr.includes('비밀번호') && !errStr.includes('PIN')) {
-          break;
-        }
-      } catch {
-        break;
       }
     }
   }
 
-  // STAFF_OWNER 개인 CRM 클라우드 스냅샷에도 마케팅 DB 백업 미러링 (다중기기 즉시 복원 보장)
+  // STAFF_OWNER 통합 클라우드 DB(_개인별_CRM클라우드)에 마케팅 DB 백업을 즉시 분리 저장 (인스타 시트 무간섭 100% 보장)
   if (!isFriendRestrictedMode()) {
-    pushUserCrmSnapshotToCloud(getCachedCustomers()).catch(() => {});
+    await pushUserCrmSnapshotToCloud(getCachedCustomers()).catch(() => {});
   }
 }
 

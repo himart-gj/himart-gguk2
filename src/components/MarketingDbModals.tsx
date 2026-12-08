@@ -713,8 +713,13 @@ export const MarketingDbModals: React.FC<{ ctx: any }> = ({ ctx }) => {
 
             {/* 방법 B: 시트를 '나만 보기' 비공개로 유지 + 폰↔PC 상태 양방향 백업 */}
             <SurfaceCard tone="sub" padded={false} className="p-3.5 space-y-2.5">
-              <div className="font-black text-[#1B64DA] dark:text-blue-400">
-                ② [시트 &lsquo;제한됨&rsquo; 비공개 유지 + 폰↔PC 백업용] Apps Script 웹앱 연결 (선택)
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="font-black text-[#1B64DA] dark:text-blue-400">
+                  ② [시트 &lsquo;제한됨&rsquo; 비공개 유지 + 분리 백업] Apps Script v3 웹앱 연결
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 text-[10.5px] font-extrabold">
+                  ✓ 백업 탭 통합 클라우드 DB 분리 보호됨
+                </span>
               </div>
               <p className="text-[11.5px] text-[#4E5968] dark:text-slate-300 leading-relaxed">
                 시트 공유를 &lsquo;제한됨(나만 보기)&rsquo;으로 완전히 잠가두면서 폰↔PC 간 진행상태·매출까지 양방향 백업하고 싶으실 때는 PC에서 시트 상단 <strong>[확장 프로그램 → Apps Script]</strong>에 아래 코드를 붙여넣고 <strong>[배포 → 새 배포 → 웹 앱(모든 사용자)]</strong> URL을 넣어주세요.
