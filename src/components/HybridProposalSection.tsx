@@ -166,10 +166,15 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
     60
   );
   const totalPrincipal = Math.max(0, Number(subSummary.totalPrincipal) || 0);
+  const subInstantDiscount = Math.max(
+    0,
+    Number(subSummary.subInstantDiscount) || 0
+  );
   const lotteBillingDiscount = Math.max(
     0,
     Number(subSummary.subLotteBillingDiscount) || 0
   );
+  const totalPrincipalDiscount = subInstantDiscount + lotteBillingDiscount;
   const billedBaseMonthly = Math.max(0, Number(subSummary.totalBaseMonthly) || 0);
   const rawBaseMonthly =
     typeof subSummary.rawTotalBaseMonthly === 'number'
@@ -623,13 +628,17 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                 </div>
                 <div className="text-[11px] font-semibold text-[#6B7280] dark:text-slate-400 font-mono tabular-nums break-keep">
                   약정 원금 {totalPrincipal.toLocaleString()}원
-                  {lotteBillingDiscount > 0
-                    ? ` · 롯데카드 5% 할인(-${lotteBillingDiscount.toLocaleString()}원) 반영`
+                  {subInstantDiscount > 0
+                    ? ` · 추가 즉시할인(-${subInstantDiscount.toLocaleString()}원)`
                     : ''}
+                  {lotteBillingDiscount > 0
+                    ? ` · 롯데카드 5% 할인(-${lotteBillingDiscount.toLocaleString()}원)`
+                    : ''}
+                  {totalPrincipalDiscount > 0 ? ' 반영' : ''}
                 </div>
               </div>
               <div className="ledger-row-value">
-                {lotteBillingDiscount > 0 ? (
+                {totalPrincipalDiscount > 0 ? (
                   <span className="font-mono tabular-nums whitespace-nowrap">
                     <span className="text-[11px] text-[#9CA3AF] line-through mr-1.5">
                       월{'\u00A0'}{rawBaseMonthly.toLocaleString()}원

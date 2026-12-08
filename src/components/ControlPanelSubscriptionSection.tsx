@@ -308,7 +308,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
   const afterPreedMeta = getSubscriptionSurplusMeta(afterPreedOnly, 'card_bank');
   const liveSurplus = getSubscriptionSurplusMeta(rawFinalMonthly, 'card_bank');
   const oneTimeBenefitSum =
-    (liveSubSummary.totalSubCashback || 0) + (liveSubSummary.subLotteBillingDiscount || 0);
+    (liveSubSummary.totalSubCashback || 0) + (liveSubSummary.subInstantDiscount || 0) + (liveSubSummary.subLotteBillingDiscount || 0);
 
   const allItems36 = state.items.every(
     (it: any) => normalizeSubscriptionPeriod(it.period, 60) === 36
@@ -682,8 +682,17 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 월 {effectiveBaseMonthly.toLocaleString()}원
               </span>
               <span className="block text-xs text-[#6B7280] dark:text-slate-400 font-mono tabular-nums">
-                {liveSubSummary.subLotteBillingDiscount > 0
-                  ? `약정 원금 ${totalPrincipal.toLocaleString()}원 (롯데 5% -${liveSubSummary.subLotteBillingDiscount.toLocaleString()}원 반영됨)`
+                {(liveSubSummary.subInstantDiscount || 0) + liveSubSummary.subLotteBillingDiscount > 0
+                  ? `약정 원금 ${totalPrincipal.toLocaleString()}원 (${[
+                      (liveSubSummary.subInstantDiscount || 0) > 0
+                        ? `추가 즉시할인 -${(liveSubSummary.subInstantDiscount || 0).toLocaleString()}원`
+                        : '',
+                      liveSubSummary.subLotteBillingDiscount > 0
+                        ? `롯데 5% -${liveSubSummary.subLotteBillingDiscount.toLocaleString()}원`
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')} 반영됨)`
                   : `약정 원금 합계 ${totalPrincipal.toLocaleString()}원`}
               </span>
             </div>
@@ -1051,100 +1060,154 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
               </div>
             )}
 
-            {/* 캐시백 입력 2열 */}
-            <div className="grid grid-cols-1 @min-[520px]:grid-cols-2 gap-2.5 pt-1">
-              <div className="bg-[#F9FAFB] dark:bg-slate-900/60 rounded-xl p-3 border border-[#E5E7EB] dark:border-slate-800">
-                <div className="flex items-center justify-between text-xs font-bold text-[#374151] dark:text-slate-300 mb-1">
-                  <span>구독원금 금액대별 캐시백 (삼성·신한)</span>
-                  {state.subAutoTierCashback === false ? (
-                    <button
-                      type="button"
-                      onClick={() =>
+            {/* 금액대별 캐시백(삼성·신한 선택 시에만 노출) + 추가 즉시할인 / 추가 일시 캐시백 */}
+            <div className="space-y-2.5 pt-1">
+              {isSubTierCashbackEligibleCard(state.selectedCardId) && (
+                <div className="bg-[#EFF6FF]/60 dark:bg-blue-950/30 rounded-xl p-3 border border-[#BFDBFE] dark:border-blue-800/70">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#1E3A8A] dark:text-blue-200 mb-1 gap-2 flex-wrap">
+                    <span>구독원금 금액대별 캐시백 (삼성·신한 전용)</span>
+                    {state.subAutoTierCashback === false ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChange((prev: any) => ({
+                            ...prev,
+                            subAutoTierCashback: true,
+                            subManualTierCashback: 0,
+                          }))
+                        }
+                        className="text-[#1D4ED8] dark:text-blue-300 underline cursor-pointer"
+                      >
+                        자동복원
+                      </button>
+                    ) : (
+                      <span className="text-[#1D4ED8] dark:text-blue-300">원금 구간 자동 산출</span>
+                    )}
+                  </div>
+                  <FormattedMoneyInput
+                    stepAmount={10000}
+                    value={liveSubSummary.subTierCashback || ''}
+                    onValueChange={(val, raw) => {
+                      if (raw === '') {
                         onChange((prev: any) => ({
                           ...prev,
-                          subAutoTierCashback: true,
+                          subAutoTierCashback: false,
                           subManualTierCashback: 0,
-                        }))
+                        }));
+                        return;
                       }
-                      className="text-[#1D4ED8] underline cursor-pointer"
-                    >
-                      자동복원
-                    </button>
-                  ) : (
-                    <span className="text-[#6B7280]">자동 산출</span>
-                  )}
-                </div>
-                <FormattedMoneyInput
-                  stepAmount={10000}
-                  value={liveSubSummary.subTierCashback || ''}
-                  onValueChange={(val, raw) => {
-                    if (raw === '') {
                       onChange((prev: any) => ({
                         ...prev,
                         subAutoTierCashback: false,
-                        subManualTierCashback: 0,
+                        subManualTierCashback: val,
                       }));
-                      return;
-                    }
-                    onChange((prev: any) => ({
-                      ...prev,
-                      subAutoTierCashback: false,
-                      subManualTierCashback: val,
-                    }));
-                  }}
-                  placeholder="해당 없음 (0원)"
-                  className="w-full px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 text-right text-base sm:text-sm font-extrabold text-[#111827] dark:text-white font-mono tabular-nums focus:outline-none focus:border-[#1D4ED8]"
-                />
-              </div>
-
-              <div className="bg-[#F9FAFB] dark:bg-slate-900/60 rounded-xl p-3 border border-[#E5E7EB] dark:border-slate-800">
-                <div className="flex items-center justify-between text-xs font-bold text-[#374151] dark:text-slate-300 mb-1">
-                  <span>추가 일시 캐시백 (1회 입금)</span>
-                  <div className="flex items-center gap-1">
-                    {[50000, 100000].map((amt) => (
-                      <button
-                        key={amt}
-                        type="button"
-                        onClick={() =>
-                          onChange((prev: any) => ({
-                            ...prev,
-                            subExtraCashback:
-                              Math.max(0, Number(prev.subExtraCashback) || 0) + amt,
-                          }))
-                        }
-                        className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-[#D1D5DB] text-[11px] font-extrabold text-[#111827] dark:text-white cursor-pointer"
-                      >
-                        +{amt / 10000}만
-                      </button>
-                    ))}
-                    {(state.subExtraCashback || 0) > 0 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onChange((prev: any) => ({
-                            ...prev,
-                            subExtraCashback: 0,
-                          }))
-                        }
-                        className="text-[#6B7280] hover:text-[#111827] underline cursor-pointer"
-                      >
-                        초기화
-                      </button>
-                    )}
-                  </div>
+                    }}
+                    placeholder="원금 300만 이상 시 자동 적용 (0원)"
+                    className="w-full px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#93C5FD] dark:border-blue-700 text-right text-base sm:text-sm font-extrabold text-[#111827] dark:text-white font-mono tabular-nums focus:outline-none focus:border-[#1D4ED8]"
+                  />
                 </div>
-                <FormattedMoneyInput
-                  stepAmount={10000}
-                  value={state.subExtraCashback || ''}
-                  onValueChange={(val) =>
-                    onChange((prev: any) => ({
-                      ...prev,
-                      subExtraCashback: val,
-                    }))
-                  }
-                  placeholder="0"
-                  className="w-full px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 text-right text-base sm:text-sm font-extrabold text-[#111827] dark:text-white font-mono tabular-nums focus:outline-none focus:border-[#1D4ED8]"
-                />
+              )}
+
+              <div className="grid grid-cols-1 @min-[520px]:grid-cols-2 gap-2.5">
+                <div className="bg-[#F9FAFB] dark:bg-slate-900/60 rounded-xl p-3 border border-[#E5E7EB] dark:border-slate-800">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#374151] dark:text-slate-300 mb-1 gap-1 flex-wrap">
+                    <span>추가 즉시할인 (원금 차감)</span>
+                    <div className="flex items-center gap-1">
+                      {[50000, 100000].map((amt) => (
+                        <button
+                          key={amt}
+                          type="button"
+                          onClick={() =>
+                            onChange((prev: any) => ({
+                              ...prev,
+                              subInstantDiscount:
+                                Math.max(0, Number(prev.subInstantDiscount) || 0) + amt,
+                            }))
+                          }
+                          className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-[#D1D5DB] text-[11px] font-extrabold text-[#111827] dark:text-white cursor-pointer"
+                        >
+                          +{amt / 10000}만
+                        </button>
+                      ))}
+                      {(state.subInstantDiscount || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChange((prev: any) => ({
+                              ...prev,
+                              subInstantDiscount: 0,
+                            }))
+                          }
+                          className="text-[#6B7280] hover:text-[#111827] underline cursor-pointer"
+                        >
+                          초기화
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <FormattedMoneyInput
+                    stepAmount={10000}
+                    value={state.subInstantDiscount || ''}
+                    onValueChange={(val) =>
+                      onChange((prev: any) => ({
+                        ...prev,
+                        subInstantDiscount: val,
+                      }))
+                    }
+                    placeholder="0"
+                    className="w-full px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 text-right text-base sm:text-sm font-extrabold text-[#111827] dark:text-white font-mono tabular-nums focus:outline-none focus:border-[#1D4ED8]"
+                  />
+                </div>
+
+                <div className="bg-[#F9FAFB] dark:bg-slate-900/60 rounded-xl p-3 border border-[#E5E7EB] dark:border-slate-800">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#374151] dark:text-slate-300 mb-1 gap-1 flex-wrap">
+                    <span>추가 일시 캐시백 (1회 입금)</span>
+                    <div className="flex items-center gap-1">
+                      {[50000, 100000].map((amt) => (
+                        <button
+                          key={amt}
+                          type="button"
+                          onClick={() =>
+                            onChange((prev: any) => ({
+                              ...prev,
+                              subExtraCashback:
+                                Math.max(0, Number(prev.subExtraCashback) || 0) + amt,
+                            }))
+                          }
+                          className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-[#D1D5DB] text-[11px] font-extrabold text-[#111827] dark:text-white cursor-pointer"
+                        >
+                          +{amt / 10000}만
+                        </button>
+                      ))}
+                      {(state.subExtraCashback || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChange((prev: any) => ({
+                              ...prev,
+                              subExtraCashback: 0,
+                            }))
+                          }
+                          className="text-[#6B7280] hover:text-[#111827] underline cursor-pointer"
+                        >
+                          초기화
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <FormattedMoneyInput
+                    stepAmount={10000}
+                    value={state.subExtraCashback || ''}
+                    onValueChange={(val) =>
+                      onChange((prev: any) => ({
+                        ...prev,
+                        subExtraCashback: val,
+                      }))
+                    }
+                    placeholder="0"
+                    className="w-full px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 text-right text-base sm:text-sm font-extrabold text-[#111827] dark:text-white font-mono tabular-nums focus:outline-none focus:border-[#1D4ED8]"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -1187,13 +1250,23 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 <span className="font-semibold text-[#4B5563] dark:text-slate-300 block">
                   기준 · 가전 원 구독료
                 </span>
-                {liveSubSummary.subLotteBillingDiscount > 0 && (
+                {((liveSubSummary.subInstantDiscount || 0) + liveSubSummary.subLotteBillingDiscount) > 0 && (
                   <span className="text-[11px] font-bold text-[#1D4ED8] dark:text-blue-300 block mt-0.5">
-                    롯데카드 5% 할인(최대 5만원{liveSubSummary.isMixedPeriod ? ` · ${liveSubSummary.subLotteTargetPeriod}개월 기준` : ''}) 반영
+                    {[
+                      (liveSubSummary.subInstantDiscount || 0) > 0
+                        ? `추가 즉시할인(-${(liveSubSummary.subInstantDiscount || 0).toLocaleString()}원)`
+                        : '',
+                      liveSubSummary.subLotteBillingDiscount > 0
+                        ? `롯데카드 5% 할인(최대 5만원${liveSubSummary.isMixedPeriod ? ` · ${liveSubSummary.subLotteTargetPeriod}개월 기준` : ''})`
+                        : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}{' '}
+                    반영
                   </span>
                 )}
               </div>
-              {liveSubSummary.subLotteBillingDiscount > 0 ? (
+              {((liveSubSummary.subInstantDiscount || 0) + liveSubSummary.subLotteBillingDiscount) > 0 ? (
                 <div className="text-right font-mono tabular-nums shrink-0">
                   <span className="text-xs text-[#9CA3AF] line-through mr-1.5 whitespace-nowrap">
                     월 {rawBaseSum.toLocaleString()}원
