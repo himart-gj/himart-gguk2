@@ -13,7 +13,8 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { toJpeg } from 'html-to-image';
+import { toPng } from 'html-to-image';
+import { waitForPrintFontsAndPaint } from '../utils/highDpiPrintExport';
 import jsPDF from 'jspdf';
 import { FlagshipModalShell } from '../components/ui/FlagshipModalShell';
 import { inferCategoryFromModelCode } from '../utils/aiImageParser';
@@ -148,7 +149,7 @@ const ResponsiveTwoUpSheetPreview: React.FC<{
                 className="text-[#1B64DA] dark:text-blue-400 font-extrabold hover:underline ml-1 cursor-pointer"
               >
                 수정
-            </button>
+              </button>
               <button
                 type="button"
                 onClick={() => onDelete(rightItem.id)}
@@ -569,17 +570,8 @@ export const DisplayPopPrinterView: React.FC<DisplayPopPrinterViewProps> = ({ ba
       printArea.style.cssText =
         'display: block; position: fixed; left: -20000px; top: 0; width: 1300px; min-width: 1300px; background: #ffffff; z-index: -1; pointer-events: none;';
 
-      if (typeof document !== 'undefined' && (document as any).fonts?.ready) {
-        try {
-          await (document as any).fonts.ready;
-        } catch {
-          // ignore
-        }
-      }
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      );
-      await new Promise((resolve) => setTimeout(resolve, 220));
+      await waitForPrintFontsAndPaint(printArea);
+      await new Promise((resolve) => setTimeout(resolve, 160));
 
       const selector =
         targetSize === 'a3-portrait' || targetSize === 'a4-portrait'
@@ -595,6 +587,7 @@ export const DisplayPopPrinterView: React.FC<DisplayPopPrinterViewProps> = ({ ba
         orientation: isA3 || isA4Portrait ? 'portrait' : 'landscape',
         unit: 'mm',
         format: isA3 ? 'a3' : 'a4',
+        compress: true,
       });
 
       const pageWidthMm = isA3 ? 297 : isA4Portrait ? 210 : 297;
@@ -604,12 +597,12 @@ export const DisplayPopPrinterView: React.FC<DisplayPopPrinterViewProps> = ({ ba
         const page = pages[i] as HTMLElement;
         const captureW = page.offsetWidth;
         const captureH = page.offsetHeight;
-        const pageDataUrl = await toJpeg(page, {
-          quality: 0.97,
+        const pageDataUrl = await toPng(page, {
+          quality: 1,
           backgroundColor: '#ffffff',
           width: captureW,
           height: captureH,
-          pixelRatio: isA3 ? 3.4 : isA4Portrait ? 3.0 : 2.6,
+          pixelRatio: isA3 ? 6.4 : isA4Portrait ? 5.0 : 3.8,
           style: {
             transform: 'none',
             margin: '0',
@@ -617,7 +610,7 @@ export const DisplayPopPrinterView: React.FC<DisplayPopPrinterViewProps> = ({ ba
         });
 
         if (i > 0) pdf.addPage();
-        pdf.addImage(pageDataUrl, 'JPEG', 0, 0, pageWidthMm, pageHeightMm);
+        pdf.addImage(pageDataUrl, 'PNG', 0, 0, pageWidthMm, pageHeightMm, undefined, 'FAST');
       }
 
       const defaultName = isA3

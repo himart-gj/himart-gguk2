@@ -45,11 +45,209 @@ interface CapturedSlideAsset {
   transitionOut: TransitionEffect;
 }
 
-const VIDEO_W = 1280;
-const VIDEO_H = 720;
+/** 논리 아트보드 기준 해상도 (레이아웃·폰트 비례 100% 보존) */
+export const BASE_TV_BOARD_W = 1280;
+export const BASE_TV_BOARD_H = 720;
+
+/** 43~85인치 대형 4K UHD TV 기본 타깃 해상도 (3840×2160 · 829만 화소) */
+export const UHD_4K_VIDEO_W = 3840;
+export const UHD_4K_VIDEO_H = 2160;
+export const UHD_4K_BITRATE = 36_000_000;
+
 const FPS = 30;
 const SLIDE_HOLD_SEC = 4.2;
 const TRANSITION_SEC = 0.7;
+
+export interface ResolvedVideoEncodeTarget {
+  width: number;
+  height: number;
+  renderScale: number;
+  bitrate: number;
+  resolutionTag: '4K_UHD' | 'QHD_2K' | 'FHD_1080P';
+  resolutionLabel: string;
+  encoderConfig: VideoEncoderConfig | null;
+}
+
+interface VideoResolutionCandidateTier {
+  width: number;
+  height: number;
+  renderScale: number;
+  bitrate: number;
+  resolutionTag: '4K_UHD' | 'QHD_2K' | 'FHD_1080P';
+  resolutionLabel: string;
+  /** High Profile 우선 → Main Profile → Baseline 순으로 시도해 텍스트·크로마 선명도 극대화 */
+  codecs: readonly string[];
+}
+
+export const TV_VIDEO_RESOLUTION_TIERS: readonly VideoResolutionCandidateTier[] = [
+  {
+    width: 3840,
+    height: 2160,
+    renderScale: 3,
+    bitrate: UHD_4K_BITRATE,
+    resolutionTag: '4K_UHD',
+    resolutionLabel: '4K UHD (3840×2160)',
+    codecs: [
+      'avc1.640034', // High Profile Level 5.2
+      'avc1.640033', // High Profile Level 5.1 (43~85인치 삼성·LG 스마트TV USB 표준)
+      'avc1.4d0034', // Main Profile Level 5.2
+      'avc1.4d0033', // Main Profile Level 5.1
+      'avc1.420034', // Baseline Level 5.2
+      'avc1.42E034',
+      'avc1.420033', // Baseline Level 5.1
+      'avc1.42E033',
+    ],
+  },
+  {
+    width: 2560,
+    height: 1440,
+    renderScale: 2,
+    bitrate: 22_000_000,
+    resolutionTag: 'QHD_2K',
+    resolutionLabel: 'QHD 2K (2560×1440)',
+    codecs: [
+      'avc1.640033',
+      'avc1.640032',
+      'avc1.4d0032',
+      'avc1.420032',
+      'avc1.42E032',
+    ],
+  },
+  {
+    width: 1920,
+    height: 1080,
+    renderScale: 1.5,
+    bitrate: 16_000_000,
+    resolutionTag: 'FHD_1080P',
+    resolutionLabel: 'Full HD (1920×1080)',
+    codecs: [
+      'avc1.64002a',
+      'avc1.640029',
+      'avc1.640028',
+      'avc1.4d0029',
+      'avc1.4d0028',
+      'avc1.420029',
+      'avc1.420028',
+      'avc1.42E028',
+    ],
+  },
+] as const;
+
+async function resolveBestVideoEncodeTarget(
+  GlobalVideoEncoder?: typeof VideoEncoder
+): Promise<ResolvedVideoEncodeTarget> {
+  if (GlobalVideoEncoder) {
+    for (const tier of TV_VIDEO_RESOLUTION_TIERS) {
+      for (const codec of tier.codecs) {
+        // 1차: 고화질 우선(latencyMode: 'quality' + variable bitrate) 설정 시도
+        const richCfg: VideoEncoderConfig = {
+          codec,
+          width: tier.width,
+          height: tier.height,
+          bitrate: tier.bitrate,
+          framerate: FPS,
+          latencyMode: 'quality',
+          bitrateMode: 'variable',
+          avc: { format: 'avc' },
+        };
+        try {
+          const supRich = await GlobalVideoEncoder.isConfigSupported(richCfg);
+          if (supRich.supported) {
+            return {
+              width: tier.width,
+              height: tier.height,
+              renderScale: tier.renderScale,
+              bitrate: tier.bitrate,
+              resolutionTag: tier.resolutionTag,
+              resolutionLabel: tier.resolutionLabel,
+              encoderConfig: supRich.config || richCfg,
+            };
+          }
+        } catch {
+          // 일부 브라우저에서 선택 옵션 미지원 시 기본 설정으로 재시도
+        }
+
+        const basicCfg: VideoEncoderConfig = {
+          codec,
+          width: tier.width,
+          height: tier.height,
+          bitrate: tier.bitrate,
+          framerate: FPS,
+          avc: { format: 'avc' },
+        };
+        try {
+          const supBasic = await GlobalVideoEncoder.isConfigSupported(basicCfg);
+          if (supBasic.supported) {
+            return {
+              width: tier.width,
+              height: tier.height,
+              renderScale: tier.renderScale,
+              bitrate: tier.bitrate,
+              resolutionTag: tier.resolutionTag,
+              resolutionLabel: tier.resolutionLabel,
+              encoderConfig: supBasic.config || basicCfg,
+            };
+          }
+        } catch {
+          // try next codec
+        }
+      }
+    }
+  }
+
+  // MediaRecorder 폴백 시에도 최소 QHD(2560×1440) 고해상도 캔버스로 렌더링
+  return {
+    width: 2560,
+    height: 1440,
+    renderScale: 2,
+    bitrate: 24_000_000,
+    resolutionTag: 'QHD_2K',
+    resolutionLabel: 'QHD 2K (2560×1440)',
+    encoderConfig: null,
+  };
+}
+
+function applyHighQualityCanvasSmoothing(ctx: CanvasRenderingContext2D): void {
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+}
+
+async function waitForBoardFontsAndImages(boardEl: HTMLElement): Promise<void> {
+  try {
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      await document.fonts.ready;
+    }
+  } catch {
+    // ignore
+  }
+
+  const imgs = Array.from(boardEl.querySelectorAll('img')) as HTMLImageElement[];
+  if (imgs.length > 0) {
+    await Promise.all(
+      imgs.map(async (img) => {
+        try {
+          if (!img.complete) {
+            await new Promise<void>((resolve) => {
+              const done = () => resolve();
+              img.addEventListener('load', done, { once: true });
+              img.addEventListener('error', done, { once: true });
+              window.setTimeout(done, 1800);
+            });
+          }
+          if (typeof img.decode === 'function') {
+            await img.decode().catch(() => {});
+          }
+        } catch {
+          // ignore
+        }
+      })
+    );
+  }
+
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+  );
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Pure-TypeScript Minimal ISO-BMFF (.mp4) H.264 Single-Track Muxer
@@ -172,9 +370,9 @@ function normalizeH264SampleAndSpsPps(raw: Uint8Array): {
 }
 
 function buildAvcCPayloadFromSpsPps(sps: Uint8Array, pps: Uint8Array): Uint8Array {
-  const profileIdc = sps.length > 1 ? sps[1] : 0x42;
+  const profileIdc = sps.length > 1 ? sps[1] : 0x64;
   const profileCompat = sps.length > 2 ? sps[2] : 0x00;
-  const levelIdc = sps.length > 3 ? sps[3] : 0x1f;
+  const levelIdc = sps.length > 3 ? sps[3] : 0x33;
   return concatBytes([
     new Uint8Array([1, profileIdc, profileCompat, levelIdc, 0xff, 0xe1]),
     u16(sps.byteLength),
@@ -256,7 +454,9 @@ function muxH264SamplesToMp4(
     u32(2)
   );
 
-  // tkhd (flags = 3: track_enabled | track_in_movie)
+  // tkhd (flags = 3: track_enabled | track_in_movie, 16.16 fixed-point width/height)
+  const fixedPointW = Math.round(width * 65536) >>> 0;
+  const fixedPointH = Math.round(height * 65536) >>> 0;
   const tkhd = mp4FullBox(
     'tkhd',
     0,
@@ -272,8 +472,8 @@ function muxH264SamplesToMp4(
     u16(0),
     u16(0),
     identityMatrix,
-    u32((width << 16) >>> 0),
-    u32((height << 16) >>> 0)
+    u32(fixedPointW),
+    u32(fixedPointH)
   );
 
   const mdhd = mp4FullBox(
@@ -362,7 +562,7 @@ function muxH264SamplesToMp4(
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   Motion Easing & Broadcast Visual Effect Renderers
+   Motion Easing & 4K UHD Broadcast Visual Effect Renderers
    ═══════════════════════════════════════════════════════════════════════════ */
 function clamp01(t: number): number {
   return Math.max(0, Math.min(1, t));
@@ -395,8 +595,8 @@ function measureRelRect(boardEl: HTMLElement, targetEl: Element | null): Normali
   const br = boardEl.getBoundingClientRect();
   const tr = targetEl.getBoundingClientRect();
   if (br.width <= 0 || br.height <= 0 || tr.width <= 2 || tr.height <= 2) return null;
-  const padX = 14 / VIDEO_W;
-  const padY = 10 / VIDEO_H;
+  const padX = 14 / BASE_TV_BOARD_W;
+  const padY = 10 / BASE_TV_BOARD_H;
   const x = Math.max(0, (tr.left - br.left) / br.width - padX);
   const y = Math.max(0, (tr.top - br.top) / br.height - padY);
   const w = Math.min(1 - x, tr.width / br.width + padX * 2);
@@ -407,35 +607,39 @@ function measureRelRect(boardEl: HTMLElement, targetEl: Element | null): Normali
 function drawSlideAtLocalTime(
   ctx: CanvasRenderingContext2D,
   slide: CapturedSlideAsset,
-  localSec: number
+  localSec: number,
+  outW: number,
+  outH: number
 ): void {
+  applyHighQualityCanvasSmoothing(ctx);
+  const s = outW / BASE_TV_BOARD_W;
   const progress = clamp01(localSec / SLIDE_HOLD_SEC);
   ctx.save();
 
   // 1. 전체 배경 완만한 카메라 드리프트 (Ken Burns)
   const camScale = 1 + 0.022 * progress;
   ctx.save();
-  ctx.translate(VIDEO_W / 2, VIDEO_H / 2);
+  ctx.translate(outW / 2, outH / 2);
   ctx.scale(camScale, camScale);
-  ctx.translate(-VIDEO_W / 2, -VIDEO_H / 2);
-  ctx.drawImage(slide.bgCanvas, 0, 0, VIDEO_W, VIDEO_H);
+  ctx.translate(-outW / 2, -outH / 2);
+  ctx.drawImage(slide.bgCanvas, 0, 0, outW, outH);
 
   // 은은한 스포트라이트 앰비언트 글로우 이동
-  const glowX = VIDEO_W * (0.62 + 0.14 * Math.sin(localSec * 1.4));
-  const glowY = VIDEO_H * (0.44 + 0.1 * Math.cos(localSec * 1.1));
-  const rad = ctx.createRadialGradient(glowX, glowY, 10, glowX, glowY, 340);
+  const glowX = outW * (0.62 + 0.14 * Math.sin(localSec * 1.4));
+  const glowY = outH * (0.44 + 0.1 * Math.cos(localSec * 1.1));
+  const rad = ctx.createRadialGradient(glowX, glowY, 10 * s, glowX, glowY, 340 * s);
   rad.addColorStop(0, 'rgba(255,255,255,0.13)');
   rad.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = rad;
-  ctx.fillRect(0, 0, VIDEO_W, VIDEO_H);
+  ctx.fillRect(0, 0, outW, outH);
 
   // 2. 글씨 나타나는 효과 (Text Entrance: 0.08s ~ 0.72s)
   if (slide.headlineRect) {
     const hr = slide.headlineRect;
-    const rx = hr.x * VIDEO_W;
-    const ry = hr.y * VIDEO_H;
-    const rw = hr.w * VIDEO_W;
-    const rh = hr.h * VIDEO_H;
+    const rx = hr.x * outW;
+    const ry = hr.y * outH;
+    const rw = hr.w * outW;
+    const rh = hr.h * outH;
     const tp = clamp01((localSec - 0.06) / 0.62);
     const ep = easeOutCubic(tp);
 
@@ -443,19 +647,19 @@ function drawSlideAtLocalTime(
       ctx.save();
       if (slide.textEffect === 'wipe-right') {
         ctx.beginPath();
-        ctx.rect(rx, ry - 12, rw * ep, rh + 24);
+        ctx.rect(rx, ry - 12 * s, rw * ep, rh + 24 * s);
         ctx.clip();
         ctx.globalAlpha = clamp01(tp * 1.6);
-        ctx.drawImage(slide.noProdCanvas, 0, (1 - ep) * 14, VIDEO_W, VIDEO_H);
+        ctx.drawImage(slide.noProdCanvas, 0, (1 - ep) * 14 * s, outW, outH);
       } else if (slide.textEffect === 'curtain-center') {
         const curW = rw * ep;
         ctx.beginPath();
-        ctx.rect(rx + (rw - curW) / 2, ry - 12, curW, rh + 24);
+        ctx.rect(rx + (rw - curW) / 2, ry - 12 * s, curW, rh + 24 * s);
         ctx.clip();
-        ctx.drawImage(slide.noProdCanvas, 0, 0, VIDEO_W, VIDEO_H);
+        ctx.drawImage(slide.noProdCanvas, 0, 0, outW, outH);
       } else if (slide.textEffect === 'zoom-settle') {
         ctx.beginPath();
-        ctx.rect(rx - 20, ry - 20, rw + 40, rh + 40);
+        ctx.rect(rx - 20 * s, ry - 20 * s, rw + 40 * s, rh + 40 * s);
         ctx.clip();
         const sc = 1.12 - 0.12 * ep;
         const cx = rx + rw / 2;
@@ -464,15 +668,15 @@ function drawSlideAtLocalTime(
         ctx.translate(cx, cy);
         ctx.scale(sc, sc);
         ctx.translate(-cx, -cy);
-        ctx.drawImage(slide.noProdCanvas, 0, 0, VIDEO_W, VIDEO_H);
+        ctx.drawImage(slide.noProdCanvas, 0, 0, outW, outH);
       } else {
         // rise-spring
         ctx.beginPath();
-        ctx.rect(rx - 10, ry - 24, rw + 20, rh + 48);
+        ctx.rect(rx - 10 * s, ry - 24 * s, rw + 20 * s, rh + 48 * s);
         ctx.clip();
         ctx.globalAlpha = ep;
-        const yOff = (1 - easeOutBack(tp)) * 26;
-        ctx.drawImage(slide.noProdCanvas, 0, yOff, VIDEO_W, VIDEO_H);
+        const yOff = (1 - easeOutBack(tp)) * 26 * s;
+        ctx.drawImage(slide.noProdCanvas, 0, yOff, outW, outH);
       }
       ctx.restore();
     }
@@ -482,10 +686,10 @@ function drawSlideAtLocalTime(
   if (slide.products.length > 0) {
     slide.products.forEach((prod, idx) => {
       const pr = prod.rect;
-      const px = pr.x * VIDEO_W;
-      const py = pr.y * VIDEO_H;
-      const pw = pr.w * VIDEO_W;
-      const ph = pr.h * VIDEO_H;
+      const px = pr.x * outW;
+      const py = pr.y * outH;
+      const pw = pr.w * outW;
+      const ph = pr.h * outH;
 
       const delay = 0.16 + idx * 0.1;
       const enterP = clamp01((localSec - delay) / 0.62);
@@ -497,20 +701,20 @@ function drawSlideAtLocalTime(
       let floatSc = 1;
 
       if (slide.floatEffect === 'levitate-glow') {
-        floatDy = Math.sin((localSec - delay) * 2.5 + idx) * 9;
+        floatDy = Math.sin((localSec - delay) * 2.5 + idx) * 9 * s;
         floatSc = 1 + Math.sin((localSec - delay) * 2.5) * 0.018;
       } else if (slide.floatEffect === 'pendulum-drift') {
-        floatDx = Math.sin((localSec - delay) * 1.9 + idx) * 10;
-        floatDy = Math.cos((localSec - delay) * 2.2) * 6;
+        floatDx = Math.sin((localSec - delay) * 1.9 + idx) * 10 * s;
+        floatDy = Math.cos((localSec - delay) * 2.2) * 6 * s;
       } else if (slide.floatEffect === 'zoom-breathe') {
         floatSc = 1 + Math.sin((localSec - delay) * 2.8 + idx) * 0.036;
       } else {
-        floatDx = Math.cos((localSec - delay) * 2.1 + idx) * 7;
-        floatDy = Math.sin((localSec - delay) * 2.6 + idx) * 8;
+        floatDx = Math.cos((localSec - delay) * 2.1 + idx) * 7 * s;
+        floatDy = Math.sin((localSec - delay) * 2.6 + idx) * 8 * s;
       }
 
       const cx = px + pw / 2 + floatDx;
-      const cy = py + ph / 2 + floatDy + (1 - easeOutCubic(enterP)) * 34;
+      const cy = py + ph / 2 + floatDy + (1 - easeOutCubic(enterP)) * 34 * s;
       const totalScale = (0.82 + 0.18 * spring) * floatSc;
 
       // 바닥 다이나믹 그림자
@@ -520,9 +724,9 @@ function drawSlideAtLocalTime(
       ctx.beginPath();
       ctx.ellipse(
         px + pw / 2 + floatDx * 0.4,
-        py + ph + 6,
-        Math.max(24, pw * 0.36 * (1 - floatDy * 0.008)),
-        10,
+        py + ph + 6 * s,
+        Math.max(24 * s, pw * 0.36 * (1 - (floatDy / s) * 0.008)),
+        10 * s,
         0,
         0,
         Math.PI * 2
@@ -531,6 +735,7 @@ function drawSlideAtLocalTime(
       ctx.restore();
 
       ctx.save();
+      applyHighQualityCanvasSmoothing(ctx);
       ctx.globalAlpha = clamp01(enterP * 1.5);
       ctx.translate(cx, cy);
       ctx.scale(prod.flip ? -totalScale : totalScale, totalScale);
@@ -543,7 +748,7 @@ function drawSlideAtLocalTime(
     if (pFade > 0) {
       ctx.save();
       ctx.globalAlpha = pFade;
-      ctx.drawImage(slide.fullCanvas, 0, 0, VIDEO_W, VIDEO_H);
+      ctx.drawImage(slide.fullCanvas, 0, 0, outW, outH);
       ctx.restore();
     }
   }
@@ -551,10 +756,10 @@ function drawSlideAtLocalTime(
   // 4. 가격 · 핵심 혜택 강조되는 효과 (Hero Price Spring Pop + Periodic Pulse + Light Sheen)
   if (slide.priceRect) {
     const gr = slide.priceRect;
-    const gx = gr.x * VIDEO_W;
-    const gy = gr.y * VIDEO_H;
-    const gw = gr.w * VIDEO_W;
-    const gh = gr.h * VIDEO_H;
+    const gx = gr.x * outW;
+    const gy = gr.y * outH;
+    const gw = gr.w * outW;
+    const gh = gr.h * outH;
 
     const popP = clamp01((localSec - 0.42) / 0.52);
     if (popP > 0) {
@@ -572,24 +777,24 @@ function drawSlideAtLocalTime(
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(gx - 28, gy - 24, gw + 56, gh + 48);
+      ctx.rect(gx - 28 * s, gy - 24 * s, gw + 56 * s, gh + 48 * s);
       ctx.clip();
       ctx.globalAlpha = clamp01(popP * 1.8);
       ctx.translate(gcx, gcy);
       ctx.scale(emphScale, emphScale);
       ctx.translate(-gcx, -gcy);
-      ctx.drawImage(slide.noProdCanvas, 0, 0, VIDEO_W, VIDEO_H);
+      ctx.drawImage(slide.noProdCanvas, 0, 0, outW, outH);
 
       // 대각선 골드·화이트 광택 스윕 (Specular Sheen)
       const sheenCycle = ((localSec - 0.9) % 1.9) / 1.1;
       if (localSec > 0.9 && sheenCycle >= 0 && sheenCycle <= 1) {
-        const sx = gx - gw * 0.35 + (gw * 1.7) * easeInOutCubic(sheenCycle);
-        const grad = ctx.createLinearGradient(sx - 65, gy, sx + 65, gy + gh);
+        const sx = gx - gw * 0.35 + gw * 1.7 * easeInOutCubic(sheenCycle);
+        const grad = ctx.createLinearGradient(sx - 65 * s, gy, sx + 65 * s, gy + gh);
         grad.addColorStop(0, 'rgba(255,255,255,0)');
         grad.addColorStop(0.5, 'rgba(255,250,220,0.58)');
         grad.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = grad;
-        ctx.fillRect(gx - 10, gy - 10, gw + 20, gh + 20);
+        ctx.fillRect(gx - 10 * s, gy - 10 * s, gw + 20 * s, gh + 20 * s);
       }
       ctx.restore();
 
@@ -597,19 +802,20 @@ function drawSlideAtLocalTime(
       if (slide.emphasisEffect === 'neon-ring' && pulseWave > 0.1) {
         ctx.save();
         ctx.strokeStyle = slide.accentColor;
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = 3.5 * s;
         ctx.globalAlpha = pulseWave * 0.55;
         ctx.strokeRect(
-          gx - 6 * pulseWave,
-          gy - 6 * pulseWave,
-          gw + 12 * pulseWave,
-          gh + 12 * pulseWave
+          gx - 6 * s * pulseWave,
+          gy - 6 * s * pulseWave,
+          gw + 12 * s * pulseWave,
+          gh + 12 * s * pulseWave
         );
         ctx.restore();
       }
     }
   }
 
+  ctx.restore();
   ctx.restore();
 }
 
@@ -621,48 +827,57 @@ function drawSceneTransition(
   toLocalSec: number,
   tNorm: number,
   offA: HTMLCanvasElement,
-  offB: HTMLCanvasElement
+  offB: HTMLCanvasElement,
+  outW: number,
+  outH: number
 ): void {
+  const s = outW / BASE_TV_BOARD_W;
   const ctxA = offA.getContext('2d')!;
   const ctxB = offB.getContext('2d')!;
-  ctxA.clearRect(0, 0, VIDEO_W, VIDEO_H);
-  ctxB.clearRect(0, 0, VIDEO_W, VIDEO_H);
+  applyHighQualityCanvasSmoothing(ctx);
+  applyHighQualityCanvasSmoothing(ctxA);
+  applyHighQualityCanvasSmoothing(ctxB);
 
-  drawSlideAtLocalTime(ctxA, fromSlide, fromLocalSec);
-  drawSlideAtLocalTime(ctxB, toSlide, toLocalSec);
+  ctxA.clearRect(0, 0, outW, outH);
+  ctxB.clearRect(0, 0, outW, outH);
+
+  drawSlideAtLocalTime(ctxA, fromSlide, fromLocalSec, outW, outH);
+  drawSlideAtLocalTime(ctxB, toSlide, toLocalSec, outW, outH);
 
   const p = easeInOutCubic(tNorm);
   const tr = fromSlide.transitionOut;
 
-  ctx.clearRect(0, 0, VIDEO_W, VIDEO_H);
+  ctx.clearRect(0, 0, outW, outH);
 
   if (tr === 'whip-left') {
-    const shift = Math.round(p * VIDEO_W);
+    const shift = Math.round(p * outW);
     ctx.drawImage(offA, -shift, 0);
-    ctx.drawImage(offB, VIDEO_W - shift, 0);
+    ctx.drawImage(offB, outW - shift, 0);
     ctx.fillStyle = toSlide.accentColor;
-    ctx.fillRect(VIDEO_W - shift - 6, 0, 12, VIDEO_H);
+    ctx.fillRect(outW - shift - Math.round(6 * s), 0, Math.round(12 * s), outH);
     return;
   }
 
   if (tr === 'editorial-lift') {
-    const shiftY = Math.round(p * VIDEO_H);
+    const shiftY = Math.round(p * outH);
     ctx.drawImage(offA, 0, -Math.round(shiftY * 0.35));
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.fillRect(0, 0, VIDEO_W, VIDEO_H);
-    ctx.drawImage(offB, 0, VIDEO_H - shiftY);
+    ctx.fillRect(0, 0, outW, outH);
+    ctx.drawImage(offB, 0, outH - shiftY);
     return;
   }
 
   if (tr === 'diagonal-slash') {
     ctx.drawImage(offA, 0, 0);
-    const sweep = -260 + p * (VIDEO_W + 520);
+    const over = 260 * s;
+    const slant = 240 * s;
+    const sweep = -over + p * (outW + over * 2);
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(sweep, 0);
-    ctx.lineTo(sweep - 240, VIDEO_H);
-    ctx.lineTo(0, VIDEO_H);
+    ctx.lineTo(sweep - slant, outH);
+    ctx.lineTo(0, outH);
     ctx.closePath();
     ctx.clip();
     ctx.drawImage(offB, 0, 0);
@@ -670,10 +885,10 @@ function drawSceneTransition(
 
     ctx.save();
     ctx.strokeStyle = toSlide.goldColor;
-    ctx.lineWidth = 8;
+    ctx.lineWidth = 8 * s;
     ctx.beginPath();
     ctx.moveTo(sweep, 0);
-    ctx.lineTo(sweep - 240, VIDEO_H);
+    ctx.lineTo(sweep - slant, outH);
     ctx.stroke();
     ctx.restore();
     return;
@@ -681,10 +896,10 @@ function drawSceneTransition(
 
   if (tr === 'circle-iris') {
     ctx.drawImage(offA, 0, 0);
-    const maxR = Math.hypot(VIDEO_W, VIDEO_H) * 0.75;
+    const maxR = Math.hypot(outW, outH) * 0.75;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(VIDEO_W * 0.62, VIDEO_H * 0.5, Math.max(1, p * maxR), 0, Math.PI * 2);
+    ctx.arc(outW * 0.62, outH * 0.5, Math.max(1, p * maxR), 0, Math.PI * 2);
     ctx.clip();
     ctx.drawImage(offB, 0, 0);
     ctx.restore();
@@ -695,18 +910,18 @@ function drawSceneTransition(
   ctx.save();
   const sOut = 1 + p * 0.18;
   ctx.globalAlpha = 1 - p;
-  ctx.translate(VIDEO_W / 2, VIDEO_H / 2);
+  ctx.translate(outW / 2, outH / 2);
   ctx.scale(sOut, sOut);
-  ctx.translate(-VIDEO_W / 2, -VIDEO_H / 2);
+  ctx.translate(-outW / 2, -outH / 2);
   ctx.drawImage(offA, 0, 0);
   ctx.restore();
 
   ctx.save();
   const sIn = 0.88 + p * 0.12;
   ctx.globalAlpha = p;
-  ctx.translate(VIDEO_W / 2, VIDEO_H / 2);
+  ctx.translate(outW / 2, outH / 2);
   ctx.scale(sIn, sIn);
-  ctx.translate(-VIDEO_W / 2, -VIDEO_H / 2);
+  ctx.translate(-outW / 2, -outH / 2);
   ctx.drawImage(offB, 0, 0);
   ctx.restore();
 }
@@ -740,6 +955,7 @@ const TRANSITION_EFFECTS: readonly TransitionEffect[] = [
 async function captureSlideLayers(
   boardEl: HTMLElement,
   spec: StorePopSpec,
+  renderScale: number,
   prevEffects: {
     t?: TextEntranceEffect;
     f?: FloatMotionEffect;
@@ -747,6 +963,8 @@ async function captureSlideLayers(
     tr?: TransitionEffect;
   }
 ): Promise<CapturedSlideAsset> {
+  await waitForBoardFontsAndImages(boardEl);
+
   const th = MONTHLY_THEMES_12.find((m) => m.m === spec.month) || MONTHLY_THEMES_12[0];
 
   const headlineEl = boardEl.querySelector('[data-pop-role="headline"]') as HTMLElement | null;
@@ -774,42 +992,33 @@ async function captureSlideLayers(
     return true;
   };
 
-  // 1) 전체 정적 캔버스
-  const fullCanvas = await toCanvas(boardEl, {
-    width: VIDEO_W,
-    height: VIDEO_H,
-    pixelRatio: 1,
+  const captureOpts = {
+    width: BASE_TV_BOARD_W,
+    height: BASE_TV_BOARD_H,
+    pixelRatio: renderScale,
+    quality: 1,
     cacheBust: true,
     filter: filterNoPrint as (node: Node) => boolean,
-  });
+  };
 
-  // 2) 제품 실사만 숨긴 캔버스 (제목·가격 클리핑 복원용)
+  // 1) 전체 정적 4K UHD 벡터 래스터 캔버스
+  const fullCanvas = await toCanvas(boardEl, captureOpts);
+
+  // 2) 제품 실사만 숨긴 4K UHD 캔버스 (제목·가격 클리핑 복원용)
   const savedProdVis = prodImgs.map((el) => el.style.visibility);
   prodImgs.forEach((el) => {
     el.style.visibility = 'hidden';
   });
 
-  const noProdCanvas = await toCanvas(boardEl, {
-    width: VIDEO_W,
-    height: VIDEO_H,
-    pixelRatio: 1,
-    cacheBust: true,
-    filter: filterNoPrint as (node: Node) => boolean,
-  });
+  const noProdCanvas = await toCanvas(boardEl, captureOpts);
 
-  // 3) 제목·제품·가격을 모두 숨긴 순수 배경 캔버스
+  // 3) 제목·제품·가격을 모두 숨긴 순수 4K UHD 배경 캔버스
   const savedHeadVis = headlineEl?.style.visibility || '';
   const savedPriceVis = priceEl?.style.visibility || '';
   if (headlineEl) headlineEl.style.visibility = 'hidden';
   if (priceEl) priceEl.style.visibility = 'hidden';
 
-  const bgCanvas = await toCanvas(boardEl, {
-    width: VIDEO_W,
-    height: VIDEO_H,
-    pixelRatio: 1,
-    cacheBust: true,
-    filter: filterNoPrint as (node: Node) => boolean,
-  });
+  const bgCanvas = await toCanvas(boardEl, captureOpts);
 
   // 원상 복구
   if (headlineEl) headlineEl.style.visibility = savedHeadVis;
@@ -848,12 +1057,20 @@ export async function exportStorePopTvMotionMp4(params: {
   specs: StorePopSpec[];
   mountSlideAndGetBoard: (spec: StorePopSpec) => Promise<HTMLElement>;
   onProgress?: (prog: TvVideoExportProgress) => void;
-}): Promise<{ blob: Blob; filename: string }> {
+}): Promise<{ blob: Blob; filename: string; resolutionLabel: string }> {
   const { specs, mountSlideAndGetBoard, onProgress } = params;
   const targetSpecs = specs.length > 0 ? specs : [];
   if (targetSpecs.length === 0) {
     throw new Error('영상으로 만들 시안이 없습니다.');
   }
+
+  const GlobalVideoEncoder = (window as unknown as { VideoEncoder?: typeof VideoEncoder })
+    .VideoEncoder;
+  const GlobalVideoFrame = (window as unknown as { VideoFrame?: typeof VideoFrame }).VideoFrame;
+
+  const target = await resolveBestVideoEncodeTarget(GlobalVideoEncoder);
+  const outW = target.width;
+  const outH = target.height;
 
   const capturedSlides: CapturedSlideAsset[] = [];
   const prevEffects: {
@@ -867,10 +1084,15 @@ export async function exportStorePopTvMotionMp4(params: {
     onProgress?.({
       phase: 'capturing',
       percent: Math.round(((i + 0.3) / targetSpecs.length) * 30),
-      label: `시안 레이어 분해 및 모션 설계 중 (${i + 1}/${targetSpecs.length})...`,
+      label: `${target.resolutionLabel} 초고화질 벡터 레이어 추출 중 (${i + 1}/${targetSpecs.length})...`,
     });
     const boardEl = await mountSlideAndGetBoard(targetSpecs[i]);
-    const asset = await captureSlideLayers(boardEl, targetSpecs[i], prevEffects);
+    const asset = await captureSlideLayers(
+      boardEl,
+      targetSpecs[i],
+      target.renderScale,
+      prevEffects
+    );
     capturedSlides.push(asset);
   }
 
@@ -880,24 +1102,25 @@ export async function exportStorePopTvMotionMp4(params: {
   const totalFrames = Math.max(FPS * 3, Math.round(totalSec * FPS));
 
   const mainCanvas = document.createElement('canvas');
-  mainCanvas.width = VIDEO_W;
-  mainCanvas.height = VIDEO_H;
+  mainCanvas.width = outW;
+  mainCanvas.height = outH;
   const mainCtx = mainCanvas.getContext('2d')!;
+  applyHighQualityCanvasSmoothing(mainCtx);
 
   const offA = document.createElement('canvas');
-  offA.width = VIDEO_W;
-  offA.height = VIDEO_H;
+  offA.width = outW;
+  offA.height = outH;
   const offB = document.createElement('canvas');
-  offB.width = VIDEO_W;
-  offB.height = VIDEO_H;
+  offB.width = outW;
+  offB.height = outH;
 
   const renderFrameAt = (frameIndex: number) => {
     const tSec = frameIndex / FPS;
     mainCtx.fillStyle = '#0F172A';
-    mainCtx.fillRect(0, 0, VIDEO_W, VIDEO_H);
+    mainCtx.fillRect(0, 0, outW, outH);
 
     if (capturedSlides.length === 1) {
-      drawSlideAtLocalTime(mainCtx, capturedSlides[0], tSec);
+      drawSlideAtLocalTime(mainCtx, capturedSlides[0], tSec, outW, outH);
       return;
     }
 
@@ -916,145 +1139,130 @@ export async function exportStorePopTvMotionMp4(params: {
         trNorm * 0.45,
         trNorm,
         offA,
-        offB
+        offB,
+        outW,
+        outH
       );
     } else {
       drawSlideAtLocalTime(
         mainCtx,
         capturedSlides[slideIdx],
-        Math.min(SLIDE_HOLD_SEC, localInSeg)
+        Math.min(SLIDE_HOLD_SEC, localInSeg),
+        outW,
+        outH
       );
     }
   };
 
-  // Primary Path: WebCodecs VideoEncoder -> 정품 H.264 ISO-BMFF MP4
-  const GlobalVideoEncoder = (window as unknown as { VideoEncoder?: typeof VideoEncoder })
-    .VideoEncoder;
-  const GlobalVideoFrame = (window as unknown as { VideoFrame?: typeof VideoFrame }).VideoFrame;
+  // Primary Path: WebCodecs VideoEncoder -> 정품 H.264 High Profile 4K UHD ISO-BMFF MP4
+  if (GlobalVideoEncoder && GlobalVideoFrame && target.encoderConfig) {
+    const encodedSamples: EncodedVideoSample[] = [];
+    let decoderAvcC: Uint8Array | null = null;
+    let fallbackSps: Uint8Array | null = null;
+    let fallbackPps: Uint8Array | null = null;
+    let encodeError: Error | null = null;
 
-  if (GlobalVideoEncoder && GlobalVideoFrame) {
-    const codecCandidates = [
-      'avc1.42001f',
-      'avc1.42E01f',
-      'avc1.4d001f',
-      'avc1.64001f',
-    ];
-    let chosenConfig: VideoEncoderConfig | null = null;
-    for (const codec of codecCandidates) {
-      try {
-        const cfg: VideoEncoderConfig = {
-          codec,
-          width: VIDEO_W,
-          height: VIDEO_H,
-          bitrate: 4_500_000,
-          framerate: FPS,
-          avc: { format: 'avc' },
-        };
-        const sup = await GlobalVideoEncoder.isConfigSupported(cfg);
-        if (sup.supported) {
-          chosenConfig = sup.config || cfg;
-          break;
+    const encoder = new GlobalVideoEncoder({
+      output: (chunk, meta) => {
+        if (meta?.decoderConfig?.description && !decoderAvcC) {
+          const desc = meta.decoderConfig.description;
+          decoderAvcC =
+            desc instanceof ArrayBuffer
+              ? new Uint8Array(desc)
+              : new Uint8Array(desc.buffer, desc.byteOffset, desc.byteLength);
         }
-      } catch {
-        // try next
+        const rawBuf = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(rawBuf);
+        const norm = normalizeH264SampleAndSpsPps(rawBuf);
+        if (norm.sps) fallbackSps = norm.sps;
+        if (norm.pps) fallbackPps = norm.pps;
+        encodedSamples.push({
+          data: norm.avccSample,
+          isKey: chunk.type === 'key',
+        });
+      },
+      error: (err) => {
+        encodeError = err instanceof Error ? err : new Error(String(err));
+      },
+    });
+
+    encoder.configure(target.encoderConfig);
+
+    for (let f = 0; f < totalFrames; f++) {
+      if (encodeError) throw encodeError;
+      renderFrameAt(f);
+
+      const timestampUs = Math.round((f * 1_000_000) / FPS);
+      const durationUs = Math.round(1_000_000 / FPS);
+      const vf = new GlobalVideoFrame(mainCanvas, {
+        timestamp: timestampUs,
+        duration: durationUs,
+      });
+      encoder.encode(vf, { keyFrame: f % FPS === 0 });
+      vf.close();
+
+      // 4K UHD 프레임 인코딩 큐 과부하 방지 (VRAM 백프레셔 드레인)
+      if (encoder.encodeQueueSize > 6) {
+        let guard = 0;
+        while (encoder.encodeQueueSize > 3 && !encodeError && guard < 120) {
+          await new Promise((r) => window.setTimeout(r, 5));
+          guard++;
+        }
+      }
+
+      if (f % 8 === 0) {
+        onProgress?.({
+          phase: 'encoding',
+          percent: 30 + Math.round((f / totalFrames) * 62),
+          label: `${target.resolutionLabel} 초고화질 MP4 인코딩 중 (${Math.round(
+            (f / totalFrames) * 100
+          )}%)...`,
+        });
+        await new Promise((r) => window.setTimeout(r, 0));
       }
     }
 
-    if (chosenConfig) {
-      const encodedSamples: EncodedVideoSample[] = [];
-      let decoderAvcC: Uint8Array | null = null;
-      let fallbackSps: Uint8Array | null = null;
-      let fallbackPps: Uint8Array | null = null;
-      let encodeError: Error | null = null;
+    await encoder.flush();
+    encoder.close();
 
-      const encoder = new GlobalVideoEncoder({
-        output: (chunk, meta) => {
-          if (meta?.decoderConfig?.description && !decoderAvcC) {
-            const desc = meta.decoderConfig.description;
-            decoderAvcC =
-              desc instanceof ArrayBuffer
-                ? new Uint8Array(desc)
-                : new Uint8Array(desc.buffer, desc.byteOffset, desc.byteLength);
-          }
-          const rawBuf = new Uint8Array(chunk.byteLength);
-          chunk.copyTo(rawBuf);
-          const norm = normalizeH264SampleAndSpsPps(rawBuf);
-          if (norm.sps) fallbackSps = norm.sps;
-          if (norm.pps) fallbackPps = norm.pps;
-          encodedSamples.push({
-            data: norm.avccSample,
-            isKey: chunk.type === 'key',
-          });
-        },
-        error: (err) => {
-          encodeError = err instanceof Error ? err : new Error(String(err));
-        },
+    if (encodeError) throw encodeError;
+
+    const finalAvcC =
+      decoderAvcC ||
+      (fallbackSps && fallbackPps
+        ? buildAvcCPayloadFromSpsPps(fallbackSps, fallbackPps)
+        : null);
+
+    if (finalAvcC && encodedSamples.length > 0) {
+      onProgress?.({
+        phase: 'muxing',
+        percent: 96,
+        label: `${target.resolutionLabel} MP4 파일 패키징 마무리 중...`,
       });
-
-      encoder.configure(chosenConfig);
-
-      for (let f = 0; f < totalFrames; f++) {
-        if (encodeError) throw encodeError;
-        renderFrameAt(f);
-
-        const timestampUs = Math.round((f * 1_000_000) / FPS);
-        const durationUs = Math.round(1_000_000 / FPS);
-        const vf = new GlobalVideoFrame(mainCanvas, {
-          timestamp: timestampUs,
-          duration: durationUs,
-        });
-        encoder.encode(vf, { keyFrame: f % FPS === 0 });
-        vf.close();
-
-        if (f % 10 === 0) {
-          onProgress?.({
-            phase: 'encoding',
-            percent: 30 + Math.round((f / totalFrames) * 62),
-            label: `랜덤 모션 효과 렌더링 · MP4 인코딩 중 (${Math.round(
-              (f / totalFrames) * 100
-            )}%)...`,
-          });
-          // UI 응답성 유지 및 인코더 큐 드레인
-          await new Promise((r) => window.setTimeout(r, 0));
-        }
-      }
-
-      await encoder.flush();
-      encoder.close();
-
-      if (encodeError) throw encodeError;
-
-      const finalAvcC =
-        decoderAvcC ||
-        (fallbackSps && fallbackPps
-          ? buildAvcCPayloadFromSpsPps(fallbackSps, fallbackPps)
-          : null);
-
-      if (finalAvcC && encodedSamples.length > 0) {
-        onProgress?.({
-          phase: 'muxing',
-          percent: 96,
-          label: 'MP4 비디오 파일 패키징 마무리 중...',
-        });
-        const mp4Blob = muxH264SamplesToMp4(
-          encodedSamples,
-          finalAvcC,
-          VIDEO_W,
-          VIDEO_H,
-          FPS
-        );
-        const branch = targetSpecs[0]?.store?.branchName || '하이마트';
-        const filename = `[매장TV_모션POP]_${branch}_${targetSpecs.length}편_${new Date()
-          .toISOString()
-          .slice(0, 10)}.mp4`;
-        return { blob: mp4Blob, filename };
-      }
+      const mp4Blob = muxH264SamplesToMp4(
+        encodedSamples,
+        finalAvcC,
+        outW,
+        outH,
+        FPS
+      );
+      const branch = targetSpecs[0]?.store?.branchName || '하이마트';
+      const filename = `[매장TV_${target.resolutionTag}_모션POP]_${branch}_${targetSpecs.length}편_${new Date()
+        .toISOString()
+        .slice(0, 10)}.mp4`;
+      return {
+        blob: mp4Blob,
+        filename,
+        resolutionLabel: target.resolutionLabel,
+      };
     }
   }
 
-  // Fallback Path: MediaRecorder 스트림 녹화 (구형 브라우저 호환)
+  // Fallback Path: MediaRecorder 고비트레이트 스트림 녹화 (구형 브라우저 호환)
   const stream = mainCanvas.captureStream(FPS);
   const mimeCandidates = [
+    'video/mp4;codecs=avc1.640033',
+    'video/mp4;codecs=avc1.640028',
     'video/mp4;codecs=avc1.42E01E',
     'video/mp4',
     'video/webm;codecs=h264',
@@ -1067,8 +1275,11 @@ export async function exportStorePopTvMotionMp4(params: {
 
   const chunks: BlobPart[] = [];
   const recorder = chosenMime
-    ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 4_500_000 })
-    : new MediaRecorder(stream);
+    ? new MediaRecorder(stream, {
+        mimeType: chosenMime,
+        videoBitsPerSecond: target.bitrate,
+      })
+    : new MediaRecorder(stream, { videoBitsPerSecond: target.bitrate });
 
   recorder.ondataavailable = (ev) => {
     if (ev.data && ev.data.size > 0) chunks.push(ev.data);
@@ -1087,7 +1298,9 @@ export async function exportStorePopTvMotionMp4(params: {
       onProgress?.({
         phase: 'encoding',
         percent: 30 + Math.round((f / totalFrames) * 66),
-        label: `실시간 모션 녹화 중 (${Math.round((f / totalFrames) * 100)}%)...`,
+        label: `${target.resolutionLabel} 고화질 모션 녹화 중 (${Math.round(
+          (f / totalFrames) * 100
+        )}%)...`,
       });
     }
     await new Promise((r) => window.setTimeout(r, Math.round(1000 / FPS)));
@@ -1097,8 +1310,12 @@ export async function exportStorePopTvMotionMp4(params: {
 
   const blob = await stopPromise;
   const branch = targetSpecs[0]?.store?.branchName || '하이마트';
-  const filename = `[매장TV_모션POP]_${branch}_${targetSpecs.length}편_${new Date()
+  const filename = `[매장TV_${target.resolutionTag}_모션POP]_${branch}_${targetSpecs.length}편_${new Date()
     .toISOString()
     .slice(0, 10)}.mp4`;
-  return { blob, filename };
+  return {
+    blob,
+    filename,
+    resolutionLabel: target.resolutionLabel,
+  };
 }

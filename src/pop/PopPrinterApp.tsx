@@ -33,7 +33,8 @@ import ImageScannerModal from './ImageScannerModal';
 import { FlagshipModalShell } from '../components/ui/FlagshipModalShell';
 import { openGlobalSettingsModal, POP_GEMINI_MODEL_STORAGE_KEY } from '../components/GlobalSettingsModal';
 import { SHARED_GEMINI_KEY_UPDATED_EVENT } from '../utils/aiImageParser';
-import { toJpeg } from 'html-to-image';
+import { toPng } from 'html-to-image';
+import { waitForPrintFontsAndPaint } from '../utils/highDpiPrintExport';
 import jsPDF from 'jspdf';
 
 export interface PopPrinterAppProps {
@@ -385,17 +386,8 @@ function SubscriptionPopPrinterView({ onBackToHome, backLabel }: PopPrinterAppPr
       printArea.style.cssText =
         'display: block; position: fixed; left: -20000px; top: 0; width: 1200px; min-width: 1200px; background: #ffffff; z-index: -1; pointer-events: none;';
 
-      if (typeof document !== 'undefined' && (document as any).fonts?.ready) {
-        try {
-          await (document as any).fonts.ready;
-        } catch {
-          // ignore
-        }
-      }
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      );
-      await new Promise((resolve) => setTimeout(resolve, 220));
+      await waitForPrintFontsAndPaint(printArea);
+      await new Promise((resolve) => setTimeout(resolve, 160));
 
       const isA3 = targetPaper === 'a3-portrait';
       const is4Up = targetPaper === 'a4-4up';
@@ -411,6 +403,7 @@ function SubscriptionPopPrinterView({ onBackToHome, backLabel }: PopPrinterAppPr
         orientation: isA3 ? 'portrait' : 'landscape',
         unit: 'mm',
         format: isA3 ? 'a3' : 'a4',
+        compress: true,
       });
 
       const pageWidthMm = 297;
@@ -420,12 +413,13 @@ function SubscriptionPopPrinterView({ onBackToHome, backLabel }: PopPrinterAppPr
         const page = pages[i] as HTMLElement;
         const captureW = page.offsetWidth;
         const captureH = page.offsetHeight;
-        const pageDataUrl = await toJpeg(page, {
-          quality: 0.97,
+        // 무손실 PNG + 315~365+ DPI 초고해상도 래스터화로 대형 인쇄 시 글씨 번짐 원천 차단
+        const pageDataUrl = await toPng(page, {
+          quality: 1,
           backgroundColor: '#ffffff',
           width: captureW,
           height: captureH,
-          pixelRatio: isA3 ? 3.4 : is4Up ? 2.8 : 2.4,
+          pixelRatio: isA3 ? 6.2 : 3.8,
           style: {
             transform: 'none',
             margin: '0',
@@ -433,7 +427,7 @@ function SubscriptionPopPrinterView({ onBackToHome, backLabel }: PopPrinterAppPr
         });
 
         if (i > 0) pdf.addPage();
-        pdf.addImage(pageDataUrl, 'JPEG', 0, 0, pageWidthMm, pageHeightMm);
+        pdf.addImage(pageDataUrl, 'PNG', 0, 0, pageWidthMm, pageHeightMm, undefined, 'FAST');
       }
 
       const defaultName = isA3
