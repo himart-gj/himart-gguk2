@@ -317,6 +317,9 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     justifyContent: 'space-between',
     boxSizing: 'border-box',
     userSelect: effectiveInteractive ? 'text' : 'none',
+    WebkitFontSmoothing: 'antialiased',
+    MozOsxFontSmoothing: 'grayscale',
+    textRendering: 'geometricPrecision',
     WebkitPrintColorAdjust: 'exact',
     printColorAdjust: 'exact',
   };

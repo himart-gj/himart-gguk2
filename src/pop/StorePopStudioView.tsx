@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toPng } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 import { FlagshipModalShell } from '../components/ui/FlagshipModalShell';
+import { waitForPrintFontsAndPaint } from '../utils/highDpiPrintExport';
 import { ViewportSafePopover } from '../components/ui/ViewportSafePopover';
 import { parseDisplayCatalogFile } from './displayExcel';
 import { DisplayCatalogEntry } from './displayTypes';
@@ -203,7 +204,14 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   const [toast, setToast] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [mp4Progress, setMp4Progress] = useState<TvVideoExportProgress | null>(null);
-  const [mp4StageSpec, setMp4StageSpec] = useState<StorePopSpec | null>(null);
+  const [offscreenStageJob, setOffscreenStageJob] = useState<{
+    spec: StorePopSpec;
+    forceWide: boolean;
+  } | null>(null);
+  const [tvViewport, setTvViewport] = useState<{ w: number; h: number }>(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1920,
+    h: typeof window !== 'undefined' ? window.innerHeight : 1080,
+  }));
 
   const [previewScale, setPreviewScale] = useState<number>(0.54);
   const [printTargets, setPrintTargets] = useState<StorePopSpec[]>([]);
@@ -389,6 +397,16 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
   }, [selectedPkgItemId, notify]);
+
+  useEffect(() => {
+    if (!isTvOpen) return;
+    const onResize = () => {
+      setTvViewport({ w: window.innerWidth, h: window.innerHeight });
+    };
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [isTvOpen]);
 
   useEffect(() => {
     if (!isTvOpen || !tvPlaying) return;
@@ -890,55 +908,36 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     return [spec];
   };
 
-  const triggerNativePrint = (useQueue = false) => {
+  const mountOffscreenBoard = async (
+    targetSpec: StorePopSpec,
+    forceWide: boolean
+  ): Promise<HTMLElement> => {
+    setOffscreenStageJob({ spec: targetSpec, forceWide });
+    await new Promise((r) => window.setTimeout(r, 130));
+    const board = mp4StageWrapRef.current?.querySelector(
+      '.store-pop-artboard'
+    ) as HTMLElement | null;
+    if (!board) {
+      throw new Error('오프스크린 아트보드 마운트에 실패했습니다.');
+    }
+    await waitForPrintFontsAndPaint(board);
+    return board;
+  };
+
+  const triggerNativePrint = async (useQueue = false) => {
     const list = buildPrintTargetSpecs(useQueue);
     setPrintTargets(list);
-    window.setTimeout(() => {
-      window.print();
-    }, 120);
+    await new Promise((r) => window.setTimeout(r, 140));
+    const mount = document.getElementById('store-pop-print-mount');
+    await waitForPrintFontsAndPaint(mount);
+    window.print();
   };
 
   const exportStudioPdf = async (useQueue = false) => {
     const list = buildPrintTargetSpecs(useQueue);
-    setPrintTargets(list);
     setIsExporting(true);
 
-    await new Promise((r) => window.setTimeout(r, 180));
     try {
-      const mount = document.getElementById('store-pop-print-mount');
-      if (!mount) return;
-      const origCss = mount.style.cssText;
-      mount.style.cssText =
-        'display:block !important; position:fixed; left:-99999px; top:0; z-index:-1;';
-
-      const sheets = Array.from(
-        mount.querySelectorAll('.studio-print-sheet')
-      ) as HTMLElement[];
-      if (sheets.length === 0) {
-        mount.style.cssText = origCss;
-        return;
-      }
-
-      const isLandscape = spec.fmt === 'A5_2UP' || spec.fmt === 'TV_16_9';
-      const pdfFormat = spec.fmt === 'A3' ? 'a3' : 'a4';
-      const pdf = new jsPDF({
-        orientation: isLandscape ? 'landscape' : 'portrait',
-        unit: 'mm',
-        format: pdfFormat,
-      });
-
-      const pageW = pdf.internal.pageSize.getWidth();
-      const pageH = pdf.internal.pageSize.getHeight();
-
-      for (let i = 0; i < sheets.length; i++) {
-        if (i > 0) pdf.addPage();
-        const dataUrl = await toPng(sheets[i], {
-          pixelRatio: 3.2,
-          cacheBust: true,
-        });
-        pdf.addImage(dataUrl, 'PNG', 0, 0, pageW, pageH);
-      }
-
       const label =
         useQueue && queue.length >= 1
           ? `보관함통합_${queue.length}건`
@@ -947,30 +946,117 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
               : spec.tpl === 'display'
               ? spec.display.modelCode
               : spec.single.modelCode) || '양식';
-      pdf.save(`[매장POP]_${spec.store.branchName}_${spec.fmt}_${label}.pdf`);
 
-      mount.style.cssText = origCss;
-      notify(
-        useQueue && queue.length >= 1
-          ? `보관함 ${queue.length}건(${sheets.length}페이지) 통합 PDF 저장이 완료되었습니다.`
-          : '고해상도 PDF 저장이 완료되었습니다.'
-      );
+      // TV 16:9 규격은 위아래 레터박스 축소 없이 정밀 16:9 와이드 4K UHD(3840×2160) 무손실 페이지로 직결 생성
+      if (spec.fmt === 'TV_16_9') {
+        const tvPageW = 338.67;
+        const tvPageH = 190.5;
+        const pdf = new jsPDF({
+          orientation: 'landscape',
+          unit: 'mm',
+          format: [tvPageW, tvPageH],
+          compress: true,
+        });
+
+        for (let i = 0; i < list.length; i++) {
+          if (i > 0) pdf.addPage([tvPageW, tvPageH], 'landscape');
+          const board = await mountOffscreenBoard(list[i], true);
+          const dataUrl = await toPng(board, {
+            width: 1280,
+            height: 720,
+            pixelRatio: 3, // 3840 × 2160 (True 4K UHD)
+            quality: 1,
+            cacheBust: true,
+            filter: (node) =>
+              !(node instanceof HTMLElement && node.classList.contains('no-print')),
+          });
+          pdf.addImage(dataUrl, 'PNG', 0, 0, tvPageW, tvPageH, undefined, 'FAST');
+        }
+
+        pdf.save(`[매장POP_4K]_${spec.store.branchName}_TV16x9_${label}.pdf`);
+        notify(
+          useQueue && queue.length >= 1
+            ? `보관함 ${list.length}건 4K UHD(3840×2160) 와이드 통합 PDF 저장이 완료되었습니다.`
+            : '4K UHD(3840×2160) 초고화질 와이드 PDF 저장이 완료되었습니다.'
+        );
+        return;
+      }
+
+      setPrintTargets(list);
+      await new Promise((r) => window.setTimeout(r, 180));
+
+      const mount = document.getElementById('store-pop-print-mount');
+      if (!mount) return;
+      const origCss = mount.style.cssText;
+      mount.style.cssText =
+        'display:block !important; position:fixed; left:-99999px; top:0; z-index:-1;';
+
+      try {
+        await waitForPrintFontsAndPaint(mount);
+        const sheets = Array.from(
+          mount.querySelectorAll('.studio-print-sheet')
+        ) as HTMLElement[];
+        if (sheets.length === 0) {
+          return;
+        }
+
+        const isLandscape = spec.fmt === 'A5_2UP';
+        const pdfFormat = spec.fmt === 'A3' ? 'a3' : 'a4';
+        const pdf = new jsPDF({
+          orientation: isLandscape ? 'landscape' : 'portrait',
+          unit: 'mm',
+          format: pdfFormat,
+          compress: true,
+        });
+
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        // A3 대형 포스터 ~384 DPI(4490×6350px), A4/A5 2분할 ~422 DPI(3492×4939px) 인쇄소 마스터급 해상도
+        const sheetPixelRatio = spec.fmt === 'A3' ? 4.0 : 4.4;
+
+        for (let i = 0; i < sheets.length; i++) {
+          if (i > 0) pdf.addPage();
+          const dataUrl = await toPng(sheets[i], {
+            quality: 1,
+            pixelRatio: sheetPixelRatio,
+            cacheBust: true,
+          });
+          pdf.addImage(dataUrl, 'PNG', 0, 0, pageW, pageH, undefined, 'FAST');
+        }
+
+        pdf.save(`[매장POP]_${spec.store.branchName}_${spec.fmt}_${label}.pdf`);
+        notify(
+          useQueue && queue.length >= 1
+            ? `보관함 ${queue.length}건(${sheets.length}페이지) 초고해상도(400DPI급) 통합 PDF 저장이 완료되었습니다.`
+            : '초고해상도(400DPI급) 인쇄용 PDF 저장이 완료되었습니다.'
+        );
+      } finally {
+        mount.style.cssText = origCss;
+      }
     } catch {
       notify('PDF 생성 중 오류가 발생했습니다.');
     } finally {
+      setOffscreenStageJob(null);
       setIsExporting(false);
     }
   };
 
   const exportSinglePng = async () => {
-    const liveBoard = document.querySelector(
-      '#live-artboard-capture .store-pop-artboard'
-    ) as HTMLElement | null;
-    if (!liveBoard) return;
     setIsExporting(true);
     try {
-      const dataUrl = await toPng(liveBoard, {
-        pixelRatio: spec.fmt === 'TV_16_9' ? 1.5 : 2,
+      const targetWide = spec.fmt === 'TV_16_9';
+      // 축소된 미리보기(scale 0.54x) 대신 1:1 무변형 오프스크린 마운트에서 네이티브 벡터 래스터화
+      const board = await mountOffscreenBoard(spec, targetWide);
+      const boardW = targetWide ? 1280 : 840;
+      const boardH = targetWide ? 720 : 1188;
+      // TV 16:9 -> 3840×2160 (True 4K UHD) / 인쇄 포스터 -> 3528×4990 (A4 426DPI · A3 302DPI)
+      const ratio = targetWide ? 3 : 4.2;
+
+      const dataUrl = await toPng(board, {
+        width: boardW,
+        height: boardH,
+        pixelRatio: ratio,
+        quality: 1,
         cacheBust: true,
         filter: (node) => {
           if (node instanceof HTMLElement && node.classList.contains('no-print')) {
@@ -986,15 +1072,21 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           : spec.tpl === 'display'
           ? spec.display.modelCode
           : spec.single.modelCode) || '양식';
+      const resSuffix = targetWide ? '4K_UHD' : '420DPI';
       a.href = dataUrl;
-      a.download = `[매장POP]_${spec.store.branchName}_${spec.month}월_${label}.png`;
+      a.download = `[매장POP_${resSuffix}]_${spec.store.branchName}_${spec.month}월_${label}.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      notify('고해상도 PNG 이미지가 다운로드되었습니다.');
+      notify(
+        targetWide
+          ? '85인치 대형 TV용 4K UHD(3840×2160) 무손실 PNG 이미지가 다운로드되었습니다.'
+          : '초고해상도(3528×4990 · 420DPI급) PNG 이미지가 다운로드되었습니다.'
+      );
     } catch {
       notify('PNG 이미지 저장에 실패했습니다.');
     } finally {
+      setOffscreenStageJob(null);
       setIsExporting(false);
     }
   };
@@ -1005,23 +1097,15 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     setMp4Progress({
       phase: 'capturing',
       percent: 5,
-      label: 'TV 16:9 와이드 시안 모션 레이어 준비 중...',
+      label: '85인치 대형 TV용 4K UHD(3840×2160) 모션 레이어 준비 중...',
     });
 
     try {
       const mountSlideAndGetBoard = async (slideSpec: StorePopSpec): Promise<HTMLElement> => {
-        setMp4StageSpec(slideSpec);
-        await new Promise((r) => window.setTimeout(r, 140));
-        const board = mp4StageWrapRef.current?.querySelector(
-          '.store-pop-artboard'
-        ) as HTMLElement | null;
-        if (!board) {
-          throw new Error('아트보드 마운트에 실패했습니다.');
-        }
-        return board;
+        return mountOffscreenBoard(slideSpec, true);
       };
 
-      const { blob, filename } = await exportStorePopTvMotionMp4({
+      const { blob, filename, resolutionLabel } = await exportStorePopTvMotionMp4({
         specs: targetList,
         mountSlideAndGetBoard,
         onProgress: (p) => setMp4Progress(p),
@@ -1037,12 +1121,12 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
       window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
 
       notify(
-        `랜덤 모션 효과(타이틀 등장·실사 무빙·가격 강조·장면 전환)가 적용된 MP4 영상(${targetList.length}편)이 다운로드되었습니다!`
+        `${resolutionLabel} 초고화질 모션 MP4 영상(${targetList.length}편)이 다운로드되었습니다!`
       );
     } catch {
       notify('MP4 동영상 생성 중 오류가 발생했습니다.');
     } finally {
-      setMp4StageSpec(null);
+      setOffscreenStageJob(null);
       setMp4Progress(null);
       setIsExporting(false);
     }
@@ -1083,7 +1167,14 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           }}
         >
           <div style={{ overflow: 'hidden', position: 'relative' }}>
-            <div style={{ transform: `scale(${cellScale.toFixed(5)})`, transformOrigin: 'top left' }}>
+            <div
+              className="studio-print-scale-box"
+              style={{
+                ['--print-scale' as any]: cellScale.toFixed(5),
+                transform: `scale(${cellScale.toFixed(5)})`,
+                transformOrigin: 'top left',
+              }}
+            >
               <StorePopArtboard
                 spec={leftSp}
                 customTemplates={customTemplates}
@@ -1092,7 +1183,14 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             </div>
           </div>
           <div style={{ overflow: 'hidden', position: 'relative', borderLeft: '0.3mm dashed #9A9A9A' }}>
-            <div style={{ transform: `scale(${cellScale.toFixed(5)})`, transformOrigin: 'top left' }}>
+            <div
+              className="studio-print-scale-box"
+              style={{
+                ['--print-scale' as any]: cellScale.toFixed(5),
+                transform: `scale(${cellScale.toFixed(5)})`,
+                transformOrigin: 'top left',
+              }}
+            >
               <StorePopArtboard
                 spec={rightSp}
                 customTemplates={customTemplates}
@@ -1121,7 +1219,14 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
           }}
         >
-          <div style={{ transform: `scale(${a3Scale.toFixed(5)})`, transformOrigin: 'top left' }}>
+          <div
+            className="studio-print-scale-box"
+            style={{
+              ['--print-scale' as any]: a3Scale.toFixed(5),
+              transform: `scale(${a3Scale.toFixed(5)})`,
+              transformOrigin: 'top left',
+            }}
+          >
             <StorePopArtboard
               spec={sp}
               customTemplates={customTemplates}
@@ -1159,7 +1264,14 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
               overflow: 'hidden',
             }}
           >
-            <div style={{ transform: `scale(${tvScale.toFixed(5)})`, transformOrigin: 'top left' }}>
+            <div
+              className="studio-print-scale-box"
+              style={{
+                ['--print-scale' as any]: tvScale.toFixed(5),
+                transform: `scale(${tvScale.toFixed(5)})`,
+                transformOrigin: 'top left',
+              }}
+            >
               <StorePopArtboard spec={sp} customTemplates={customTemplates} forceWide />
             </div>
           </div>
@@ -1183,14 +1295,21 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
         }}
       >
-        <div style={{ transform: `scale(${a4Scale.toFixed(5)})`, transformOrigin: 'top left' }}>
+        <div
+          className="studio-print-scale-box"
+          style={{
+            ['--print-scale' as any]: a4Scale.toFixed(5),
+            transform: `scale(${a4Scale.toFixed(5)})`,
+            transformOrigin: 'top left',
+          }}
+        >
           <StorePopArtboard spec={sp} customTemplates={customTemplates} forceWide={false} />
         </div>
       </div>
     ));
   };
 
-  // 다중 페이지(보관함 일괄 출력)에서 2페이지 이후가 절대 잘리지 않도록 static flow 기반 print 규칙 적용
+  // 다중 페이지 잘림 방지 + 브라우저 직접 인쇄 시 CSS transform/drop-shadow로 인한 96DPI 저화질 비트맵 강등 원천 차단
   const pageCssRule = `@media print {
     @page { size: ${
       spec.fmt === 'A3'
@@ -1212,6 +1331,16 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     .studio-print-sheet {
       break-inside: avoid !important;
       page-break-inside: avoid !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    .studio-print-scale-box {
+      transform: none !important;
+      zoom: var(--print-scale, 1) !important;
+    }
+    .store-pop-artboard img {
+      filter: none !important;
+      image-rendering: -webkit-optimize-contrast;
     }
   }`;
 
@@ -1302,7 +1431,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
               {/* 3. 통합 인쇄 버튼 (보관함에 저장된 시안이 있으면 전체 일괄 인쇄로 즉시 작동) */}
               <button
                 type="button"
-                onClick={() => triggerNativePrint(hasSavedQueue)}
+                onClick={() => void triggerNativePrint(hasSavedQueue)}
                 title={
                   hasSavedQueue
                     ? `보관함에 저장된 ${queue.length}건 전체를 ${activeFmtShort} 규격으로 한 번에 인쇄합니다`
@@ -1424,7 +1553,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             >
               <span className="inline-flex items-center gap-2 text-[#6D28D9] dark:text-purple-300">
                 <Film className="w-4 h-4 shrink-0" />
-                <span>랜덤모션 MP4 영상 저장</span>
+                <span>4K 초고화질 모션 MP4 저장</span>
               </span>
               <span className="px-1.5 py-0.5 rounded bg-[#7C3AED] text-white text-[10px] font-black">
                 {hasSavedQueue ? `전체 ${queue.length}편` : '현재 1편'}
@@ -1442,7 +1571,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             >
               <span className="inline-flex items-center gap-2">
                 <Download className="w-4 h-4 text-[#059669] shrink-0" />
-                <span>현재 시안 PNG 고화질 이미지</span>
+                <span>초고화질 PNG 저장 (4K·420DPI)</span>
               </span>
             </button>
           </div>
@@ -1746,7 +1875,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
               <Film className="w-6 h-6 animate-pulse" />
             </div>
             <div className="text-base font-black">
-              TV 와이드 랜덤 모션 MP4 영상 제작 중
+              85인치 대형 TV용 4K UHD 모션 MP4 제작 중
             </div>
             <p className="text-xs font-bold text-[#4E5968] dark:text-slate-400">
               {mp4Progress.label}
@@ -1762,8 +1891,8 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
         </div>
       )}
 
-      {/* 오프스크린 1280x720 MP4 프레임 캡처 스테이지 */}
-      {mp4StageSpec && (
+      {/* 오프스크린 1:1 무변형 마스터 캡처 스테이지 (4K UHD 3840×2160 MP4/PNG 및 420DPI 포스터 캡처용) */}
+      {offscreenStageJob && (
         <div
           ref={mp4StageWrapRef}
           aria-hidden="true"
@@ -1772,17 +1901,17 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             position: 'fixed',
             left: '-19999px',
             top: 0,
-            width: '1280px',
-            height: '720px',
+            width: offscreenStageJob.forceWide ? '1280px' : '840px',
+            height: offscreenStageJob.forceWide ? '720px' : '1188px',
             overflow: 'hidden',
             pointerEvents: 'none',
             zIndex: -10,
           }}
         >
           <StorePopArtboard
-            spec={mp4StageSpec}
+            spec={offscreenStageJob.spec}
             customTemplates={customTemplates}
-            forceWide
+            forceWide={offscreenStageJob.forceWide}
           />
         </div>
       )}
@@ -1937,14 +2066,29 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
 
       {isTvOpen && (
         <div className="no-print fixed inset-0 z-50 bg-black flex items-center justify-center">
-          <div className="fixed top-4 right-5 z-60 flex items-center gap-2 opacity-40 hover:opacity-100 transition">
+          <div className="fixed top-4 right-5 z-60 flex items-center gap-2 opacity-40 hover:opacity-100 transition flex-wrap justify-end">
             <button
               type="button"
               disabled={isExporting}
               onClick={() => void handleExportTvMotionMp4(true)}
               className="px-3.5 py-2 rounded-full bg-[#7C3AED] text-white text-xs font-black cursor-pointer"
             >
-              랜덤모션 MP4 다운로드
+              4K 초고화질 MP4 다운로드
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (typeof document !== 'undefined') {
+                  if (document.fullscreenElement) {
+                    void document.exitFullscreen?.().catch(() => {});
+                  } else {
+                    void document.documentElement.requestFullscreen?.().catch(() => {});
+                  }
+                }
+              }}
+              className="px-3.5 py-2 rounded-full bg-black/75 text-white border border-white/25 text-xs font-bold cursor-pointer"
+            >
+              4K 전체화면 전환
             </button>
             {tvSlides.length > 1 && (
               <button
@@ -1958,14 +2102,19 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             )}
             <button
               type="button"
-              onClick={() => setIsTvOpen(false)}
+              onClick={() => {
+                if (typeof document !== 'undefined' && document.fullscreenElement) {
+                  void document.exitFullscreen?.().catch(() => {});
+                }
+                setIsTvOpen(false);
+              }}
               className="px-4 py-2 rounded-full bg-black/75 text-white border border-white/25 text-xs font-bold cursor-pointer"
             >
               ✕ 화면 닫기
             </button>
           </div>
           {(() => {
-            const sc = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+            const sc = Math.min(tvViewport.w / 1280, tvViewport.h / 720);
             return (
               <div
                 style={{
@@ -1974,7 +2123,8 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                   overflow: 'hidden',
                 }}
               >
-                <div style={{ transform: `scale(${sc.toFixed(4)})`, transformOrigin: 'top left' }}>
+                {/* transform: scale() 대신 네이티브 벡터 zoom을 사용해 43~85인치 4K TV에서도 폰트·로고가 칼핀으로 렌더링됨 */}
+                <div style={{ zoom: Number(sc.toFixed(4)) } as React.CSSProperties}>
                   <StorePopArtboard
                     spec={activeTvSpec}
                     customTemplates={customTemplates}
