@@ -2,8 +2,12 @@ import React from 'react';
 import {
   calcHeadlineFontPx,
   calcHeroPriceFontPx,
+  computePackageSubCalculation,
   formatManwonDisplay,
+  formatWonToManwonStr,
+  normalizePackageSubPeriod,
   PackageStageItem,
+  PackageSubPeriod,
   parseManwonNumber,
 } from './storePopStudioConfig';
 import {
@@ -209,23 +213,41 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
       ? '다품목 구독 결합 혜택'
       : '다품목 동시구매 혜택');
 
+  const subCalc = computePackageSubCalculation(pk);
+  const subPeriodLabel = subCalc.periodBadgeLabel;
+  const phase2TailLabel =
+    isSub && subCalc.isMixedPeriod && subCalc.hasItemMonthlyFees
+      ? subCalc.phase2SurplusWon > 0
+        ? ` (37~60M 월 0원)`
+        : ` (37~60M 월 ${formatWonToManwonStr(subCalc.phase2FinalWon)}만)`
+      : '';
+
   const modeBadgeLabel = isSub
-    ? `다품목 구독 · ${pk.subMonths}${items.length > 0 ? ` · ${items.length}품목` : ''}`
+    ? `다품목 구독 · ${subPeriodLabel}${items.length > 0 ? ` · ${items.length}품목` : ''}`
     : `스페셜 패키지${items.length > 0 ? ` · ${items.length}품목` : ''}`;
   const basePriceLabel = isSub ? '월 기본 구독료 합산' : '단품 개별 합산 기준가';
-  const saveTitleLabel = isSub ? '구독 결합 혜택' : '세트 특별 혜택';
-  const finalPriceLabel = isSub ? `${pk.subMonths} 약정 · 월 통합 체감가` : '세트 최종 체감가';
+  const saveTitleLabel = isSub
+    ? subCalc.totalHiPlusAccounts > 0
+      ? `Hi구독플러스 ${subCalc.totalHiPlusAccounts}구좌 혜택`
+      : '구독 결합 혜택'
+    : '세트 특별 혜택';
+  const finalPriceLabel = isSub
+    ? `${subCalc.isMixedPeriod ? '1~36M 월 체감가' : `${subPeriodLabel} 약정 · 월 통합 체감가`}${phase2TailLabel}`
+    : '세트 최종 체감가';
   const footerPrefix = isSub ? '구독 패키지 상담' : '세트 전담 상담';
 
   const sortedByZ = [...items].sort((a, b) => (a.z || 1) - (b.z || 1));
-  const previewItems: Array<{ id: string; cat: string; model: string }> =
+  const previewItems: Array<{ id: string; cat: string; model: string; subPeriod?: PackageSubPeriod }> =
     items.length > 0
-      ? items
+      ? items.map((it) => ({
+          ...it,
+          subPeriod: normalizePackageSubPeriod(it.subPeriod, subCalc.defaultPeriod),
+        }))
       : thumbnailMode
       ? [
-          { id: 't1', cat: '대형 올레드 TV', model: '77형 주력모델' },
-          { id: 't2', cat: '4도어 키친핏 냉장고', model: '에너지 1등급' },
-          { id: 't3', cat: '원바디 세탁건조기', model: '25kg 올인원' },
+          { id: 't1', cat: '대형 올레드 TV', model: '77형 주력모델', subPeriod: 60 },
+          { id: 't2', cat: '4도어 키친핏 냉장고', model: '에너지 1등급', subPeriod: 60 },
+          { id: 't3', cat: '원바디 세탁건조기', model: '25kg 올인원', subPeriod: 36 },
         ]
       : [];
 
@@ -645,6 +667,11 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                       {idx + 1}
                     </b>
                     <span>{it.cat}</span>
+                    {isSub && it.subPeriod && (
+                      <span style={{ fontSize: '11px', fontWeight: 900, color: '#1D4ED8', background: '#EFF6FF', padding: '1px 6px', borderRadius: '99px' }}>
+                        {it.subPeriod}M
+                      </span>
+                    )}
                     {it.model && (
                       <code style={{ fontFamily: 'Inter, sans-serif', fontSize: '12px', color: theme.accent, fontWeight: 900 }}>
                         {it.model}
@@ -957,6 +984,11 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                       0{idx + 1}
                     </span>
                     <b style={{ fontWeight: 900, color: inkColor }}>{it.cat}</b>
+                    {isSub && it.subPeriod && (
+                      <span style={{ fontSize: '11.5px', fontWeight: 900, color: theme.accent }}>
+                        ({it.subPeriod}개월)
+                      </span>
+                    )}
                     {it.model && (
                       <code style={{ fontFamily: 'Inter, sans-serif', fontSize: '12.5px', color: subColor }}>
                         {it.model}
@@ -1195,6 +1227,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                       <span key={it.id} style={{ fontSize: '13.5px', fontWeight: 800, color: '#1E293B' }}>
                         <b style={{ color: theme.accent, marginRight: '4px' }}>{idx + 1}.</b>
                         {it.cat}
+                        {isSub && it.subPeriod ? `(${it.subPeriod}M)` : ''}
                       </span>
                     ))}
                   </div>
@@ -1475,6 +1508,11 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                     }}
                   >
                     <b style={{ fontWeight: 900, marginRight: '6px' }}>{it.cat}</b>
+                    {isSub && it.subPeriod && (
+                      <span style={{ fontSize: '11.5px', fontWeight: 900, color: isDark ? theme.gold : '#1D4ED8', marginRight: '6px' }}>
+                        {it.subPeriod}개월
+                      </span>
+                    )}
                     <code style={{ fontFamily: 'Inter, sans-serif', fontSize: '12.5px', color: subColor }}>
                       {it.model}
                     </code>
@@ -1522,6 +1560,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                       color: inkColor,
                       marginTop: '2px',
                       lineHeight: 1.32,
+                      wordBreak: 'keep-all',
                     }}
                   >
                     {pk.cardBenefitDesc}
@@ -1557,6 +1596,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                       color: inkColor,
                       marginTop: '2px',
                       lineHeight: 1.32,
+                      wordBreak: 'keep-all',
                     }}
                   >
                     {pk.preedBenefitDesc}
