@@ -149,6 +149,10 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
             parsed.generalPlan1?.subExtraCashback ??
             parsed.subExtraCashback ??
             0,
+          subInstantDiscount:
+            parsed.generalPlan1?.subInstantDiscount ??
+            parsed.subInstantDiscount ??
+            0,
           subLotteBilling5p: Boolean(
             parsed.generalPlan1?.subLotteBilling5p ?? parsed.subLotteBilling5p
           ),
