@@ -181,10 +181,11 @@ function resolveInstaSpreadsheet(reqInstaSheetId, allowPersist) {
   return null;
 }
 
-function writeInstaBackup(instaSs, backupState) {
-  let sh = instaSs.getSheetByName(BACKUP_SHEET_NAME);
+function writeMarketingBackupSheet(targetSs, backupState) {
+  if (!targetSs) return;
+  let sh = targetSs.getSheetByName(BACKUP_SHEET_NAME);
   if (!sh) {
-    sh = instaSs.insertSheet(BACKUP_SHEET_NAME);
+    sh = targetSs.insertSheet(BACKUP_SHEET_NAME);
     sh.hideSheet();
   }
   sh.clearContents();
@@ -198,8 +199,9 @@ function writeInstaBackup(instaSs, backupState) {
   }
 }
 
-function readInstaBackup(instaSs) {
-  const bSh = instaSs.getSheetByName(BACKUP_SHEET_NAME);
+function readMarketingBackupSheet(targetSs) {
+  if (!targetSs) return null;
+  const bSh = targetSs.getSheetByName(BACKUP_SHEET_NAME);
   if (!bSh || bSh.getLastRow() < 1) return null;
   try {
     const vals = bSh.getRange(1, 1, bSh.getLastRow(), Math.min(3, bSh.getLastColumn())).getValues();
@@ -212,6 +214,19 @@ function readInstaBackup(instaSs) {
     }
   } catch (err) {}
   return null;
+}
+
+function readMarketingBackupWithMigration(masterSs, instaSs) {
+  const masterBackup = readMarketingBackupSheet(masterSs);
+  if (masterBackup) return masterBackup;
+  const isDistinctInsta = Boolean(instaSs && (!masterSs || instaSs.getId() !== masterSs.getId()));
+  const legacyInstaBackup = isDistinctInsta ? readMarketingBackupSheet(instaSs) : null;
+  if (legacyInstaBackup && masterSs && isDistinctInsta) {
+    try {
+      writeMarketingBackupSheet(masterSs, legacyInstaBackup);
+    } catch (err) {}
+  }
+  return legacyInstaBackup;
 }
 
 function ensureSheet(ss, name) {
@@ -602,14 +617,19 @@ function doPost(e) {
       };
 
       const finalInstaSs = instaSs || ctx.ss;
+      const backupTargetSs = ctx.ss || finalInstaSs;
       if (!finalInstaSs) {
         return jsonResponse({ ok: false, error: '연결된 인스타 고객 DB 구글 시트를 찾을 수 없습니다.' });
       }
       if (action === 'saveBackupState') {
-        if (body.backupState) {
-          writeInstaBackup(finalInstaSs, body.backupState);
+        if (body.backupState && backupTargetSs) {
+          writeMarketingBackupSheet(backupTargetSs, body.backupState);
         }
-        return jsonResponse({ ok: true });
+        return jsonResponse({
+          ok: true,
+          scriptSyncVersion: 3,
+          backupSeparated: Boolean(ctx.ss && (!finalInstaSs || ctx.ss.getId() !== finalInstaSs.getId()))
+        });
       }
 
       const outSheets = [];
@@ -653,10 +673,11 @@ function doPost(e) {
         collectSheetsFromWorkbook(storeLeadSs, 'store');
       }
 
-      const backupState = readInstaBackup(finalInstaSs);
+      const backupState = readMarketingBackupWithMigration(ctx.ss, finalInstaSs);
       return jsonResponse({
         ok: true,
-        scriptSyncVersion: 2,
+        scriptSyncVersion: 3,
+        backupSeparated: Boolean(ctx.ss && (!finalInstaSs || ctx.ss.getId() !== finalInstaSs.getId())),
         sheets: outSheets,
         backupState: backupState
       });
