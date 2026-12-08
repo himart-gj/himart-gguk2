@@ -1197,11 +1197,11 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                   </div>
                   <div className="grid grid-cols-5 gap-1">
                     {[
-                      { label: '없음', won: 0 },
-                      { label: '1.3만', won: 13000 },
-                      { label: '1.8만', won: 18000 },
-                      { label: '2.0만', won: 20000 },
-                      { label: '2.5만', won: 25000 },
+                      { label: '없음', won: 0, minSpend: 300000 },
+                      { label: '1.3만(삼성)', won: 13000, minSpend: 300000 },
+                      { label: '1.8만(롯데)', won: 18000, minSpend: 300000 },
+                      { label: '2.0만', won: 20000, minSpend: 700000 },
+                      { label: '2.5만', won: 25000, minSpend: 1200000 },
                     ].map((preset) => {
                       const active =
                         (spec.pkg.subCardMonthlyDiscount || 0) === preset.won;
@@ -1216,10 +1216,14 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                                 ...p.pkg,
                                 showCardBenefit: preset.won > 0 ? true : p.pkg.showCardBenefit,
                                 subCardMonthlyDiscount: preset.won,
+                                subCardMinSpendWon:
+                                  preset.won > 0
+                                    ? preset.minSpend
+                                    : p.pkg.subCardMinSpendWon || 300000,
                               }),
                             }))
                           }
-                          className={`py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                          className={`py-1 rounded-lg text-[9.5px] font-black border cursor-pointer ${
                             active
                               ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
                               : 'bg-white dark:bg-slate-900 border-[#D1D6DB] dark:border-slate-700 text-[#4E5968] dark:text-slate-300'
@@ -1230,6 +1234,45 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                       );
                     })}
                   </div>
+
+                  {(spec.pkg.subCardMonthlyDiscount || 0) > 0 && (
+                    <div className="space-y-1 pt-0.5">
+                      <div className="flex items-center justify-between text-[10px] font-bold text-[#4E5968] dark:text-slate-300">
+                        <span>카드 전월 기준실적 (프리드 납입액 자동 인정)</span>
+                        <span className="font-mono font-black text-[#1D4ED8] dark:text-blue-300">
+                          {formatWonToManwonStr(spec.pkg.subCardMinSpendWon || 300000)}만원
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-1">
+                        {[300000, 500000, 700000, 800000, 1000000].map((minWon) => {
+                          const activeMin =
+                            (spec.pkg.subCardMinSpendWon || 300000) === minWon;
+                          return (
+                            <button
+                              key={minWon}
+                              type="button"
+                              onClick={() =>
+                                setSpec((p) => ({
+                                  ...p,
+                                  pkg: syncPackageSubAutoFields({
+                                    ...p.pkg,
+                                    subCardMinSpendWon: minWon,
+                                  }),
+                                }))
+                              }
+                              className={`py-0.5 rounded-md text-[9.5px] font-extrabold border cursor-pointer ${
+                                activeMin
+                                  ? 'bg-[#0F172A] text-white border-[#0F172A] dark:bg-blue-600 dark:border-blue-600'
+                                  : 'bg-white dark:bg-slate-900 border-[#D1D6DB] dark:border-slate-700 text-[#4E5968] dark:text-slate-300'
+                              }`}
+                            >
+                              {minWon / 10000}만
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {(subCalc.baseMonthlyWon > 0 || subCalc.totalHiPlusAccounts > 0) && (
@@ -1240,34 +1283,56 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                         월 {subCalc.baseMonthlyWon.toLocaleString('ko-KR')}원
                       </span>
                     </div>
-                    {subCalc.hiPlusMonthlySupportWon > 0 && (
-                      <div className="flex items-center justify-between font-bold text-[#0F766E] dark:text-teal-300">
-                        <span>(-) Hi구독플러스 월 지원 ({subCalc.representativePeriod}M 단가)</span>
-                        <span className="font-mono font-black">
-                          -월 {subCalc.hiPlusMonthlySupportWon.toLocaleString('ko-KR')}원
-                        </span>
-                      </div>
-                    )}
                     {subCalc.cardMonthlyDiscountWon > 0 && (
                       <div className="flex items-center justify-between font-bold text-[#1D4ED8] dark:text-blue-300">
-                        <span>(-) 제휴카드 월 혜택</span>
+                        <span>(-) 제휴카드 혜택</span>
                         <span className="font-mono font-black">
                           -월 {subCalc.cardMonthlyDiscountWon.toLocaleString('ko-KR')}원
                         </span>
                       </div>
                     )}
+                    {subCalc.hiPlusMonthlySupportWon > 0 && (
+                      <div className="flex items-center justify-between font-bold text-[#0F766E] dark:text-teal-300">
+                        <span>(-) 프리드지원금 혜택 ({subCalc.representativePeriod}M)</span>
+                        <span className="font-mono font-black">
+                          -월 {subCalc.hiPlusMonthlySupportWon.toLocaleString('ko-KR')}원
+                        </span>
+                      </div>
+                    )}
+                    {subCalc.totalHiPlusAccounts > 0 && (
+                      <div className="flex items-center justify-between font-bold text-[#0F766E] dark:text-teal-300">
+                        <span>120개월 만기 환급금 (100%)</span>
+                        <span className="font-mono font-black">
+                          {Math.round(subCalc.hiPlusMaturityRefundWon / 10000).toLocaleString('ko-KR')}만원 환급
+                        </span>
+                      </div>
+                    )}
+                    {subCalc.cardSpendStatusText && (
+                      <div
+                        className={`rounded-lg px-2 py-1 text-[10px] font-extrabold leading-snug ${
+                          subCalc.isCardSpendSatisfiedByPreed
+                            ? 'bg-[#F0FDFA] text-[#0F766E] border border-[#99F6E4]'
+                            : 'bg-[#EFF6FF] text-[#1D4ED8] border border-[#BFDBFE]'
+                        }`}
+                      >
+                        ✓ {subCalc.cardSpendStatusText}
+                      </div>
+                    )}
                     <div className="pt-1 border-t border-[#E5E8EB] dark:border-slate-800 flex items-center justify-between font-black text-[#E60012]">
                       <span>
-                        {subCalc.isMixedPeriod ? '1~36개월차 월 체감가' : '최종 월 체감가'}
+                        {subCalc.isMixedPeriod ? '1~36개월 월 체감가' : '최종 월 체감가'}
                       </span>
                       <span className="font-mono">
-                        월 {subCalc.phase1FinalWon.toLocaleString('ko-KR')}원 (
-                        {formatWonToManwonStr(subCalc.phase1FinalWon)}만)
+                        {subCalc.phase1SurplusWon > 0
+                          ? `월 0원 (+월 ${subCalc.phase1SurplusWon.toLocaleString('ko-KR')}원 입금)`
+                          : `월 ${subCalc.phase1FinalWon.toLocaleString('ko-KR')}원 (${formatWonToManwonStr(
+                              subCalc.phase1FinalWon
+                            )}만)`}
                       </span>
                     </div>
                     {subCalc.isMixedPeriod && (
                       <div className="flex items-center justify-between font-extrabold text-[#0F766E] dark:text-teal-300">
-                        <span>37~60개월차 (36M 완납 후)</span>
+                        <span>37~60개월 월 체감가</span>
                         <span className="font-mono">
                           {subCalc.phase2SurplusWon > 0
                             ? `월 0원 (+월 ${subCalc.phase2SurplusWon.toLocaleString('ko-KR')}원 입금)`
@@ -1278,11 +1343,21 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                       </div>
                     )}
                     {subCalc.totalPrincipalWon > 0 && (
-                      <div className="flex items-center justify-between text-[10px] font-semibold text-[#6B7280] dark:text-slate-400">
-                        <span>약정 원금 합계</span>
-                        <span className="font-mono">
-                          {subCalc.totalPrincipalWon.toLocaleString('ko-KR')}원
-                        </span>
+                      <div className="pt-1 border-t border-dashed border-[#E5E8EB] dark:border-slate-800 space-y-0.5">
+                        <div className="flex items-center justify-between text-[10px] font-bold text-[#4E5968] dark:text-slate-300">
+                          <span>계약금 (약정 원금 합계)</span>
+                          <span className="font-mono">
+                            {subCalc.totalPrincipalWon.toLocaleString('ko-KR')}원
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] font-black text-[#1D4ED8] dark:text-blue-300">
+                          <span>총 체감가 원금</span>
+                          <span className="font-mono">
+                            {subCalc.totalNetSurplusWon > 0
+                              ? `0원 (+${subCalc.totalNetSurplusWon.toLocaleString('ko-KR')}원 혜택)`
+                              : `${subCalc.totalNetPrincipalWon.toLocaleString('ko-KR')}원`}
+                          </span>
+                        </div>
                       </div>
                     )}
                   </div>
