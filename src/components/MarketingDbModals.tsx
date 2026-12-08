@@ -60,6 +60,7 @@ import {
   normalizeLeadDateTime,
   pushMarketingStateToGasBackup,
   renderSmsTemplateForLead,
+  resolveDefaultOwnerInstaSheetUrl,
   saveMarketingDbStore,
   saveMarketingLeadToCrm,
   setOwnerDbPin,
@@ -659,7 +660,7 @@ export const MarketingDbModals: React.FC<{ ctx: any }> = ({ ctx }) => {
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 <a
-                  href={sheetUrlInput.trim() || DEFAULT_INSTA_SHEET_URL}
+                  href={sheetUrlInput.trim() || DEFAULT_INSTA_SHEET_URL || resolveDefaultOwnerInstaSheetUrl() || '#'}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="py-2.5 px-3 rounded-xl bg-[#059669] hover:bg-emerald-700 text-white font-black flex items-center justify-center gap-1.5 transition-colors"
