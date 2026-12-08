@@ -21,19 +21,28 @@ import {
 } from 'lucide-react';
 import { DisplayCatalogEntry } from './displayTypes';
 import {
+  adjustPackageHiPlusCount,
   applyThemeVariantMonthPreset,
   computeAutoPackageStageLayout,
+  computePackageSubCalculation,
   CustomPopTemplateDef,
   cutoutUploadedFile,
   estimateApplianceBaseWidth,
+  formatWonToManwonStr,
   getActiveVariantForSpec,
   isBuiltinVariant,
   MONTHLY_THEMES_12,
+  normalizePackageSubPeriod,
+  PackageSubPeriod,
   STORE_POP_FORMAT_OPTIONS,
+  STORE_POP_HI_PLUS_PLANS,
   STORE_POP_MASTER_THEMES,
+  STORE_POP_MAX_HI_PLUS_ACCOUNTS,
+  STORE_POP_PACKAGE_SUB_PERIOD_OPTIONS,
   StorePopMasterKind,
   StorePopSpec,
   StudioCatalogItem,
+  syncPackageSubAutoFields,
   THEME_VARIANT_OPTIONS,
 } from './storePopStudioConfig';
 
@@ -146,6 +155,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
       const newId = 'pk_' + Date.now().toString(36);
       const baseW = estimateApplianceBaseWidth('', cut.aspect);
       setSpec((prev) => {
+        const defP = normalizePackageSubPeriod(prev.pkg.subMonths, 60);
         const nextItems = [
           ...prev.pkg.items,
           {
@@ -159,14 +169,15 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
             baseW,
             flip: false,
             z: prev.pkg.items.length + 1,
+            subPeriod: defP,
           },
         ];
         return {
           ...prev,
-          pkg: {
+          pkg: syncPackageSubAutoFields({
             ...prev.pkg,
             items: prev.pkg.freePlaced ? nextItems : computeAutoPackageStageLayout(nextItems),
-          },
+          }),
         };
       });
       setSelectedPkgItemId(newId);
@@ -711,7 +722,10 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
               <button
                 type="button"
                 onClick={() =>
-                  setSpec((p) => ({ ...p, pkg: { ...p.pkg, saleMode: 'sub' } }))
+                  setSpec((p) => ({
+                    ...p,
+                    pkg: syncPackageSubAutoFields({ ...p.pkg, saleMode: 'sub' }),
+                  }))
                 }
                 className={`py-1.5 rounded-xl text-[11px] font-black border cursor-pointer transition ${
                   spec.pkg.saleMode === 'sub'
@@ -723,26 +737,57 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
               </button>
             </div>
 
-            {spec.pkg.saleMode === 'sub' && (
-              <div className="grid grid-cols-4 gap-1 pt-0.5">
-                {['36개월', '48개월', '60개월', '72개월'].map((mStr) => (
-                  <button
-                    key={mStr}
-                    type="button"
-                    onClick={() =>
-                      setSpec((p) => ({ ...p, pkg: { ...p.pkg, subMonths: mStr } }))
-                    }
-                    className={`py-1 rounded-lg text-[10px] font-extrabold border cursor-pointer ${
-                      spec.pkg.subMonths === mStr
-                        ? 'bg-[#191F28] text-white border-[#191F28]'
-                        : 'bg-white dark:bg-slate-800 border-[#D1D6DB]'
-                    }`}
-                  >
-                    {mStr}
-                  </button>
-                ))}
-              </div>
-            )}
+            {spec.pkg.saleMode === 'sub' && (() => {
+              const pkgSubCalc = computePackageSubCalculation(spec.pkg);
+              return (
+                <div className="space-y-1.5 pt-0.5">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10.5px] font-extrabold text-[#4E5968] dark:text-slate-300">
+                      기본 약정기간 (품목별 36·60개월 개별 지정 가능)
+                    </span>
+                    {pkgSubCalc.isMixedPeriod && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#EFF6FF] text-[#1D4ED8] text-[10px] font-black">
+                        36·60개월 맞춤
+                      </span>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    {STORE_POP_PACKAGE_SUB_PERIOD_OPTIONS.map((pNum) => {
+                      const mStr = `${pNum}개월`;
+                      const isActive =
+                        !pkgSubCalc.isMixedPeriod &&
+                        pkgSubCalc.representativePeriod === pNum;
+                      return (
+                        <button
+                          key={mStr}
+                          type="button"
+                          onClick={() =>
+                            setSpec((p) => ({
+                              ...p,
+                              pkg: syncPackageSubAutoFields({
+                                ...p.pkg,
+                                subMonths: mStr,
+                                items: p.pkg.items.map((x) => ({
+                                  ...x,
+                                  subPeriod: pNum as PackageSubPeriod,
+                                })),
+                              }),
+                            }))
+                          }
+                          className={`py-1.5 rounded-lg text-[11px] font-extrabold border cursor-pointer transition ${
+                            isActive
+                              ? 'bg-[#191F28] text-white border-[#191F28]'
+                              : 'bg-white dark:bg-slate-800 border-[#D1D6DB] dark:border-slate-700 text-[#4E5968] dark:text-slate-200'
+                          }`}
+                        >
+                          전체 {mStr} 일괄적용
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* 세트 구성품 추가 */}
@@ -857,10 +902,10 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                             e.stopPropagation();
                             setSpec((p) => ({
                               ...p,
-                              pkg: {
+                              pkg: syncPackageSubAutoFields({
                                 ...p.pkg,
                                 items: p.pkg.items.filter((x) => x.id !== it.id),
-                              },
+                              }),
                             }));
                             if (isSel) setSelectedPkgItemId(null);
                           }}
@@ -890,6 +935,77 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                         placeholder="모델코드"
                         className="w-full h-7 px-2 rounded-lg border border-[#E5E8EB] font-mono text-[11px] font-bold"
                       />
+
+                      {spec.pkg.saleMode === 'sub' && (() => {
+                        const itemPeriod = normalizePackageSubPeriod(
+                          it.subPeriod,
+                          normalizePackageSubPeriod(spec.pkg.subMonths, 60)
+                        );
+                        return (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            className="grid grid-cols-12 gap-1 items-center pt-0.5"
+                          >
+                            <div className="col-span-5 grid grid-cols-2 gap-0.5 bg-[#F2F4F6] dark:bg-slate-800 p-0.5 rounded-lg">
+                              {STORE_POP_PACKAGE_SUB_PERIOD_OPTIONS.map((pOpt) => (
+                                <button
+                                  key={pOpt}
+                                  type="button"
+                                  onClick={() =>
+                                    setSpec((p) => ({
+                                      ...p,
+                                      pkg: syncPackageSubAutoFields({
+                                        ...p.pkg,
+                                        items: p.pkg.items.map((x) =>
+                                          x.id === it.id
+                                            ? { ...x, subPeriod: pOpt as PackageSubPeriod }
+                                            : x
+                                        ),
+                                      }),
+                                    }))
+                                  }
+                                  className={`py-1 rounded-md text-[10px] font-black cursor-pointer transition ${
+                                    itemPeriod === pOpt
+                                      ? 'bg-[#1D4ED8] text-white shadow-xs'
+                                      : 'text-[#4E5968] dark:text-slate-300'
+                                  }`}
+                                >
+                                  {pOpt}개월
+                                </button>
+                              ))}
+                            </div>
+                            <div className="col-span-7 relative">
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                value={
+                                  it.monthlyFee && it.monthlyFee > 0
+                                    ? it.monthlyFee.toLocaleString('ko-KR')
+                                    : ''
+                                }
+                                onChange={(e) => {
+                                  const rawDigits = e.target.value.replace(/[^0-9]/g, '');
+                                  const nextFee = rawDigits ? parseInt(rawDigits, 10) : 0;
+                                  setSpec((p) => ({
+                                    ...p,
+                                    pkg: syncPackageSubAutoFields({
+                                      ...p.pkg,
+                                      items: p.pkg.items.map((x) =>
+                                        x.id === it.id ? { ...x, monthlyFee: nextFee } : x
+                                      ),
+                                    }),
+                                  }));
+                                }}
+                                placeholder="월 구독료(원)"
+                                className="w-full h-7 pl-2 pr-5 rounded-lg border border-[#D1D6DB] dark:border-slate-700 font-mono text-[11px] font-extrabold text-right"
+                              />
+                              <span className="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-[#6B7280] pointer-events-none">
+                                원
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       <div className="flex items-center justify-between gap-1 flex-wrap text-[10px] font-extrabold">
                         <div className="flex items-center gap-1">
@@ -970,6 +1086,211 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
             )}
           </div>
 
+          {spec.pkg.saleMode === 'sub' && (() => {
+            const subCalc = computePackageSubCalculation(spec.pkg);
+            return (
+              <div className="rounded-2xl border border-[#99F6E4] dark:border-teal-500/30 bg-[#F0FDFA]/80 dark:bg-teal-950/20 p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-black text-[#0F766E] dark:text-teal-300">
+                    Hi구독플러스 결합 (도합 최대 {STORE_POP_MAX_HI_PLUS_ACCOUNTS}구좌)
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#0F766E] text-white text-[10px] font-black font-mono">
+                    {subCalc.totalHiPlusAccounts} / {STORE_POP_MAX_HI_PLUS_ACCOUNTS}구좌
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  {STORE_POP_HI_PLUS_PLANS.map((plan) => {
+                    const count = subCalc.counts[plan.id];
+                    const activeUnitWon =
+                      subCalc.representativePeriod === 36
+                        ? plan.monthlySupport36Won
+                        : plan.monthlySupport60Won;
+                    const canAdd =
+                      subCalc.totalHiPlusAccounts < STORE_POP_MAX_HI_PLUS_ACCOUNTS;
+                    return (
+                      <div
+                        key={plan.id}
+                        className={`rounded-xl border px-2 py-1.5 bg-white dark:bg-slate-900 flex items-center justify-between gap-1.5 ${
+                          count > 0
+                            ? 'border-[#0D9488] ring-1 ring-[#0D9488]/30'
+                            : 'border-[#E5E8EB] dark:border-slate-800'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1 flex-wrap">
+                            <span className="text-[11px] font-black text-[#191F28] dark:text-white">
+                              {plan.name}
+                            </span>
+                            <span className="px-1.5 py-0.2 rounded bg-[#F0FDFA] dark:bg-teal-900/40 text-[#0F766E] dark:text-teal-300 text-[10px] font-extrabold">
+                              월 {plan.depositMan}만원
+                            </span>
+                          </div>
+                          <div className="text-[10px] font-bold text-[#6B7280] dark:text-slate-400 font-mono">
+                            {subCalc.representativePeriod}개월 기준 월 -
+                            {activeUnitWon.toLocaleString('ko-KR')}원 지원
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={count <= 0}
+                            onClick={() =>
+                              setSpec((p) => ({
+                                ...p,
+                                pkg: syncPackageSubAutoFields({
+                                  ...p.pkg,
+                                  showPreedBenefit: true,
+                                  subHiPlusCounts: adjustPackageHiPlusCount(
+                                    p.pkg.subHiPlusCounts,
+                                    plan.id,
+                                    -1
+                                  ),
+                                }),
+                              }))
+                            }
+                            className="w-6 h-6 rounded-lg border border-[#D1D6DB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-xs font-black cursor-pointer disabled:opacity-35"
+                          >
+                            -
+                          </button>
+                          <span className="w-6 text-center font-mono text-xs font-black text-[#191F28] dark:text-white">
+                            {count}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={!canAdd}
+                            onClick={() =>
+                              setSpec((p) => ({
+                                ...p,
+                                pkg: syncPackageSubAutoFields({
+                                  ...p.pkg,
+                                  showPreedBenefit: true,
+                                  subHiPlusCounts: adjustPackageHiPlusCount(
+                                    p.pkg.subHiPlusCounts,
+                                    plan.id,
+                                    1
+                                  ),
+                                }),
+                              }))
+                            }
+                            className="w-6 h-6 rounded-lg border border-[#0F766E] bg-[#0F766E] text-white text-xs font-black cursor-pointer disabled:opacity-35"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="pt-1 border-t border-[#99F6E4]/70 dark:border-teal-800/50 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10.5px] font-extrabold text-[#1E3A8A] dark:text-blue-300">
+                      제휴카드 월 캐시백 차감
+                    </span>
+                    <span className="text-[10.5px] font-black font-mono text-[#1D4ED8] dark:text-blue-300">
+                      {(spec.pkg.subCardMonthlyDiscount || 0) > 0
+                        ? `월 -${(spec.pkg.subCardMonthlyDiscount || 0).toLocaleString('ko-KR')}원`
+                        : '미적용'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1">
+                    {[
+                      { label: '없음', won: 0 },
+                      { label: '1.3만', won: 13000 },
+                      { label: '1.8만', won: 18000 },
+                      { label: '2.0만', won: 20000 },
+                      { label: '2.5만', won: 25000 },
+                    ].map((preset) => {
+                      const active =
+                        (spec.pkg.subCardMonthlyDiscount || 0) === preset.won;
+                      return (
+                        <button
+                          key={preset.won}
+                          type="button"
+                          onClick={() =>
+                            setSpec((p) => ({
+                              ...p,
+                              pkg: syncPackageSubAutoFields({
+                                ...p.pkg,
+                                showCardBenefit: preset.won > 0 ? true : p.pkg.showCardBenefit,
+                                subCardMonthlyDiscount: preset.won,
+                              }),
+                            }))
+                          }
+                          className={`py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                            active
+                              ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                              : 'bg-white dark:bg-slate-900 border-[#D1D6DB] dark:border-slate-700 text-[#4E5968] dark:text-slate-300'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {(subCalc.baseMonthlyWon > 0 || subCalc.totalHiPlusAccounts > 0) && (
+                  <div className="rounded-xl bg-white/90 dark:bg-slate-900/90 border border-[#CCFBF1] dark:border-teal-800/60 p-2 space-y-1 text-[10.5px]">
+                    <div className="flex items-center justify-between font-bold text-[#4E5968] dark:text-slate-300">
+                      <span>월 기본합산 ({subCalc.periodBadgeLabel})</span>
+                      <span className="font-mono font-black text-[#191F28] dark:text-white">
+                        월 {subCalc.baseMonthlyWon.toLocaleString('ko-KR')}원
+                      </span>
+                    </div>
+                    {subCalc.hiPlusMonthlySupportWon > 0 && (
+                      <div className="flex items-center justify-between font-bold text-[#0F766E] dark:text-teal-300">
+                        <span>(-) Hi구독플러스 월 지원 ({subCalc.representativePeriod}M 단가)</span>
+                        <span className="font-mono font-black">
+                          -월 {subCalc.hiPlusMonthlySupportWon.toLocaleString('ko-KR')}원
+                        </span>
+                      </div>
+                    )}
+                    {subCalc.cardMonthlyDiscountWon > 0 && (
+                      <div className="flex items-center justify-between font-bold text-[#1D4ED8] dark:text-blue-300">
+                        <span>(-) 제휴카드 월 혜택</span>
+                        <span className="font-mono font-black">
+                          -월 {subCalc.cardMonthlyDiscountWon.toLocaleString('ko-KR')}원
+                        </span>
+                      </div>
+                    )}
+                    <div className="pt-1 border-t border-[#E5E8EB] dark:border-slate-800 flex items-center justify-between font-black text-[#E60012]">
+                      <span>
+                        {subCalc.isMixedPeriod ? '1~36개월차 월 체감가' : '최종 월 체감가'}
+                      </span>
+                      <span className="font-mono">
+                        월 {subCalc.phase1FinalWon.toLocaleString('ko-KR')}원 (
+                        {formatWonToManwonStr(subCalc.phase1FinalWon)}만)
+                      </span>
+                    </div>
+                    {subCalc.isMixedPeriod && (
+                      <div className="flex items-center justify-between font-extrabold text-[#0F766E] dark:text-teal-300">
+                        <span>37~60개월차 (36M 완납 후)</span>
+                        <span className="font-mono">
+                          {subCalc.phase2SurplusWon > 0
+                            ? `월 0원 (+월 ${subCalc.phase2SurplusWon.toLocaleString('ko-KR')}원 입금)`
+                            : `월 ${subCalc.phase2FinalWon.toLocaleString('ko-KR')}원 (${formatWonToManwonStr(
+                                subCalc.phase2FinalWon
+                              )}만)`}
+                        </span>
+                      </div>
+                    )}
+                    {subCalc.totalPrincipalWon > 0 && (
+                      <div className="flex items-center justify-between text-[10px] font-semibold text-[#6B7280] dark:text-slate-400">
+                        <span>약정 원금 합계</span>
+                        <span className="font-mono">
+                          {subCalc.totalPrincipalWon.toLocaleString('ko-KR')}원
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           <div>
             <label className={labelCls}>세트 메인 타이틀</label>
             <input
@@ -1015,7 +1336,10 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                 type="text"
                 value={spec.pkg.baseTotal}
                 onChange={(e) =>
-                  setSpec((p) => ({ ...p, pkg: { ...p.pkg, baseTotal: e.target.value } }))
+                  setSpec((p) => ({
+                    ...p,
+                    pkg: syncPackageSubAutoFields({ ...p.pkg, baseTotal: e.target.value }),
+                  }))
                 }
                 placeholder={spec.pkg.saleMode === 'sub' ? '23.8' : '815'}
                 className={inputCls}

@@ -3,6 +3,60 @@ export type BuiltinVariantKind = 'A' | 'B' | 'C' | 'D';
 export type SubVariantKind = BuiltinVariantKind | `custom_${string}`;
 export type StorePopFormat = 'A4' | 'A5_2UP' | 'A3' | 'TV_16_9';
 export type PackageSaleMode = 'sale' | 'sub';
+export type PackageSubPeriod = 36 | 60;
+export type PackageHiPlusKey = 'hi72' | 'hi90' | 'hi108';
+export type PackageHiPlusCounts = Record<PackageHiPlusKey, number>;
+
+export interface StorePopHiPlusPlanMeta {
+  id: PackageHiPlusKey;
+  name: string;
+  shortLabel: string;
+  depositMan: number;
+  monthlyDepositWon: number;
+  totalSupportWon: number;
+  monthlySupport36Won: number;
+  monthlySupport60Won: number;
+  maturityRefundWon: number;
+}
+
+export const STORE_POP_PACKAGE_SUB_PERIOD_OPTIONS = [36, 60] as const;
+export const STORE_POP_MAX_HI_PLUS_ACCOUNTS = 12;
+
+export const STORE_POP_HI_PLUS_PLANS: readonly StorePopHiPlusPlanMeta[] = [
+  {
+    id: 'hi72',
+    name: 'Hi구독플러스 72',
+    shortLabel: '월 4만원권',
+    depositMan: 4,
+    monthlyDepositWon: 40000,
+    totalSupportWon: 720000,
+    monthlySupport36Won: 20000,
+    monthlySupport60Won: 12000,
+    maturityRefundWon: 3600000,
+  },
+  {
+    id: 'hi90',
+    name: 'Hi구독플러스 90',
+    shortLabel: '월 5만원권',
+    depositMan: 5,
+    monthlyDepositWon: 50000,
+    totalSupportWon: 900000,
+    monthlySupport36Won: 25000,
+    monthlySupport60Won: 15000,
+    maturityRefundWon: 4500000,
+  },
+  {
+    id: 'hi108',
+    name: 'Hi구독플러스 108',
+    shortLabel: '월 6만원권',
+    depositMan: 6,
+    monthlyDepositWon: 60000,
+    totalSupportWon: 1080000,
+    monthlySupport36Won: 30000,
+    monthlySupport60Won: 18000,
+    maturityRefundWon: 5400000,
+  },
+] as const;
 
 export type CustomFieldRole =
   | 'branchName'
@@ -108,6 +162,8 @@ export interface PackageStageItem {
   baseW: number;
   flip: boolean;
   z: number;
+  subPeriod?: PackageSubPeriod;
+  monthlyFee?: number;
 }
 
 export interface PackagePopFields {
@@ -127,6 +183,8 @@ export interface PackagePopFields {
   preedBenefitDesc: string;
   condNote: string;
   freePlaced: boolean;
+  subHiPlusCounts?: PackageHiPlusCounts;
+  subCardMonthlyDiscount?: number;
   items: PackageStageItem[];
 }
 
@@ -997,6 +1055,8 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       preedBenefitDesc: '하이프리드 결합 가전지원금 반영 (만기 100% 환급 약정 기준)',
       condNote: '다품목 동시 구매 및 매장 상담 기준 혜택 안내',
       freePlaced: false,
+      subHiPlusCounts: { hi72: 0, hi90: 0, hi108: 0 },
+      subCardMonthlyDiscount: 0,
       items: [],
     },
   };
@@ -1243,4 +1303,296 @@ export function cutoutUploadedFile(file: File): Promise<CutoutResultMeta> {
     };
     fr.readAsDataURL(file);
   });
+}
+
+export function normalizePackageSubPeriod(
+  raw: unknown,
+  fallback: PackageSubPeriod = 60
+): PackageSubPeriod {
+  if (raw === 36 || raw === '36' || raw === '36개월') return 36;
+  if (raw === 60 || raw === '60' || raw === '60개월') return 60;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('36')) return 36;
+    if (trimmed.startsWith('60')) return 60;
+  }
+  return fallback === 36 ? 36 : 60;
+}
+
+export function normalizePackageHiPlusCounts(
+  raw?: Partial<PackageHiPlusCounts> | null
+): PackageHiPlusCounts {
+  let rem = STORE_POP_MAX_HI_PLUS_ACCOUNTS;
+  const hi72 = Math.min(rem, Math.max(0, Math.floor(Number(raw?.hi72) || 0)));
+  rem -= hi72;
+  const hi90 = Math.min(rem, Math.max(0, Math.floor(Number(raw?.hi90) || 0)));
+  rem -= hi90;
+  const hi108 = Math.min(rem, Math.max(0, Math.floor(Number(raw?.hi108) || 0)));
+  return { hi72, hi90, hi108 };
+}
+
+export function adjustPackageHiPlusCount(
+  counts: Partial<PackageHiPlusCounts> | undefined,
+  key: PackageHiPlusKey,
+  delta: number
+): PackageHiPlusCounts {
+  const safe = normalizePackageHiPlusCounts(counts);
+  const otherTotal =
+    (key === 'hi72' ? 0 : safe.hi72) +
+    (key === 'hi90' ? 0 : safe.hi90) +
+    (key === 'hi108' ? 0 : safe.hi108);
+  const maxForKey = Math.max(0, STORE_POP_MAX_HI_PLUS_ACCOUNTS - otherTotal);
+  const nextVal = Math.max(0, Math.min(maxForKey, safe[key] + Math.trunc(delta)));
+  return {
+    ...safe,
+    [key]: nextVal,
+  };
+}
+
+export function formatWonToManwonStr(won: number): string {
+  const safeWon = Math.max(0, Number(won) || 0);
+  const man = Math.round((safeWon / 10000) * 10) / 10;
+  return Number.isInteger(man) ? String(man) : man.toFixed(1);
+}
+
+export interface PackageSubCalculationResult {
+  defaultPeriod: PackageSubPeriod;
+  representativePeriod: PackageSubPeriod;
+  isMixedPeriod: boolean;
+  has36: boolean;
+  has60: boolean;
+  periodBadgeLabel: string;
+  counts: PackageHiPlusCounts;
+  totalHiPlusAccounts: number;
+  hiPlusMonthlySupportWon: number;
+  hiPlusMonthlyDepositWon: number;
+  hiPlusTotalSupportWon: number;
+  hiPlusMaturityRefundWon: number;
+  hasItemMonthlyFees: boolean;
+  baseMonthlyWon: number;
+  rawCardMonthlyDiscountWon: number;
+  cardMonthlyDiscountWon: number;
+  finalMonthlyWon: number;
+  phase1BaseWon: number;
+  phase1FinalWon: number;
+  phase1SurplusWon: number;
+  phase2BaseWon: number;
+  phase2FinalWon: number;
+  phase2SurplusWon: number;
+  totalPrincipalWon: number;
+  totalMonthlyBenefitWon: number;
+  hiPlusSummaryText: string;
+  autoPreedTitle: string;
+  autoPreedDesc: string;
+}
+
+export function computePackageSubCalculation(
+  pkg: PackagePopFields
+): PackageSubCalculationResult {
+  const defaultPeriod = normalizePackageSubPeriod(pkg.subMonths, 60);
+  const itemEntries = (pkg.items || []).map((it) => ({
+    subPeriod: normalizePackageSubPeriod(it.subPeriod, defaultPeriod),
+    monthlyFee: Math.max(0, Math.round(Number(it.monthlyFee) || 0)),
+  }));
+
+  const has36 =
+    itemEntries.length > 0
+      ? itemEntries.some((x) => x.subPeriod === 36)
+      : defaultPeriod === 36;
+  const has60 =
+    itemEntries.length > 0
+      ? itemEntries.some((x) => x.subPeriod === 60)
+      : defaultPeriod === 60;
+  const isMixedPeriod = has36 && has60;
+  const representativePeriod: PackageSubPeriod = has60 ? 60 : 36;
+  const periodBadgeLabel = isMixedPeriod
+    ? '36·60개월 맞춤'
+    : `${representativePeriod}개월`;
+
+  const counts = normalizePackageHiPlusCounts(pkg.subHiPlusCounts);
+  const totalHiPlusAccounts = counts.hi72 + counts.hi90 + counts.hi108;
+
+  let rawHiPlusMonthlySupportWon = 0;
+  let hiPlusMonthlyDepositWon = 0;
+  let rawHiPlusTotalSupportWon = 0;
+  let hiPlusMaturityRefundWon = 0;
+  const activePlanParts: string[] = [];
+
+  for (const plan of STORE_POP_HI_PLUS_PLANS) {
+    const c = counts[plan.id];
+    if (c <= 0) continue;
+    const unitMonthly =
+      representativePeriod === 36
+        ? plan.monthlySupport36Won
+        : plan.monthlySupport60Won;
+    rawHiPlusMonthlySupportWon += c * unitMonthly;
+    hiPlusMonthlyDepositWon += c * plan.monthlyDepositWon;
+    rawHiPlusTotalSupportWon += c * plan.totalSupportWon;
+    hiPlusMaturityRefundWon += c * plan.maturityRefundWon;
+    activePlanParts.push(`${plan.name}(${plan.depositMan}만)×${c}구좌`);
+  }
+
+  const hiPlusMonthlySupportWon = pkg.showPreedBenefit
+    ? rawHiPlusMonthlySupportWon
+    : 0;
+  const hiPlusTotalSupportWon = pkg.showPreedBenefit
+    ? rawHiPlusTotalSupportWon
+    : 0;
+
+  const sumItemMonthlyWon = itemEntries.reduce((acc, x) => acc + x.monthlyFee, 0);
+  const hasItemMonthlyFees = sumItemMonthlyWon > 0;
+  const parsedBaseMan = parseManwonNumber(pkg.baseTotal);
+  const manualBaseWon = Number.isFinite(parsedBaseMan)
+    ? Math.max(0, Math.round(parsedBaseMan * 10000))
+    : 0;
+
+  const baseMonthlyWon = hasItemMonthlyFees ? sumItemMonthlyWon : manualBaseWon;
+  const phase1BaseWon = baseMonthlyWon;
+  const phase2BaseWon = isMixedPeriod
+    ? hasItemMonthlyFees
+      ? itemEntries
+          .filter((x) => x.subPeriod === 60)
+          .reduce((acc, x) => acc + x.monthlyFee, 0)
+      : baseMonthlyWon
+    : baseMonthlyWon;
+
+  const totalPrincipalWon = hasItemMonthlyFees
+    ? itemEntries.reduce((acc, x) => acc + x.monthlyFee * x.subPeriod, 0)
+    : baseMonthlyWon * representativePeriod;
+
+  const rawCardMonthlyDiscountWon = pkg.showCardBenefit
+    ? Math.max(0, Math.round(Number(pkg.subCardMonthlyDiscount) || 0))
+    : 0;
+  const cardMonthlyDiscountWon =
+    baseMonthlyWon > 0
+      ? Math.min(rawCardMonthlyDiscountWon, baseMonthlyWon)
+      : 0;
+  const phase2CardDiscountWon =
+    phase2BaseWon > 0
+      ? Math.min(rawCardMonthlyDiscountWon, phase2BaseWon)
+      : 0;
+
+  const rawPhase1Net =
+    phase1BaseWon - cardMonthlyDiscountWon - hiPlusMonthlySupportWon;
+  const phase1FinalWon = Math.max(0, rawPhase1Net);
+  const phase1SurplusWon = rawPhase1Net < 0 ? Math.abs(rawPhase1Net) : 0;
+
+  const rawPhase2Net =
+    phase2BaseWon - phase2CardDiscountWon - hiPlusMonthlySupportWon;
+  const phase2FinalWon = Math.max(0, rawPhase2Net);
+  const phase2SurplusWon = rawPhase2Net < 0 ? Math.abs(rawPhase2Net) : 0;
+
+  const finalMonthlyWon = phase1FinalWon;
+  const totalMonthlyBenefitWon = Math.max(0, baseMonthlyWon - finalMonthlyWon);
+
+  const hiPlusSummaryText = activePlanParts.join(' + ');
+  const autoPreedTitle =
+    totalHiPlusAccounts > 0
+      ? `Hi구독플러스 결합 (${totalHiPlusAccounts}구좌)`
+      : 'Hi구독플러스 결합 혜택';
+  const autoPreedDesc =
+    totalHiPlusAccounts > 0
+      ? `${hiPlusSummaryText} · 매월 ${formatWonToManwonStr(
+          rawHiPlusMonthlySupportWon
+        )}만원 가전지원금 (만기 100% 환급 약정)`
+      : 'Hi구독플러스(4만·5만·6만) 결합 가전지원금 반영 (도합 최대 12구좌 · 만기 100% 환급 약정)';
+
+  return {
+    defaultPeriod,
+    representativePeriod,
+    isMixedPeriod,
+    has36,
+    has60,
+    periodBadgeLabel,
+    counts,
+    totalHiPlusAccounts,
+    hiPlusMonthlySupportWon,
+    hiPlusMonthlyDepositWon,
+    hiPlusTotalSupportWon,
+    hiPlusMaturityRefundWon,
+    hasItemMonthlyFees,
+    baseMonthlyWon,
+    rawCardMonthlyDiscountWon,
+    cardMonthlyDiscountWon,
+    finalMonthlyWon,
+    phase1BaseWon,
+    phase1FinalWon,
+    phase1SurplusWon,
+    phase2BaseWon,
+    phase2FinalWon,
+    phase2SurplusWon,
+    totalPrincipalWon,
+    totalMonthlyBenefitWon,
+    hiPlusSummaryText,
+    autoPreedTitle,
+    autoPreedDesc,
+  };
+}
+
+export function syncPackageSubAutoFields(pkg: PackagePopFields): PackagePopFields {
+  const defaultPeriod = normalizePackageSubPeriod(pkg.subMonths, 60);
+  const normalizedItems = (pkg.items || []).map((it) => ({
+    ...it,
+    subPeriod: normalizePackageSubPeriod(it.subPeriod, defaultPeriod),
+    monthlyFee:
+      it.monthlyFee !== undefined && Number.isFinite(Number(it.monthlyFee))
+        ? Math.max(0, Math.round(Number(it.monthlyFee)))
+        : undefined,
+  }));
+  const normalizedCounts = normalizePackageHiPlusCounts(pkg.subHiPlusCounts);
+  const normalizedCardWon = Math.max(
+    0,
+    Math.round(Number(pkg.subCardMonthlyDiscount) || 0)
+  );
+
+  const nextBase: PackagePopFields = {
+    ...pkg,
+    subMonths: `${defaultPeriod}개월`,
+    subHiPlusCounts: normalizedCounts,
+    subCardMonthlyDiscount: normalizedCardWon,
+    items: normalizedItems,
+  };
+
+  if (nextBase.saleMode !== 'sub') {
+    return nextBase;
+  }
+
+  const calc = computePackageSubCalculation(nextBase);
+  const updated: PackagePopFields = {
+    ...nextBase,
+    subMonths: `${calc.representativePeriod}개월`,
+    preedBenefitTitle:
+      calc.totalHiPlusAccounts > 0 ||
+      !nextBase.preedBenefitTitle ||
+      nextBase.preedBenefitTitle === '프리드 결합 혜택' ||
+      nextBase.preedBenefitTitle.startsWith('Hi구독플러스')
+        ? calc.autoPreedTitle
+        : nextBase.preedBenefitTitle,
+    preedBenefitDesc:
+      calc.totalHiPlusAccounts > 0 ||
+      !nextBase.preedBenefitDesc ||
+      nextBase.preedBenefitDesc.includes('하이프리드') ||
+      nextBase.preedBenefitDesc.includes('Hi구독플러스')
+        ? calc.autoPreedDesc
+        : nextBase.preedBenefitDesc,
+  };
+
+  if (calc.hasItemMonthlyFees) {
+    updated.baseTotal = formatWonToManwonStr(calc.baseMonthlyWon);
+    updated.finalTotal = formatWonToManwonStr(calc.finalMonthlyWon);
+  } else if (
+    calc.baseMonthlyWon > 0 &&
+    (calc.totalHiPlusAccounts > 0 || calc.rawCardMonthlyDiscountWon > 0)
+  ) {
+    updated.finalTotal = formatWonToManwonStr(calc.finalMonthlyWon);
+  }
+
+  if (nextBase.showCardBenefit && calc.rawCardMonthlyDiscountWon > 0) {
+    updated.cardBenefitTitle = '제휴카드 월 캐시백 혜택';
+    updated.cardBenefitDesc = `제휴카드 월 ${formatWonToManwonStr(
+      calc.rawCardMonthlyDiscountWon
+    )}만원 캐시백 반영 (전월 실적 조건 충족 시)`;
+  }
+
+  return updated;
 }
