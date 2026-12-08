@@ -24,6 +24,12 @@ import {
   X,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
+import { FileText } from 'lucide-react';
+import {
+  exportNodeToHighDpiA4Pdf,
+  HIGH_DPI_PIXEL_RATIO,
+  waitForPrintFontsAndPaint,
+} from '../utils/highDpiPrintExport';
 import {
   buildProposalStateFromLottePlan,
   calculateLottePlanBillingBreakdown,
@@ -601,16 +607,29 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     setIsExporting(true);
     setExportingMode(maskModels ? 'masked' : 'full');
     setTempMaskOverride(maskModels);
+    const prevCss = targetNode.style.cssText;
     try {
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      );
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      targetNode.style.width = '920px';
+      targetNode.style.minWidth = '920px';
+      targetNode.style.maxWidth = '920px';
+      targetNode.style.transform = 'none';
+      await waitForPrintFontsAndPaint();
 
+      const exportH = Math.max(
+        640,
+        targetNode.scrollHeight || targetNode.offsetHeight || 900
+      );
       const dataUrl = await toPng(targetNode, {
         quality: 1,
-        pixelRatio: 2,
+        pixelRatio: HIGH_DPI_PIXEL_RATIO,
         backgroundColor: '#ffffff',
+        width: 920,
+        height: exportH,
+        cacheBust: true,
+        style: {
+          transform: 'none',
+          boxShadow: 'none',
+        },
       });
       const link = document.createElement('a');
       const suffix =
@@ -627,6 +646,39 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     } catch (err) {
       console.error('제안서 이미지 저장 실패:', err);
     } finally {
+      targetNode.style.cssText = prevCss;
+      setTempMaskOverride(null);
+      setExportingMode(null);
+      setIsExporting(false);
+    }
+  };
+
+  const handleDownloadPdf = async (maskModels = false) => {
+    setIsSavePrintOpen(false);
+    const targetNode =
+      previewDocTab === 'freed-guide' && freedGuideRef.current
+        ? freedGuideRef.current
+        : proposalRef.current;
+    if (!targetNode || isExporting) return;
+    setIsExporting(true);
+    setExportingMode(maskModels ? 'masked' : 'full');
+    setTempMaskOverride(maskModels);
+    try {
+      await waitForPrintFontsAndPaint();
+      const suffix =
+        previewDocTab === 'freed-guide'
+          ? 'Hi웅진플랜_핵심가이드_A4고화질'
+          : maskModels
+          ? '롯데플랜_맞춤제안서_모델가림_A4고화질'
+          : '롯데플랜_맞춤제안서_A4고화질';
+      await exportNodeToHighDpiA4Pdf(
+        targetNode,
+        `${suffix}_${new Date().toISOString().slice(0, 10)}.pdf`,
+        { fixedWidth: 920, pixelRatio: HIGH_DPI_PIXEL_RATIO }
+      );
+    } catch (err) {
+      console.error('롯데플랜 PDF 저장 실패:', err);
+    } finally {
       setTempMaskOverride(null);
       setExportingMode(null);
       setIsExporting(false);
@@ -637,15 +689,13 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     setIsSavePrintOpen(false);
     if (typeof maskOverride === 'boolean') {
       setTempMaskOverride(maskOverride);
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      );
-      await new Promise((resolve) => setTimeout(resolve, 60));
-      window.print();
-      setTempMaskOverride(null);
-      return;
     }
-    window.print();
+    try {
+      await waitForPrintFontsAndPaint();
+      window.print();
+    } finally {
+      setTempMaskOverride(null);
+    }
   };
 
   const bd = calc.billingBreakdown;
@@ -825,8 +875,27 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     className="w-full text-left px-3 py-2 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1120] hover:bg-[#EFF6FF] border border-[#E5E8EB] dark:border-white/10 text-xs font-extrabold flex items-center gap-2 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5 text-[#1B64DA]" />
-                    <span>원본 이미지 저장 (전체 모델명)</span>
+                    <span>원본 초고화질 이미지 저장 (350DPI)</span>
                   </button>
+
+                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPdf(true)}
+                      className="px-2.5 py-2 rounded-xl bg-[#FFF1F2] dark:bg-slate-800 hover:bg-[#FFE4E6] border border-[#FECDD3] dark:border-white/10 text-[#E60012] dark:text-rose-300 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0" />
+                      <span>모델가림 A4 PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadPdf(false)}
+                      className="px-2.5 py-2 rounded-xl bg-[#EFF6FF] dark:bg-slate-800 hover:bg-[#DBEAFE] border border-[#BFDBFE] dark:border-white/10 text-[#1D4ED8] dark:text-blue-300 text-[11px] font-extrabold flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5 shrink-0" />
+                      <span>원본 A4 PDF</span>
+                    </button>
+                  </div>
 
                   <div className="border-t border-[#E5E8EB] dark:border-white/10 my-1" />
 
