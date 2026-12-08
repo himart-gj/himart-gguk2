@@ -649,21 +649,8 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
             {/* 차감 1: 구독프리드 매월 통장 입금액 */}
             {hasPreedBenefit && (
               <div className="ledger-row px-3.5 sm:px-4 py-2.5 bg-[#F0FDFA]/70 dark:bg-teal-950/30 text-xs">
-                <div className="ledger-row-label space-y-0.5">
-                  <div className="font-extrabold text-[#0F766E] dark:text-teal-300">
-                    (-) 구독프리드 매월 통장 입금 ({preedAccounts}구좌)
-                  </div>
-                  <div className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-300 break-keep">
-                    프리드 단독 체감:{' '}
-                    <span className="font-bold text-[#111827] dark:text-white font-mono tabular-nums whitespace-nowrap">
-                      {preedSurplus.isSurplusZone
-                        ? preedSurplus.monthlySurplus > 0
-                          ? `월 0원 (+월 ${preedSurplus.monthlySurplus.toLocaleString()}원 입금)`
-                          : '월 0원'
-                        : `월 ${preedSurplus.displayNetMonthly.toLocaleString()}원`}
-                    </span>{' '}
-                    · 만기 원금 100% 환급
-                  </div>
+                <div className="ledger-row-label font-extrabold text-[#0F766E] dark:text-teal-300">
+                  (-) 구독프리드 매월 통장 입금 ({preedAccounts}구좌)
                 </div>
                 <span className="ledger-row-value text-sm font-black text-[#0F766E] dark:text-teal-300 font-mono tabular-nums whitespace-nowrap">
                   월{'\u00A0'}-{hiPlusMonthly.toLocaleString()}원
@@ -674,13 +661,8 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
             {/* 차감 2: 제휴카드 매월 사용 혜택 */}
             {hasSubCardActive && (
               <div className="ledger-row px-3.5 sm:px-4 py-2.5 bg-[#EFF6FF]/45 dark:bg-blue-950/30 text-xs">
-                <div className="ledger-row-label space-y-0.5">
-                  <div className="font-extrabold text-[#1D4ED8] dark:text-blue-300">
-                    (-) {currentCard?.shortName || currentCard?.name || '제휴카드'} 사용 혜택 ({resolvedCardBenefitLabel})
-                  </div>
-                  <div className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-300 break-keep">
-                    전월 실적 {currentCardTier?.minSpendShort || '기준'} 이상 충족 시 매월 {resolvedCardBenefitLabel}
-                  </div>
+                <div className="ledger-row-label font-extrabold text-[#1D4ED8] dark:text-blue-300">
+                  (-) {currentCard?.shortName || currentCard?.name || '제휴카드'} 사용 혜택 ({resolvedCardBenefitLabel})
                 </div>
                 <span className="ledger-row-value text-sm font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap">
                   월{'\u00A0'}-{cardDiscount.toLocaleString()}원

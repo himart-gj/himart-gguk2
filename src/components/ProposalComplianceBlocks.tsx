@@ -349,7 +349,7 @@ export function getPreedComplianceRows({
     ? 'Hi구독 플러스(1~90회 납입 + 30개월 무납입 거치 · 120개월 만기) / 일반 하이프리드(거치기간 없이 1~150회[150개월] 납입 완료 시 만기) 도래 후 해약 신청 시 납입 원금 100% 환급 (상조·전환 서비스 미이용 시)'
     : hasHiPlus
     ? '1~90회 납입 + 30개월 무납입 거치 후 총 120개월 만기 도래 시 해약 신청하면 납입 원금 100% 전액 환급 (상조·전환 서비스 미이용 시)'
-    : '별도 거치기간 없이 1~150회(150개월) 납입 완료 후 해약 신청 시 납입 원금 100% 전액 환급 (상조·전환 서비스 미이용 시)';
+    : '별도 거치기간 없이 1~150회(150개월) 납입 완료 후 해약 신청 시 납입 원금 100% 환급 (상조·전환 서비스 미이용 시)';
 
   return [
     { label: '가입 조건', text: conditionText },
@@ -701,48 +701,31 @@ export const CardSpendProgressBarBox: React.FC<CardSpendProgressBarBoxProps> = (
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-0.5 text-[11px] sm:text-xs">
-        {meta.isSatisfied ? (
-          <span className="font-extrabold text-[#0F766E] dark:text-teal-200 break-keep flex items-center gap-1">
-            <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />
-            <span>
-              추가 카드지출 0원으로 실적 100% 해결
-              {meta.surplusSpend > 0
-                ? ` (+월 ${meta.surplusSpend.toLocaleString()}원 여유)`
-                : ''}
-            </span>
-          </span>
-        ) : meta.recognizedPreedSpend > 0 ? (
-          <span className="font-bold text-[#1E3A8A] dark:text-blue-200 break-keep">
-            일반 생활비{' '}
-            <strong className="font-black text-[#1D4ED8] dark:text-white font-mono tabular-nums">
-              월 {meta.shortfall.toLocaleString()}원
-            </strong>
-            만 추가 사용 시 충족
-          </span>
-        ) : (
-          <span className="font-semibold text-[#4B5563] dark:text-slate-300 break-keep">
-            구독료 자동이체 및 전월 실적 충족 시 매월 {benefitLabel} 적용
-          </span>
-        )}
-
-        <div className="flex items-center gap-2 ml-auto shrink-0">
-          {cardDiscount > 0 && (
-            <span className="font-extrabold text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
-              월 -{cardDiscount.toLocaleString()}원 {benefitLabel}
+      {((!meta.isSatisfied && meta.recognizedPreedSpend > 0) || onOpenGuide) && (
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-0.5 text-[11px] sm:text-xs">
+          {!meta.isSatisfied && meta.recognizedPreedSpend > 0 && (
+            <span className="font-bold text-[#1E3A8A] dark:text-blue-200 break-keep">
+              일반 생활비{' '}
+              <strong className="font-black text-[#1D4ED8] dark:text-white font-mono tabular-nums">
+                월 {meta.shortfall.toLocaleString()}원
+              </strong>
+              만 추가 사용 시 충족
             </span>
           )}
+
           {onOpenGuide && (
-            <button
-              type="button"
-              onClick={onOpenGuide}
-              className="text-[#0F766E] dark:text-teal-300 font-extrabold underline cursor-pointer"
-            >
-              상세 안내서 →
-            </button>
+            <div className="flex items-center gap-2 ml-auto shrink-0">
+              <button
+                type="button"
+                onClick={onOpenGuide}
+                className="text-[#0F766E] dark:text-teal-300 font-extrabold underline cursor-pointer"
+              >
+                상세 안내서 →
+              </button>
+            </div>
           )}
         </div>
-      </div>
+      )}
     </div>
   );
 };
