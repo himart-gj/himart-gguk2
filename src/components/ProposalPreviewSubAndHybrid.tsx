@@ -271,8 +271,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
             ).toLocaleString()}만원 구간)`,
             amount: subSummary.subTierCashback,
           },
-        ],
-      )
+        ]
       : []),
     ...(subSummary.subExtraCashback > 0
       ? [
