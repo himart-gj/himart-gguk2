@@ -1,9 +1,9 @@
 import { toPng } from 'html-to-image';
 import { jsPDF } from 'jspdf';
 
-export const HIGH_DPI_PIXEL_RATIO = 3.2;
+export const HIGH_DPI_PIXEL_RATIO = 3.8;
 
-export async function waitForPrintFontsAndPaint(): Promise<void> {
+export async function waitForPrintFontsAndPaint(rootEl?: HTMLElement | null): Promise<void> {
   try {
     if (typeof document !== 'undefined' && document.fonts?.ready) {
       await document.fonts.ready;
@@ -11,6 +11,32 @@ export async function waitForPrintFontsAndPaint(): Promise<void> {
   } catch {
     // ignore
   }
+
+  if (rootEl) {
+    const imgs = Array.from(rootEl.querySelectorAll('img')) as HTMLImageElement[];
+    if (imgs.length > 0) {
+      await Promise.all(
+        imgs.map(async (img) => {
+          try {
+            if (!img.complete) {
+              await new Promise<void>((resolve) => {
+                const done = () => resolve();
+                img.addEventListener('load', done, { once: true });
+                img.addEventListener('error', done, { once: true });
+                setTimeout(done, 1800);
+              });
+            }
+            if (typeof img.decode === 'function') {
+              await img.decode().catch(() => {});
+            }
+          } catch {
+            // ignore
+          }
+        })
+      );
+    }
+  }
+
   await new Promise<void>((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
   );
@@ -25,7 +51,7 @@ export async function exportNodeToHighDpiA4Pdf(
     pixelRatio?: number;
   }
 ): Promise<void> {
-  await waitForPrintFontsAndPaint();
+  await waitForPrintFontsAndPaint(targetNode);
 
   const pixelRatio = options?.pixelRatio ?? HIGH_DPI_PIXEL_RATIO;
   const prevCssText = targetNode.style.cssText;
@@ -83,7 +109,7 @@ export async function exportNodeToHighDpiA4Pdf(
       const drawX = (pageW - drawW) / 2;
       pdf.addImage(dataUrl, 'PNG', drawX, margin, drawW, usableH, undefined, 'FAST');
     } else {
-      // 다품목 장문 제안서는 300+ DPI 캔버스 슬라이싱으로 다중 A4 페이지 분할
+      // 다품목 장문 제안서는 400+ DPI 캔버스 슬라이싱으로 다중 A4 페이지 분할
       const img = await new Promise<HTMLImageElement>((resolve, reject) => {
         const el = new Image();
         el.onload = () => resolve(el);
@@ -104,6 +130,8 @@ export async function exportNodeToHighDpiA4Pdf(
         canvas.height = curSlicePxH;
         const ctx = canvas.getContext('2d');
         if (ctx) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(

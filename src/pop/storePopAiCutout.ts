@@ -74,7 +74,7 @@ function normalizeCandidateImageUrl(rawUrl: string): string {
   }
   if (u.includes('img.danawa.com/prod_img/')) {
     const base = u.split('?')[0];
-    return `${base}?shrink=900:900`;
+    return `${base}?shrink=1500:1500`;
   }
   return u;
 }
@@ -148,13 +148,13 @@ async function fetchTextViaCorsProxy(targetUrl: string, timeoutMs = 4500): Promi
   return '';
 }
 
-function loadCorsSafeImage(rawUrl: string, timeoutMs = 5200): Promise<HTMLImageElement | null> {
+function loadCorsSafeImage(rawUrl: string, timeoutMs = 5800): Promise<HTMLImageElement | null> {
   const norm = normalizeCandidateImageUrl(rawUrl);
   if (!norm) return Promise.resolve(null);
 
   const proxyCandidates = [
-    `https://wsrv.nl/?url=${encodeURIComponent(norm)}&w=920&output=png`,
-    `https://images.weserv.nl/?url=${encodeURIComponent(norm)}&w=920&output=png`,
+    `https://wsrv.nl/?url=${encodeURIComponent(norm)}&w=2048&we&output=png`,
+    `https://images.weserv.nl/?url=${encodeURIComponent(norm)}&w=2048&we&output=png`,
     norm,
   ];
 
@@ -234,7 +234,7 @@ async function queryGeminiModelGrounding(
   "category": "품목명 (예: 비스포크 AI 4도어 냉장고, 올레드 77형 TV, 오브제 워시타워 등)",
   "productName": "공식 제품명 요약",
   "keySpecs": ["핵심스펙1", "핵심스펙2", "핵심스펙3"],
-  "imageUrls": ["직접 열리는 .jpg/.png/.webp 대표 상품 이미지 URL 최대 5개 (다나와 img.danawa.com/prod_img, 하이마트 static1.e-himart.co.kr/contents/goods, 삼성 images.samsung.com, LG www.lge.co.kr/kr/images 우선)"],
+  "imageUrls": ["직접 열리는 고해상도 .jpg/.png/.webp 대표 상품 이미지 URL 최대 5개 (다나와 img.danawa.com/prod_img, 하이마트 static1.e-himart.co.kr/contents/goods, 삼성 images.samsung.com, LG www.lge.co.kr/kr/images 우선)"],
   "productPageUrls": ["해당 모델의 다나와/하이마트/삼성/LG 상세페이지 URL 최대 4개"]
 }`;
 
@@ -366,7 +366,7 @@ export async function fetchModelCutoutWithAi(rawModelCode: string): Promise<AiMo
           specs,
           cutoutDataUrl: cut.dataUrl,
           suggestedBaseW: estimateApplianceBaseWidth(`${brandCat} ${modelCode}`, cut.aspect),
-          sourceNote: apiKey ? '통합앱 AI 검색 + 자동 배경제거 완료' : '실사 검색 + 자동 배경제거 완료',
+          sourceNote: apiKey ? '통합앱 AI 검색 + 2K 초고화질 배경제거 완료' : '실사 검색 + 2K 초고화질 배경제거 완료',
         };
       } catch {
         // try next image candidate

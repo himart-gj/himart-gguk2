@@ -199,7 +199,7 @@ function loadAndNormalizeDesignImage(file: File): Promise<LoadedCanvasImage> {
       const img = new Image();
       img.onerror = () => reject(new Error('이미지 형식을 해석하지 못했습니다.'));
       img.onload = () => {
-        const maxDim = 1080;
+        const maxDim = 2400;
         const rawW = img.naturalWidth || img.width || 840;
         const rawH = img.naturalHeight || img.height || 1188;
         const sc = Math.min(1, maxDim / Math.max(rawW, rawH));
@@ -214,12 +214,14 @@ function loadAndNormalizeDesignImage(file: File): Promise<LoadedCanvasImage> {
           reject(new Error('캔버스 초기화에 실패했습니다.'));
           return;
         }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
 
         const mimeType = 'image/jpeg';
-        const dataUrl = cv.toDataURL(mimeType, 0.87);
+        const dataUrl = cv.toDataURL(mimeType, 0.95);
         const base64 = dataUrl.split(',')[1] || '';
         resolve({
           dataUrl,

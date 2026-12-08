@@ -257,11 +257,11 @@ export const STORE_POP_FORMAT_OPTIONS: FormatOptionMeta[] = [
   },
   {
     id: 'TV_16_9',
-    title: '매장 TV · 태블릿 (16:9)',
-    shortLabel: 'TV 16:9',
-    dimLabel: '16:9 와이드 (HD)',
-    sub: 'TV 사이니지 재생 · 랜덤모션 MP4 저장',
-    detail: '매장 전시 TV 및 태블릿 전체화면 슬라이드쇼와 자동 랜덤 모션 MP4 동영상 다운로드를 지원합니다.',
+    title: '매장 대형 TV · 사이니지 (4K 16:9)',
+    shortLabel: 'TV 4K 16:9',
+    dimLabel: '4K UHD (3840×2160)',
+    sub: '43~85인치 대형 TV 송출 · 4K 초고화질 모션 MP4',
+    detail: '43~85인치 대형 4K UHD TV에서도 글씨와 제품 실사가 칼같이 선명하도록 4K UHD(3840×2160 · 36Mbps) 모션 MP4 및 네이티브 벡터 전체화면을 지원합니다.',
   },
 ];
 
@@ -1081,7 +1081,8 @@ export interface CutoutResultMeta {
 }
 
 export function cutoutImageWithAspect(img: HTMLImageElement): CutoutResultMeta {
-  const maxDim = 820;
+  // 85인치 4K UHD TV 및 A3 350+ DPI 대형 인쇄에서도 제품 실사가 깨지지 않도록 2048px 초고해상도 유지
+  const maxDim = 2048;
   const rawW = img.naturalWidth || img.width || 1;
   const rawH = img.naturalHeight || img.height || 1;
   const sc = Math.min(1, maxDim / Math.max(rawW, rawH));
@@ -1095,6 +1096,8 @@ export function cutoutImageWithAspect(img: HTMLImageElement): CutoutResultMeta {
   if (!ctx) {
     return { dataUrl: img.src, width: w, height: h, aspect: w / h };
   }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, w, h);
 
   const imgData = ctx.getImageData(0, 0, w, h);
@@ -1271,6 +1274,8 @@ export function cutoutImageWithAspect(img: HTMLImageElement): CutoutResultMeta {
     out.height = ch;
     const octx = out.getContext('2d');
     if (octx) {
+      octx.imageSmoothingEnabled = true;
+      octx.imageSmoothingQuality = 'high';
       octx.drawImage(cv, sx, sy, cw, ch, 0, 0, cw, ch);
       return {
         dataUrl: out.toDataURL('image/png'),
@@ -1532,8 +1537,8 @@ export function computePackageSubCalculation(
   const rawTotalNetPrincipalWon =
     baseMonthlyWon > 0 || totalPrincipalWon > 0
       ? isMixedPeriod
-        ? rawPhase1Net * 36 + rawPhase2Net * 24
-        : rawPhase1Net * representativePeriod
+          ? rawPhase1Net * 36 + rawPhase2Net * 24
+          : rawPhase1Net * representativePeriod
       : 0;
   const totalNetPrincipalWon = Math.max(0, rawTotalNetPrincipalWon);
   const totalNetSurplusWon =
