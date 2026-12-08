@@ -529,7 +529,9 @@ export function composeCustomerShareMessages(params: {
         .join(', ') || '맞춤 가전 패키지';
 
   const subOneTimeExtra =
-    subSummary.totalSubCashback + subSummary.subLotteBillingDiscount;
+    subSummary.totalSubCashback +
+    (subSummary.subInstantDiscount || 0) +
+    subSummary.subLotteBillingDiscount;
   const subOneTimeLabel =
     subSummary.subLotteBillingDiscount > 0 && subSummary.totalSubCashback > 0
       ? `5% 청구할인·캐시백 -${subOneTimeExtra.toLocaleString()}원 반영`
