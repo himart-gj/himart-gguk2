@@ -57,10 +57,12 @@ import {
   saveHiddenBuiltinVariants,
   STORE_POP_FORMAT_OPTIONS,
   STORE_POP_MASTER_THEMES,
+  normalizePackageSubPeriod,
   StorePopMasterKind,
   StorePopSpec,
   StudioCatalogItem,
   SubVariantKind,
+  syncPackageSubAutoFields,
 } from './storePopStudioConfig';
 import {
   exportStorePopTvMotionMp4,
@@ -122,11 +124,12 @@ function loadSavedSpec(): StorePopSpec {
         signature: { ...fallback.signature, ...(parsed.signature || {}) },
         single: { ...fallback.single, ...(parsed.single || {}) },
         display: { ...fallback.display, ...(parsed.display || {}) },
-        pkg: {
+        pkg: syncPackageSubAutoFields({
           ...fallback.pkg,
           ...(parsed.pkg || {}),
+          subMonths: `${normalizePackageSubPeriod(parsed.pkg?.subMonths, 60)}개월`,
           items: Array.isArray(parsed.pkg?.items) ? parsed.pkg.items : [],
-        },
+        }),
       };
     }
   } catch {
@@ -360,6 +363,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                     baseW: estimateApplianceBaseWidth('', cut.aspect),
                     flip: false,
                     z: prev.pkg.items.length + 1,
+                    subPeriod: normalizePackageSubPeriod(prev.pkg.subMonths, 60),
                   },
                 ];
                 return {
@@ -584,6 +588,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
         baseW: initBaseW,
         flip: false,
         z: spec.pkg.items.length + 1,
+        subPeriod: normalizePackageSubPeriod(spec.pkg.subMonths, 60),
       };
 
       setSpec((prev) => {
@@ -849,14 +854,14 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
         conditionGrade: prev.display.conditionGrade,
         headline: prev.display.headline,
       },
-      pkg: {
+      pkg: syncPackageSubAutoFields({
         ...clean.pkg,
         saleMode: prev.pkg.saleMode,
-        subMonths: prev.pkg.subMonths,
+        subMonths: `${normalizePackageSubPeriod(prev.pkg.subMonths, 60)}개월`,
         period: prev.pkg.period,
         subKicker: prev.pkg.subKicker,
         title: prev.pkg.title,
-      },
+      }),
     }));
     notify('테마·디자인·문구는 유지하고 제품·가격 입력란만 깨끗하게 비웠습니다.');
   };
@@ -928,7 +933,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
       for (let i = 0; i < sheets.length; i++) {
         if (i > 0) pdf.addPage();
         const dataUrl = await toPng(sheets[i], {
-          pixelRatio: 2,
+          pixelRatio: 3.2,
           cacheBust: true,
         });
         pdf.addImage(dataUrl, 'PNG', 0, 0, pageW, pageH);
