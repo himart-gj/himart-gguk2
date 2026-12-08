@@ -960,26 +960,35 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                   sSum.finalMonthlyFee,
                   sSum.hiPlusPayoutMethod
                 );
-                const monthlyText = sSurplus.isSurplusZone
+                const isPlanMixed = Boolean(sSum.isMixedPeriod && Array.isArray(sSum.phaseSegments) && sSum.phaseSegments.length >= 2);
+                const monthlyText = isPlanMixed
+                  ? sSum.finalTotalFee < 0
+                    ? `혜택가 0원 (+${Math.abs(sSum.finalTotalFee).toLocaleString()}원)`
+                    : `구독 혜택가 ${Math.max(0, sSum.finalTotalFee).toLocaleString()}원`
+                  : sSurplus.isSurplusZone
                   ? sSurplus.monthlySurplus > 0
                     ? `월 0원 (${sSurplus.surplusStickyText})`
                     : '월 0원'
-                  : `월 ${sSum.finalMonthlyFee.toLocaleString()}원`;
+                  : `월 ${Math.max(0, sSum.finalMonthlyFee).toLocaleString()}원`;
                 const mainPrice =
                   simState.quoteMode === 'subscription'
                     ? monthlyText
                     : simState.quoteMode === 'hybrid'
-                    ? `일시불 ${gSum.rawNet.toLocaleString()}원 + ${monthlyText}`
+                    ? isPlanMixed
+                      ? `통합 ${(gSum.rawNet + sSum.finalTotalFee).toLocaleString()}원`
+                      : `일시불 ${gSum.rawNet.toLocaleString()}원 + ${monthlyText}`
                     : `${gSum.rawNet.toLocaleString()}원`;
                 const subPrice =
                   simState.quoteMode === 'subscription'
-                    ? sSurplus.isSurplusZone || sSum.finalTotalFee <= 0
+                    ? isPlanMixed
+                      ? '1~36개월 · 37~60개월 분리 약정'
+                      : sSurplus.isSurplusZone || sSum.finalTotalFee <= 0
                       ? sSum.totalTermSurplus > 0
-                        ? `총 +${sSum.totalTermSurplus.toLocaleString()}원 초과 입금분`
-                        : '총 체감 0원'
-                      : `총 체감 ${sSum.finalTotalFee.toLocaleString()}원`
+                        ? `+${sSum.totalTermSurplus.toLocaleString()}원 초과 입금`
+                        : '최종 혜택가 0원'
+                      : `최종 혜택가 ${sSum.finalTotalFee.toLocaleString()}원`
                     : simState.quoteMode === 'hybrid'
-                    ? `통합 체감 ${(gSum.rawNet + sSum.finalTotalFee).toLocaleString()}원 · 실결제 ${gSum.payPrice.toLocaleString()}원`
+                    ? `일시불 ${gSum.rawNet.toLocaleString()}원 · 실결제 ${gSum.payPrice.toLocaleString()}원`
                     : `실결제 ${gSum.payPrice.toLocaleString()}원`;
                 return (
                   <button
@@ -1226,9 +1235,9 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                         <span>
                           {hasEverSubPreedInPlan || hasEverGenPreedInPlan
                             ? hasAnyOriginCard
-                              ? '프리드 + 카드 적용'
-                              : '프리드 혜택 적용'
-                            : '제휴카드 혜택 적용'}
+                              ? '프리드+카드'
+                              : '프리드 적용'
+                            : '카드 적용'}
                         </span>
                       </button>
 
@@ -1245,8 +1254,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                           {isNoCardPresetActive && <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />}
                           <span>
                             {hasEverSubPreedInPlan || hasEverGenPreedInPlan
-                              ? '프리드만 (카드X)'
-                              : '카드 미적용 시'}
+                              ? '프리드만'
+                              : '카드 미적용'}
                           </span>
                         </button>
                       )}
@@ -1264,8 +1273,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                         <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                         <span>
                           {hasEverSubPreedInPlan || hasEverGenPreedInPlan
-                            ? '구좌 직접 조절'
-                            : '실적 구간 변경'}
+                            ? '직접 조절'
+                            : '구간 변경'}
                         </span>
                       </button>
                     </div>
@@ -1367,7 +1376,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                           <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                           <span>
                             {hasEverSubPreedInPlan || hasEverGenPreedInPlan
-                              ? '구좌 직접 조절'
+                              ? '직접 조절'
                               : '실적 구간 조절'}
                           </span>
                           {showCustomControls ? (
@@ -1886,7 +1895,17 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
             </div>
             <div className="text-sm sm:text-lg font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep ml-auto min-[480px]:ml-0 leading-snug flex flex-wrap items-center gap-1">
               {simState.quoteMode === 'subscription' ? (
-                subSurplus.isSurplusZone ? (
+                subSummary.isMixedPeriod && subSummary.phaseSegments.length >= 2 ? (
+                  <>
+                    <span className="whitespace-nowrap">
+                      최종 혜택가{' '}
+                      <SpringNumberFlow value={Math.max(0, subSummary.finalTotalFee)} suffix="원" />
+                    </span>
+                    <span className="text-[11px] text-[#4E5968] dark:text-slate-300 font-bold whitespace-nowrap">
+                      (36·60개월 분리)
+                    </span>
+                  </>
+                ) : subSurplus.isSurplusZone ? (
                   <>
                     <span className="whitespace-nowrap">월{'\u00A0'}0원</span>
                     {subSurplus.monthlySurplus > 0 && (
@@ -1896,8 +1915,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                     )}
                     <span className="text-[11px] text-[#4E5968] dark:text-slate-300 font-bold whitespace-nowrap">
                       {subSummary.finalTotalFee < 0
-                        ? `(총 0원 · +${Math.abs(subSummary.finalTotalFee).toLocaleString()}원 혜택)`
-                        : `(총 ${Math.max(0, subSummary.finalTotalFee).toLocaleString()}원)`}
+                        ? `(+${Math.abs(subSummary.finalTotalFee).toLocaleString()}원 입금)`
+                        : `(혜택가 ${Math.max(0, subSummary.finalTotalFee).toLocaleString()}원)`}
                     </span>
                   </>
                 ) : (
@@ -1907,39 +1926,48 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                       <SpringNumberFlow value={subSummary.finalMonthlyFee} suffix="원" />
                     </span>
                     <span className="text-[11px] text-[#4E5968] dark:text-slate-300 font-bold whitespace-nowrap">
-                      {subSummary.finalTotalFee < 0
-                        ? `(총 0원 · +${Math.abs(subSummary.finalTotalFee).toLocaleString()}원 혜택)`
-                        : `(총 ${Math.max(0, subSummary.finalTotalFee).toLocaleString()}원)`}
+                      (혜택가 {Math.max(0, subSummary.finalTotalFee).toLocaleString()}원)
                     </span>
                   </>
                 )
               ) : simState.quoteMode === 'hybrid' ? (
-                <>
-                  <span className="whitespace-nowrap">
-                    일시불 <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
-                  </span>
-                  <span className="text-[#4E5968] dark:text-slate-400">+</span>
-                  {subSurplus.isSurplusZone ? (
-                    <>
-                      <span className="text-[#1B64DA] dark:text-blue-400 whitespace-nowrap">
-                        월{'\u00A0'}0원
-                      </span>
-                      {subSurplus.monthlySurplus > 0 && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0F766E] text-white text-xs sm:text-sm font-black whitespace-nowrap">
-                          {subSurplus.surplusStickyText}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-[#1B64DA] dark:text-blue-400 whitespace-nowrap">
-                      월{'\u00A0'}
-                      <SpringNumberFlow value={subSummary.finalMonthlyFee} suffix="원" />
+                subSummary.isMixedPeriod && subSummary.phaseSegments.length >= 2 ? (
+                  <>
+                    <span className="whitespace-nowrap">
+                      통합 혜택가 <SpringNumberFlow value={hybridCombinedNetTotal} suffix="원" />
                     </span>
-                  )}
-                  <span className="text-[11px] text-[#4E5968] dark:text-slate-300 font-bold whitespace-nowrap">
-                    (통합 {hybridCombinedNetTotal.toLocaleString()}원)
-                  </span>
-                </>
+                    <span className="text-[11px] text-[#4E5968] dark:text-slate-300 font-bold whitespace-nowrap">
+                      (일시불 {generalSummary.rawNet.toLocaleString()}원 + 구독 {Math.max(0, subSummary.finalTotalFee).toLocaleString()}원)
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="whitespace-nowrap">
+                      일시불 <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
+                    </span>
+                    <span className="text-[#4E5968] dark:text-slate-400">+</span>
+                    {subSurplus.isSurplusZone ? (
+                      <>
+                        <span className="text-[#1B64DA] dark:text-blue-400 whitespace-nowrap">
+                          월{'\u00A0'}0원
+                        </span>
+                        {subSurplus.monthlySurplus > 0 && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#0F766E] text-white text-xs sm:text-sm font-black whitespace-nowrap">
+                            {subSurplus.surplusStickyText}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-[#1B64DA] dark:text-blue-400 whitespace-nowrap">
+                        월{'\u00A0'}
+                        <SpringNumberFlow value={subSummary.finalMonthlyFee} suffix="원" />
+                      </span>
+                    )}
+                    <span className="text-[11px] text-[#4E5968] dark:text-slate-300 font-bold whitespace-nowrap">
+                      (통합 {hybridCombinedNetTotal.toLocaleString()}원)
+                    </span>
+                  </>
+                )
               ) : (
                 <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
               )}
