@@ -27,7 +27,6 @@ export const QuoteModeComparisonControlBar: React.FC<
   return (
     <div className="space-y-2">
       <div className="flex flex-col gap-2">
-        {/* Primary Quote Mode Switcher */}
         <div className="inline-flex items-center p-1 rounded-xl bg-[#F2F4F6] dark:bg-[#1E293B] border border-[#E5E8EB] dark:border-white/10 w-full">
           {([
             { id: 'general' as QuoteMode, label: '일반 구매' },
@@ -46,7 +45,7 @@ export const QuoteModeComparisonControlBar: React.FC<
                     onChange((prev) => switchQuoteModeInState(prev, m.id));
                   }
                 }}
-                className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+                className={`flex-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
                   isCur
                     ? 'bg-[#191F28] dark:bg-[#60A5FA] text-white dark:text-[#0B1120] shadow-xs'
                     : 'text-[#4E5968] dark:text-slate-300 hover:text-[#191F28] dark:hover:text-white'
@@ -58,18 +57,17 @@ export const QuoteModeComparisonControlBar: React.FC<
           })}
         </div>
 
-        {/* Multi-mode Share Inclusion Selector (단독 1안일 때만 교차 방식 비교 활성화) */}
         {isMultiPlanActive ? (
           <div className="px-3 py-1.5 rounded-lg bg-[#EFF6FF]/75 dark:bg-blue-950/35 border border-[#BFDBFE] dark:border-blue-800/60 text-[11.5px] font-bold text-[#1B64DA] dark:text-blue-300 flex items-center gap-1.5 break-keep">
             <Layers className="w-3.5 h-3.5 shrink-0" />
             <span>
-              현재 1안~{state.generalPlans!.length}안 다중 설계 중 · 고객 공유 시 각 안이 독립 비교 탭으로 함께 발송됩니다
+              1안~{state.generalPlans!.length}안 다중 설계 중 · 고객 공유 시 비교 탭으로 함께 발송됩니다
             </span>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11.5px] font-bold text-[#4E5968] dark:text-slate-300 whitespace-nowrap mr-0.5">
-              고객 비교탭 포함:
+              비교탭 포함:
             </span>
             {([
               { id: 'general' as QuoteMode, label: '일반' },
@@ -130,7 +128,7 @@ export const QuoteModeComparisonControlBar: React.FC<
                   : 'bg-[#F2F4F6] dark:bg-[#1E293B] text-[#4E5968] dark:text-slate-300 border-[#E5E8EB] dark:border-white/10 hover:text-[#191F28] dark:hover:text-white'
               }`}
             >
-              {activeCompare.length === 3 ? '✓ 3종 모두 포함' : '3종 비교'}
+              {activeCompare.length === 3 ? '✓ 3종 포함' : '3종 비교'}
             </button>
           </div>
         )}
@@ -142,18 +140,18 @@ export const QuoteModeComparisonControlBar: React.FC<
             <strong className="text-[#1B64DA] dark:text-[#93C5FD] font-extrabold">
               {activeCompare
                 .map((m) =>
-                  m === 'general' ? '일반구매' : m === 'subscription' ? '구독구매' : '일반+구독 혼합'
+                  m === 'general' ? '일반' : m === 'subscription' ? '구독' : '혼합'
                 )
                 .join(' · ')}
             </strong>{' '}
-            방식이 비교 탭으로 묶여 고객이 터치 한 번으로 전환 비교할 수 있습니다.
+            비교 탭 활성화됨
           </span>
           <button
             type="button"
             onClick={onShowProposal}
             className="px-2.5 py-1 rounded-lg bg-[#1B64DA] text-white text-[11.5px] font-bold cursor-pointer shrink-0 whitespace-nowrap"
           >
-            비교 제안서 확인 →
+            비교 제안서 →
           </button>
         </div>
       )}
@@ -283,66 +281,79 @@ export const MultiModeTabSwitcherBanner: React.FC<
     hybSubSum.hiPlusPayoutMethod
   );
 
+  const formatSubTabPrice = (
+    sSum: ReturnType<typeof calculateSubscriptionSummary>,
+    surplus: ReturnType<typeof getSubscriptionSurplusMeta>
+  ) => {
+    if (sSum.isMixedPeriod && Array.isArray(sSum.phaseSegments) && sSum.phaseSegments.length >= 2) {
+      return sSum.finalTotalFee < 0
+        ? `혜택가 0원 (+${Math.round(Math.abs(sSum.finalTotalFee) / 10000).toLocaleString()}만)`
+        : `혜택가 ${Math.max(0, sSum.finalTotalFee).toLocaleString()}원`;
+    }
+    return surplus.isSurplusZone
+      ? surplus.monthlySurplus > 0
+        ? `월 0원 (+월 ${surplus.monthlySurplus.toLocaleString()}원)`
+        : '월 0원'
+      : `월 ${Math.max(0, sSum.finalMonthlyFee).toLocaleString()}원`;
+  };
+
   const getModeMeta = (m: QuoteMode, idx: number) => {
     const planBadge = `비교 ${idx + 1}안`;
     if (m === 'general') {
       return {
         badge: planBadge,
-        title: '일반 구매 설계안',
+        title: '일반구매 설계',
         price: `${genSum.rawNet.toLocaleString()}원`,
-        sub: `매장 실결제 ${genSum.payPrice.toLocaleString()}원`,
+        sub: `실결제 ${genSum.payPrice.toLocaleString()}원`,
       };
     }
     if (m === 'subscription') {
       return {
         badge: planBadge,
-        title: `구독 구매 (${subSum.periodLabel})`,
-        price: subSurplus.isSurplusZone
-          ? subSurplus.monthlySurplus > 0
-            ? `월 0원 (${subSurplus.surplusStickyText})`
-            : '월 0원'
-          : `월 ${subSum.finalMonthlyFee.toLocaleString()}원`,
+        title: `구독구매 (${subSum.periodLabel})`,
+        price: formatSubTabPrice(subSum, subSurplus),
         sub:
-          subSurplus.isSurplusZone || subSum.finalTotalFee <= 0
-            ? subSum.totalTermSurplus > 0
-              ? `총 +${subSum.totalTermSurplus.toLocaleString()}원 초과 입금분`
-              : '총 체감 0원'
-            : `총 체감 ${subSum.finalTotalFee.toLocaleString()}원`,
+          subSum.finalTotalFee < 0
+            ? `+${Math.abs(subSum.finalTotalFee).toLocaleString()}원 입금`
+            : subSum.isMixedPeriod ? '1~36개월 · 37~60개월 분리' : `최종 혜택가 ${Math.max(0, subSum.finalTotalFee).toLocaleString()}원`,
       };
     }
     return {
       badge: planBadge,
       title: '일반 + 구독 혼합',
-      price: `일시불 ${Math.round(hybGenSum.rawNet / 10000).toLocaleString()}만 + ${
-        hybSubSurplus.isSurplusZone
-          ? hybSubSurplus.monthlySurplus > 0
-            ? `월 0원 (${hybSubSurplus.surplusStickyText})`
-            : '월 0원'
-          : `월 ${hybSubSum.finalMonthlyFee.toLocaleString()}원`
-      }`,
-      sub: `통합 총 체감 ${hybCombinedNet.toLocaleString()}원`,
+      price: hybSubSum.isMixedPeriod
+        ? `통합 ${hybCombinedNet.toLocaleString()}원`
+        : `일시불 ${Math.round(hybGenSum.rawNet / 10000).toLocaleString()}만 + ${formatSubTabPrice(
+            hybSubSum,
+            hybSubSurplus
+          )}`,
+      sub: hybSubSum.isMixedPeriod
+        ? `일시불 ${Math.round(hybGenSum.rawNet / 10000).toLocaleString()}만 + 구독 ${Math.round(
+            Math.max(0, hybSubSum.finalTotalFee) / 10000
+          ).toLocaleString()}만`
+        : `통합 혜택가 ${hybCombinedNet.toLocaleString()}원`,
     };
   };
 
   return (
     <div
       className={`rounded-2xl bg-white dark:bg-[#131C2E] border border-[#E5E8EB] dark:border-white/10 text-[#191F28] dark:text-[#F1F5F9] shadow-[0_2px_10px_rgba(25,31,40,0.04)] ${
-        compact ? 'p-3 space-y-2' : 'p-3.5 sm:p-4 space-y-2.5'
+        compact ? 'p-3 space-y-2' : 'p-3.5 space-y-2.5'
       } no-print`}
     >
       <div className="flex items-center justify-between text-xs font-bold gap-2 flex-wrap">
         <span className="text-[#191F28] dark:text-white flex items-center gap-1.5 font-extrabold">
           <Layers className="w-3.5 h-3.5 text-[#1B64DA] dark:text-[#60A5FA] shrink-0" />
-          <span>구매 방식별 맞춤 혜택 비교 ({compareModes.length}가지 방식)</span>
+          <span>구매 방식별 혜택 비교 ({compareModes.length}종)</span>
         </span>
-        <span className="text-[11.5px] font-medium text-[#8B95A1] dark:text-slate-400">
-          원하시는 구매 방식을 눌러 체감 혜택을 비교해 보세요
+        <span className="text-[11px] font-medium text-[#8B95A1] dark:text-slate-400">
+          탭하여 비교
         </span>
       </div>
       <div
         className={`grid ${
           compareModes.length === 3
-            ? 'grid-cols-1 min-[420px]:grid-cols-3'
+            ? 'grid-cols-1 min-[560px]:grid-cols-3'
             : 'grid-cols-1 min-[380px]:grid-cols-2'
         } gap-2`}
       >
@@ -354,16 +365,16 @@ export const MultiModeTabSwitcherBanner: React.FC<
               key={m}
               type="button"
               onClick={() => onSelectMode(m)}
-              className={`p-3 rounded-xl text-left border transition cursor-pointer schedule-tactile min-w-0 flex flex-col justify-between ${
+              className={`p-2.5 sm:p-3 rounded-xl text-left border transition cursor-pointer schedule-tactile min-w-0 flex flex-col justify-between ${
                 active
                   ? 'bg-[#191F28] dark:bg-[#1E293B] text-white border-[#191F28] dark:border-[#60A5FA] shadow-xs'
                   : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100 border-[#E5E8EB] dark:border-white/10 hover:border-[#CBD5E1]'
               }`}
             >
               <div>
-                <div className="flex items-center justify-between gap-1.5 mb-1">
+                <div className="flex items-center justify-between gap-1.5 mb-0.5">
                   <span
-                    className={`text-[11.5px] font-extrabold tracking-tight ${
+                    className={`text-[11px] font-extrabold tracking-tight ${
                       active ? 'text-[#93C5FD]' : 'text-[#1B64DA] dark:text-[#60A5FA]'
                     }`}
                   >
@@ -375,16 +386,16 @@ export const MultiModeTabSwitcherBanner: React.FC<
                   {meta.title}
                 </div>
               </div>
-              <div className="mt-2 pt-1.5 border-t border-current/10">
+              <div className="mt-1.5 pt-1.5 border-t border-current/10">
                 <div
-                  className={`text-sm sm:text-[15px] font-extrabold font-mono tabular-nums break-keep leading-tight ${
+                  className={`text-sm font-extrabold font-mono tabular-nums break-keep leading-tight ${
                     active ? 'text-white' : 'text-[#E60012] dark:text-[#FF3B47]'
                   }`}
                 >
                   {meta.price}
                 </div>
                 <div
-                  className={`text-[11.5px] font-medium mt-0.5 font-mono tabular-nums break-keep ${
+                  className={`text-[11px] font-medium mt-0.5 font-mono tabular-nums break-keep ${
                     active ? 'text-slate-300' : 'text-[#4E5968] dark:text-slate-400'
                   }`}
                 >
