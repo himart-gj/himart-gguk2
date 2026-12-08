@@ -533,6 +533,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       subAutoTierCashback: true,
       subManualTierCashback: 0,
       subExtraCashback: 0,
+      subInstantDiscount: 0,
       subLotteBilling5p: false,
       selectedCardId: 'none',
       selectedCardTierId: '',
