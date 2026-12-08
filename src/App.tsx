@@ -15,7 +15,7 @@ import { CareTableView } from './components/CareTableView';
 import { LottePlanCalcView } from './components/LottePlanCalcView';
 import { AllCareGuideView } from './components/AllCareGuideView';
 import { CustomerShareQuoteView } from './components/CustomerShareQuoteView';
-import { isOwnerMarketingDbUnlocked, loadMarketingDbStore, MARKETING_DB_UPDATED_EVENT, syncLeadsFromGoogleSheet, verifyAndUnlockOwnerDb } from './utils/marketingDbEngine';
+import { hydrateMarketingDbStoreFromIdb, isOwnerMarketingDbUnlocked, loadMarketingDbStore, MARKETING_DB_UPDATED_EVENT, syncLeadsFromGoogleSheet, verifyAndUnlockOwnerDb } from './utils/marketingDbEngine';
 import MarketingDbManagerView from './components/MarketingDbManagerView';
 import { CustomerItem, QuoteRecord, SettlementTabId } from './crm/types/crm';
 import { CRM_CUSTOMERS_UPDATED_EVENT, getCachedCustomers, markAllConfirmedSlipsDelivered, setCachedCustomers, syncCustomerToGas } from './crm/services/gasApi';
@@ -33,6 +33,7 @@ import { prefetchPartnerManualsInBackground } from './utils/partnerManualSync';
 import {
   canAccessStoreSchedule,
   FRIEND_ROLE_CHANGED_EVENT,
+  hydrateCloudMasterPinFromIdb,
   isFriendRestrictedMode,
   persistVerifiedOwnerStaffPin,
   purgeLocalScheduleAndOwnerState,
@@ -782,6 +783,14 @@ export function App() {
       setIsOwnerDbUnlocked(!isFriendRestrictedMode() && isOwnerMarketingDbUnlocked());
       setOwnerDbTick((t) => t + 1);
     };
+    if (!isFriendRestrictedMode()) {
+      void hydrateCloudMasterPinFromIdb()
+        .then(() => hydrateMarketingDbStoreFromIdb())
+        .then(() => {
+          syncOwnerDb();
+        })
+        .catch(() => {});
+    }
     window.addEventListener(MARKETING_DB_UPDATED_EVENT, syncOwnerDb);
     return () =>
       window.removeEventListener(MARKETING_DB_UPDATED_EVENT, syncOwnerDb);
