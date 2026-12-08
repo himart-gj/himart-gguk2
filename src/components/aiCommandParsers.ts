@@ -625,8 +625,8 @@ export function parseKoreanCommandLocal(rawText: string): ParsedAiCommand {
     selectedCardId = 'samsung';
     selectedCardTierId = /150\s*만\s*실적/.test(text)
       ? 'samsung-150'
-      : /70\s*만\s*실적/.test(text)
-      ? 'samsung-70'
+      : /(?:70|80)\s*만\s*실적/.test(text)
+      ? 'samsung-80'
       : 'samsung-30';
   } else if (/신한\s*(?:제휴\s*)?카드|신한\s*제휴/.test(text)) {
     generalCardType = '신한 제휴카드';

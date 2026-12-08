@@ -349,7 +349,7 @@ export function getPreedComplianceRows({
     ? 'Hi구독 플러스(1~90회 납입 + 30개월 무납입 거치 · 120개월 만기) / 일반 하이프리드(거치기간 없이 1~150회[150개월] 납입 완료 시 만기) 도래 후 해약 신청 시 납입 원금 100% 환급 (상조·전환 서비스 미이용 시)'
     : hasHiPlus
     ? '1~90회 납입 + 30개월 무납입 거치 후 총 120개월 만기 도래 시 해약 신청하면 납입 원금 100% 전액 환급 (상조·전환 서비스 미이용 시)'
-    : '별도 거치기간 없이 1~150회(150개월) 납입 완료 후 해약 신청 시 납입 원금 100% 환급 (상조·전환 서비스 미이용 시)';
+    : '별도 거치기간 없이 1~150회(150개월) 납입 완료 후 해약 신청 시 납입 원금 100% 전액 환급 (상조·전환 서비스 미이용 시)';
 
   return [
     { label: '가입 조건', text: conditionText },
@@ -1055,14 +1055,33 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
           <span className="font-bold text-[#4B5563] dark:text-slate-300 break-keep">
             약정 원금 합계 ({totals.periodLabel})
-            {totals.subLotteBillingDiscount > 0
-              ? ` · 롯데 5%(-${totals.subLotteBillingDiscount.toLocaleString()}원) 전`
-              : ''}
           </span>
           <span className="font-extrabold text-[#111827] dark:text-white font-mono tabular-nums ml-auto">
             {totals.totalPrincipal.toLocaleString()}원
           </span>
         </div>
+
+        {totals.subInstantDiscount > 0 && (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[11.5px] text-[#1D4ED8] dark:text-blue-300">
+            <span className="font-bold break-keep">
+              (-) 구독 추가 즉시할인 (원금 차감)
+            </span>
+            <span className="font-extrabold font-mono tabular-nums ml-auto">
+              -{totals.subInstantDiscount.toLocaleString()}원
+            </span>
+          </div>
+        )}
+
+        {totals.subLotteBillingDiscount > 0 && (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[11.5px] text-[#1D4ED8] dark:text-blue-300">
+            <span className="font-bold break-keep">
+              (-) 롯데카드 5% 할인 (최대 5만원 · 원금 차감)
+            </span>
+            <span className="font-extrabold font-mono tabular-nums ml-auto">
+              -{totals.subLotteBillingDiscount.toLocaleString()}원
+            </span>
+          </div>
+        )}
 
         {totals.isMixedPeriod && (
           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[11.5px] text-[#334155] dark:text-slate-300">
