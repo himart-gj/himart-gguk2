@@ -60,6 +60,7 @@ import {
   normalizeLeadDateTime,
   pushMarketingStateToGasBackup,
   renderSmsTemplateForLead,
+  resolveDefaultOwnerInstaSheetUrl,
   saveMarketingDbStore,
   saveMarketingLeadToCrm,
   setOwnerDbPin,
@@ -299,6 +300,18 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
     }, 3600);
   };
 
+  const revealNewlyArrivedLeads = (nextStore: MarketingDbStore, addedCount: number) => {
+    if (addedCount <= 0) return;
+    const newItems = nextStore.leads.filter((l) => !l.deletedAt && l.status === '신규');
+    if (newItems.length > 0) {
+      setStatusTab('신규');
+      setChannelFilter('ALL');
+      setSelectedMonth((prev) =>
+        prev !== 'ALL' && newItems.some((l) => l.yearMonth !== prev) ? 'ALL' : prev
+      );
+    }
+  };
+
   // IndexedDB 복구 및 초기 자동 동기화 시도
   useEffect(() => {
     let mounted = true;
@@ -317,6 +330,7 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
         storeRef.current = latest;
         setStore(latest);
         if (res.ok && res.addedCount > 0) {
+          revealNewlyArrivedLeads(latest, res.addedCount);
           showToast(res.message);
         }
       });
@@ -333,8 +347,10 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
   useEffect(() => {
     const timer = setInterval(() => {
       syncLeadsFromGoogleSheet(loadMarketingDbStore()).then((res) => {
-        setStore(loadMarketingDbStore());
+        const latest = loadMarketingDbStore();
+        setStore(latest);
         if (res.ok && res.addedCount > 0) {
+          revealNewlyArrivedLeads(latest, res.addedCount);
           showToast(res.message);
         }
       });
@@ -742,7 +758,11 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
     setIsSyncing(true);
     const res = await syncLeadsFromGoogleSheet(store);
     setStore(res.nextStore);
+    setGasUrlInput(res.nextStore.config.gasWebAppUrl || '');
     setIsSyncing(false);
+    if (res.ok && res.addedCount > 0) {
+      revealNewlyArrivedLeads(res.nextStore, res.addedCount);
+    }
     showToast(res.message);
     if (!res.ok && navigator.onLine !== false) {
       setSettingsTab('sheet');
@@ -1990,7 +2010,7 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
           </div>
 
           <a
-            href={store.config.sheetCsvOrShareUrl || DEFAULT_INSTA_SHEET_URL}
+            href={store.config.sheetCsvOrShareUrl || DEFAULT_INSTA_SHEET_URL || resolveDefaultOwnerInstaSheetUrl() || '#'}
             target="_blank"
             rel="noopener noreferrer"
             className="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100/80 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 text-[#059669] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 text-[11.5px] font-black inline-flex items-center gap-1 shrink-0 transition-colors"
