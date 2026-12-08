@@ -555,6 +555,11 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       ).toLocaleString()}만원 구간) -${subSummary.subTierCashback.toLocaleString()}원`
     );
   }
+  if ((subSummary.subInstantDiscount || 0) > 0) {
+    subCashbackDetailParts.push(
+      `추가 즉시할인 -${(subSummary.subInstantDiscount || 0).toLocaleString()}원`
+    );
+  }
   if (subSummary.subExtraCashback > 0) {
     subCashbackDetailParts.push(
       `추가 캐시백 -${subSummary.subExtraCashback.toLocaleString()}원`
