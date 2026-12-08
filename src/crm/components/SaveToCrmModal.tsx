@@ -104,6 +104,11 @@ function buildPlanComparisonSummaryEntry(
         )}원`
       );
     }
+    if ((sSum.subInstantDiscount || 0) > 0) {
+      subBenefits.push(
+        `구독 추가즉시할인 -${formatCurrency(sSum.subInstantDiscount || 0)}원`
+      );
+    }
     if (sSum.subLotteBillingDiscount > 0) {
       subBenefits.push(
         `롯데카드 5% 청구할인 -${formatCurrency(sSum.subLotteBillingDiscount)}원`
@@ -132,7 +137,7 @@ function buildPlanComparisonSummaryEntry(
           : '0원'
         : `${formatCurrency(sSum.finalTotalFee)}원`;
 
-    if (sSum.totalSubCashback + sSum.subLotteBillingDiscount > 0) {
+    if (sSum.totalSubCashback + (sSum.subInstantDiscount || 0) + sSum.subLotteBillingDiscount > 0) {
       subBenefits.push(`최종 ${sSum.periodLabel} 체감가 ${totalTermText}`);
     }
     return {
@@ -375,6 +380,13 @@ export function extractQuotePayloadFromProposalState(state: ProposalState): {
         )}원`
       );
     }
+    if ((primarySubSummary.subInstantDiscount || 0) > 0) {
+      benefitParts.push(
+        `구독 추가즉시할인 -${formatCurrency(
+          primarySubSummary.subInstantDiscount || 0
+        )}원`
+      );
+    }
     if (primarySubSummary.subLotteBillingDiscount > 0) {
       benefitParts.push(
         `롯데카드 5% 청구할인 -${formatCurrency(
@@ -405,7 +417,7 @@ export function extractQuotePayloadFromProposalState(state: ProposalState): {
           : '0원'
         : `${formatCurrency(primarySubSummary.finalTotalFee)}원`;
 
-    if (primarySubSummary.totalSubCashback + primarySubSummary.subLotteBillingDiscount > 0) {
+    if (primarySubSummary.totalSubCashback + (primarySubSummary.subInstantDiscount || 0) + primarySubSummary.subLotteBillingDiscount > 0) {
       benefitParts.push(
         `최종 ${primarySubSummary.periodLabel} 체감가 ${primaryTotalTermText}`
       );
