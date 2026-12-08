@@ -473,8 +473,15 @@ export const SubscriptionMobileViewerBody: React.FC<
       : planHasLotte5p
       ? lotteMetaPreview.discountAmount
       : 0;
+  const activeSubInstantDisc = Math.max(
+    0,
+    Number(subSummary.subInstantDiscount) || 0
+  );
   const isLotte5pAppliedNow =
-    curHasCard && activeLotteTotalDisc > 0 && baseMonthly !== rawBaseMonthly;
+    curHasCard && activeLotteTotalDisc > 0;
+  const hasAnyPrincipalDiscNow =
+    (activeSubInstantDisc > 0 || isLotte5pAppliedNow) &&
+    baseMonthly !== rawBaseMonthly;
 
   const heroLabel =
     activeCompareMode === 'both'
@@ -671,13 +678,23 @@ export const SubscriptionMobileViewerBody: React.FC<
                 </span>
                 품목)
               </span>
-              {isLotte5pAppliedNow && (
+              {hasAnyPrincipalDiscNow && (
                 <span className="text-[11px] font-bold text-[#1D4ED8] dark:text-blue-300 break-keep block mt-0.5">
-                  롯데카드 5% 할인(최대 5만원{isMixed ? ` · ${subSummary.subLotteTargetPeriod || lotteMetaPreview.targetPeriod}개월 기준` : ''}) 반영
+                  {[
+                    activeSubInstantDisc > 0
+                      ? `추가 즉시할인(-${activeSubInstantDisc.toLocaleString()}원)`
+                      : '',
+                    isLotte5pAppliedNow
+                      ? `롯데카드 5% 할인(최대 5만원${isMixed ? ` · ${subSummary.subLotteTargetPeriod || lotteMetaPreview.targetPeriod}개월 기준` : ''})`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}{' '}
+                  반영
                 </span>
               )}
             </div>
-            {isLotte5pAppliedNow ? (
+            {hasAnyPrincipalDiscNow ? (
               <div className="text-right font-mono tabular-nums shrink-0">
                 <span className="text-xs text-[#9CA3AF] line-through mr-1.5 whitespace-nowrap">
                   월 {rawBaseMonthly.toLocaleString()}원
@@ -726,7 +743,7 @@ export const SubscriptionMobileViewerBody: React.FC<
             </div>
           )}
 
-          {totalOneTimeCb > 0 && curHasCard && (
+          {totalOneTimeCb > 0 && (
             <div className="flex items-baseline justify-between gap-2 text-[#0F766E] dark:text-teal-300 font-bold">
               <span className="break-keep min-w-0">추가 1회성 캐시백 혜택</span>
               <span className="font-mono tabular-nums whitespace-nowrap shrink-0">
@@ -881,7 +898,7 @@ export const SubscriptionMobileViewerBody: React.FC<
                           className="px-2 py-1 rounded-md bg-[#F0FDFA] border border-[#99F6E4] text-[11px] font-extrabold text-[#0F766E] cursor-pointer whitespace-nowrap"
                         >
                           실적 자동충족
-                      </button>
+                        </button>
                       )}
                       <button
                         type="button"
@@ -1237,10 +1254,15 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
     rawAfterPreed,
     subSummary.hiPlusPayoutMethod
   );
+  const subInstantDiscount = Math.max(
+    0,
+    Number(subSummary.subInstantDiscount) || 0
+  );
   const lotteBillingDiscount = Math.max(
     0,
     Number(subSummary.subLotteBillingDiscount) || 0
   );
+  const totalPrincipalDiscount = subInstantDiscount + lotteBillingDiscount;
   const lotteMonthlyDiscount = Math.max(
     0,
     Number(subSummary.subLotteMonthlyDiscount) || 0
@@ -1619,13 +1641,23 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                             <span className="break-keep block">
                               가전 원 구독료 ({subSummary.displayItems.length}품목)
                             </span>
-                            {lotteBillingDiscount > 0 && (
+                            {totalPrincipalDiscount > 0 && (
                               <span className="text-[11px] font-bold text-[#1D4ED8] dark:text-blue-300 break-keep block mt-0.5">
-                                롯데카드 5% 할인(최대 5만원{isMixed ? ` · ${subSummary.subLotteTargetPeriod || 60}개월 기준` : ''}) 반영
+                                {[
+                                  subInstantDiscount > 0
+                                    ? `추가 즉시할인(-${subInstantDiscount.toLocaleString()}원)`
+                                    : '',
+                                  lotteBillingDiscount > 0
+                                    ? `롯데카드 5% 할인(최대 5만원${isMixed ? ` · ${subSummary.subLotteTargetPeriod || 60}개월 기준` : ''})`
+                                    : '',
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}{' '}
+                                반영
                               </span>
                             )}
                           </div>
-                          {lotteBillingDiscount > 0 ? (
+                          {totalPrincipalDiscount > 0 ? (
                             <div className="text-right font-mono tabular-nums shrink-0">
                               <span className="text-xs text-[#9CA3AF] line-through mr-1.5 whitespace-nowrap">
                                 월 {rawTotalBaseMonthly.toLocaleString()}원
@@ -1746,13 +1778,23 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                               <span className="break-keep block">
                                 가전 원 구독료 ({subSummary.displayItems.length}품목)
                               </span>
-                              {lotteBillingDiscount > 0 && (
+                              {totalPrincipalDiscount > 0 && (
                                 <span className="text-[11px] font-bold text-[#1D4ED8] dark:text-blue-300 break-keep block mt-0.5">
-                                  롯데카드 5% 할인(최대 5만원{isMixed ? ` · ${subSummary.subLotteTargetPeriod || 60}개월 기준` : ''}) 반영
+                                  {[
+                                    subInstantDiscount > 0
+                                      ? `추가 즉시할인(-${subInstantDiscount.toLocaleString()}원)`
+                                      : '',
+                                    lotteBillingDiscount > 0
+                                      ? `롯데카드 5% 할인(최대 5만원${isMixed ? ` · ${subSummary.subLotteTargetPeriod || 60}개월 기준` : ''})`
+                                      : '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}{' '}
+                                  반영
                                 </span>
                               )}
                             </div>
-                            {lotteBillingDiscount > 0 ? (
+                            {totalPrincipalDiscount > 0 ? (
                               <div className="text-right font-mono tabular-nums shrink-0">
                                 <span className="text-xs text-[#9CA3AF] line-through mr-1.5 whitespace-nowrap">
                                   월 {rawTotalBaseMonthly.toLocaleString()}원
