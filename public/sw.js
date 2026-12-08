@@ -1,5 +1,5 @@
-const CACHE_NAME = 'himart-shell-v104';
-const DATA_CACHE_NAME = 'himart-data-v104';
+const CACHE_NAME = 'himart-shell-v105';
+const DATA_CACHE_NAME = 'himart-data-v105';
 const APP_SHELL = ['./', './index.html', './app-manifest.json'];
 
 self.addEventListener('install', (event) => {
@@ -44,6 +44,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Data JSON files: Network-First, fallback to cache
   if (url.pathname.endsWith('-data.json')) {
     event.respondWith(
       fetch(request.url, { cache: 'no-store' })
@@ -59,6 +60,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // HTML navigation requests always fetch fresh from network (no-store)
   const isHtmlNav =
     request.mode === 'navigate' ||
     url.pathname.endsWith('/') ||
@@ -79,6 +81,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Subresources (.js, .css, images, fonts): never fall back to index.html (prevents MIME module errors)
   event.respondWith(
     fetch(request)
       .then((response) => {

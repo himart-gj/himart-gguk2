@@ -246,7 +246,8 @@ export function App() {
   useEffect(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('entry') === 'briefing') {
+      const entryParam = params.get('entry');
+      if (entryParam === 'briefing') {
         currentStepRef.current = 'crm';
         setStep('crm');
         params.delete('entry');
@@ -256,6 +257,34 @@ export function App() {
           '',
           `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash || ''}`
         );
+      } else if (entryParam === 'db') {
+        params.delete('entry');
+        const rest = params.toString();
+        window.history.replaceState(
+          { appGuard: true, tag: 'push-entry' },
+          '',
+          `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash || ''}`
+        );
+        if (!isFriendRestrictedMode()) {
+          if (isOwnerMarketingDbUnlocked()) {
+            setIsOwnerDbUnlocked(true);
+            currentStepRef.current = 'marketing-db';
+            setStep('marketing-db');
+          } else {
+            void hydrateCloudMasterPinFromIdb()
+              .then(() => hydrateMarketingDbStoreFromIdb())
+              .then(() => {
+                if (!isFriendRestrictedMode() && isOwnerMarketingDbUnlocked()) {
+                  setIsOwnerDbUnlocked(true);
+                  if (currentStepRef.current === 'home') {
+                    currentStepRef.current = 'marketing-db';
+                    setStep('marketing-db');
+                  }
+                }
+              })
+              .catch(() => {});
+          }
+        }
       }
     } catch {
       // ignore malformed URL query
@@ -276,6 +305,13 @@ export function App() {
       },
       onPushNavigate: (targetUrl) => {
         setCrmCustomers(getCachedCustomers());
+        if (targetUrl.includes('entry=db')) {
+          if (!isFriendRestrictedMode() && isOwnerMarketingDbUnlocked()) {
+            setIsOwnerDbUnlocked(true);
+            navigateToStep('marketing-db');
+          }
+          return;
+        }
         if (targetUrl.includes('entry=briefing') || targetUrl.includes('crm')) {
           navigateToStep('crm');
         }
