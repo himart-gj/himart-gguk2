@@ -39,7 +39,7 @@ import { maskEmbeddedModelInCategory, maskModelCodeAfter3 } from '../utils/model
 import { ProposalPreviewSubAndHybrid } from './ProposalPreviewSubAndHybrid';
 import { MultiModeTabSwitcherBanner, PreviewModeComparisonBar } from './MultiModeComparisonSection';
 import { ProposalPreviewFreedGuide } from './ProposalPreviewFreedGuide';
-import { PreedSafetyGuideBox } from './ProposalComplianceBlocks';
+import { GeneralPriceWaterfallCard, PreedSafetyGuideBox } from './ProposalComplianceBlocks';
 import { ViewportSafePopover } from './ui/ViewportSafePopover';
 import { scrollToTopInstant } from '../utils/mobileQaRuntime';
 import {
@@ -1233,7 +1233,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                   <div
                     className={`grid gap-2.5 @min-[820px]:gap-3 ${
                       useMobileFluid
-                        ? 'grid-cols-1 @min-[660px]:grid-cols-3'
+                        ? 'grid-cols-1 @min-[620px]:grid-cols-3'
                         : 'grid-cols-3 mobile-keep-grid'
                     }`}
                   >
@@ -1303,7 +1303,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                           ③ 최종 혜택 체감 구매가
                         </span>
                         {generalSummary.totalDiscountAndBenefit > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-white border border-[#FECDD3] text-[#E60012] text-[11px] font-extrabold tabular-nums whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-[#FECDD3] text-[#E60012] text-[10.5px] font-extrabold tabular-nums break-keep">
                             총 -{generalSummary.totalDiscountAndBenefit.toLocaleString()}원 혜택
                           </span>
                         )}
@@ -1388,124 +1388,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     </div>
                   </section>
 
-                  <section className="rounded-2xl border border-[#E5E8EB] overflow-hidden bg-white">
-                    <div className="px-4 sm:px-5 py-3 bg-[#F8FAFC] border-b border-[#E5E8EB] flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded bg-[#1B64DA] text-white text-[11.5px] font-extrabold whitespace-nowrap">
-                          STEP 2
-                        </span>
-                        <span className="text-xs sm:text-[13px] font-extrabold tracking-tight text-[#191F28] break-keep">
-                          혜택이 적용되는 순서 (현장 할인 → 사후 환급 → 최종 체감가)
-                        </span>
-                      </div>
-                      <span className="text-[11.5px] font-extrabold text-[#1B64DA] tabular-nums whitespace-nowrap shrink-0">
-                        {generalSummary.totalDiscountAndBenefit > 0
-                          ? `총 혜택 -${generalSummary.totalDiscountAndBenefit.toLocaleString()}원`
-                          : '기본 정가 기준'}
-                      </span>
-                    </div>
-
-                    <div className="divide-y divide-[#E5E8EB]">
-                      {step1DiscountRows.map((row) => (
-                        <div key={row.key} className="ledger-row px-4 sm:px-5 py-2.5">
-                          <div className="ledger-row-label flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-[#EFF6FF] border border-[#BFDBFE] text-[#1B64DA] text-[11.5px] font-extrabold shrink-0">
-                              현장 즉시차감
-                            </span>
-                            <span className="text-xs sm:text-sm font-bold text-[#191F28]">
-                              {row.label}
-                            </span>
-                          </div>
-                          <span className="ledger-row-value text-sm sm:text-base font-extrabold text-[#1B64DA] font-mono tabular-nums whitespace-nowrap">
-                            -{row.amount.toLocaleString()}원
-                          </span>
-                        </div>
-                      ))}
-
-                      {!state.hideHiPreed && generalSummary.hiFreedSupport > 0 && (
-                        <div className="ledger-row px-4 sm:px-5 py-2.5">
-                          <div className="ledger-row-label flex items-center gap-2 flex-wrap">
-                            <span className="px-2 py-0.5 rounded bg-[#EFF6FF] border border-[#BFDBFE] text-[#1B64DA] text-[11.5px] font-extrabold shrink-0">
-                              결합 즉시지원
-                            </span>
-                            <span className="text-xs sm:text-sm font-bold text-[#191F28]">
-                              하이프리드 라이프케어 선지원금
-                            </span>
-                            <span className="text-[11.5px] font-semibold text-[#4E5968]">
-                              ({generalHiPreedSummary.activePlans.map((p) => `${p.name} ${p.count}건`).join(' + ')})
-                            </span>
-                          </div>
-                          <span className="ledger-row-value text-sm sm:text-base font-extrabold text-[#1B64DA] font-mono tabular-nums whitespace-nowrap">
-                            -{generalSummary.hiFreedSupport.toLocaleString()}원
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="ledger-row px-4 sm:px-5 py-3 bg-[#F8FAFC]">
-                        <div className="ledger-row-label">
-                          <span className="text-xs sm:text-sm font-black text-[#191F28]">
-                            ① 오늘 매장 카드 실결제가 (현장 결제 금액)
-                          </span>
-                        </div>
-                        <span className="ledger-row-value text-base sm:text-lg font-black text-[#191F28] font-mono tabular-nums whitespace-nowrap">
-                          {generalSummary.payPrice.toLocaleString()}원
-                        </span>
-                      </div>
-
-                      {step2CashbackRows.map((row) => (
-                        <div key={row.key} className="ledger-row px-4 sm:px-5 py-2.5">
-                          <div className="ledger-row-label flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-[#EFF6FF] border border-[#BFDBFE] text-[#1B64DA] text-[11.5px] font-extrabold shrink-0">
-                              사후 환급혜택
-                            </span>
-                            <span className="text-xs sm:text-sm font-bold text-[#191F28]">
-                              {row.label}
-                            </span>
-                          </div>
-                          <span className="ledger-row-value text-sm sm:text-base font-extrabold text-[#1B64DA] font-mono tabular-nums whitespace-nowrap">
-                            -{row.amount.toLocaleString()}원
-                          </span>
-                        </div>
-                      ))}
-
-                      {step2ExtraRows.map((row) => (
-                        <div key={row.key} className="ledger-row px-4 sm:px-5 py-2.5">
-                          <div className="ledger-row-label flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded bg-[#EFF6FF] border border-[#BFDBFE] text-[#1B64DA] text-[11.5px] font-extrabold shrink-0">
-                              추가 사후혜택
-                            </span>
-                            <span className="text-xs sm:text-sm font-bold text-[#191F28]">
-                              {row.label}
-                            </span>
-                          </div>
-                          <span className="ledger-row-value text-sm sm:text-base font-extrabold text-[#1B64DA] font-mono tabular-nums whitespace-nowrap">
-                            -{row.amount.toLocaleString()}원
-                          </span>
-                        </div>
-                      ))}
-
-                      <div className="ledger-row px-4 sm:px-5 py-4 bg-[#FFF1F2] border-t-2 border-[#E60012]">
-                        <div className="ledger-row-label space-y-0.5">
-                          <div className="text-sm sm:text-base font-black text-[#E60012]">
-                            ③ 모든 혜택 반영 최종 체감 구매가
-                          </div>
-                          {(generalSummary.totalStep2Cashback > 0 || generalSummary.totalStep2ExtraBenefit > 0) && (
-                            <div className="text-[11.5px] font-semibold text-[#4E5968]">
-                              매장 실결제가 {generalSummary.payPrice.toLocaleString()}원에서 사후 캐시백·포인트 환급분을 모두 차감한 금액입니다.
-                            </div>
-                          )}
-                          {generalSummary.rawNet < 0 && (
-                            <div className="inline-flex items-center px-2.5 py-0.5 rounded bg-[#1B64DA] text-white text-[11.5px] font-black mt-1">
-                              가전 구매 후 오히려 +{Math.abs(generalSummary.rawNet).toLocaleString()}원 플러스 혜택
-                            </div>
-                          )}
-                        </div>
-                        <span className="ledger-row-value text-2xl sm:text-3xl font-black text-[#E60012] font-mono tabular-nums whitespace-nowrap">
-                          <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
-                        </span>
-                      </div>
-                    </div>
-                  </section>
+                  <GeneralPriceWaterfallCard planData={state} stepBadge="STEP 2" accentTone="crimson" />
 
                   {!state.hideHiPreed && generalHiPreedSummary.totalAccounts > 0 && (
                     <div className="rounded-2xl bg-emerald-50/80 border border-emerald-200 px-4 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">

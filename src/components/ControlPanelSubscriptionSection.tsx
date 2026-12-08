@@ -29,6 +29,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { FormattedMoneyInput } from './FormattedMoneyInput';
+import { CardSpendProgressBarBox, SubscriptionTermTotalsBox } from './ProposalComplianceBlocks';
 
 const SUB_CATEGORY_PRESETS = [
   '정수기',
@@ -1029,55 +1030,26 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 );
               })()}
 
-            {/* 프리드 납입금 카드실적 자동 포함 상태 표시 */}
-            <div
-              className={`rounded-xl px-3.5 py-2.5 border text-xs leading-relaxed break-keep ${
-                currentCard && !state.hideSubPreed && hiSummary.totalAccounts > 0
-                  ? liveSubSummary.additionalCardSpendNeeded === 0
-                    ? 'border-[#0F766E]/40 bg-[#F0FDFA]/80 text-[#134E4A] font-bold'
-                    : 'border-[#BFDBFE] bg-[#EFF6FF]/65 text-[#1F2937] font-semibold'
-                  : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#4B5563] font-semibold'
-              }`}
-            >
-              {currentCard &&
-              liveSubSummary.currentCardTier &&
-              !state.hideSubPreed &&
-              hiSummary.totalAccounts > 0 ? (
-                liveSubSummary.additionalCardSpendNeeded === 0 ? (
-                  <>
-                    프리드 월 납입금(
-                    <strong className="font-mono tabular-nums">
-                      월 {liveSubSummary.recognizedPreedSpend.toLocaleString()}원
-                    </strong>
-                    )이 카드 사용실적에 자동 포함되어{' '}
-                    <strong>
-                      추가 카드 지출 0원으로 전월 실적({liveSubSummary.currentCardTier.minSpendShort})이 100% 자동 충족
-                    </strong>
-                    됩니다.
-                  </>
-                ) : (
-                  <>
-                    프리드 납입금{' '}
-                    <strong className="font-mono tabular-nums">
-                      월 {liveSubSummary.recognizedPreedSpend.toLocaleString()}원
-                    </strong>{' '}
-                    카드실적 자동 포함 → 목표({liveSubSummary.currentCardTier.minSpendShort})까지{' '}
-                    <strong className="text-[#1D4ED8] font-mono tabular-nums">
-                      월 {liveSubSummary.additionalCardSpendNeeded.toLocaleString()}원
-                    </strong>
-                    만 더 쓰시면 카드 혜택이 추가됩니다.
-                  </>
-                )
-              ) : currentCard && liveSubSummary.currentCardTier ? (
-                <>
-                  {currentCard.name} 전월 실적 {liveSubSummary.currentCardTier.minSpendShort} 이상 사용 시 월 -{cardDiscount.toLocaleString()}원 {getSubCardBenefitLabel(currentCard)} 혜택이 단독 적용됩니다.
-                </>
-              ) : (
-                <>
-                  제휴카드 미적용 상태입니다. {activePreedMonthly > 0 ? 'STEP 2 구독프리드 혜택만으로 조건 없는 기본 체감가가 설계됩니다.' : '필요 시 제휴카드 또는 구독프리드 혜택을 선택해 보세요.'}
-                </>
-              )}
-            </div>
+            {/* 프리드 납입금 카드실적 자동 포함 상태 표시 (시각 프로그레스 바) */}
+            {currentCard && liveSubSummary.currentCardTier ? (
+              <CardSpendProgressBarBox
+                cardName={currentCard.shortName || currentCard.name}
+                benefitLabel={getSubCardBenefitLabel(currentCard)}
+                cardDiscount={cardDiscount}
+                minSpendLabel={liveSubSummary.currentCardTier.minSpendLabel}
+                targetMinSpend={liveSubSummary.targetCardMinSpend || 0}
+                recognizedPreedSpend={liveSubSummary.recognizedPreedSpend || 0}
+                hasSubPreedActive={!state.hideSubPreed && hiSummary.totalAccounts > 0}
+                compact
+              />
+            ) : (
+              <div className="rounded-xl px-3.5 py-2.5 border border-[#E5E7EB] dark:border-slate-700 bg-[#F9FAFB] dark:bg-slate-800/60 text-[#4B5563] dark:text-slate-300 text-xs font-semibold leading-relaxed break-keep">
+                제휴카드 미적용 상태입니다.{' '}
+                {activePreedMonthly > 0
+                  ? 'STEP 2 구독프리드 혜택만으로 조건 없는 기본 체감가가 설계됩니다.'
+                  : '필요 시 제휴카드 또는 구독프리드 혜택을 선택해 보세요.'}
+              </div>
+            )}
 
             {/* 캐시백 입력 2열 */}
             <div className="grid grid-cols-1 @min-[520px]:grid-cols-2 gap-2.5 pt-1">
@@ -1298,14 +1270,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
               </div>
             </div>
 
-            {oneTimeBenefitSum > 0 && (
-              <div className="rounded-lg bg-[#F0FDFA] border border-[#99F6E4] px-3 py-2 text-xs font-bold text-[#115E59] flex items-center justify-between gap-2">
-                <span>1회성 추가 할인·캐시백 합계</span>
-                <span className="font-extrabold font-mono tabular-nums">
-                  -{oneTimeBenefitSum.toLocaleString()}원
-                </span>
-              </div>
-            )}
+            <SubscriptionTermTotalsBox subSummary={liveSubSummary} compact />
           </div>
 
           {/* 프리드 별도 납입 & 환급 요약 (구독프리드 구좌가 설정된 안일 때만 표시) */}
