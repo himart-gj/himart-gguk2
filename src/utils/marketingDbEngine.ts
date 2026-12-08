@@ -1,4 +1,9 @@
-import { buildCandidateGasUrls, collectCandidateAdminPins } from './friendAccessGuard';
+import {
+  buildCandidateGasUrls,
+  collectCandidateAdminPins,
+  hydrateCloudMasterPinFromIdb,
+  resolveBuiltInDefaultRelayUrl,
+} from './friendAccessGuard';
 import * as XLSX from 'xlsx';
 import { ADMIN_PIN_CODE } from './careTableParser';
 import { extractGoogleSheetId, saveInstaSpreadsheetId } from './storeCloudSync';
@@ -16,6 +21,7 @@ import {
   consolidateIncomingLeadsAcrossTabs,
   mergeLeadChannelsDisplay,
   pullOwnerMarketingBackupFallback,
+  resolveDefaultOwnerInstaSheetUrl,
   resolveOwnerDefaultLeadSheetIds,
   copyBusinessCardImageToClipboard,
   dataUriToBlob,
@@ -66,6 +72,7 @@ export {
   normalizeLeadDateTime,
   pushMarketingStateToGasBackup,
   renderSmsTemplateForLead,
+  resolveDefaultOwnerInstaSheetUrl,
   resolveLeadPlatformDisplayName,
   saveMarketingLeadToCrm,
   setOwnerDbPin,
@@ -379,6 +386,95 @@ function buildExpandedTombstoneSet(
   return set;
 }
 
+function isLeadBlockedByTombstonePolicy(
+  item: {
+    fingerprint?: string;
+    phone?: string;
+    customerName?: string;
+    createdAt?: string;
+    metaId?: string;
+  },
+  expandedTombstones: Set<string>,
+  trashedLeads: MarketingLeadItem[]
+): boolean {
+  const fp = String(item.fingerprint || '').trim();
+  const rawMeta = String(item.metaId || '').trim();
+  const metaKey = rawMeta ? `meta_${rawMeta}` : fp.startsWith('meta_') ? fp : '';
+  const digits = getCanonicalPhoneDigits(item.phone);
+  const date10 = String(item.createdAt || '').slice(0, 10).trim();
+  const hasValidDate10 = /^\d{4}-\d{2}-\d{2}$/.test(date10);
+  const cleanName = String(item.customerName || '').trim().toLowerCase();
+
+  // 1) 고유 지문(meta_...) 또는 동일 접수일자 지문이 일치하면 100% 차단 (기존 삭제 행 부활 0%)
+  if (fp && expandedTombstones.has(fp)) return true;
+  if (metaKey && expandedTombstones.has(metaKey)) return true;
+  if (digits.length >= 7 && hasValidDate10) {
+    if (
+      expandedTombstones.has(`ph_${digits}_${date10}`) ||
+      expandedTombstones.has(`ph_${digits}__${date10}`)
+    ) {
+      return true;
+    }
+  }
+  if (cleanName && !isBogusMetaSystemName(cleanName)) {
+    if (hasValidDate10 && expandedTombstones.has(`nm_${cleanName}_${date10}`)) {
+      return true;
+    }
+    if (digits.length < 7 && expandedTombstones.has(`nm_any_${cleanName}`)) {
+      return true;
+    }
+  }
+
+  // 2) 레거시 전화번호 단위 차단 키(ph_any_ / ph_) 또는 휴지통 내 동일 전화번호 이력 판정:
+  //    과거 삭제 일자보다 명확히 이후 날짜(date10 > maxBlockedDate10)에 새로 접수된 재문의만 허용하고,
+  //    동일/이전 일자 행은 탭 포맷이 달라도 100% 차단!
+  if (digits.length >= 7) {
+    const trashedForPhone = (trashedLeads || []).filter(
+      (tl) => tl && getCanonicalPhoneDigits(tl.phone) === digits
+    );
+    const hasPhoneBan =
+      expandedTombstones.has(`ph_any_${digits}`) ||
+      expandedTombstones.has(`ph_${digits}`) ||
+      trashedForPhone.length > 0;
+
+    if (hasPhoneBan) {
+      if (
+        metaKey &&
+        trashedForPhone.some((tl) => String(tl.fingerprint || '').trim() === metaKey)
+      ) {
+        return true;
+      }
+
+      const blockedDates: string[] = [];
+      const prefixA = `ph_${digits}_`;
+      const prefixB = `ph_${digits}__`;
+      for (const tk of expandedTombstones) {
+        if (tk.startsWith(prefixB)) {
+          const d = tk.slice(prefixB.length, prefixB.length + 10);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(d)) blockedDates.push(d);
+        } else if (tk.startsWith(prefixA)) {
+          const d = tk.slice(prefixA.length, prefixA.length + 10);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(d)) blockedDates.push(d);
+        }
+      }
+      for (const tl of trashedForPhone) {
+        const td = String(tl.createdAt || '').slice(0, 10).trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(td)) blockedDates.push(td);
+      }
+
+      if (hasValidDate10 && blockedDates.length > 0) {
+        const maxBlockedDate10 = blockedDates.reduce((a, b) => (a > b ? a : b));
+        if (date10 > maxBlockedDate10) {
+          return false;
+        }
+      }
+      return true;
+    }
+  }
+
+  return false;
+}
+
 const LEAD_STATUS_PRIORITY: Record<MarketingLeadStatus, number> = {
   계약완료: 6,
   타직원인계: 5,
@@ -546,13 +642,12 @@ export function sanitizeMarketingDbStore(rawStore: MarketingDbStore): MarketingD
     cleanTrashed
   );
 
-  // 3) 활성 리드 정리: 차단 지문/휴지통과 겹치면 즉시 제거 + 동일 전화번호 단일 병합
+  // 3) 활성 리드 정리: 차단 지문/휴지통과 겹치면 즉시 제거하되, 이후 날짜 신규 재문의는 보존 + 동일 전화번호 단일 병합
   const activeMap = new Map<string, MarketingLeadItem>();
   for (const l of normalizedAll) {
     if (l.deletedAt) continue;
-    const candidateKeys = buildAllLeadTombstoneKeys(l);
-    if (candidateKeys.some((k) => expandedTombstones.has(k))) {
-      // 휴지통에 있거나 영구삭제된 사람 -> 다른 탭에 절대 뜨지 않도록 즉시 제거!
+    if (isLeadBlockedByTombstonePolicy(l, expandedTombstones, cleanTrashed)) {
+      // 휴지통에 있거나 영구삭제된 동일 접수 건 -> 다른 탭에 절대 뜨지 않도록 즉시 제거!
       continue;
     }
     const digits = getCanonicalPhoneDigits(l.phone);
@@ -924,6 +1019,7 @@ export function mergeIncomingLeadsIntoStore(
 
   for (const lead of cleanBase.leads) {
     existingByFp.set(lead.fingerprint, lead);
+    if (lead.deletedAt) continue;
     const digits = getCanonicalPhoneDigits(lead.phone);
     if (digits.length >= 7) {
       existingByPhone.set(digits, lead);
@@ -953,8 +1049,21 @@ export function mergeIncomingLeadsIntoStore(
       metaId: inc.metaId,
     });
 
-    // 휴지통에 있거나 영구삭제된 고객이면 어떤 탭(한글탭/원본탭)에서 읽히든 100% 재부활 차단!
-    if (incKeys.some((k) => tombstoneSet.has(k))) {
+    // 휴지통에 있거나 영구삭제된 동일 접수 건이면 어떤 탭(한글탭/원본탭)에서 읽히든 100% 재부활 차단!
+    // (단, 과거 삭제 일자 이후에 새로운 메타 리드 ID·새 날짜로 재접수된 신규 문의는 통과)
+    if (
+      isLeadBlockedByTombstonePolicy(
+        {
+          fingerprint: fp,
+          phone: inc.phone,
+          customerName: inc.customerName,
+          createdAt: inc.createdAt,
+          metaId: inc.metaId,
+        },
+        tombstoneSet,
+        trashedList
+      )
+    ) {
       for (const k of incKeys) tombstoneSet.add(k);
       continue;
     }
@@ -1179,6 +1288,9 @@ export async function syncLeadsFromGoogleSheet(
       };
     }
 
+    // IndexedDB에 보관된 8자리 본체 마스터 PIN을 먼저 복원하여 부팅 직후·로컬 4자리 잠금 환경에서도 인증 누락 0% 보장
+    await hydrateCloudMasterPinFromIdb();
+
     const { gasUrl, pin: gasPin } = resolveEffectiveMarketingGasAuth(initialStore);
 
     const ownerSheetIds = resolveOwnerDefaultLeadSheetIds();
@@ -1186,21 +1298,39 @@ export async function syncLeadsFromGoogleSheet(
       extractGoogleSheetId(initialStore?.config?.sheetCsvOrShareUrl) ||
       ownerSheetIds.instaId;
 
-    // 1순위: 비공개 구글시트 PIN 인증 Apps Script Web App (인스타DB + 구독예약DB + 매장랜딩DB 동시 연동 + URL/PIN 자동복구)
-    const syncCandidateUrls = Array.from(
-      new Set([gasUrl, ...buildCandidateGasUrls(gasUrl)].filter((u) => u && /^https?:\/\//i.test(u)))
+    const fetchLeadSyncWithTimeout = async (
+      url: string,
+      init: RequestInit,
+      timeoutMs = 25000
+    ): Promise<Response> => {
+      if (typeof AbortController === 'undefined') {
+        return fetch(url, init);
+      }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...init, signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+
+    // 1순위: 본체 공식 v2 릴레이 서버를 항상 최우선(index 0) 시도하고, 실패 시에만 보조 GAS URL로 폴백
+    // (구버전 컨테이너 스크립트의 getDisplayValues 오류가 발생해도 절대 루프를 조기 중단하지 않고 다음 후보 URL까지 끝까지 시도)
+    const syncCandidateUrls = buildCandidateGasUrls(gasUrl).filter(
+      (u) => u && /^https?:\/\//i.test(u)
     );
     const syncCandidatePins = collectCandidateAdminPins(gasPin);
     if (syncCandidateUrls.length > 0 && syncCandidatePins.length > 0) {
       let resolvedGasPayload: any = null;
       let resolvedWorkingGasUrl = '';
-      let resolvedWorkingPin = '';
       let lastGasErrData: any = null;
+      let sawLegacyDisplayValuesErr = false;
 
       outerSyncLoop: for (const candidateUrl of syncCandidateUrls) {
         for (const candidatePin of syncCandidatePins) {
           try {
-            const res = await fetch(candidateUrl, {
+            const res = await fetchLeadSyncWithTimeout(candidateUrl, {
               method: 'POST',
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify({
@@ -1213,27 +1343,33 @@ export async function syncLeadsFromGoogleSheet(
                 ...(ownerSheetIds.storeId ? { storeSpreadsheetId: ownerSheetIds.storeId } : {}),
               }),
             });
-            if (!res.ok) break; // try next URL
+            if (!res.ok) break; // try next candidate URL
             const parsed = await res.json();
             if (parsed?.ok !== false) {
               resolvedGasPayload = parsed;
               resolvedWorkingGasUrl = candidateUrl;
-              resolvedWorkingPin = candidatePin;
               break outerSyncLoop;
             }
             lastGasErrData = parsed;
             const errStr = String(parsed?.error || '');
             if (errStr.includes('getDisplayValues')) {
-              resolvedGasPayload = parsed;
-              break outerSyncLoop;
+              sawLegacyDisplayValuesErr = true;
+              break; // 이 URL은 구버전 스크립트이므로 즉시 다음 후보 URL(공식 서버 등) 시도
             }
             if (!errStr.includes('비밀번호') && !errStr.includes('PIN')) {
               break;
             }
           } catch {
-            break; // CORS/network error on candidateUrl -> try fallback default relay URL
+            break; // CORS/timeout/network error on candidateUrl -> try next candidate URL
           }
         }
+      }
+
+      if (!resolvedGasPayload && sawLegacyDisplayValuesErr && lastGasErrData) {
+        lastGasErrData = {
+          ...lastGasErrData,
+          error: `${String(lastGasErrData.error || '')} (getDisplayValues)`,
+        };
       }
 
       const data = resolvedGasPayload || lastGasErrData;
@@ -1402,7 +1538,14 @@ export async function syncLeadsFromGoogleSheet(
               if (!cl) return loc;
               if (loc.deletedAt) return loc;
               const locKeys = buildAllLeadTombstoneKeys(loc);
-              if (cl.deletedAt || locKeys.some((k) => cloudTombstones.has(k))) {
+              if (
+                cl.deletedAt ||
+                isLeadBlockedByTombstonePolicy(
+                  loc,
+                  cloudTombstones,
+                  cloudLeads.filter((x) => Boolean(x.deletedAt))
+                )
+              ) {
                 return { ...loc, deletedAt: loc.deletedAt || cl.deletedAt || Date.now() };
               }
               const locStatusTs = Number(loc.statusUpdatedAtMs) || 0;
@@ -1461,10 +1604,26 @@ export async function syncLeadsFromGoogleSheet(
           const merged = mergeIncomingLeadsIntoStore(workingStore, allIncoming, {
             allowReviveManual: false,
           });
+          const officialRelayUrl = resolveBuiltInDefaultRelayUrl();
+          const hasModernSyncScript = Boolean(data?.scriptSyncVersion);
+          const prevCustomGasUrl = String(merged.nextStore.config.gasWebAppUrl || '').trim();
+          const shouldClearStaleCustomGasUrl =
+            hasModernSyncScript &&
+            resolvedWorkingGasUrl === officialRelayUrl &&
+            Boolean(prevCustomGasUrl) &&
+            prevCustomGasUrl !== officialRelayUrl;
+
           merged.nextStore.config.lastSyncStatus = 'connected';
-          merged.nextStore.config.needsGasScriptUpgrade = !data?.scriptSyncVersion;
+          merged.nextStore.config.needsGasScriptUpgrade = !hasModernSyncScript;
+          if (shouldClearStaleCustomGasUrl) {
+            merged.nextStore.config.gasWebAppUrl = '';
+          }
+          const configHealed =
+            shouldClearStaleCustomGasUrl ||
+            Boolean(workingStore.config.needsGasScriptUpgrade) !== !hasModernSyncScript;
           const saved = saveMarketingDbStore(merged.nextStore, {
-            preserveTimestamp: merged.addedCount === 0 && merged.updatedCount === 0,
+            preserveTimestamp:
+              merged.addedCount === 0 && merged.updatedCount === 0 && !configHealed,
           });
           if (merged.addedCount > 0 || merged.updatedCount > 0) {
             pushMarketingStateToGasBackup(saved).catch(() => {});
@@ -1485,7 +1644,11 @@ export async function syncLeadsFromGoogleSheet(
     }
 
     // 2순위: 인스타 DB 구글시트 직접 읽기
-    const rawUrl = (initialStore.config.sheetCsvOrShareUrl || DEFAULT_INSTA_SHEET_URL).trim();
+    const rawUrl = (
+      initialStore.config.sheetCsvOrShareUrl ||
+      DEFAULT_INSTA_SHEET_URL ||
+      resolveDefaultOwnerInstaSheetUrl()
+    ).trim();
     if (rawUrl) {
       if (rawUrl.includes('/pub?') || rawUrl.includes('/pubhtml') || rawUrl.endsWith('/pub')) {
         let pubTarget = rawUrl
