@@ -54,6 +54,7 @@ import { ViewportSafePopover } from './ui/ViewportSafePopover';
 import { FormattedMoneyInput } from './FormattedMoneyInput';
 import { ShareQuoteLinkModal } from './ShareQuoteLinkModal';
 import { ProposalPreviewFreedGuide } from './ProposalPreviewFreedGuide';
+import { ProposalGeneralItemsPopupCard } from './ProposalItemsPopupModal';
 import { PreedSafetyGuideBox } from './ProposalComplianceBlocks';
 
 interface LottePlanCalcViewProps {
@@ -1868,41 +1869,12 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     </span>
                   </div>
 
-                  <div className="space-y-1.5">
-                    {items.map((item, idx) => {
-                      const lineTotal =
-                        (Number(item.unitPrice) || 0) *
-                        Math.max(1, Number(item.quantity) || 1);
-                      return (
-                        <div
-                          key={item.id}
-                          className="flex items-center justify-between bg-white px-4 py-2.5 rounded-xl border border-[#E5E8EB]"
-                        >
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="w-5 h-5 rounded-full bg-[#191F28] text-white text-[11.5px] font-black font-mono flex items-center justify-center">
-                              {idx + 1}
-                            </span>
-                            <span className="text-sm font-black text-[#191F28]">
-                              {fmtCat(item.category) || `품목 ${idx + 1}`}
-                            </span>
-                            {item.modelName && (
-                              <span className="text-xs font-bold text-[#4E5968] bg-[#F2F4F6] px-2 py-0.5 rounded-md font-mono">
-                                {fmtModel(item.modelName)}
-                              </span>
-                            )}
-                            {item.quantity > 1 && (
-                              <span className="text-xs font-extrabold font-mono tabular-nums text-[#1B64DA]">
-                                × {item.quantity}개
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-base font-black font-mono tabular-nums text-[#191F28] whitespace-nowrap shrink-0">
-                            {lineTotal.toLocaleString()}원
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <ProposalGeneralItemsPopupCard
+                    items={items}
+                    totalSum={calc.totalPrice}
+                    fmtCat={fmtCat}
+                    fmtModel={fmtModel}
+                  />
 
                   {calc.step1Deduction > 0 && (
                     <div className="ledger-row px-4 py-2 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs font-bold text-[#1B64DA]">
