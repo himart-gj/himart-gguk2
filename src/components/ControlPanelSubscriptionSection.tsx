@@ -1310,38 +1310,40 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2 py-3 px-3.5 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/40 border-2 border-[#1D4ED8] dark:border-blue-500">
-              <div className="min-w-0">
-                <span className="text-xs font-extrabold text-[#1E40AF] dark:text-blue-300 block">
-                  {activePreedMonthly > 0 && cardDiscount > 0
-                    ? '2단계 · 제휴카드 추가 시 최종'
-                    : cardDiscount > 0
-                    ? `제휴카드 ${getSubCardBenefitLabel(currentCard)} 반영 월 체감가`
-                    : activePreedMonthly > 0
-                    ? '최종 확정 월 체감 구독료'
-                    : '약정 기간 기본 월 구독료'}
-                </span>
-                <span className="text-xs text-[#1E3A8A]/85 dark:text-blue-200 font-mono tabular-nums break-keep">
-                  {currentCard && cardDiscount > 0
-                    ? `${currentCard.shortName} 월 -${cardDiscount.toLocaleString()}원 ${getSubCardBenefitLabel(currentCard)} 반영`
-                    : activePreedMonthly > 0
-                    ? '제휴카드 미선택 (프리드 단독 혜택)'
-                    : '제휴카드 · 구독프리드 미선택'}
-                </span>
-              </div>
-              <div className="text-right shrink-0">
-                <span className="text-2xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums block">
-                  {liveSurplus.isSurplusZone
-                    ? '월 0원'
-                    : `월 ${rawFinalMonthly.toLocaleString()}원`}
-                </span>
-                {liveSurplus.monthlySurplus > 0 && (
-                  <span className="inline-block mt-1 px-2 py-0.5 rounded bg-[#0F766E] text-white text-xs font-extrabold font-mono tabular-nums">
-                    + 매월 {liveSurplus.monthlySurplus.toLocaleString()}원 초과 입금
+            {!liveSubSummary.isMixedPeriod && (
+              <div className="flex items-center justify-between gap-2 py-3 px-3.5 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/40 border-2 border-[#1D4ED8] dark:border-blue-500">
+                <div className="min-w-0">
+                  <span className="text-xs font-extrabold text-[#1E40AF] dark:text-blue-300 block">
+                    {activePreedMonthly > 0 && cardDiscount > 0
+                      ? '2단계 · 제휴카드 추가 시 최종'
+                      : cardDiscount > 0
+                      ? `제휴카드 ${getSubCardBenefitLabel(currentCard)} 반영 월 체감가`
+                      : activePreedMonthly > 0
+                      ? '최종 확정 월 체감 구독료'
+                      : '약정 기간 기본 월 구독료'}
                   </span>
-                )}
+                  <span className="text-xs text-[#1E3A8A]/85 dark:text-blue-200 font-mono tabular-nums break-keep">
+                    {currentCard && cardDiscount > 0
+                      ? `${currentCard.shortName} 월 -${cardDiscount.toLocaleString()}원 ${getSubCardBenefitLabel(currentCard)} 반영`
+                      : activePreedMonthly > 0
+                      ? '제휴카드 미선택 (프리드 단독 혜택)'
+                      : '제휴카드 · 구독프리드 미선택'}
+                  </span>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="text-2xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums block whitespace-nowrap">
+                    {liveSurplus.isSurplusZone
+                      ? '월 0원'
+                      : `월 ${rawFinalMonthly.toLocaleString()}원`}
+                  </span>
+                  {liveSurplus.monthlySurplus > 0 && (
+                    <span className="inline-block mt-1 px-2 py-0.5 rounded bg-[#0F766E] text-white text-xs font-extrabold font-mono tabular-nums whitespace-nowrap">
+                      + 매월 {liveSurplus.monthlySurplus.toLocaleString()}원 초과 입금
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             <SubscriptionTermTotalsBox subSummary={liveSubSummary} compact />
           </div>
