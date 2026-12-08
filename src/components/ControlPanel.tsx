@@ -1417,10 +1417,29 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                 </span>
               </div>
 
+              <div className="space-y-1.5 text-xs border-t border-b border-[#E5E8EB] dark:border-slate-800 py-2">
+                <div className="ledger-row text-[#1B64DA] dark:text-blue-300">
+                  <span className="ledger-row-label font-bold">
+                    (-) 현장 즉시할인 · 결합 선지원 차감
+                  </span>
+                  <span className="ledger-row-value font-extrabold font-mono tabular-nums">
+                    -{(generalSummary.totalStep1InstantDiscount + (!state.hideHiPreed ? generalSummary.hiFreedSupport : 0)).toLocaleString()}원
+                  </span>
+                </div>
+                <div className="ledger-row text-[#0F766E] dark:text-teal-300">
+                  <span className="ledger-row-label font-bold">
+                    (-) 결제 후 추후 받는 캐시백 · 포인트 환급
+                  </span>
+                  <span className="ledger-row-value font-extrabold font-mono tabular-nums">
+                    -{(generalSummary.totalStep2Cashback + generalSummary.totalStep2ExtraBenefit).toLocaleString()}원
+                  </span>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 @md:grid-cols-2 gap-2.5">
                 <div className="bg-white dark:bg-slate-800 rounded-xl p-3 border border-[#E5E8EB] dark:border-slate-700 ledger-row items-center">
                   <span className="ledger-row-label text-xs font-bold text-[#4E5968] dark:text-slate-300">
-                    ① 매장 카드 실결제가
+                    ① 당일 매장 실결제가
                   </span>
                   <span className="ledger-row-value text-sm font-extrabold text-[#191F28] dark:text-slate-50 font-mono">
                     {generalSummary.payPrice.toLocaleString()}원
@@ -1428,7 +1447,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                 </div>
                 <div className="bg-[#FFF1F2] dark:bg-rose-500/15 rounded-xl p-3 border border-[#FECDD3] dark:border-rose-500/30 ledger-row items-center">
                   <span className="ledger-row-label text-xs font-extrabold text-[#E60012] dark:text-[#FF3B47]">
-                    ③ 최종 혜택 체감가
+                    ② 최종 혜택 체감가
                   </span>
                   <span className="ledger-row-value text-base font-extrabold text-[#E60012] dark:text-[#FF3B47] font-mono">
                     {generalSummary.rawNet.toLocaleString()}원
@@ -1514,9 +1533,28 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         />
       </div>
 
-      {/* Hybrid Mode Combined CTA */}
+      {/* Hybrid Mode Combined Full-Term Total & CTA */}
       {!embeddedSplitMode && state.quoteMode === 'hybrid' && (
-        <div className={`w-full ${maxContainerCls} mt-4`}>
+        <div className={`w-full ${maxContainerCls} mt-4 space-y-3`}>
+          <div className="rounded-2xl bg-white dark:bg-[#131C2E] border-2 border-[#1D4ED8] dark:border-blue-500 p-4 space-y-2 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-black text-[#1E40AF] dark:text-blue-300">
+                일반구매 + 구독({liveSubSummary.periodLabel}) 통합 전체 기간 총 체감금액
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-blue-950/60 border border-[#BFDBFE] dark:border-blue-800 text-[#1D4ED8] dark:text-blue-300 text-[11px] font-extrabold font-mono tabular-nums">
+                총 혜택 -{(liveGenSummary.totalDiscountAndBenefit + liveSubSummary.totalSubBenefit).toLocaleString()}원
+              </span>
+            </div>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-[11.5px] font-semibold text-[#4E5968] dark:text-slate-300 font-mono tabular-nums break-keep">
+                ① 일반구매 체감 {liveGenSummary.rawNet.toLocaleString()}원 + ② 구독 전체 기간 총 체감 {liveSubSummary.finalTotalFee.toLocaleString()}원
+              </span>
+              <span className="text-xl sm:text-2xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums ml-auto">
+                총 {(liveGenSummary.rawNet + liveSubSummary.finalTotalFee).toLocaleString()}원
+              </span>
+            </div>
+          </div>
+
           <button
             type="button"
             onClick={onShowProposal}
