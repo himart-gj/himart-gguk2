@@ -307,8 +307,6 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
   const afterPreedOnly = effectiveBaseMonthly - activePreedMonthly;
   const afterPreedMeta = getSubscriptionSurplusMeta(afterPreedOnly, 'card_bank');
   const liveSurplus = getSubscriptionSurplusMeta(rawFinalMonthly, 'card_bank');
-  const oneTimeBenefitSum =
-    (liveSubSummary.totalSubCashback || 0) + (liveSubSummary.subInstantDiscount || 0) + (liveSubSummary.subLotteBillingDiscount || 0);
 
   const allItems36 = state.items.every(
     (it: any) => normalizeSubscriptionPeriod(it.period, 60) === 36
@@ -699,15 +697,15 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
           </div>
         </section>
 
-        {/* STEP 2: Hi구독플러스 (구독프리드) 우선 설계 */}
-        <section className="bg-white dark:bg-[#131C2E] rounded-2xl border-2 border-[#1D4ED8] dark:border-blue-500 overflow-hidden">
-          <div className="px-4 py-3 bg-[#EFF6FF] dark:bg-blue-950/40 border-b border-[#BFDBFE] dark:border-blue-800 flex flex-wrap items-center justify-between gap-2">
+        {/* STEP 2: Hi구독플러스 (웅진프리드 상조결합) 우선 설계 */}
+        <section className="bg-white dark:bg-[#131C2E] rounded-2xl border border-[#D1D5DB] dark:border-slate-700 overflow-hidden">
+          <div className="px-4 py-3 bg-[#F9FAFB] dark:bg-slate-900/60 border-b border-[#E5E7EB] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="px-2 py-0.5 rounded bg-[#1D4ED8] text-white text-xs font-extrabold shrink-0">
-                STEP 2 · 주력 혜택
+              <span className="px-2 py-0.5 rounded bg-[#111827] text-white text-xs font-extrabold shrink-0">
+                STEP 2 · 상조결합 지원
               </span>
               <h2 className="text-sm sm:text-base font-extrabold text-[#111827] dark:text-slate-100 break-keep">
-                Hi구독플러스 (구독프리드) 구좌 설계
+                Hi구독플러스 (웅진프리드 상조·라이프케어 결합) 구좌 설계
               </h2>
             </div>
 
@@ -776,7 +774,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                       type="button"
                       onClick={handleApplyZeroFeeHiPlusPreset}
                       disabled={effectiveBaseMonthly <= 0 || maxSubAccountsAvailable <= 0}
-                      className="px-3 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-extrabold cursor-pointer disabled:opacity-40"
+                      className="px-3 py-1.5 rounded-lg bg-[#111827] hover:bg-[#1F2937] text-white text-xs font-extrabold cursor-pointer disabled:opacity-40"
                     >
                       원구독료 0원 맞춤 배정
                     </button>
@@ -785,7 +783,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                       onClick={handleApplyAutoSpendHiPlusPreset}
                       className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
                         isAutoSpendPresetApplied
-                          ? 'bg-[#0F766E] text-white border-[#0F766E]'
+                          ? 'bg-[#111827] text-white border-[#111827]'
                           : 'bg-white dark:bg-slate-800 hover:bg-[#F3F4F6] text-[#111827] dark:text-slate-100 border-[#D1D5DB] dark:border-slate-700'
                       }`}
                     >
@@ -823,7 +821,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                         key={plan.id}
                         className={`rounded-xl p-3.5 border-2 flex flex-col justify-between gap-3 transition ${
                           active
-                            ? 'bg-[#EFF6FF]/65 dark:bg-blue-500/15 border-[#1D4ED8] dark:border-blue-400'
+                            ? 'bg-white dark:bg-slate-800 border-[#111827] dark:border-blue-400'
                             : 'bg-[#F9FAFB] dark:bg-slate-900/60 border-[#E5E7EB] dark:border-slate-800'
                         }`}
                       >
@@ -836,11 +834,11 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                               총 {plan.totalSupport / 10000}만 지원
                             </span>
                           </div>
-                          <div className="text-base font-black text-[#1D4ED8] dark:text-blue-300 mt-1.5 font-mono tabular-nums">
+                          <div className="text-base font-black text-[#111827] dark:text-white mt-1.5 font-mono tabular-nums">
                             지원 월 -{unitSup.toLocaleString()}원
                           </div>
                           <div className="text-xs font-semibold text-[#4B5563] dark:text-slate-300 mt-0.5 font-mono tabular-nums">
-                            프리드 납입 월 {plan.monthlyDeposit1to90.toLocaleString()}원
+                            별도 상조납입 월 {plan.monthlyDeposit1to90.toLocaleString()}원
                           </div>
                         </div>
 
@@ -1368,10 +1366,10 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 </strong>
               </div>
               <div className="flex items-center justify-between pt-1.5 border-t border-[#E5E7EB] dark:border-slate-700">
-                <span className="font-extrabold text-[#115E59] dark:text-teal-300">
-                  120개월 만기 미이용 시 원금 환급
+                <span className="font-extrabold text-[#111827] dark:text-slate-200">
+                  120개월 만기 상조 미이용 시 원금 환급
                 </span>
-                <strong className="text-sm font-black text-[#0F766E] dark:text-teal-300 font-mono tabular-nums">
+                <strong className="text-sm font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
                   {hiSummary.totalMaturityRefund.toLocaleString()}원 (100%)
                 </strong>
               </div>

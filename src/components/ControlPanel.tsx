@@ -1034,7 +1034,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             <div className="space-y-3 pt-4 border-t border-[#E5E8EB] dark:border-slate-800">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-[11.5px] font-extrabold px-2.5 py-0.5 rounded-md bg-[#EFF6FF] dark:bg-blue-500/15 text-[#1B64DA] dark:text-blue-300 border border-[#BFDBFE] dark:border-blue-500/30">
+                  <span className="text-[11.5px] font-extrabold px-2.5 py-0.5 rounded-md bg-[#111827] dark:bg-slate-700 text-white border border-[#111827]">
                     STEP 2
                   </span>
                   <h3 className="text-sm font-extrabold text-[#191F28] dark:text-slate-100 tracking-tight flex items-center gap-1.5">
@@ -1287,12 +1287,12 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             <div className="space-y-3 pt-4 border-t border-[#E5E8EB] dark:border-slate-800">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-[11.5px] font-extrabold px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                  <span className="text-[11.5px] font-extrabold px-2.5 py-0.5 rounded-md bg-[#111827] dark:bg-slate-700 text-white">
                     STEP 3
                   </span>
                   <h3 className="text-sm font-extrabold text-[#191F28] dark:text-slate-100 tracking-tight flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#059669] dark:text-emerald-400" />
-                    <span>하이프리드 라이프케어 결합</span>
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#374151] dark:text-slate-300" />
+                    <span>하이프리드 (웅진프리드 상조·라이프케어 결합)</span>
                   </h3>
                 </div>
 
@@ -1419,38 +1419,38 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               </div>
 
               <div className="space-y-1.5 text-xs border-t border-b border-[#E5E8EB] dark:border-slate-800 py-2">
-                <div className="ledger-row text-[#1B64DA] dark:text-blue-300">
-                  <span className="ledger-row-label font-bold">
-                    (-) 현장 즉시할인 · 결합 선지원 차감
+                <div className="ledger-row text-[#111827] dark:text-slate-200">
+                  <span className="ledger-row-label font-semibold text-[#374151] dark:text-slate-300">
+                    (-) 현장 즉시할인 · 상조결합 선지원 차감
                   </span>
-                  <span className="ledger-row-value font-extrabold font-mono tabular-nums">
+                  <span className="ledger-row-value font-bold font-mono tabular-nums">
                     -{(generalSummary.totalStep1InstantDiscount + (!state.hideHiPreed ? generalSummary.hiFreedSupport : 0)).toLocaleString()}원
                   </span>
                 </div>
-                <div className="ledger-row text-[#0F766E] dark:text-teal-300">
-                  <span className="ledger-row-label font-bold">
-                    (-) 결제 후 추후 받는 캐시백 · 포인트 환급
+                <div className="ledger-row text-[#111827] dark:text-slate-200">
+                  <span className="ledger-row-label font-semibold text-[#374151] dark:text-slate-300">
+                    (-) 결제 후 캐시백 · 포인트 환급
                   </span>
-                  <span className="ledger-row-value font-extrabold font-mono tabular-nums">
+                  <span className="ledger-row-value font-bold font-mono tabular-nums">
                     -{(generalSummary.totalStep2Cashback + generalSummary.totalStep2ExtraBenefit).toLocaleString()}원
                   </span>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 @md:grid-cols-2 gap-2.5">
-                <div className="bg-white dark:bg-slate-800 rounded-xl p-3 border border-[#E5E8EB] dark:border-slate-700 ledger-row items-center">
-                  <span className="ledger-row-label text-xs font-bold text-[#4E5968] dark:text-slate-300">
-                    ① 당일 매장 실결제가
+                <div className="bg-white dark:bg-slate-800 rounded-xl p-3 border border-[#D1D5DB] dark:border-slate-700 ledger-row items-center">
+                  <span className="ledger-row-label text-xs font-bold text-[#374151] dark:text-slate-300">
+                    ① 당일 카드 실결제가
                   </span>
-                  <span className="ledger-row-value text-sm font-extrabold text-[#191F28] dark:text-slate-50 font-mono">
+                  <span className="ledger-row-value text-sm font-extrabold text-[#0F172A] dark:text-slate-50 font-mono">
                     {generalSummary.payPrice.toLocaleString()}원
                   </span>
                 </div>
-                <div className="bg-[#FFF1F2] dark:bg-rose-500/15 rounded-xl p-3 border border-[#FECDD3] dark:border-rose-500/30 ledger-row items-center">
-                  <span className="ledger-row-label text-xs font-extrabold text-[#E60012] dark:text-[#FF3B47]">
-                    ② 최종 혜택 체감가
+                <div className="bg-white dark:bg-blue-950/30 rounded-xl p-3 border-2 border-[#111827] dark:border-blue-500 ledger-row items-center">
+                  <span className="ledger-row-label text-xs font-black text-[#111827] dark:text-white">
+                    ② 최종 혜택가
                   </span>
-                  <span className="ledger-row-value text-base font-extrabold text-[#E60012] dark:text-[#FF3B47] font-mono">
+                  <span className="ledger-row-value text-base font-black text-[#1D4ED8] dark:text-blue-300 font-mono">
                     {generalSummary.rawNet.toLocaleString()}원
                   </span>
                 </div>
@@ -1486,7 +1486,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               <button
                 type="button"
                 onClick={onShowProposal}
-                className="w-full min-h-[42px] py-3.5 px-6 rounded-xl bg-[#E60012] hover:bg-[#C8000F] text-white font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer schedule-tactile shadow-[0_4px_14px_rgba(230,0,18,0.2)]"
+                className="w-full min-h-[42px] py-3.5 px-6 rounded-xl bg-[#111827] hover:bg-[#1F2937] text-white font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer schedule-tactile"
               >
                 <Check className="w-4 h-4" />
                 <span>스토리 제안서 완성 · 고객 공유하기 →</span>
@@ -1559,7 +1559,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
           <button
             type="button"
             onClick={onShowProposal}
-            className="w-full min-h-[42px] py-4 px-6 rounded-xl bg-[#E60012] hover:bg-[#C8000F] text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer schedule-tactile shadow-[0_4px_14px_rgba(230,0,18,0.2)]"
+            className="w-full min-h-[42px] py-4 px-6 rounded-xl bg-[#111827] hover:bg-[#1F2937] text-white font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer schedule-tactile"
           >
             <Check className="w-4 h-4" />
             <span>일반 + 구독 혼합 제안서 완성 · 공유하기 →</span>
@@ -1642,7 +1642,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   ? `일반 체감 + 월 구독료 (통합 체감 ${(liveGenSummary.rawNet + liveSubSummary.finalTotalFee).toLocaleString()}원)`
                   : `최종 혜택 체감가 (총 -${liveGenSummary.totalDiscountAndBenefit.toLocaleString()}원)`}
               </div>
-              <div className={`text-lg sm:text-xl font-black font-mono tabular-nums whitespace-nowrap flex items-center gap-1.5 flex-wrap ${state.quoteMode === 'subscription' ? 'text-[#1D4ED8] dark:text-blue-300' : 'text-[#E60012] dark:text-[#FF3B47]'}`}>
+              <div className={`text-lg sm:text-xl font-black font-mono tabular-nums whitespace-nowrap flex items-center gap-1.5 flex-wrap text-[#1D4ED8] dark:text-blue-300`}>
                 {state.quoteMode === 'subscription' ? (() => {
                   const dockSurplus = getSubscriptionSurplusMeta(
                     liveSubSummary.finalMonthlyFee,
@@ -1687,7 +1687,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             <button
               type="button"
               onClick={onShowProposal}
-              className={`min-h-[42px] px-4 rounded-xl text-white text-xs font-extrabold cursor-pointer schedule-tactile whitespace-nowrap flex items-center justify-center shrink-0 shadow-xs ${state.quoteMode === 'subscription' ? 'bg-[#1D4ED8] hover:bg-[#1E40AF]' : 'bg-[#E60012] hover:bg-[#C8000F]'}`}
+              className={`min-h-[42px] px-4 rounded-xl text-white text-xs font-extrabold cursor-pointer schedule-tactile whitespace-nowrap flex items-center justify-center shrink-0 shadow-xs bg-[#111827] hover:bg-[#1F2937]`}
             >
               제안서 완성 · 공유 →
             </button>
