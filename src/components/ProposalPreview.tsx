@@ -1261,138 +1261,140 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                       transformOrigin: 'top left',
                     }
               }
-              className={`@container print-sheet shrink-0 bg-white rounded-2xl shadow-sm border border-[#D1D5DB] ${state.quoteMode === 'general' ? 'border-t-[4px] border-t-[#E60012]' : ''} overflow-hidden p-3.5 sm:p-5 lg:p-7 space-y-4 sm:space-y-5 text-[#111827] ${
+              className={`@container print-sheet shrink-0 bg-white rounded-[3px] shadow-[0_6px_28px_rgba(15,23,42,0.08)] border border-[#CBD5E1] overflow-hidden p-4 sm:p-7 lg:p-9 space-y-5 text-[#111827] ${
                 useMobileFluid ? 'mobile-fluid-sheet' : ''
               }`}
             >
-              {/* -------------------- CASE A: 일반구매 단독 스토리 제안서 -------------------- */}
+              {/* -------------------- CASE A: 일반구매 단독 A4 공식 견적서 -------------------- */}
               {state.quoteMode === 'general' && (
-                <div className="space-y-4">
-                  <div className="border-b border-[#E5E8EB] pb-3.5 flex flex-wrap items-end justify-between gap-2.5">
+                <div className="space-y-5">
+                  <div className="border-b-2 border-[#111827] pb-3.5 flex flex-wrap items-end justify-between gap-2.5">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="px-2 py-0.5 rounded bg-[#E60012] text-white text-[11px] font-black tracking-wider whitespace-nowrap">
+                        <span className="text-[11px] font-black tracking-widest text-[#111827] uppercase whitespace-nowrap">
                           LOTTE HIMART
                         </span>
-                        <span className="text-xs font-extrabold text-[#4E5968] whitespace-nowrap">
+                        <span className="text-xs font-bold text-[#4B5563] whitespace-nowrap">
                           {previewShortBranch
-                            ? `${previewShortBranch} 공식 제안서`
-                            : '공식 맞춤 제안서'}
+                            ? `${previewShortBranch} 공식 견적 제안서`
+                            : '공식 맞춤 견적 제안서'}
                         </span>
                         {hasBothPlans && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#191F28] text-white text-[11px] font-extrabold whitespace-nowrap">
-                            견적 {activePlan}안
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#111827] text-white text-[10.5px] font-bold whitespace-nowrap">
+                            제안 {activePlan}안
                           </span>
                         )}
                         {activeCustomer && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[#1B64DA] text-[11px] font-extrabold whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] bg-[#F3F4F6] border border-[#D1D5DB] text-[#111827] text-[11px] font-bold whitespace-nowrap">
                             <User className="w-3 h-3 shrink-0" />
-                            {activeCustomer.name} 고객님
+                            {activeCustomer.name} 고객님 귀하
                           </span>
                         )}
                       </div>
-                      <h1 className="text-lg sm:text-2xl font-black tracking-tight text-[#191F28] break-keep leading-tight">
+                      <h1 className="text-lg sm:text-2xl font-black tracking-tight text-[#111827] break-keep leading-tight">
                         {generalHeaderTitle}
                       </h1>
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0 text-right">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E5E8EB] text-xs font-extrabold text-[#191F28] whitespace-nowrap">
-                        <CreditCard className="w-3.5 h-3.5 text-[#1B64DA]" />
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#F9FAFB] border border-[#D1D5DB] text-xs font-bold text-[#111827] whitespace-nowrap">
+                        <CreditCard className="w-3.5 h-3.5 text-[#374151]" />
                         {state.generalCardType === '미정' || state.generalCardType === '일반카드'
                           ? '제휴카드 미적용'
                           : state.generalCardType}
                       </span>
-                      <span className="text-[11px] font-semibold text-[#8B95A1] tabular-nums">
-                        설계일 {todayText}
+                      <span className="text-[11px] font-medium text-[#6B7280] tabular-nums">
+                        발행일 {todayText}
                       </span>
                     </div>
                   </div>
 
-                  <div
-                    className={`grid gap-2.5 @min-[820px]:gap-3 ${
-                      useMobileFluid
-                        ? 'grid-cols-1 @min-[500px]:grid-cols-2 @min-[720px]:grid-cols-3 mobile-keep-grid'
-                        : 'grid-cols-3 mobile-keep-grid'
-                    }`}
-                  >
-                    <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E8EB] text-[#191F28] p-3.5 flex flex-col justify-between min-w-0 overflow-hidden">
-                      <span className="text-[11.5px] font-extrabold text-[#4E5968] whitespace-nowrap">
-                        ① 당일 카드 실결제가
-                      </span>
-                      <div className="mt-1.5">
-                        <div
-                          className={`${
-                            Math.abs(generalSummary.payPrice) >= 10_000_000
-                              ? 'text-xl @min-[720px]:text-[1.32rem] tracking-tighter'
-                              : 'text-xl @min-[720px]:text-2xl tracking-tight'
-                          } font-black text-[#191F28] font-mono tabular-nums whitespace-nowrap leading-tight`}
-                        >
-                          <SpringNumberFlow value={generalSummary.payPrice} suffix="원" />
-                        </div>
-                        <div className="text-[11px] font-medium text-[#8B95A1] mt-1 font-mono tabular-nums whitespace-nowrap">
-                          {generalSummary.totalStep1InstantDiscount + generalSummary.hiFreedSupport > 0
-                            ? `현장 -${(generalSummary.totalStep1InstantDiscount + generalSummary.hiFreedSupport).toLocaleString()}원 차감`
-                            : `기준가 ${generalSummary.sum.toLocaleString()}원`}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-2xl bg-[#F8FAFC] border border-[#E5E8EB] p-3.5 flex flex-col justify-between min-w-0 overflow-hidden">
-                      <span className="text-[11.5px] font-extrabold text-[#4E5968] whitespace-nowrap">
-                        ② 사후 환급 혜택
-                      </span>
-                      <div className="mt-1.5">
-                        <div
-                          className={`${
-                            step2RefundAmount >= 10_000_000
-                              ? 'text-xl @min-[720px]:text-[1.32rem] tracking-tighter'
-                              : 'text-xl @min-[720px]:text-2xl tracking-tight'
-                          } font-black text-[#1B64DA] font-mono tabular-nums whitespace-nowrap leading-tight`}
-                        >
-                          {step2RefundAmount > 0
-                            ? `-${step2RefundAmount.toLocaleString()}원`
-                            : '0원'}
-                        </div>
-                        <div className="text-[11px] font-medium text-[#8B95A1] mt-1 whitespace-nowrap">
-                          {step2RefundAmount > 0
-                            ? '캐시백 · 포인트 적립'
-                            : '현장 즉시 차감 적용'}
-                        </div>
-                      </div>
-                    </div>
-
+                  {/* A4 원페이지 상단 요약표 */}
+                  <section className="border-y-2 border-[#111827] bg-white">
                     <div
-                      className={`rounded-2xl bg-[#FFF8F8] border-[1.5px] border-[#E60012] p-3.5 flex flex-col justify-between min-w-0 overflow-hidden ${
-                        useMobileFluid ? '@min-[500px]:col-span-2 @min-[720px]:col-span-1' : ''
-                      }`}
+                      className={`grid ${
+                        useMobileFluid
+                          ? 'grid-cols-1 @min-[500px]:grid-cols-2 @min-[720px]:grid-cols-3 mobile-keep-grid'
+                          : 'grid-cols-3 mobile-keep-grid'
+                      } divide-y @min-[500px]:divide-y-0 @min-[500px]:divide-x divide-[#E5E7EB]`}
                     >
-                      <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                        <span className="inline-flex items-center gap-1 text-[11.5px] font-black text-[#E60012] whitespace-nowrap">
-                          <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                          ③ 최종 혜택가
+                      <div className="p-3.5 flex flex-col justify-between min-w-0 overflow-hidden bg-white">
+                        <span className="text-[11.5px] font-bold text-[#4B5563] whitespace-nowrap">
+                          ① 당일 카드 실결제가
                         </span>
-                        {generalSummary.totalDiscountAndBenefit > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-white border border-[#FECDD3] text-[#E60012] text-[10.5px] font-extrabold font-mono tabular-nums whitespace-nowrap">
-                            총 -{generalSummary.totalDiscountAndBenefit.toLocaleString()}원
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-1.5">
-                        <div
-                          className={`${
-                            Math.abs(generalSummary.rawNet) >= 10_000_000
-                              ? 'text-2xl @min-[720px]:text-[1.5rem] tracking-tighter'
-                              : 'text-2xl @min-[720px]:text-[26px] tracking-tight'
-                          } font-black text-[#E60012] font-mono tabular-nums whitespace-nowrap leading-none`}
-                        >
-                          <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
+                        <div className="mt-1.5">
+                          <div
+                            className={`${
+                              Math.abs(generalSummary.payPrice) >= 10_000_000
+                                ? 'text-xl @min-[720px]:text-[1.32rem] tracking-tighter'
+                                : 'text-xl @min-[720px]:text-2xl tracking-tight'
+                            } font-extrabold text-[#0F172A] font-mono tabular-nums whitespace-nowrap leading-tight`}
+                          >
+                            <SpringNumberFlow value={generalSummary.payPrice} suffix="원" />
+                          </div>
+                          <div className="text-[11px] font-medium text-[#6B7280] mt-1 font-mono tabular-nums whitespace-nowrap">
+                            {generalSummary.totalStep1InstantDiscount + generalSummary.hiFreedSupport > 0
+                              ? `기준가 ${generalSummary.sum.toLocaleString()}원 − 할인 ${(generalSummary.totalStep1InstantDiscount + generalSummary.hiFreedSupport).toLocaleString()}원`
+                              : `제품 합계 ${generalSummary.sum.toLocaleString()}원`}
+                          </div>
                         </div>
-                        <div className="text-[11px] font-bold text-[#4E5968] mt-1 whitespace-nowrap">
-                          실결제가 − 사후 환급 반영
+                      </div>
+
+                      <div className="p-3.5 flex flex-col justify-between min-w-0 overflow-hidden bg-white">
+                        <span className="text-[11.5px] font-bold text-[#4B5563] whitespace-nowrap">
+                          ② 사후 캐시백 · 적립
+                        </span>
+                        <div className="mt-1.5">
+                          <div
+                            className={`${
+                              step2RefundAmount >= 10_000_000
+                                ? 'text-xl @min-[720px]:text-[1.32rem] tracking-tighter'
+                                : 'text-xl @min-[720px]:text-2xl tracking-tight'
+                            } font-extrabold text-[#111827] font-mono tabular-nums whitespace-nowrap leading-tight`}
+                          >
+                            {step2RefundAmount > 0
+                              ? `-${step2RefundAmount.toLocaleString()}원`
+                              : '0원'}
+                          </div>
+                          <div className="text-[11px] font-medium text-[#6B7280] mt-1 whitespace-nowrap">
+                            {step2RefundAmount > 0
+                              ? '결제 후 캐시백 · 포인트 환급'
+                              : '현장 즉시 차감 적용'}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div
+                        className={`bg-[#F8FAFC] p-3.5 flex flex-col justify-between min-w-0 overflow-hidden ${
+                          useMobileFluid ? '@min-[500px]:col-span-2 @min-[720px]:col-span-1' : ''
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                          <span className="text-[11.5px] font-black text-[#111827] whitespace-nowrap">
+                            ③ 최종 혜택가
+                          </span>
+                          {generalSummary.totalDiscountAndBenefit > 0 && (
+                            <span className="text-[10.5px] font-bold text-[#4B5563] font-mono tabular-nums whitespace-nowrap">
+                              총 -{generalSummary.totalDiscountAndBenefit.toLocaleString()}원 혜택
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-1.5">
+                          <div
+                            className={`${
+                              Math.abs(generalSummary.rawNet) >= 10_000_000
+                                ? 'text-2xl @min-[720px]:text-[1.5rem] tracking-tighter'
+                                : 'text-2xl @min-[720px]:text-[26px] tracking-tight'
+                            } font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap leading-none`}
+                          >
+                            <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
+                          </div>
+                          <div className="text-[11px] font-medium text-[#4B5563] mt-1 whitespace-nowrap">
+                            당일 실결제가 − 사후 환급 반영
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </section>
 
                   {/* STEP 1: 품목 모델명 기본 숨김 + 팝업 버튼 */}
                   <ProposalGeneralItemsPopupCard
@@ -1404,22 +1406,22 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     hideFooterSumRow
                   />
 
-                  <GeneralPriceWaterfallCard planData={state} stepBadge="STEP 2" accentTone="crimson" />
+                  <GeneralPriceWaterfallCard planData={state} stepBadge="STEP 2" accentTone="blue" />
 
                   {!state.hideHiPreed && generalHiPreedSummary.totalAccounts > 0 && (
-                    <div className="rounded-2xl bg-emerald-50/80 border border-emerald-200 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="flex items-center gap-1.5 font-bold text-[#191F28] break-keep">
-                        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <div className="rounded-[4px] bg-[#F9FAFB] border border-[#D1D5DB] px-3.5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="flex items-center gap-1.5 font-semibold text-[#111827] break-keep">
+                        <ShieldCheck className="w-4 h-4 text-[#374151] shrink-0" />
                         <span>
-                          하이프리드 150회 만기 시 원금{' '}
-                          <strong className="font-black text-emerald-700 font-mono tabular-nums whitespace-nowrap">
+                          ↳ [위 선지원금 조건] 웅진프리드라이프(상조·라이프케어) 1~150회 별도 납입 후 만기 시 원금{' '}
+                          <strong className="font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap">
                             {generalHiPreedSummary.totalMaturityRefund.toLocaleString()}원 100% 환급
                           </strong>{' '}
                           (미이용 시)
                         </span>
                       </span>
-                      <span className="text-[11.5px] font-bold text-emerald-800 font-mono tabular-nums whitespace-nowrap">
-                        월 납입금 {generalHiPreedSummary.totalMonthlyDeposit.toLocaleString()}원
+                      <span className="text-[11.5px] font-bold text-[#111827] font-mono tabular-nums whitespace-nowrap">
+                        별도 납입 월 {generalHiPreedSummary.totalMonthlyDeposit.toLocaleString()}원
                       </span>
                     </div>
                   )}
@@ -1429,8 +1431,8 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     hasGeneralHiPreed={!state.hideHiPreed && generalHiPreedSummary.totalAccounts > 0}
                   />
 
-                  <div className="pt-2 border-t border-[#E5E8EB] flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-[#8B95A1]">
-                    <span>{previewFullStoreName} 공식 견적서</span>
+                  <div className="pt-2 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-[#6B7280]">
+                    <span>{previewFullStoreName} 공식 견적 제안서</span>
                     <span>상담일 기준 프로모션 · 카드사 정책에 따라 변동 가능</span>
                   </div>
                 </div>
