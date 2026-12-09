@@ -442,7 +442,8 @@ function packPlanTuple(plan: GeneralPlanData): any[] {
     (it) =>
       (it.category || '').trim() !== '' ||
       (it.modelName || '').trim() !== '' ||
-      (Number(it.monthlyFee) || 0) > 0
+      (Number(it.monthlyFee) || 0) > 0 ||
+      (Number(it.contractAmount) || 0) > 0
   );
   const fallbackPeriod: SubscriptionPeriod = normalizeSubscriptionPeriod(
     plan.subscriptionPeriod,
@@ -473,10 +474,16 @@ function packPlanTuple(plan: GeneralPlanData): any[] {
     const itWarranty = (it.warrantyType || '').trim();
     const itWarrantyPacked =
       !itWarranty || itWarranty === effectivePlanWarranty ? 0 : itWarranty;
+    const resolvedMonthlyFee =
+      (Number(it.monthlyFee) || 0) > 0
+        ? Math.round(Number(it.monthlyFee))
+        : (Number(it.contractAmount) || 0) > 0 && p > 0
+        ? Math.round(Number(it.contractAmount) / p)
+        : 0;
     return trimTrailingZeros([
       packCat(it.category),
       (it.modelName || '').trim(),
-      packMoney(it.monthlyFee),
+      packMoney(resolvedMonthlyFee),
       p === 60 ? 0 : p,
       it.contractAmount ? packMoney(it.contractAmount) : 0,
       itCarePacked,
@@ -600,8 +607,14 @@ function unpackPlanTuple(tuple: any[], prefix: string): GeneralPlanData {
             s?.[3],
             60
           );
-          const monthlyFee = unpackMoney(s?.[2]);
           const contractAmount = s?.[4] ? unpackMoney(s[4]) : undefined;
+          const rawMonthlyFee = unpackMoney(s?.[2]);
+          const monthlyFee =
+            rawMonthlyFee > 0
+              ? rawMonthlyFee
+              : contractAmount && contractAmount > 0 && period > 0
+              ? Math.round(contractAmount / period)
+              : 0;
           const itemCare =
             typeof s?.[5] === 'number' && s[5] >= 1 && SUB_CARE_OPTIONS[s[5] - 1]
               ? SUB_CARE_OPTIONS[s[5] - 1]

@@ -64,10 +64,10 @@ export function buildGeneralWaterfallBreakdown(
   if (!planData.hideHiPreed && gen.hiFreedSupport > 0) {
     instantRows.push({
       key: 'hipreed-support',
-      label: `하이프리드 선지원 (${gen.comboLabel || `${gen.hiFreedAccounts}구좌`})`,
-      subLabel: '150회 만기 시 납입 원금 100% 환급',
+      label: `하이프리드 상조결합 선지원 (${gen.comboLabel || `${gen.hiFreedAccounts}구좌`})`,
+      subLabel: '↳ 아래 웅진프리드라이프 150회 별도납입 · 만기 100% 환급 결합 조건',
       amount: gen.hiFreedSupport,
-      badge: '선지원',
+      badge: '상조결합',
     });
   }
 
@@ -142,6 +142,7 @@ export interface SubscriptionPhaseTotalRow {
   months: number;
   activeItemCount: number;
   endedItemCount: number;
+  rawBaseMonthly: number;
   baseMonthly: number;
   hiPlusMonthly: number;
   cardDiscount: number;
@@ -163,6 +164,7 @@ export interface SubscriptionTermTotalsBreakdown {
   subLotteBillingDiscount: number;
   subPrincipalDiscount: number;
   billedPrincipal: number;
+  preedTotalAccounts: number;
   preedTermSupport: number;
   cardTermDiscount: number;
   phases: SubscriptionPhaseTotalRow[];
@@ -192,6 +194,7 @@ export function buildSubscriptionTermTotalsBreakdown(
           months: seg.months,
           activeItemCount: seg.activeItemCount,
           endedItemCount: seg.endedItemCount,
+          rawBaseMonthly: seg.rawBaseMonthly ?? seg.baseMonthly,
           baseMonthly: seg.baseMonthly,
           hiPlusMonthly: seg.hiPlusMonthly,
           cardDiscount: seg.cardDiscount,
@@ -212,6 +215,7 @@ export function buildSubscriptionTermTotalsBreakdown(
             months: subSummary.representativePeriod,
             activeItemCount: subSummary.displayItems.length,
             endedItemCount: 0,
+            rawBaseMonthly: subSummary.rawTotalBaseMonthly ?? subSummary.totalBaseMonthly,
             baseMonthly: subSummary.totalBaseMonthly,
             hiPlusMonthly: subSummary.hiPlusMonthly,
             cardDiscount: subSummary.cardDiscount,
@@ -246,6 +250,7 @@ export function buildSubscriptionTermTotalsBreakdown(
     subPrincipalDiscount:
       (subSummary.subInstantDiscount || 0) + (subSummary.subLotteBillingDiscount || 0),
     billedPrincipal: subSummary.billedPrincipal,
+    preedTotalAccounts: subSummary.hiSummary?.totalAccounts || 0,
     preedTermSupport,
     cardTermDiscount,
     phases,

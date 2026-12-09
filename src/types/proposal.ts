@@ -956,6 +956,27 @@ export function getValidDisplayModelName(
   return trimmed;
 }
 
+export function getSubscriptionItemMonthlyFee(
+  item: SubscriptionItem,
+  fallbackPeriod: SubscriptionPeriod = 60
+): number {
+  const explicitMonthly = Math.max(0, Math.round(Number(item.monthlyFee) || 0));
+  if (explicitMonthly > 0) return explicitMonthly;
+  const explicitContract = Math.max(0, Math.round(Number(item.contractAmount) || 0));
+  if (explicitContract > 0) {
+    const safeFallback: SubscriptionPeriod = normalizeSubscriptionPeriod(
+      fallbackPeriod,
+      60
+    );
+    const itemPeriod: SubscriptionPeriod = normalizeSubscriptionPeriod(
+      item.period,
+      safeFallback
+    );
+    return itemPeriod > 0 ? Math.round(explicitContract / itemPeriod) : 0;
+  }
+  return 0;
+}
+
 export function getSubscriptionItemPrincipal(
   item: SubscriptionItem,
   fallbackPeriod: SubscriptionPeriod = 60
@@ -1051,7 +1072,7 @@ export function getSubscriptionPeriodSummary(
     uniquePeriods[uniquePeriods.length - 1] || safeFallback;
 
   const totalBaseMonthly = list.reduce(
-    (sum, item) => sum + Math.max(0, Number(item.monthlyFee) || 0),
+    (sum, item) => sum + getSubscriptionItemMonthlyFee(item, safeFallback),
     0
   );
 
@@ -1133,7 +1154,7 @@ export function calculateSubscriptionPhases(
   const targetRawMonthlySum = source.reduce(
     (sum, it, idx) =>
       itemPeriods[idx] === lotteTargetPeriod
-        ? sum + Math.max(0, Number(it.monthlyFee) || 0)
+        ? sum + getSubscriptionItemMonthlyFee(it, safeFallback)
         : sum,
     0
   );
@@ -1164,13 +1185,13 @@ export function calculateSubscriptionPhases(
     });
     const endedItemCount = Math.max(0, source.length - activeIndices.length);
     const rawBaseMonthly = activeIndices.reduce(
-      (sum, idx) => sum + Math.max(0, Number(source[idx].monthlyFee) || 0),
+      (sum, idx) => sum + getSubscriptionItemMonthlyFee(source[idx], safeFallback),
       0
     );
     const nonTargetActiveMonthly = activeIndices.reduce(
       (sum, idx) =>
         itemPeriods[idx] !== lotteTargetPeriod
-          ? sum + Math.max(0, Number(source[idx].monthlyFee) || 0)
+          ? sum + getSubscriptionItemMonthlyFee(source[idx], safeFallback)
           : sum,
       0
     );
@@ -1281,7 +1302,8 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
     (it) =>
       (it.category || '').trim() !== '' ||
       (it.modelName || '').trim() !== '' ||
-      (Number(it.monthlyFee) || 0) > 0
+      (Number(it.monthlyFee) || 0) > 0 ||
+      (Number(it.contractAmount) || 0) > 0
   );
   const displayItems = validItems.length > 0 ? validItems : items;
 
