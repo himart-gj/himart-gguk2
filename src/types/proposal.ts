@@ -1598,7 +1598,6 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   const totalMonthlyDiscountOverTerm =
     cardDiscount * representativePeriod +
     hiPlusMonthly * effectiveHiPlusPeriod;
-
   const totalTermBillingBeforeCashback =
     hasMultiPhaseFeel && phaseSegments.length >= 2
       ? phaseSegments.reduce(
