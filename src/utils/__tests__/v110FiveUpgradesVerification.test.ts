@@ -105,7 +105,7 @@ test('1. [요구사항 1] 구독 첫달 십원단위 일괄 합산 · 이후 십
   );
 
   const cardIdx = staffHtml.indexOf(`(-) 롯데 제휴카드 (${getSubCardBenefitLabel(subSummary.currentCard)})`);
-  const noticeIdx = staffHtml.indexOf('첫달 청구금');
+  const noticeIdx = staffHtml.indexOf('실 청구예시');
   const finalFeelIdx = staffHtml.indexOf('최종 월 체감 구독료');
   assert.ok(cardIdx > 0, '제휴카드 캐시백 줄이 존재해야 함');
   assert.ok(noticeIdx > cardIdx, '첫달 청구금 안내가 제휴카드 캐시백 아래에 위치해야 함');
@@ -141,7 +141,7 @@ test('1. [요구사항 1] 구독 첫달 십원단위 일괄 합산 · 이후 십
       subSummary,
     })
   );
-  assert.ok(custHtml.includes('첫달 청구금'));
+  assert.ok(custHtml.includes('실 청구예시'));
   assert.ok(custHtml.includes('37,100원'));
   assert.ok(custHtml.includes('월 35,900원'));
 
@@ -162,7 +162,7 @@ test('1. [요구사항 1] 구독 첫달 십원단위 일괄 합산 · 이후 십
       onToggleSelectedSubCard: () => {},
     })
   );
-  assert.ok(mobHtml.includes('첫달 청구금'));
+  assert.ok(mobHtml.includes('실 청구예시'));
   assert.ok(mobHtml.includes('37,100원'));
 });
 
@@ -410,7 +410,7 @@ test('4. [요구사항 5] 60개월 구독 + 프리드 지원금 36개월 수령 
   }
 });
 
-test('5. himart-gguk2 (v111) <-> quote-view (v58) 공유 모듈 1:1 패리티 및 버전 동기화 검증', () => {
+test('5. himart-gguk2 (v112) <-> quote-view (v59) 공유 모듈 1:1 패리티 및 버전 동기화 검증', () => {
   const qvRoot = path.resolve(process.cwd(), '../quote-view');
   if (!fs.existsSync(qvRoot)) return;
 
@@ -434,7 +434,7 @@ test('5. himart-gguk2 (v111) <-> quote-view (v58) 공유 모듈 1:1 패리티 �
     path.resolve(qvRoot, 'src/utils/viewerQuoteDecoder.ts'),
     'utf-8'
   );
-  assert.ok(qvSw.includes('quote-view-shell-v58'));
-  assert.ok(qvMain.includes('./sw.js?v=58'));
+  assert.ok(qvSw.includes('quote-view-shell-v59'));
+  assert.ok(qvMain.includes('./sw.js?v=59'));
   assert.ok(qvDecoder.includes('hiPlusSupportPeriod: 36'));
 });

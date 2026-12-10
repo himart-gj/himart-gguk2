@@ -166,7 +166,7 @@ test('3. 고객 시뮬레이터 구독 제안서 SSR 렌더링 시 통합앱 제
   assert.ok(html.includes('상조결합만'));
   assert.ok(html.includes('제휴카드만'));
   assert.ok(html.includes('1~60개월'));
-  assert.ok(html.includes('첫달 청구금'));
+  assert.ok(html.includes('실 청구예시'));
   assert.ok(html.includes('웅진프리드 전환 · 멤버십 상세 안내'));
   assert.ok(html.includes('웅진프리드라이프(상조·라이프케어) 결합 필수 확인사항'));
 });

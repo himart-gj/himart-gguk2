@@ -142,14 +142,14 @@ test('2. 모든 제안서 및 고객 뷰어에서 원 구독료 비노출 가드
   );
 });
 
-test('3. PWA 버전 3종(main.tsx · sw.js · MODIFICATION_MAP.md)이 v111로 일치한다', () => {
+test('3. PWA 버전 3종(main.tsx · sw.js · MODIFICATION_MAP.md)이 v112로 일치한다', () => {
   const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf-8');
   const swSrc = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf-8');
   const mapSrc = fs.readFileSync(path.join(ROOT, 'MODIFICATION_MAP.md'), 'utf-8');
 
-  assert.ok(mainSrc.includes("APP_BUILD_VERSION = 'v111'"));
-  assert.ok(mainSrc.includes('./sw.js?v=111'));
-  assert.ok(swSrc.includes('himart-shell-v111'));
-  assert.ok(swSrc.includes('himart-data-v111'));
-  assert.ok(mapSrc.includes('v111'));
+  assert.ok(mainSrc.includes("APP_BUILD_VERSION = 'v112'"));
+  assert.ok(mainSrc.includes('./sw.js?v=112'));
+  assert.ok(swSrc.includes('himart-shell-v112'));
+  assert.ok(swSrc.includes('himart-data-v112'));
+  assert.ok(mapSrc.includes('v112'));
 });
