@@ -615,11 +615,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   const totalBaseMonthly = subPeriodInfo.totalBaseMonthly;
   const totalPrincipal = subPeriodInfo.totalPrincipal;
 
-  const hiSummary = calculateHiPlusSummary(
-    state.hiPlusCounts,
-    representativePeriod,
-    Boolean(state.hideSubPreed)
-  );
+  const hiSummary = liveSubSummary.hiSummary;
 
   const cardDiscount = liveSubSummary.cardDiscount;
   const hiPlusMonthly = liveSubSummary.hiPlusMonthly;
@@ -732,7 +728,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                       {state.quoteMode === 'subscription' &&
                         pSub.totalBaseMonthly > 0 && (
                           <span className="font-mono text-[11px] text-[#1D4ED8] dark:text-blue-300 tabular-nums">
-                            월 {Math.max(0, pSub.finalMonthlyFee).toLocaleString()}원
+                            {pSub.isPreed36On60Sub && pSub.phaseSegments?.length >= 2
+                              ? `1~36M 월 ${pSub.phaseSegments[0].effectiveFinalMonthly.toLocaleString()}원`
+                              : `월 ${Math.max(0, pSub.finalMonthlyFee).toLocaleString()}원`}
                           </span>
                         )}
                       {state.quoteMode === 'hybrid' &&
@@ -1644,6 +1642,20 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               </div>
               <div className={`text-lg sm:text-xl font-black font-mono tabular-nums whitespace-nowrap flex items-center gap-1.5 flex-wrap text-[#1D4ED8] dark:text-blue-300`}>
                 {state.quoteMode === 'subscription' ? (() => {
+                  if (
+                    liveSubSummary.isPreed36On60Sub &&
+                    Array.isArray(liveSubSummary.phaseSegments) &&
+                    liveSubSummary.phaseSegments.length >= 2
+                  ) {
+                    return (
+                      <span className="text-sm sm:text-base">
+                        1~36M 월{' '}
+                        {liveSubSummary.phaseSegments[0].effectiveFinalMonthly.toLocaleString()}원
+                        {' · '}37~60M 월{' '}
+                        {liveSubSummary.phaseSegments[1].effectiveFinalMonthly.toLocaleString()}원
+                      </span>
+                    );
+                  }
                   const dockSurplus = getSubscriptionSurplusMeta(
                     liveSubSummary.finalMonthlyFee,
                     'card_bank'

@@ -29,7 +29,11 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { FormattedMoneyInput } from './FormattedMoneyInput';
-import { CardSpendProgressBarBox, SubscriptionTermTotalsBox } from './ProposalComplianceBlocks';
+import {
+  CardSpendProgressBarBox,
+  SubscriptionFirstMonthBillingNotice,
+  SubscriptionTermTotalsBox,
+} from './ProposalComplianceBlocks';
 
 const SUB_CATEGORY_PRESETS = [
   '정수기',
@@ -100,6 +104,22 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
       }
     >
   >({});
+
+  const effectiveHiPlusPeriod: SubscriptionPeriod =
+    representativePeriod === 36
+      ? 36
+      : state.hiPlusSupportPeriod === 36
+      ? 36
+      : 60;
+
+  const handleSelectHiPlusSupportPeriod = (targetPeriod: SubscriptionPeriod) => {
+    onChange((prev: any) =>
+      syncActivePlanIntoGeneralPlans({
+        ...prev,
+        hiPlusSupportPeriod: targetPeriod,
+      })
+    );
+  };
 
   const handleToggleHideSubPreed = () => {
     onChange((prev: any) =>
@@ -258,9 +278,9 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
     );
     if (targetMonthly <= 0 || maxSubAccountsAvailable <= 0) return;
 
-    const u108 = getHiPlusUnitMonthlySupport(HI_PLUS_PLANS[2], representativePeriod);
-    const u90 = getHiPlusUnitMonthlySupport(HI_PLUS_PLANS[1], representativePeriod);
-    const u72 = getHiPlusUnitMonthlySupport(HI_PLUS_PLANS[0], representativePeriod);
+    const u108 = getHiPlusUnitMonthlySupport(HI_PLUS_PLANS[2], effectiveHiPlusPeriod);
+    const u90 = getHiPlusUnitMonthlySupport(HI_PLUS_PLANS[1], effectiveHiPlusPeriod);
+    const u72 = getHiPlusUnitMonthlySupport(HI_PLUS_PLANS[0], effectiveHiPlusPeriod);
 
     let best = { hi72: 0, hi90: 0, hi108: 0, diff: Number.POSITIVE_INFINITY, acc: 99 };
     for (let c108 = 0; c108 <= maxSubAccountsAvailable; c108++) {
@@ -764,6 +784,46 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
               </div>
             ) : (
               <>
+                {/* 60개월 구독 포함 시 프리드 지원금 수령 기간(36개월 / 60개월) 직원 전용 선택 바 */}
+                {representativePeriod === 60 && (
+                  <div className="bg-[#EFF6FF]/75 dark:bg-blue-950/35 rounded-xl p-3 border border-[#BFDBFE] dark:border-blue-800/80 flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="text-xs font-extrabold text-[#111827] dark:text-white">
+                        프리드 지원금 수령 기간 선택 (직원 설계 전용)
+                      </div>
+                      <div className="text-[11px] font-medium text-[#4B5563] dark:text-slate-300 break-keep">
+                        {effectiveHiPlusPeriod === 36
+                          ? '1~36개월에 지원금을 집중 수령하며, 37~60개월은 프리드 지원 종료 기준으로 월 체감가가 2구간 분리 산출됩니다.'
+                          : '1~60개월 전체 구독 기간 동안 매월 균등하게 지원금을 수령합니다.'}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 w-full @min-[480px]:w-auto shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectHiPlusSupportPeriod(36)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-extrabold border cursor-pointer transition whitespace-nowrap ${
+                          effectiveHiPlusPeriod === 36
+                            ? 'bg-[#1D4ED8] text-white border-[#1D4ED8]'
+                            : 'bg-white dark:bg-slate-800 text-[#374151] dark:text-slate-200 border-[#D1D5DB] dark:border-slate-700 hover:bg-[#F9FAFB]'
+                        }`}
+                      >
+                        36개월 수령
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectHiPlusSupportPeriod(60)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-extrabold border cursor-pointer transition whitespace-nowrap ${
+                          effectiveHiPlusPeriod === 60
+                            ? 'bg-[#111827] dark:bg-blue-600 text-white border-[#111827] dark:border-blue-500'
+                            : 'bg-white dark:bg-slate-800 text-[#374151] dark:text-slate-200 border-[#D1D5DB] dark:border-slate-700 hover:bg-[#F9FAFB]'
+                        }`}
+                      >
+                        60개월 수령
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* 원클릭 구좌 자동 조립 바 (미리보기 VIEW 1 3버튼 동일) */}
                 <div className="bg-[#F9FAFB] dark:bg-slate-900/60 rounded-xl p-3 border border-[#E5E7EB] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#374151] dark:text-slate-300">
@@ -813,7 +873,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                       MAX_FREED_ACCOUNTS;
                     const unitSup = getHiPlusUnitMonthlySupport(
                       plan,
-                      representativePeriod
+                      effectiveHiPlusPeriod
                     );
 
                     return (
@@ -836,6 +896,9 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                           </div>
                           <div className="text-base font-black text-[#111827] dark:text-white mt-1.5 font-mono tabular-nums">
                             지원 월 -{unitSup.toLocaleString()}원
+                            <span className="ml-1 text-[11px] font-bold text-[#6B7280] dark:text-slate-400">
+                              ({effectiveHiPlusPeriod}M)
+                            </span>
                           </div>
                           <div className="text-xs font-semibold text-[#4B5563] dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                             별도 상조납입 월 {plan.monthlyDeposit1to90.toLocaleString()}원
@@ -875,20 +938,36 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                   <div className="rounded-xl bg-[#EFF6FF]/75 dark:bg-blue-950/35 border border-[#BFDBFE] dark:border-blue-800 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-xs font-extrabold text-[#1E40AF] dark:text-blue-300">
-                        카드 조건 없이 확정되는 1차 기본 체감가
+                        {liveSubSummary.isPreed36On60Sub
+                          ? '카드 조건 없이 확정되는 구간별 1차 체감가 (36개월 집중 수령)'
+                          : '카드 조건 없이 확정되는 1차 기본 체감가'}
                       </div>
                       <div className="text-xs text-[#4B5563] dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                         원 구독료 월 {effectiveBaseMonthly.toLocaleString()}원 - 프리드 지원 월 {activePreedMonthly.toLocaleString()}원
+                        {liveSubSummary.isPreed36On60Sub ? ' (1~36개월 적용)' : ''}
                       </div>
                     </div>
                     <div className="text-right ml-auto">
-                      <span className="text-xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
-                        {afterPreedMeta.isSurplusZone
-                          ? afterPreedMeta.monthlySurplus > 0
-                            ? `월 0원 (+월 ${afterPreedMeta.monthlySurplus.toLocaleString()}원 입금)`
-                            : '월 0원'
-                          : `월 ${afterPreedMeta.displayNetMonthly.toLocaleString()}원`}
-                      </span>
+                      {liveSubSummary.isPreed36On60Sub &&
+                      Array.isArray(liveSubSummary.phaseSegments) &&
+                      liveSubSummary.phaseSegments.length >= 2 ? (
+                        <div className="text-sm sm:text-base font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+                          1~36M{' '}
+                          {liveSubSummary.phaseSegments[0].surplusAfterPreed > 0
+                            ? `월 0원 (+${liveSubSummary.phaseSegments[0].surplusAfterPreed.toLocaleString()}원)`
+                            : `월 ${liveSubSummary.phaseSegments[0].effectiveAfterPreed.toLocaleString()}원`}
+                          {' · '}37~60M 월{' '}
+                          {liveSubSummary.phaseSegments[1].effectiveAfterPreed.toLocaleString()}원
+                        </div>
+                      ) : (
+                        <span className="text-xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+                          {afterPreedMeta.isSurplusZone
+                            ? afterPreedMeta.monthlySurplus > 0
+                              ? `월 0원 (+월 ${afterPreedMeta.monthlySurplus.toLocaleString()}원 입금)`
+                              : '월 0원'
+                            : `월 ${afterPreedMeta.displayNetMonthly.toLocaleString()}원`}
+                        </span>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1295,11 +1374,15 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                       : '구독프리드 현금지원 적용 시'}
                   </span>
                   <span className="text-xs text-[#4B5563] dark:text-slate-300 font-mono tabular-nums break-keep">
-                    월 -{activePreedMonthly.toLocaleString()}원 현금지원 ({hiSummary.totalAccounts}구좌 · 카드 조건 없음)
+                    월 -{activePreedMonthly.toLocaleString()}원 현금지원 ({hiSummary.totalAccounts}구좌 · {effectiveHiPlusPeriod}개월 수령)
                   </span>
                 </div>
-                <span className="text-lg font-black text-[#111827] dark:text-white font-mono tabular-nums whitespace-nowrap shrink-0">
-                  {afterPreedMeta.isSurplusZone
+                <span className="text-sm sm:text-lg font-black text-[#111827] dark:text-white font-mono tabular-nums whitespace-nowrap shrink-0">
+                  {liveSubSummary.isPreed36On60Sub &&
+                  Array.isArray(liveSubSummary.phaseSegments) &&
+                  liveSubSummary.phaseSegments.length >= 2
+                    ? `1~36M 월 ${liveSubSummary.phaseSegments[0].effectiveAfterPreed.toLocaleString()}원 · 37~60M 월 ${liveSubSummary.phaseSegments[1].effectiveAfterPreed.toLocaleString()}원`
+                    : afterPreedMeta.isSurplusZone
                     ? afterPreedMeta.monthlySurplus > 0
                       ? `월 0원 (+${afterPreedMeta.monthlySurplus.toLocaleString()}원)`
                       : '월 0원'
@@ -1308,7 +1391,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
               </div>
             )}
 
-            {!liveSubSummary.isMixedPeriod && (
+            {!(liveSubSummary.hasMultiPhaseFeel || liveSubSummary.isMixedPeriod) && (
               <div className="flex items-center justify-between gap-2 py-3 px-3.5 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/40 border-2 border-[#1D4ED8] dark:border-blue-500">
                 <div className="min-w-0">
                   <span className="text-xs font-extrabold text-[#1E40AF] dark:text-blue-300 block">
@@ -1343,6 +1426,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
               </div>
             )}
 
+            <SubscriptionFirstMonthBillingNotice subSummary={liveSubSummary} />
             <SubscriptionTermTotalsBox subSummary={liveSubSummary} compact />
           </div>
 
