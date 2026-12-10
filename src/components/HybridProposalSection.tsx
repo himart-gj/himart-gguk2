@@ -18,6 +18,7 @@ import {
   PreedSafetyGuideBox,
   SubscriptionCardSpendGaugeCard,
   SubscriptionRefundTimelineCard,
+  SubscriptionFirstMonthBillingNotice,
   SubscriptionTermTotalsBox,
 } from './ProposalComplianceBlocks';
 import {
@@ -184,6 +185,10 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
     ? subSummary.phaseSegments
     : [];
   const isMixed = Boolean(subSummary.isMixedPeriod) && phaseSegments.length >= 2;
+  const isPreed36On60Sub = Boolean(subSummary.isPreed36On60Sub);
+  const hasMultiPhaseFeel =
+    Boolean(subSummary.hasMultiPhaseFeel || subSummary.isMixedPeriod) &&
+    phaseSegments.length >= 2;
 
   const subItemsList =
     Array.isArray(subSummary.displayItems) && subSummary.displayItems.length > 0
@@ -292,7 +297,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
           <div className="px-3.5 sm:px-4 py-3 space-y-1 min-w-0 flex flex-col justify-between">
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
               <span className="text-xs font-extrabold text-[#111827] dark:text-slate-200 whitespace-nowrap">
-                ② 구독구매 {isMixed ? '구간별 월 체감' : `월 체감 (${periodLabel})`}
+                ② 구독구매 {hasMultiPhaseFeel ? '구간별 월 체감' : `월 체감 (${periodLabel})`}
               </span>
               <span className="text-[10.5px] font-semibold text-[#6B7280] dark:text-slate-400 font-mono tabular-nums whitespace-nowrap">
                 {finalTotalFee < 0
@@ -301,7 +306,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
               </span>
             </div>
 
-            {isMixed ? (
+            {hasMultiPhaseFeel ? (
               <div className="grid grid-cols-2 mobile-keep-grid gap-2 pt-0.5">
                 {phaseSegments.slice(0, 2).map((seg) => (
                   <div key={seg.key} className="min-w-0">
@@ -589,7 +594,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
               <div className="ledger-row px-3.5 sm:px-4 py-2 bg-white dark:bg-[#131C2E] text-xs">
                 <div className="ledger-row-label space-y-0.5">
                   <div className="font-semibold text-[#111827] dark:text-slate-100">
-                    (-) 웅진프리드 상조결합 월 지원 ({preedAccounts}구좌)
+                    (-) 웅진프리드 상조결합 월 지원 ({preedAccounts}구좌{isPreed36On60Sub ? ' · 1~36개월' : ''})
                   </div>
                   <div className="text-[10.5px] font-medium text-[#6B7280] dark:text-slate-400">
                     ↳ 아래 프리드 별도 납입(만기 100% 환급) 결합 가입 조건
@@ -613,15 +618,22 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
               </div>
             )}
 
+            {/* 첫달 및 이후 청구금 빨간 별표 안내 */}
+            <div className="px-3.5 sm:px-4 py-2 bg-white dark:bg-[#131C2E]">
+              <SubscriptionFirstMonthBillingNotice subSummary={subSummary} />
+            </div>
+
             {/* 최종 월 체감 구독료 & 구간별·약정 총 혜택가 */}
             <div className="px-3.5 sm:px-4 py-3 bg-[#F8FAFC] dark:bg-slate-900/80 border-t-2 border-[#111827] dark:border-blue-500 space-y-2.5">
-              {isMixed ? (
+              {hasMultiPhaseFeel ? (
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs sm:text-[13px] font-black text-[#111827] dark:text-white">
                     구간별 월 체감 구독료
                   </span>
                   <span className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-300 whitespace-nowrap">
-                    36·60개월 구간 분리 산출
+                    {isPreed36On60Sub && !isMixed
+                      ? '1~36M 프리드 집중 · 37~60M 분리'
+                      : '36·60개월 구간 분리 산출'}
                   </span>
                 </div>
               ) : (

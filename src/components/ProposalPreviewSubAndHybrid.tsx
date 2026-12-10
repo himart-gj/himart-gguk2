@@ -15,6 +15,7 @@ import { SpringNumberFlow } from './SpringNumberFlow';
 import { HybridProposalSection } from './HybridProposalSection';
 import {
   CardSpendProgressBarBox,
+  SubscriptionFirstMonthBillingNotice,
   SubscriptionTermTotalsBox,
 } from './ProposalComplianceBlocks';
 import { ProposalSubscriptionItemsPopupCard } from './ProposalItemsPopupModal';
@@ -174,6 +175,10 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
     ? viewSubSummary.phaseSegments
     : [];
   const isMixed = Boolean(viewSubSummary.isMixedPeriod) && phaseSegments.length >= 2;
+  const isPreed36On60Sub = Boolean(viewSubSummary.isPreed36On60Sub);
+  const hasMultiPhaseFeel =
+    Boolean(viewSubSummary.hasMultiPhaseFeel || viewSubSummary.isMixedPeriod) &&
+    phaseSegments.length >= 2;
   const targetCardMinSpend = Number(viewSubSummary.targetCardMinSpend) || 0;
   const recognizedPreedSpend = Number(viewSubSummary.recognizedPreedSpend) || 0;
 
@@ -298,7 +303,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
           <div className="space-y-2">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="text-sm sm:text-base font-extrabold text-[#111827] break-keep">
-                1. {isMixed ? '구간별 월 체감 구독료 · 최종 혜택가' : '월 체감 구독료 · 최종 혜택가 요약'}
+                1. {hasMultiPhaseFeel ? '구간별 월 체감 구독료 · 최종 혜택가' : '월 체감 구독료 · 최종 혜택가 요약'}
               </h2>
               {viewSubSummary.totalSubBenefit > 0 && (
                 <span className="text-xs font-bold text-[#374151] font-mono tabular-nums whitespace-nowrap">
@@ -410,7 +415,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                   </span>
                 </div>
 
-                {!isMixed && (
+                {!hasMultiPhaseFeel && (
                   <>
                     <div className="flex items-baseline justify-between gap-2 flex-wrap py-1 border-b border-[#E5E7EB]">
                       <span className="text-xs font-bold text-[#374151] font-mono tabular-nums">
@@ -447,6 +452,9 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                   </>
                 )}
 
+                {!hasPreedBenefit && !viewHasSubCardActive && (
+                  <SubscriptionFirstMonthBillingNotice subSummary={viewSubSummary} />
+                )}
                 <SubscriptionTermTotalsBox subSummary={viewSubSummary} />
               </div>
             </div>
@@ -479,10 +487,13 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                         <div className="ledger-row text-[#111827]">
                           <div className="ledger-row-label space-y-0.5">
                             <div className="font-semibold text-[#111827]">
-                              (-) 웅진프리드 상조결합 월 지원 ({hiSummary.totalAccounts}구좌)
+                              (-) 웅진프리드 상조결합 월 지원 ({hiSummary.totalAccounts}구좌
+                              {isPreed36On60Sub ? ' · 1~36개월' : ''})
                             </div>
                             <div className="text-[10.5px] font-medium text-[#6B7280]">
-                              ↳ B항목 프리드 별도 납입(만기 100% 환급) 결합 가입 조건
+                              {isPreed36On60Sub
+                                ? '↳ 1~36개월 집중 수령(37~60개월 0원) · B항목 만기 100% 환급 조건'
+                                : '↳ B항목 프리드 별도 납입(만기 100% 환급) 결합 가입 조건'}
                             </div>
                           </div>
                           <span className="ledger-row-value font-bold text-[#111827] font-mono tabular-nums">
@@ -501,19 +512,28 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                         )}
                       </div>
                     </div>
-                    <div className="pt-2 border-t-2 border-[#111827] ledger-row items-center">
-                      <span className="ledger-row-label text-xs font-extrabold text-[#111827]">
-                        {isMixed ? '구독 최종 혜택가' : '최종 월 체감 구독료'}
-                      </span>
-                      <span className="ledger-row-value text-base sm:text-lg font-black text-[#1D4ED8] font-mono tabular-nums">
-                        {isMixed
-                          ? viewFinalTotalFee < 0
-                            ? `0원 (+${Math.abs(viewFinalTotalFee).toLocaleString()}원 입금)`
-                            : `${Math.max(0, viewFinalTotalFee).toLocaleString()}원`
-                          : finalSurplus.isSurplusZone
-                          ? `월 0원 (+${finalSurplus.monthlySurplus.toLocaleString()}원)`
-                          : `월 ${Math.max(0, viewFinalMonthlyFee).toLocaleString()}원`}
-                      </span>
+                    <div className="space-y-1.5">
+                      <SubscriptionFirstMonthBillingNotice subSummary={viewSubSummary} />
+                      <div className="pt-2 border-t-2 border-[#111827] ledger-row items-center">
+                        <span className="ledger-row-label text-xs font-extrabold text-[#111827]">
+                          {isMixed
+                            ? '구독 최종 혜택가'
+                            : isPreed36On60Sub
+                            ? '구간별 월 체감 구독료'
+                            : '최종 월 체감 구독료'}
+                        </span>
+                        <span className="ledger-row-value text-base sm:text-lg font-black text-[#1D4ED8] font-mono tabular-nums">
+                          {isMixed
+                            ? viewFinalTotalFee < 0
+                              ? `0원 (+${Math.abs(viewFinalTotalFee).toLocaleString()}원 입금)`
+                              : `${Math.max(0, viewFinalTotalFee).toLocaleString()}원`
+                            : isPreed36On60Sub && phaseSegments.length >= 2
+                            ? `1~36M 월 ${phaseSegments[0].effectiveFinalMonthly.toLocaleString()}원 · 37~60M 월 ${phaseSegments[1].effectiveFinalMonthly.toLocaleString()}원`
+                            : finalSurplus.isSurplusZone
+                            ? `월 0원 (+${finalSurplus.monthlySurplus.toLocaleString()}원)`
+                            : `월 ${Math.max(0, viewFinalMonthlyFee).toLocaleString()}원`}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
@@ -608,17 +628,20 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                           </div>
                         </div>
                       </div>
-                      <div className="pt-2 border-t-2 border-[#111827] ledger-row items-center">
-                        <span className="ledger-row-label text-xs font-extrabold text-[#111827]">
-                          {isMixed ? '구독 최종 혜택가' : '제휴카드 반영 월 체감가'}
-                        </span>
-                        <span className="ledger-row-value text-base sm:text-lg font-black text-[#1D4ED8] font-mono tabular-nums">
-                          {isMixed
-                            ? `${Math.max(0, viewFinalTotalFee).toLocaleString()}원`
-                            : finalSurplus.isSurplusZone
-                            ? '월 0원'
-                            : `월 ${Math.max(0, viewFinalMonthlyFee).toLocaleString()}원`}
-                        </span>
+                      <div className="space-y-1.5">
+                        <SubscriptionFirstMonthBillingNotice subSummary={viewSubSummary} />
+                        <div className="pt-2 border-t-2 border-[#111827] ledger-row items-center">
+                          <span className="ledger-row-label text-xs font-extrabold text-[#111827]">
+                            {isMixed ? '구독 최종 혜택가' : '제휴카드 반영 월 체감가'}
+                          </span>
+                          <span className="ledger-row-value text-base sm:text-lg font-black text-[#1D4ED8] font-mono tabular-nums">
+                            {isMixed
+                              ? `${Math.max(0, viewFinalTotalFee).toLocaleString()}원`
+                              : finalSurplus.isSurplusZone
+                              ? '월 0원'
+                              : `월 ${Math.max(0, viewFinalMonthlyFee).toLocaleString()}원`}
+                          </span>
+                        </div>
                       </div>
                     </div>
 

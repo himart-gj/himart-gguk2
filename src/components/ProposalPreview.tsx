@@ -7,6 +7,7 @@ import {
   confirmActiveGeneralPlanInState,
   getActiveCompareModes,
   getGeneralPlan1And2Summaries,
+  getLottePlanQuoteMeta,
   getSubCardBenefitLabel,
   getValidDisplayModelName,
   ProposalState,
@@ -45,6 +46,11 @@ import { ProposalPreviewSubAndHybrid } from './ProposalPreviewSubAndHybrid';
 import { MultiModeTabSwitcherBanner, PreviewModeComparisonBar } from './MultiModeComparisonSection';
 import { ProposalPreviewFreedGuide } from './ProposalPreviewFreedGuide';
 import { GeneralPriceWaterfallCard, PreedSafetyGuideBox } from './ProposalComplianceBlocks';
+import {
+  LottePlanMonthlyFlowSheetBox,
+  LottePlanStoryWaterfallCard,
+  LottePlanTopThreeStageBanner,
+} from './LottePlanWoongjinBlocks';
 import { ProposalGeneralItemsPopupCard } from './ProposalItemsPopupModal';
 import { ViewportSafePopover } from './ui/ViewportSafePopover';
 import { scrollToTopInstant } from '../utils/mobileQaRuntime';
@@ -227,7 +233,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       ? hiSummary
       : calculateHiPlusSummary(
           { hi72: 0, hi90: 0, hi108: 1 },
-          representativePeriod
+          subSummary.effectiveHiPlusPeriod || representativePeriod
         );
 
   const isGuideTab =
@@ -585,13 +591,13 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
     const sSum = pEntry.subSummary;
     if (state.quoteMode === 'subscription') {
       if (sSum.totalBaseMonthly <= 0) return `${planNum}안`;
-      return sSum.isMixedPeriod
+      return (sSum.hasMultiPhaseFeel || sSum.isMixedPeriod)
         ? `${planNum}안 · 혜택가 ${Math.round(Math.max(0, sSum.finalTotalFee) / 10000).toLocaleString()}만`
         : `${planNum}안 · 월 ${Math.max(0, sSum.finalMonthlyFee).toLocaleString()}`;
     }
     if (state.quoteMode === 'hybrid') {
       if (gSum.sum <= 0 && sSum.totalBaseMonthly <= 0) return `${planNum}안`;
-      return sSum.isMixedPeriod
+      return (sSum.hasMultiPhaseFeel || sSum.isMixedPeriod)
         ? `${planNum}안 · 통합 ${Math.round((gSum.rawNet + sSum.finalTotalFee) / 10000).toLocaleString()}만`
         : `${planNum}안 · ${Math.round(gSum.rawNet / 10000).toLocaleString()}만+월${Math.round(Math.max(0, sSum.finalMonthlyFee) / 1000).toLocaleString()}천`;
     }
@@ -600,6 +606,8 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       : `${planNum}안`;
   };
 
+  const lottePlanMeta = getLottePlanQuoteMeta(state);
+  const isLottePlanQuote = lottePlanMeta.isLottePlan;
   const step2RefundAmount =
     generalSummary.totalStep2Cashback + generalSummary.totalStep2ExtraBenefit;
 
@@ -1309,6 +1317,9 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                   </div>
 
                   {/* A4 원페이지 상단 요약표 */}
+                  {isLottePlanQuote ? (
+                    <LottePlanTopThreeStageBanner state={state} useMobileFluid={useMobileFluid} />
+                  ) : (
                   <section className="border-y-2 border-[#111827] bg-white">
                     <div
                       className={`grid ${
@@ -1395,6 +1406,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                       </div>
                     </div>
                   </section>
+                  )}
 
                   {/* STEP 1: 품목 모델명 기본 숨김 + 팝업 버튼 */}
                   <ProposalGeneralItemsPopupCard
@@ -1406,7 +1418,14 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     hideFooterSumRow
                   />
 
-                  <GeneralPriceWaterfallCard planData={state} stepBadge="STEP 2" accentTone="blue" />
+                  {isLottePlanQuote ? (
+                    <>
+                      <LottePlanStoryWaterfallCard planData={state} stepBadge="STEP 2" />
+                      <LottePlanMonthlyFlowSheetBox simState={state} payPrice={generalSummary.payPrice} />
+                    </>
+                  ) : (
+                    <GeneralPriceWaterfallCard planData={state} stepBadge="STEP 2" accentTone="blue" />
+                  )}
 
                   {!state.hideHiPreed && generalHiPreedSummary.totalAccounts > 0 && (
                     <div className="rounded-[4px] bg-[#F9FAFB] border border-[#D1D5DB] px-3.5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1429,6 +1448,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                   <PreedSafetyGuideBox
                     hasHiPlus={false}
                     hasGeneralHiPreed={!state.hideHiPreed && generalHiPreedSummary.totalAccounts > 0}
+                    hasWoongjinPlanFreed={isLottePlanQuote && lottePlanMeta.woongjinTotalAccounts > 0}
                   />
 
                   <div className="pt-2 border-t border-[#E5E7EB] flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-[#6B7280]">
@@ -1477,7 +1497,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
             guideSheetRef={guideSheetRef}
             isGuideTab={isGuideTab}
             isPrinting={isPrinting}
-            representativePeriod={representativePeriod}
+            representativePeriod={subSummary.effectiveHiPlusPeriod || representativePeriod}
             scale={scale}
             useMobileFluid={useMobileFluid}
           />
