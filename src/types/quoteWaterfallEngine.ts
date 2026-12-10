@@ -157,6 +157,9 @@ export interface SubscriptionPhaseTotalRow {
 
 export interface SubscriptionTermTotalsBreakdown {
   isMixedPeriod: boolean;
+  isPreed36On60Sub: boolean;
+  hasMultiPhaseFeel: boolean;
+  hiPlusSupportPeriod: SubscriptionPeriod;
   representativePeriod: SubscriptionPeriod;
   periodLabel: string;
   totalPrincipal: number;
@@ -184,6 +187,11 @@ export function buildSubscriptionTermTotalsBreakdown(
 ): SubscriptionTermTotalsBreakdown {
   const segs = Array.isArray(subSummary.phaseSegments) ? subSummary.phaseSegments : [];
   const isMixedPeriod = Boolean(subSummary.isMixedPeriod && segs.length >= 2);
+  const isPreed36On60Sub = Boolean((subSummary as any).isPreed36On60Sub);
+  const hasMultiPhaseFeel = Boolean(
+    ((subSummary as any).hasMultiPhaseFeel || subSummary.isMixedPeriod) &&
+      segs.length >= 2
+  );
   const phases: SubscriptionPhaseTotalRow[] =
     segs.length > 0
       ? segs.map((seg) => ({
@@ -237,11 +245,17 @@ export function buildSubscriptionTermTotalsBreakdown(
   );
 
   const repMonths = Math.max(0, Number(subSummary.representativePeriod) || 60);
-  const preedTermSupport = Math.max(0, Number(subSummary.hiPlusMonthly) || 0) * repMonths;
+  const hiPlusSupportPeriod: SubscriptionPeriod =
+    (subSummary as any).hiPlusSupportPeriod === 36 ? 36 : repMonths === 36 ? 36 : 60;
+  const preedTermSupport =
+    Math.max(0, Number(subSummary.hiPlusMonthly) || 0) * hiPlusSupportPeriod;
   const cardTermDiscount = Math.max(0, Number(subSummary.cardDiscount) || 0) * repMonths;
 
   return {
     isMixedPeriod,
+    isPreed36On60Sub,
+    hasMultiPhaseFeel,
+    hiPlusSupportPeriod,
     representativePeriod: subSummary.representativePeriod,
     periodLabel: subSummary.periodLabel,
     totalPrincipal: subSummary.totalPrincipal,

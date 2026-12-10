@@ -7,6 +7,27 @@ import type {
 } from './proposal';
 
 export type LottePlanCardUsageMode = 'use_card' | 'no_card';
+export type LottePlanInstallmentMonths = 1 | 2 | 3 | 4 | 5;
+
+export const LOTTE_PLAN_INSTALLMENT_OPTIONS: readonly {
+  months: LottePlanInstallmentMonths;
+  label: string;
+  shortLabel: string;
+}[] = [
+  { months: 1, label: '일시불', shortLabel: '일시불' },
+  { months: 2, label: '2개월 할부', shortLabel: '2개월' },
+  { months: 3, label: '3개월 할부', shortLabel: '3개월' },
+  { months: 4, label: '4개월 할부', shortLabel: '4개월' },
+  { months: 5, label: '5개월 할부', shortLabel: '5개월' },
+] as const;
+
+export function normalizeLottePlanInstallmentMonths(
+  raw?: number | null
+): LottePlanInstallmentMonths {
+  const n = Math.round(Number(raw) || 1);
+  if (n === 2 || n === 3 || n === 4 || n === 5) return n;
+  return 1;
+}
 
 export const LOTTE_PLAN_TIER_MATRIX: {
   spend: 70 | 120 | 200;
@@ -69,6 +90,208 @@ export const WOONGJIN_PLAN_FREED_PLANS: HiPlusPlanSpec[] = [
   },
 ];
 
+export interface LottePlanInstallmentScheduleRow {
+  monthIndex: number; // 1 ~ M
+  label: string;
+  baseInstallment: number; // 5% 청구할인 우선 차감 후 해당 회차 할부 원금
+  planBillingDiscount: number; // 해당 회차에 차감되는 플랜 청구할인 금액
+  actualBilledAmount: number; // 해당 회차 실제 카드 청구 금액
+  isFirstMonthZeroBilled: boolean;
+}
+
+export interface LottePlanInstallmentScheduleBreakdown {
+  installmentMonths: LottePlanInstallmentMonths;
+  isInstallment: boolean;
+  installmentLabel: string;
+  cardPayAmount: number;
+  applied5pDiscount: number;
+  principalAfter5p: number;
+  planPreDiscount: number;
+  appliedPlanDiscountOnInstallments: number;
+  carryOverPlanCredit: number; // 할부원금 총액보다 플랜할인이 더 클 때 남는 카드대금 이월 할인액
+  firstMonthBaseInstallment: number;
+  subsequentBaseInstallment: number;
+  firstMonthPlanDiscount: number;
+  remainingPlanDiscountAfterFirst: number;
+  subsequentMonthlyPlanDiscount: number; // 2~M회차 대표 월 플랜 청구할인액
+  firstMonthActualBill: number;
+  subsequentActualBill: number; // 2~M회차 대표 실제 월 청구액
+  hasUniformSubsequentBills: boolean;
+  totalActualBilled: number;
+  rows: LottePlanInstallmentScheduleRow[];
+}
+
+/**
+ * 롯데 플랜 카드 일시불 / 2~5개월 할부 결제 시 월별 청구할인 및 실제 청구금 산출:
+ * 1) 당일 카드 결제원금(cardPayAmount)에서 1차 5% 청구할인(최대 5만원)이 가장 먼저 차감됨.
+ * 2) 남은 원금(principalAfter5p)이 선택한 할부 개월(2~5개월, 일시불은 1개월)로 분할됨
+ *    (카드 할부 규정에 따라 2~M회차는 백원 단위 절사, 자투리는 1회차 합산).
+ * 3) 플랜 약정 할인금(planPreDiscount)이 1회차(첫 달) 할부 청구금에서 우선 차감:
+ *    - 첫 달 할부금이 플랜 할인금보다 적으면 첫 달 실제 청구금은 0원(빵원) 처리.
+ *    - 남은 플랜 할인금(planPreDiscount - 1회차 차감액)은 나머지 할부 개월 수(M - 1개월)로
+ *      나누어 매달 청구할인으로 균등 차감됨.
+ */
+export function calculateLottePlanInstallmentSchedule(params: {
+  cardPayAmount: number;
+  installmentMonths?: number | null;
+  billingDiscount5p: number;
+  planPreDiscount: number;
+}): LottePlanInstallmentScheduleBreakdown {
+  const installmentMonths = normalizeLottePlanInstallmentMonths(
+    params.installmentMonths
+  );
+  const isInstallment = installmentMonths >= 2;
+  const installmentLabel =
+    installmentMonths === 1 ? '일시불' : `${installmentMonths}개월 할부`;
+
+  const cardPayAmount = Math.max(0, Math.round(Number(params.cardPayAmount) || 0));
+  const raw5p = Math.max(0, Math.round(Number(params.billingDiscount5p) || 0));
+  const applied5pDiscount = Math.min(cardPayAmount, raw5p);
+  const principalAfter5p = Math.max(0, cardPayAmount - applied5pDiscount);
+  const planPreDiscount = Math.max(0, Math.round(Number(params.planPreDiscount) || 0));
+
+  if (!isInstallment) {
+    const firstPlanDisc = Math.min(principalAfter5p, planPreDiscount);
+    const actualBill = Math.max(0, principalAfter5p - firstPlanDisc);
+    const carryOver = Math.max(0, planPreDiscount - firstPlanDisc);
+    const row: LottePlanInstallmentScheduleRow = {
+      monthIndex: 1,
+      label: '일시불(익월 1회차)',
+      baseInstallment: principalAfter5p,
+      planBillingDiscount: firstPlanDisc,
+      actualBilledAmount: actualBill,
+      isFirstMonthZeroBilled: principalAfter5p > 0 && actualBill === 0,
+    };
+    return {
+      installmentMonths: 1,
+      isInstallment: false,
+      installmentLabel,
+      cardPayAmount,
+      applied5pDiscount,
+      principalAfter5p,
+      planPreDiscount,
+      appliedPlanDiscountOnInstallments: firstPlanDisc,
+      carryOverPlanCredit: carryOver,
+      firstMonthBaseInstallment: principalAfter5p,
+      subsequentBaseInstallment: 0,
+      firstMonthPlanDiscount: firstPlanDisc,
+      remainingPlanDiscountAfterFirst: 0,
+      subsequentMonthlyPlanDiscount: 0,
+      firstMonthActualBill: actualBill,
+      subsequentActualBill: 0,
+      hasUniformSubsequentBills: true,
+      totalActualBilled: actualBill,
+      rows: [row],
+    };
+  }
+
+  const remainingMonths = installmentMonths - 1;
+  // 할부 분할: 원금이 할부개월로 딱 떨어지면 균등 분할, 안 떨어지면 2~M회차 백원 단위 절사 후 1회차 합산
+  const exactDivisible = principalAfter5p % installmentMonths === 0;
+  const subsequentBaseInstallment = exactDivisible
+    ? principalAfter5p / installmentMonths
+    : Math.floor(principalAfter5p / installmentMonths / 100) * 100;
+  const firstMonthBaseInstallment = Math.max(
+    0,
+    principalAfter5p - subsequentBaseInstallment * remainingMonths
+  );
+
+  // 1회차(첫 달): 플랜 약정 할인 우선 적용 (첫 달 할부금이 플랜 할인금보다 적으면 0원 청구)
+  const firstMonthPlanDiscount = Math.min(
+    firstMonthBaseInstallment,
+    planPreDiscount
+  );
+  const firstMonthActualBill = Math.max(
+    0,
+    firstMonthBaseInstallment - firstMonthPlanDiscount
+  );
+  const remainingPlanDiscountAfterFirst = Math.max(
+    0,
+    planPreDiscount - firstMonthPlanDiscount
+  );
+
+  const maxSubsequentCapacity = subsequentBaseInstallment * remainingMonths;
+  const applicableSubsequentDiscount = Math.min(
+    maxSubsequentCapacity,
+    remainingPlanDiscountAfterFirst
+  );
+  const carryOverPlanCredit = Math.max(
+    0,
+    remainingPlanDiscountAfterFirst - applicableSubsequentDiscount
+  );
+
+  const baseSubPlanDisc =
+    remainingMonths > 0
+      ? Math.floor(applicableSubsequentDiscount / remainingMonths)
+      : 0;
+  const subDiscRemainder =
+    applicableSubsequentDiscount - baseSubPlanDisc * remainingMonths;
+
+  const rows: LottePlanInstallmentScheduleRow[] = [
+    {
+      monthIndex: 1,
+      label: '1회차 (첫달)',
+      baseInstallment: firstMonthBaseInstallment,
+      planBillingDiscount: firstMonthPlanDiscount,
+      actualBilledAmount: firstMonthActualBill,
+      isFirstMonthZeroBilled:
+        firstMonthBaseInstallment > 0 && firstMonthActualBill === 0,
+    },
+  ];
+
+  // 나머지 플랜 할인 금액을 나머지 개월 수(2~M회차)로 균등 배분 (1원 단위 자투리 발생 시 앞 회차부터 1원씩 배분하여 각 회차 할부금 초과 방지)
+  for (let i = 0; i < remainingMonths; i++) {
+    const monthIndex = i + 2;
+    const extraOneWon = i < subDiscRemainder ? 1 : 0;
+    const rawDisc = baseSubPlanDisc + extraOneWon;
+    const appliedDisc = Math.min(subsequentBaseInstallment, rawDisc);
+    const actualBill = Math.max(0, subsequentBaseInstallment - appliedDisc);
+    rows.push({
+      monthIndex,
+      label: `${monthIndex}회차`,
+      baseInstallment: subsequentBaseInstallment,
+      planBillingDiscount: appliedDisc,
+      actualBilledAmount: actualBill,
+      isFirstMonthZeroBilled: false,
+    });
+  }
+
+  const subsequentRows = rows.slice(1);
+  const subsequentActualBill =
+    subsequentRows.length > 0 ? subsequentRows[subsequentRows.length - 1].actualBilledAmount : 0;
+  const subsequentMonthlyPlanDiscount =
+    subsequentRows.length > 0 ? subsequentRows[subsequentRows.length - 1].planBillingDiscount : 0;
+  const hasUniformSubsequentBills = subsequentRows.every(
+    (r) => r.actualBilledAmount === subsequentActualBill
+  );
+
+  const totalActualBilled = rows.reduce((acc, r) => acc + r.actualBilledAmount, 0);
+  const appliedPlanDiscountOnInstallments =
+    firstMonthPlanDiscount + applicableSubsequentDiscount;
+
+  return {
+    installmentMonths,
+    isInstallment: true,
+    installmentLabel,
+    cardPayAmount,
+    applied5pDiscount,
+    principalAfter5p,
+    planPreDiscount,
+    appliedPlanDiscountOnInstallments,
+    carryOverPlanCredit,
+    firstMonthBaseInstallment,
+    subsequentBaseInstallment,
+    firstMonthPlanDiscount,
+    remainingPlanDiscountAfterFirst,
+    subsequentMonthlyPlanDiscount,
+    firstMonthActualBill,
+    subsequentActualBill,
+    hasUniformSubsequentBills,
+    totalActualBilled,
+    rows,
+  };
+}
+
 export interface LottePlanQuoteBuildInput {
   items: {
     id?: string;
@@ -88,6 +311,7 @@ export interface LottePlanQuoteBuildInput {
   isPlanServiceApplied: boolean;
   selectedSpend: number;
   selectedMonths: number;
+  installmentMonths?: LottePlanInstallmentMonths;
   cardUsageMode?: LottePlanCardUsageMode;
   woongjinCounts?: Partial<HiPlusCounts> | null;
 }
@@ -97,6 +321,7 @@ export interface LottePlanQuoteMeta {
   isPlanApplied: boolean;
   spendManwon: number;
   months: number;
+  installmentMonths: LottePlanInstallmentMonths;
   cardUsageMode: LottePlanCardUsageMode;
   woongjinCounts: HiPlusCounts;
   woongjinTotalAccounts: number;
@@ -285,6 +510,7 @@ export function buildLottePlanExtraBenefits(params: {
   selectedMonths: number;
   billingDiscount5p: number;
   lolaMoney3p: number;
+  installmentMonths?: LottePlanInstallmentMonths;
   cardUsageMode?: LottePlanCardUsageMode;
   woongjinCounts?: Partial<HiPlusCounts> | null;
 }): GeneralExtraBenefitItem[] {
@@ -297,9 +523,15 @@ export function buildLottePlanExtraBenefits(params: {
     woongjinCounts: params.woongjinCounts,
   });
 
+  const installmentMonths = normalizeLottePlanInstallmentMonths(
+    params.installmentMonths
+  );
+  const instTag =
+    installmentMonths >= 2 ? ` · ${installmentMonths}개월 할부` : ' · 일시불';
+
   const extraBenefits: GeneralExtraBenefitItem[] = [];
   const usageTag = bd.cardUsageMode === 'no_card' ? '카드 미사용' : '카드 사용';
-  const planDescSuffix = `(월 ${bd.effectiveSpend}만원 × ${bd.effectiveMonths}개월 약정 · ${usageTag})`;
+  const planDescSuffix = `(월 ${bd.effectiveSpend}만원 × ${bd.effectiveMonths}개월 약정 · ${usageTag}${instTag})`;
 
   if (params.isPlanServiceApplied) {
     if (bd.cardUsageMode === 'use_card' && bd.netPlanPreDiscount > 0) {
@@ -321,7 +553,7 @@ export function buildLottePlanExtraBenefits(params: {
     extraBenefits.push({
       id: 'lp-meta',
       type: 'etc',
-      description: `롯데 플랜 제휴카드 (플랜 미신청 · ${usageTag})`,
+      description: `롯데 플랜 제휴카드 (플랜 미신청 · ${usageTag}${instTag})`,
       amount: 0,
     });
   }
@@ -375,6 +607,7 @@ export function getLottePlanQuoteMeta(
       isPlanApplied: false,
       spendManwon: 0,
       months: 0,
+      installmentMonths: 1,
       cardUsageMode: 'use_card',
       woongjinCounts: emptyCounts,
       woongjinTotalAccounts: 0,
@@ -390,6 +623,7 @@ export function getLottePlanQuoteMeta(
       isPlanApplied: false,
       spendManwon: 0,
       months: 0,
+      installmentMonths: 1,
       cardUsageMode: 'use_card',
       woongjinCounts: emptyCounts,
       woongjinTotalAccounts: 0,
@@ -411,6 +645,15 @@ export function getLottePlanQuoteMeta(
     ? 'no_card'
     : 'use_card';
 
+  let installmentMonths: LottePlanInstallmentMonths = 1;
+  for (const d of descs) {
+    const im = d.match(/([2-5])\s*개월\s*할부/);
+    if (im) {
+      installmentMonths = normalizeLottePlanInstallmentMonths(Number(im[1]));
+      break;
+    }
+  }
+
   for (const d of descs) {
     const m = d.match(/월\s*(\d+)\s*만원\s*[×x*]\s*(\d+)\s*개월/);
     if (m) {
@@ -419,6 +662,7 @@ export function getLottePlanQuoteMeta(
         isPlanApplied: true,
         spendManwon: Number(m[1]) || 0,
         months: Number(m[2]) || 0,
+        installmentMonths,
         cardUsageMode,
         woongjinCounts,
         woongjinTotalAccounts,
@@ -430,9 +674,309 @@ export function getLottePlanQuoteMeta(
     isPlanApplied: false,
     spendManwon: 0,
     months: woongjinTotalAccounts > 0 ? 36 : 0,
+    installmentMonths,
     cardUsageMode,
     woongjinCounts,
     woongjinTotalAccounts,
+  };
+}
+
+export interface LottePlanStoryLineItem {
+  key: string;
+  label: string;
+  subLabel?: string;
+  amount: number;
+  badge: string;
+}
+
+export interface LottePlanStorySummary {
+  meta: LottePlanQuoteMeta;
+  baseSum: number;
+  instantRows: LottePlanStoryLineItem[];
+  totalInstantDeduct: number;
+  cardPayAmount: number;
+  billingDiscount5p: number;
+  billingBreakdown: ReturnType<typeof calculateLottePlanBillingBreakdown>;
+  installmentSchedule: LottePlanInstallmentScheduleBreakdown;
+  billingRows: LottePlanStoryLineItem[];
+  totalNetBillingDiscount: number; // 5% 청구할인 + 플랜 약정/상조결합 순 청구할인 합계
+  purchaseInstallmentBillTotal: number; // 당일 결제분(1~M회차)에서 5%·플랜선할인 차감 후 실제 청구 합계
+  netCardBillTotal: number; // 전체 약정 청구·상조할인 반영 순 카드 청구 총액
+  refundAndPointsRows: LottePlanStoryLineItem[];
+  totalRefundAndPoints: number;
+  totalAllBenefits: number;
+  finalNetPrice: number;
+}
+
+/**
+ * 롯데 플랜 3단계 스토리 산출 엔진:
+ * ① 당일 매장 결제가(일시불 / 2~5개월 할부)
+ * ② (-) 청구할인 · 플랜 약정할인 차감 → 실제 카드 청구 금액 (할부 시 첫달 및 월별 청구금 포함)
+ * ③ (-) 사후 캐시백 · 롤라머니 · 포인트 적립 차감 → 최종 혜택가
+ */
+export function buildLottePlanStorySummary(
+  state: Partial<ProposalState> & Partial<GeneralPlanData>
+): LottePlanStorySummary {
+  const meta = getLottePlanQuoteMeta({
+    ...(state as any),
+    quoteMode: state.quoteMode || 'general',
+  });
+
+  const items = state.generalItems || [];
+  const baseSum = items.reduce(
+    (acc, it) =>
+      acc +
+      Math.max(0, Number(it.unitPrice) || 0) *
+        Math.max(1, Number(it.quantity) || 1),
+    0
+  );
+
+  const baseInstant = Math.max(0, Math.round(Number(state.instantDiscount) || 0));
+  const pointUsed = Math.max(0, Math.round(Number(state.pointUsed) || 0));
+  const earnedPoints = Math.max(0, Math.round(Number(state.earnedPoints) || 0));
+  const remainingPoints = Math.max(0, earnedPoints - pointUsed);
+
+  const extraBenefits = state.extraBenefits || [];
+  const customDiscountItems = extraBenefits.filter((b) => b.type === 'discount');
+  const customDiscountSum = customDiscountItems.reduce(
+    (acc, b) => acc + Math.max(0, Math.round(Number(b.amount) || 0)),
+    0
+  );
+
+  const instantRows: LottePlanStoryLineItem[] = [];
+  if (baseInstant > 0) {
+    instantRows.push({
+      key: 'inst-base',
+      label: '현장 기본 즉시할인',
+      amount: baseInstant,
+      badge: '즉시할인',
+    });
+  }
+  customDiscountItems.forEach((b, idx) => {
+    const amt = Math.max(0, Math.round(Number(b.amount) || 0));
+    if (amt > 0) {
+      instantRows.push({
+        key: b.id || `inst-cust-${idx}`,
+        label: (b.description || '').trim() || '추가 즉시할인',
+        amount: amt,
+        badge: '즉시할인',
+      });
+    }
+  });
+  if (pointUsed > 0) {
+    instantRows.push({
+      key: 'inst-pt',
+      label: 'L.POINT 즉시사용',
+      amount: pointUsed,
+      badge: '포인트',
+    });
+  }
+
+  const totalInstantDeduct = baseInstant + customDiscountSum + pointUsed;
+  const cardPayAmount = Math.max(0, baseSum - totalInstantDeduct);
+
+  const b5pItem = extraBenefits.find((b) =>
+    /5%\s*청구할인/.test(b.description || '')
+  );
+  const lolaItem = extraBenefits.find((b) =>
+    /롤라머니/.test(b.description || '')
+  );
+  const billingDiscount5p = b5pItem
+    ? Math.max(0, Math.round(Number(b5pItem.amount) || 0))
+    : 0;
+  const lolaMoney3p = lolaItem
+    ? Math.max(0, Math.round(Number(lolaItem.amount) || 0))
+    : 0;
+
+  const bd = calculateLottePlanBillingBreakdown({
+    cardPayAmount,
+    isPlanServiceApplied: meta.isPlanApplied,
+    selectedSpend: meta.spendManwon || 120,
+    selectedMonths: meta.months || 24,
+    cardUsageMode: meta.cardUsageMode,
+    woongjinCounts: meta.woongjinCounts,
+  });
+
+  const installmentSchedule = calculateLottePlanInstallmentSchedule({
+    cardPayAmount,
+    installmentMonths: meta.installmentMonths,
+    billingDiscount5p,
+    planPreDiscount: bd.rawPlanPreDiscount,
+  });
+
+  const billingRows: LottePlanStoryLineItem[] = [];
+  if (billingDiscount5p > 0) {
+    billingRows.push({
+      key: 'bill-5p',
+      label: '롯데 플랜 5% 청구할인 (최대 5만원 · 1차 우선 차감)',
+      subLabel:
+        installmentSchedule.isInstallment
+          ? `결제원금 ${cardPayAmount.toLocaleString()}원에서 먼저 차감 후 ${installmentSchedule.principalAfter5p.toLocaleString()}원을 ${installmentSchedule.installmentMonths}개월로 분할`
+          : undefined,
+      amount: billingDiscount5p,
+      badge: '1차 청구할인',
+    });
+  }
+
+  if (meta.isPlanApplied && bd.rawPlanPreDiscount > 0) {
+    if (meta.cardUsageMode === 'use_card') {
+      billingRows.push({
+        key: 'bill-plan',
+        label: `롯데 플랜 약정 할인 (월 ${bd.effectiveSpend}만원 × ${bd.effectiveMonths}개월 사용조건)`,
+        subLabel: installmentSchedule.isInstallment
+          ? installmentSchedule.firstMonthActualBill === 0
+            ? `1회차 -${installmentSchedule.firstMonthPlanDiscount.toLocaleString()}원(첫달 0원 청구) + 잔여 ${installmentSchedule.remainingPlanDiscountAfterFirst.toLocaleString()}원을 2~${installmentSchedule.installmentMonths}회차 매월 청구할인`
+            : `1회차 할부금에서 -${installmentSchedule.firstMonthPlanDiscount.toLocaleString()}원 전액 청구할인`
+          : '익월 카드 청구 대금에서 일괄 차감 (약정 실적 충족 시 월 청구 면제)',
+        amount: bd.netPlanPreDiscount,
+        badge: '플랜 약정할인',
+      });
+    } else if (bd.woongjinSummary.totalAccounts > 0) {
+      billingRows.push({
+        key: 'bill-wj-offset',
+        label: `플랜 선할인 · Hi웅진플랜 청구할인 상쇄 (${bd.woongjinSummary.shortComboLabel})`,
+        subLabel: `할부원금 선할인(-${bd.rawPlanPreDiscount.toLocaleString()}원) 후 카드 미사용 월 청구금(+월 ${bd.planMonthlyChargeIfNoCard.toLocaleString()}원)을 Hi웅진플랜(월 -${bd.scheduledWoongjinMonthly.toLocaleString()}원 × 36M)으로 상쇄`,
+        amount: bd.woongjinTotalDiscount,
+        badge: '상쇄 청구할인',
+      });
+    }
+  } else if (bd.woongjinSummary.totalAccounts > 0 && bd.woongjinTotalDiscount > 0) {
+    billingRows.push({
+      key: 'bill-wj-only',
+      label: `Hi웅진플랜 36개월 청구할인 (${bd.woongjinSummary.shortComboLabel})`,
+      subLabel: `매월 -${bd.scheduledWoongjinMonthly.toLocaleString()}원 × 36개월 카드 명세서 청구할인`,
+      amount: bd.woongjinTotalDiscount,
+      badge: '36M 청구할인',
+    });
+  }
+
+  if (
+    meta.isPlanApplied &&
+    meta.cardUsageMode === 'use_card' &&
+    bd.woongjinSummary.totalAccounts > 0 &&
+    bd.woongjinTotalDiscount > 0
+  ) {
+    billingRows.push({
+      key: 'bill-wj-extra',
+      label: `Hi웅진플랜 36개월 추가 청구할인 (${bd.woongjinSummary.shortComboLabel})`,
+      subLabel: `매월 -${bd.scheduledWoongjinMonthly.toLocaleString()}원 × 36개월 추가 카드 청구할인`,
+      amount: bd.woongjinTotalDiscount,
+      badge: '36M 추가할인',
+    });
+  }
+
+  const totalNetBillingDiscount =
+    billingDiscount5p + bd.combinedPlanAndWoongjinBenefit;
+  const purchaseInstallmentBillTotal = installmentSchedule.totalActualBilled;
+  const netCardBillTotal = cardPayAmount - totalNetBillingDiscount;
+
+  // 3단계: 사후 캐시백 · 롤라머니 · 포인트 적립
+  const refundAndPointsRows: LottePlanStoryLineItem[] = [];
+  const tierCashback = Math.max(
+    0,
+    Math.round(Number(state.manualTierCashback) || 0)
+  );
+  const extraCashback = Math.max(
+    0,
+    Math.round(Number(state.extraCashback) || 0)
+  );
+
+  if (tierCashback > 0) {
+    refundAndPointsRows.push({
+      key: 'ref-tier-cb',
+      label:
+        meta.isPlanApplied && tierCashback >= 60000
+          ? '롯데플랜 기본(4만) + 신청(+2만) 캐시백'
+          : meta.isPlanApplied && tierCashback === 20000
+          ? '롯데플랜 서비스 신청 캐시백'
+          : '롯데플랜 기본 캐시백 (20만원↑ 결제)',
+      subLabel: '결제일 익월 말일 계좌 입금',
+      amount: tierCashback,
+      badge: '캐시백',
+    });
+  }
+  if (extraCashback > 0) {
+    refundAndPointsRows.push({
+      key: 'ref-extra-cb',
+      label: '배송익월 추가 캐시백',
+      amount: extraCashback,
+      badge: '캐시백',
+    });
+  }
+  if (lolaMoney3p > 0) {
+    refundAndPointsRows.push({
+      key: 'ref-lola',
+      label: '3% 롤라머니 적립 (최대 3만점)',
+      subLabel: '결제 1주일 내 적립 · 로카앱 현금 교환',
+      amount: lolaMoney3p,
+      badge: '롤라머니',
+    });
+  }
+
+  // 롯데플랜 내부 자동 생성 행 제외한 사용자 추가 기타 혜택
+  extraBenefits.forEach((b, idx) => {
+    if (b.type !== 'etc') return;
+    const id = String(b.id || '');
+    const desc = String(b.description || '').trim();
+    if (
+      id === 'lp-plan' ||
+      id === 'lp-meta' ||
+      id === 'lp-wj' ||
+      id === 'lp-b5p' ||
+      id === 'lp-lola' ||
+      /^롯데\s*플랜/.test(desc)
+    ) {
+      return;
+    }
+    const amt = Math.max(0, Math.round(Number(b.amount) || 0));
+    if (amt > 0) {
+      refundAndPointsRows.push({
+        key: id || `ref-cust-${idx}`,
+        label: desc || '추가 사은·캐시백 혜택',
+        amount: amt,
+        badge: '사후혜택',
+      });
+    }
+  });
+
+  if (remainingPoints > 0) {
+    refundAndPointsRows.push({
+      key: 'ref-lpoint',
+      label: '잔여 L.POINT 적립',
+      subLabel:
+        pointUsed > 0
+          ? `총 ${earnedPoints.toLocaleString()}P 중 즉시사용 제외 잔여분`
+          : undefined,
+      amount: remainingPoints,
+      badge: '포인트',
+    });
+  }
+
+  const totalRefundAndPoints = refundAndPointsRows.reduce(
+    (acc, r) => acc + r.amount,
+    0
+  );
+  const totalAllBenefits =
+    totalInstantDeduct + totalNetBillingDiscount + totalRefundAndPoints;
+  const finalNetPrice = netCardBillTotal - totalRefundAndPoints;
+
+  return {
+    meta,
+    baseSum,
+    instantRows,
+    totalInstantDeduct,
+    cardPayAmount,
+    billingDiscount5p,
+    billingBreakdown: bd,
+    installmentSchedule,
+    billingRows,
+    totalNetBillingDiscount,
+    purchaseInstallmentBillTotal,
+    netCardBillTotal,
+    refundAndPointsRows,
+    totalRefundAndPoints,
+    totalAllBenefits,
+    finalNetPrice,
   };
 }
 
@@ -442,6 +986,7 @@ export function applyLottePlanSimPatch(
     cardUsageMode?: LottePlanCardUsageMode;
     woongjinCounts?: Partial<HiPlusCounts>;
     selectedSpend?: 70 | 120 | 200;
+    installmentMonths?: LottePlanInstallmentMonths;
   },
   extractPlanFn: (s: ProposalState) => GeneralPlanData
 ): ProposalState {
@@ -460,6 +1005,10 @@ export function applyLottePlanSimPatch(
     patch.cardUsageMode ?? meta.cardUsageMode;
   const nextSpend = patch.selectedSpend ?? (meta.spendManwon || 120);
   const nextMonths = nextTotalAcc > 0 ? 36 : meta.months || 36;
+  const nextInstallmentMonths: LottePlanInstallmentMonths =
+    patch.installmentMonths !== undefined
+      ? normalizeLottePlanInstallmentMonths(patch.installmentMonths)
+      : meta.installmentMonths;
 
   const items = prev.generalItems || [];
   const totalPrice = items.reduce(
@@ -469,25 +1018,53 @@ export function applyLottePlanSimPatch(
         Math.max(1, Number(it.quantity) || 1),
     0
   );
+
+  const prevExt = prev.extraBenefits || [];
+  const customDiscountItems = prevExt.filter((b) => b.type === 'discount');
+  const customDiscountSum = customDiscountItems.reduce(
+    (acc, b) => acc + Math.max(0, Number(b.amount) || 0),
+    0
+  );
+  const customEtcItems = prevExt.filter((b) => {
+    if (b.type !== 'etc') return false;
+    const id = String(b.id || '');
+    const desc = String(b.description || '').trim();
+    return (
+      id !== 'lp-plan' &&
+      id !== 'lp-meta' &&
+      id !== 'lp-wj' &&
+      id !== 'lp-b5p' &&
+      id !== 'lp-lola' &&
+      !/^롯데\s*플랜/.test(desc)
+    );
+  });
+
   const step1Deduction =
     Math.max(0, Number(prev.instantDiscount) || 0) +
+    customDiscountSum +
     Math.max(0, Number(prev.pointUsed) || 0);
   const cardPayAmount = Math.max(0, totalPrice - step1Deduction);
 
-  const prevExt = prev.extraBenefits || [];
   const b5pItem = prevExt.find((b) => /5%\s*청구할인/.test(b.description || ''));
   const lolaItem = prevExt.find((b) => /롤라머니/.test(b.description || ''));
 
-  const nextExtraBenefits = buildLottePlanExtraBenefits({
+  const coreLotteBenefits = buildLottePlanExtraBenefits({
     cardPayAmount,
     isPlanServiceApplied: meta.isPlanApplied,
     selectedSpend: nextSpend,
     selectedMonths: nextMonths,
+    installmentMonths: nextInstallmentMonths,
     billingDiscount5p: b5pItem ? Math.max(0, Number(b5pItem.amount) || 0) : 0,
     lolaMoney3p: lolaItem ? Math.max(0, Number(lolaItem.amount) || 0) : 0,
     cardUsageMode: nextUsageMode,
     woongjinCounts: nextCounts,
   });
+
+  const nextExtraBenefits: GeneralExtraBenefitItem[] = [
+    ...customDiscountItems,
+    ...coreLotteBenefits,
+    ...customEtcItems,
+  ];
 
   const activeIdx = Math.max(
     0,

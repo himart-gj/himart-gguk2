@@ -383,6 +383,7 @@ export interface GeneralPlanData {
   selectedCardId: AffiliateCardId;
   selectedCardTierId: string;
   hiPlusCounts: HiPlusCounts;
+  hiPlusSupportPeriod?: SubscriptionPeriod;
   hideSubPreed?: boolean;
   hiPlusPayoutMethod?: HiPlusPayoutMethod;
   countPreedTowardCardSpend?: boolean;
@@ -436,6 +437,9 @@ export function extractGeneralPlanData(
       hi108: 0,
       ...(s.hiPlusCounts || {}),
     },
+    ...(s.hiPlusSupportPeriod === 36 || s.hiPlusSupportPeriod === 60
+      ? { hiPlusSupportPeriod: s.hiPlusSupportPeriod }
+      : {}),
     hideSubPreed: Boolean(s.hideSubPreed),
     hiPlusPayoutMethod: normalizeHiPlusPayoutMethod(s.hiPlusPayoutMethod),
     countPreedTowardCardSpend: s.countPreedTowardCardSpend ?? true,
@@ -503,6 +507,9 @@ export function cloneGeneralPlanData(
       hi108: 0,
       ...(source.hiPlusCounts || {}),
     },
+    ...(source.hiPlusSupportPeriod === 36 || source.hiPlusSupportPeriod === 60
+      ? { hiPlusSupportPeriod: source.hiPlusSupportPeriod }
+      : {}),
     hideSubPreed: Boolean(source.hideSubPreed),
     hiPlusPayoutMethod: normalizeHiPlusPayoutMethod(source.hiPlusPayoutMethod),
     countPreedTowardCardSpend: source.countPreedTowardCardSpend ?? true,
@@ -1112,12 +1119,125 @@ export interface SubscriptionPhaseSegment {
   surplusFinalMonthly: number;
 }
 
+export interface SubscriptionFirstMonthBillingMeta {
+  hasPrincipal: boolean;
+  hasTenWonDifference: boolean;
+  isMixedItemPeriods: boolean;
+  firstMonthCardBill: number; // 첫달 실제 카드 청구금 (십원·일원 단위 전 회차분 일괄 합산)
+  subsequentCardBill: number; // 2회차~ 이후 월 카드 청구금 (십원·일원 단위 절사된 백원 단위)
+  after36CardBill: number; // 36+60 혼합 약정 시 37~60회차 월 카드 청구금
+  firstMonthNetFeel: number; // 첫달 혜택(프리드·카드) 반영 체감 부담금 (음수면 초과입금)
+  subsequentNetFeel: number; // 2회차~ 혜택 반영 체감 부담금 (음수면 초과입금)
+  after36NetFeel: number; // 37~60회차 혜택 반영 체감 부담금
+}
+
+export function calculateSubscriptionFirstMonthBillingMeta(params: {
+  items: SubscriptionItem[];
+  fallbackPeriod?: SubscriptionPeriod;
+  subPrincipalDiscount?: number;
+  phase1HiPlusMonthly?: number;
+  phase2HiPlusMonthly?: number;
+  cardDiscount?: number;
+}): SubscriptionFirstMonthBillingMeta {
+  const safeFallback: SubscriptionPeriod = normalizeSubscriptionPeriod(
+    params.fallbackPeriod,
+    60
+  );
+  const list = params.items || [];
+  const validList = list.filter(
+    (it) =>
+      (it.category || '').trim() !== '' ||
+      (it.modelName || '').trim() !== '' ||
+      (Number(it.monthlyFee) || 0) > 0 ||
+      (Number(it.contractAmount) || 0) > 0
+  );
+  const source = validList.length > 0 ? validList : list;
+  const itemPeriods: SubscriptionPeriod[] =
+    source.length > 0
+      ? source.map((it) => normalizeSubscriptionPeriod(it.period, safeFallback))
+      : [safeFallback];
+  const uniquePeriods = Array.from(new Set(itemPeriods)).sort((a, b) => a - b);
+  const isMixedItemPeriods = uniquePeriods.length > 1;
+
+  const sourcePrincipals = source.map((it) =>
+    getSubscriptionItemPrincipal(it, safeFallback)
+  );
+  const totalSourcePrincipal = sourcePrincipals.reduce((a, b) => a + b, 0);
+  const has60 = itemPeriods.some((p) => p === 60);
+  const targetPeriod: SubscriptionPeriod = has60
+    ? 60
+    : uniquePeriods[uniquePeriods.length - 1] || safeFallback;
+  const nonTargetPeriod: SubscriptionPeriod = uniquePeriods[0] || 36;
+
+  const targetPrincipalSum = sourcePrincipals.reduce(
+    (sum, p, idx) => (itemPeriods[idx] === targetPeriod ? sum + p : sum),
+    0
+  );
+  const nonTargetPrincipalSum = Math.max(
+    0,
+    totalSourcePrincipal - targetPrincipalSum
+  );
+
+  const safeTotalDisc = Math.max(
+    0,
+    Math.min(Math.round(params.subPrincipalDiscount || 0), totalSourcePrincipal)
+  );
+  const safeTargetDisc = Math.min(safeTotalDisc, targetPrincipalSum);
+  const spilloverNonTargetDisc = Math.max(0, safeTotalDisc - safeTargetDisc);
+
+  const billedTargetPrincipal = Math.max(0, targetPrincipalSum - safeTargetDisc);
+  const billedNonTargetPrincipal = Math.max(
+    0,
+    nonTargetPrincipalSum - spilloverNonTargetDisc
+  );
+
+  const calcBucket = (principal: number, months: number) => {
+    if (principal <= 0 || months <= 0) return { first: 0, sub: 0 };
+    const sub = Math.floor(principal / months / 100) * 100;
+    const first = Math.max(0, principal - sub * Math.max(0, months - 1));
+    return { first, sub };
+  };
+
+  const targetBill = calcBucket(billedTargetPrincipal, targetPeriod);
+  const nonTargetBill = isMixedItemPeriods
+    ? calcBucket(billedNonTargetPrincipal, nonTargetPeriod)
+    : { first: 0, sub: 0 };
+
+  const firstMonthCardBill = targetBill.first + nonTargetBill.first;
+  const subsequentCardBill = targetBill.sub + nonTargetBill.sub;
+  const after36CardBill = isMixedItemPeriods ? targetBill.sub : subsequentCardBill;
+
+  const p1Benefit =
+    Math.max(0, Math.round(params.phase1HiPlusMonthly || 0)) +
+    Math.max(0, Math.round(params.cardDiscount || 0));
+  const p2Benefit =
+    Math.max(0, Math.round(params.phase2HiPlusMonthly ?? params.phase1HiPlusMonthly ?? 0)) +
+    Math.max(0, Math.round(params.cardDiscount || 0));
+
+  const hasPrincipal = billedTargetPrincipal + billedNonTargetPrincipal > 0;
+  const hasTenWonDifference =
+    hasPrincipal && firstMonthCardBill !== subsequentCardBill;
+
+  return {
+    hasPrincipal,
+    hasTenWonDifference,
+    isMixedItemPeriods,
+    firstMonthCardBill,
+    subsequentCardBill,
+    after36CardBill,
+    firstMonthNetFeel: firstMonthCardBill - p1Benefit,
+    subsequentNetFeel: subsequentCardBill - p1Benefit,
+    after36NetFeel: after36CardBill - p2Benefit,
+  };
+}
+
 export function calculateSubscriptionPhases(
   items: SubscriptionItem[],
   fallbackPeriod: SubscriptionPeriod = 60,
   hiPlusMonthly = 0,
   cardDiscount = 0,
-  subLotteBillingDiscount = 0
+  subLotteBillingDiscount = 0,
+  hiPlusSupportPeriod?: SubscriptionPeriod
 ): SubscriptionPhaseSegment[] {
   const safeFallback: SubscriptionPeriod = normalizeSubscriptionPeriod(
     fallbackPeriod,
@@ -1136,7 +1256,20 @@ export function calculateSubscriptionPhases(
     source.length > 0
       ? source.map((it) => normalizeSubscriptionPeriod(it.period, safeFallback))
       : [safeFallback];
-  const uniquePeriods = Array.from(new Set(itemPeriods)).sort((a, b) => a - b);
+  const uniqueItemPeriods = Array.from(new Set(itemPeriods)).sort((a, b) => a - b);
+  const effectivePreedPeriod: SubscriptionPeriod =
+    hiPlusSupportPeriod === 36 || hiPlusSupportPeriod === 60
+      ? hiPlusSupportPeriod
+      : uniqueItemPeriods[uniqueItemPeriods.length - 1] || safeFallback;
+  const phaseEndSet = new Set<SubscriptionPeriod>(uniqueItemPeriods);
+  if (
+    hiPlusMonthly > 0 &&
+    effectivePreedPeriod === 36 &&
+    phaseEndSet.has(60)
+  ) {
+    phaseEndSet.add(36);
+  }
+  const uniquePeriods = Array.from(phaseEndSet).sort((a, b) => a - b);
   const isMixed = uniquePeriods.length > 1;
 
   const sourcePrincipals = source.map((it) =>
@@ -1208,11 +1341,13 @@ export function calculateSubscriptionPhases(
         ? rawBaseMonthly
         : adjustedNonTargetMonthly + (hasActiveTargetItems ? targetBilledMonthlySum : 0);
 
-    const rawAfterPreed = baseMonthly - hiPlusMonthly;
+    const segHiPlusMonthly =
+      endMonth <= effectivePreedPeriod ? hiPlusMonthly : 0;
+    const rawAfterPreed = baseMonthly - segHiPlusMonthly;
     const effectiveAfterPreed = Math.max(0, rawAfterPreed);
     const surplusAfterPreed = Math.max(0, -rawAfterPreed);
 
-    const rawFinalMonthly = baseMonthly - hiPlusMonthly - cardDiscount;
+    const rawFinalMonthly = baseMonthly - segHiPlusMonthly - cardDiscount;
     const effectiveFinalMonthly = Math.max(0, rawFinalMonthly);
     const surplusFinalMonthly = Math.max(0, -rawFinalMonthly);
 
@@ -1228,7 +1363,7 @@ export function calculateSubscriptionPhases(
       endedItemCount,
       rawBaseMonthly,
       baseMonthly,
-      hiPlusMonthly,
+      hiPlusMonthly: segHiPlusMonthly,
       rawAfterPreed,
       effectiveAfterPreed,
       surplusAfterPreed,
@@ -1344,9 +1479,14 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   );
   const cardDiscount = currentCardTier?.monthlyDiscount || 0;
 
+  const requestedPreedPeriod: SubscriptionPeriod =
+    planData.hiPlusSupportPeriod === 36 ? 36 : 60;
+  const effectiveHiPlusPeriod: SubscriptionPeriod =
+    representativePeriod === 36 ? 36 : requestedPreedPeriod;
+
   const hiSummary = calculateHiPlusSummary(
     planData.hiPlusCounts || { hi72: 0, hi90: 0, hi108: 0 },
-    representativePeriod,
+    effectiveHiPlusPeriod,
     Boolean(planData.hideSubPreed)
   );
   const hiPlusMonthly = hiSummary.monthlyHiPlusSupport;
@@ -1405,13 +1545,29 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   );
   const billedPrincipal = Math.max(0, totalPrincipal - subPrincipalDiscount);
 
+  const isPreed36On60Sub =
+    hasActiveSubPreed &&
+    representativePeriod === 60 &&
+    effectiveHiPlusPeriod === 36;
+  const hasMultiPhaseFeel = isMixedPeriod || isPreed36On60Sub;
+
   const phaseSegments = calculateSubscriptionPhases(
     items,
     fallbackPeriod,
     hiPlusMonthly,
     cardDiscount,
-    subPrincipalDiscount
+    subPrincipalDiscount,
+    effectiveHiPlusPeriod
   );
+
+  const firstMonthBillingMeta = calculateSubscriptionFirstMonthBillingMeta({
+    items,
+    fallbackPeriod,
+    subPrincipalDiscount,
+    phase1HiPlusMonthly: hiPlusMonthly,
+    phase2HiPlusMonthly: isPreed36On60Sub ? 0 : hiPlusMonthly,
+    cardDiscount,
+  });
 
   const billedBaseMonthly =
     subPrincipalDiscount > 0
@@ -1440,9 +1596,11 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   const finalMonthlyFee = monthlyBillingAfterCardAndHiPlus;
 
   const totalMonthlyDiscountOverTerm =
-    (cardDiscount + hiPlusMonthly) * representativePeriod;
+    cardDiscount * representativePeriod +
+    hiPlusMonthly * effectiveHiPlusPeriod;
+
   const totalTermBillingBeforeCashback =
-    isMixedPeriod && phaseSegments.length >= 2
+    hasMultiPhaseFeel && phaseSegments.length >= 2
       ? phaseSegments.reduce(
           (acc, seg) => acc + seg.rawFinalMonthly * seg.months,
           0
@@ -1477,6 +1635,11 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
     representativePeriod,
     periodLabel,
     isMixedPeriod,
+    isPreed36On60Sub,
+    hasMultiPhaseFeel,
+    hiPlusSupportPeriod: effectiveHiPlusPeriod,
+    effectiveHiPlusPeriod,
+    firstMonthBillingMeta,
     subscriptionPeriod: representativePeriod,
     rawTotalBaseMonthly,
     billedBaseMonthly,
@@ -1758,6 +1921,7 @@ export interface ProposalState {
   selectedCardId: AffiliateCardId;
   selectedCardTierId: string;
   hiPlusCounts: HiPlusCounts;
+  hiPlusSupportPeriod?: SubscriptionPeriod;
   hideSubPreed?: boolean;
   hiPlusPayoutMethod?: HiPlusPayoutMethod;
   countPreedTowardCardSpend?: boolean;
@@ -2063,6 +2227,7 @@ export function resolveComparisonModePlanData(
       selectedCardId: subFallback.selectedCardId,
       selectedCardTierId: subFallback.selectedCardTierId,
       hiPlusCounts: subFallback.hiPlusCounts,
+      hiPlusSupportPeriod: subFallback.hiPlusSupportPeriod,
       hideSubPreed: subFallback.hideSubPreed,
       hiPlusPayoutMethod: subFallback.hiPlusPayoutMethod,
       countPreedTowardCardSpend: subFallback.countPreedTowardCardSpend,
@@ -2111,6 +2276,7 @@ export function resolveComparisonModePlanData(
           selectedCardId: subFallback.selectedCardId,
           selectedCardTierId: subFallback.selectedCardTierId,
           hiPlusCounts: subFallback.hiPlusCounts,
+          hiPlusSupportPeriod: subFallback.hiPlusSupportPeriod,
           hideSubPreed: subFallback.hideSubPreed,
           hiPlusPayoutMethod: subFallback.hiPlusPayoutMethod,
           countPreedTowardCardSpend: subFallback.countPreedTowardCardSpend,
@@ -2420,21 +2586,31 @@ import {
   applyLottePlanSimPatch,
   buildLottePlanExtraBenefits,
   type LottePlanCardUsageMode,
+  type LottePlanInstallmentMonths,
   type LottePlanQuoteBuildInput,
 } from './lottePlanFreedEngine';
 
 export {
+  buildLottePlanStorySummary,
   calculateLottePlanBillingBreakdown,
+  calculateLottePlanInstallmentSchedule,
   calculateWoongjinPlanFreedSummary,
   getLottePlanQuoteMeta,
   getRecommendedWoongjinCountsForSpend,
+  LOTTE_PLAN_INSTALLMENT_OPTIONS,
   LOTTE_PLAN_TIER_MATRIX,
+  normalizeLottePlanInstallmentMonths,
   WOONGJIN_PLAN_FREED_PLANS,
 } from './lottePlanFreedEngine';
 export type {
   LottePlanCardUsageMode,
+  LottePlanInstallmentMonths,
+  LottePlanInstallmentScheduleBreakdown,
+  LottePlanInstallmentScheduleRow,
   LottePlanQuoteBuildInput,
   LottePlanQuoteMeta,
+  LottePlanStoryLineItem,
+  LottePlanStorySummary,
 } from './lottePlanFreedEngine';
 
 export function buildProposalStateFromLottePlan(
@@ -2491,6 +2667,7 @@ export function buildProposalStateFromLottePlan(
     isPlanServiceApplied: input.isPlanServiceApplied,
     selectedSpend: input.selectedSpend,
     selectedMonths: input.selectedMonths,
+    installmentMonths: input.installmentMonths,
     billingDiscount5p: input.billingDiscount5p,
     lolaMoney3p: input.lolaMoney3p,
     cardUsageMode: input.cardUsageMode,
@@ -2535,6 +2712,7 @@ export function rebuildLottePlanSimState(
     cardUsageMode?: LottePlanCardUsageMode;
     woongjinCounts?: Partial<HiPlusCounts>;
     selectedSpend?: 70 | 120 | 200;
+    installmentMonths?: LottePlanInstallmentMonths;
   }
 ): ProposalState {
   return applyLottePlanSimPatch(prev, patch, extractGeneralPlanData);
