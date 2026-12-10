@@ -68,20 +68,25 @@ html[data-theme="dark"] {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  flex-wrap: nowrap !important;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.65rem;
+  min-width: 0;
 }
 
 .ledger-row-label {
-  min-width: 0;
-  flex: 1 1 auto;
+  min-width: min(100%, 5.5rem);
+  flex: 1 1 5.5rem;
   word-break: keep-all;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .ledger-row-value {
-  flex: 0 0 auto;
-  white-space: nowrap;
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin-left: auto;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: break-word;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }

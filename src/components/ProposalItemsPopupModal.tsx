@@ -158,7 +158,7 @@ export const ProposalGeneralItemsPopupCard: React.FC<
                         </div>
                         <div className="text-[11px] sm:text-xs font-mono font-semibold text-[#4B5563] dark:text-slate-300 break-all">
                           {validModel ? (
-                            <span className="inline-block px-2 py-0.5 rounded-[3px] bg-[#F9FAFB] dark:bg-slate-800 border border-[#E5E7EB] dark:border-slate-700">
+                            <span className="inline-block max-w-full break-all px-2 py-0.5 rounded-[3px] bg-[#F9FAFB] dark:bg-slate-800 border border-[#E5E7EB] dark:border-slate-700">
                               {validModel}
                             </span>
                           ) : (
@@ -243,11 +243,11 @@ export const ProposalGeneralItemsPopupCard: React.FC<
                 {stepBadge}
               </span>
             )}
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-slate-100 whitespace-nowrap">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-slate-100 break-keep">
                 선택 가전 구성 ({safeItems.length}품목)
               </div>
-              <div className="text-[11px] font-medium text-[#4B5563] dark:text-slate-400 truncate">
+              <div className="text-[11px] font-medium text-[#4B5563] dark:text-slate-400 break-keep">
                 {previewText}
               </div>
             </div>
@@ -420,7 +420,7 @@ export const ProposalSubscriptionItemsPopupCard: React.FC<
                         </div>
                         <div className="text-[11px] sm:text-xs font-mono font-semibold text-[#4B5563] dark:text-slate-300 break-all">
                           {validModel ? (
-                            <span className="inline-block px-2 py-0.5 rounded-[3px] bg-[#F9FAFB] dark:bg-slate-800 border border-[#E5E7EB] dark:border-slate-700">
+                            <span className="inline-block max-w-full break-all px-2 py-0.5 rounded-[3px] bg-[#F9FAFB] dark:bg-slate-800 border border-[#E5E7EB] dark:border-slate-700">
                               {validModel}
                             </span>
                           ) : (
