@@ -7,11 +7,31 @@ import {
 } from './storePopStudioConfig';
 import {
   ArtboardSharedCtx,
-  AtelierFrameOverlay,
   EmptyProductStagePrompt,
   HimartOfficialCiSvg,
   SignatureEditorialSeal,
 } from './StorePopVectorParts';
+
+const AtelierFrameOverlay: React.FC<{ lineColor: string; markColor: string }> = ({
+  lineColor,
+  markColor,
+}) => (
+  <div
+    aria-hidden="true"
+    style={{
+      position: 'absolute',
+      inset: '14px',
+      border: `1px solid ${lineColor}`,
+      pointerEvents: 'none',
+      zIndex: 1,
+    }}
+  >
+    <span style={{ position: 'absolute', top: '-1px', left: '-1px', width: '16px', height: '16px', borderTop: `2.5px solid ${markColor}`, borderLeft: `2.5px solid ${markColor}` }} />
+    <span style={{ position: 'absolute', top: '-1px', right: '-1px', width: '16px', height: '16px', borderTop: `2.5px solid ${markColor}`, borderRight: `2.5px solid ${markColor}` }} />
+    <span style={{ position: 'absolute', bottom: '-1px', left: '-1px', width: '16px', height: '16px', borderBottom: `2.5px solid ${markColor}`, borderLeft: `2.5px solid ${markColor}` }} />
+    <span style={{ position: 'absolute', bottom: '-1px', right: '-1px', width: '16px', height: '16px', borderBottom: `2.5px solid ${markColor}`, borderRight: `2.5px solid ${markColor}` }} />
+  </div>
+);
 
 export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({ ctx }) => {
   const {
