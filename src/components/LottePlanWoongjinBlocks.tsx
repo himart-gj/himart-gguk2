@@ -74,28 +74,28 @@ export const LottePlanInstallmentPopupModal: React.FC<{
         <div className="p-4 overflow-y-auto overscroll-contain space-y-3.5 text-xs">
           {/* 계산 순서 안내 박스 */}
           <div className="rounded-lg bg-[#F8FAFC] dark:bg-slate-900/80 border border-[#E5E7EB] dark:border-slate-700 p-3 space-y-1.5 leading-snug break-keep">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-[#4B5563] dark:text-slate-300">
+            <div className="ledger-row">
+              <span className="ledger-row-label font-semibold text-[#4B5563] dark:text-slate-300">
                 ① 당일 카드 결제원금
               </span>
-              <span className="font-mono tabular-nums font-extrabold text-[#111827] dark:text-white">
+              <span className="ledger-row-value font-mono tabular-nums font-extrabold text-[#111827] dark:text-white">
                 {schedule.cardPayAmount.toLocaleString()}원
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-[#4B5563] dark:text-slate-300">
+            <div className="ledger-row">
+              <span className="ledger-row-label font-semibold text-[#4B5563] dark:text-slate-300">
                 ② 1차 5% 청구할인 우선 차감 (최대 5만원)
               </span>
-              <span className="font-mono tabular-nums font-bold text-[#111827] dark:text-slate-200">
+              <span className="ledger-row-value font-mono tabular-nums font-bold text-[#111827] dark:text-slate-200">
                 -{schedule.applied5pDiscount.toLocaleString()}원 → 잔여{' '}
                 {schedule.principalAfter5p.toLocaleString()}원
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-[#4B5563] dark:text-slate-300">
+            <div className="ledger-row">
+              <span className="ledger-row-label font-semibold text-[#4B5563] dark:text-slate-300">
                 ③ 플랜 약정 청구할인 총액
               </span>
-              <span className="font-mono tabular-nums font-extrabold text-[#1D4ED8] dark:text-blue-300">
+              <span className="ledger-row-value font-mono tabular-nums font-extrabold text-[#1D4ED8] dark:text-blue-300">
                 -{schedule.planPreDiscount.toLocaleString()}원
               </span>
             </div>
@@ -112,18 +112,18 @@ export const LottePlanInstallmentPopupModal: React.FC<{
           </div>
 
           {/* 월별 청구 테이블 */}
-          <div className="rounded-lg border border-[#D1D5DB] dark:border-slate-700 overflow-hidden">
-            <table className="w-full text-left border-collapse">
+          <div className="rounded-lg border border-[#D1D5DB] dark:border-slate-700 overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[10.5px] sm:text-xs">
               <thead>
-                <tr className="bg-[#111827] dark:bg-slate-800 text-white text-[11px]">
-                  <th className="py-2 px-2.5 font-bold">청구 회차</th>
-                  <th className="py-2 px-2.5 font-bold text-right">
+                <tr className="bg-[#111827] dark:bg-slate-800 text-white text-[10px] sm:text-[11px]">
+                  <th className="py-2 px-1.5 sm:px-2.5 font-bold break-keep">청구 회차</th>
+                  <th className="py-2 px-1.5 sm:px-2.5 font-bold text-right break-keep">
                     5%차감 할부금
                   </th>
-                  <th className="py-2 px-2.5 font-bold text-right">
+                  <th className="py-2 px-1.5 sm:px-2.5 font-bold text-right break-keep">
                     플랜 청구할인
                   </th>
-                  <th className="py-2 px-2.5 font-bold text-right">
+                  <th className="py-2 px-1.5 sm:px-2.5 font-bold text-right break-keep">
                     실제 청구금
                   </th>
                 </tr>
@@ -138,25 +138,25 @@ export const LottePlanInstallmentPopupModal: React.FC<{
                         : ''
                     }
                   >
-                    <td className="py-2.5 px-2.5 font-bold text-[#111827] dark:text-slate-100 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5 flex-wrap">
+                    <td className="py-2 px-1.5 sm:px-2.5 font-bold text-[#111827] dark:text-slate-100 break-keep">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1.5">
                         <span>{row.label}</span>
                         {row.isFirstMonthZeroBilled && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#1D4ED8] text-white text-[10px] font-extrabold">
+                          <span className="self-start px-1 py-0.5 rounded bg-[#1D4ED8] text-white text-[9.5px] font-extrabold whitespace-nowrap">
                             0원 청구
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="py-2.5 px-2.5 text-right font-mono tabular-nums font-semibold text-[#374151] dark:text-slate-300 whitespace-nowrap">
+                    <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums font-semibold text-[#374151] dark:text-slate-300 whitespace-nowrap">
                       {row.baseInstallment.toLocaleString()}원
                     </td>
-                    <td className="py-2.5 px-2.5 text-right font-mono tabular-nums font-bold text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
+                    <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums font-bold text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
                       {row.planBillingDiscount > 0
                         ? `-${row.planBillingDiscount.toLocaleString()}원`
                         : '0원'}
                     </td>
-                    <td className="py-2.5 px-2.5 text-right font-mono tabular-nums font-black text-[#111827] dark:text-white whitespace-nowrap">
+                    <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums font-black text-[#111827] dark:text-white whitespace-nowrap">
                       {row.actualBilledAmount.toLocaleString()}원
                     </td>
                   </tr>
@@ -164,16 +164,16 @@ export const LottePlanInstallmentPopupModal: React.FC<{
               </tbody>
               <tfoot>
                 <tr className="bg-[#F8FAFC] dark:bg-slate-800/90 border-t-2 border-[#111827] dark:border-slate-600 font-extrabold">
-                  <td className="py-2.5 px-2.5 text-[#111827] dark:text-white">
+                  <td className="py-2 px-1.5 sm:px-2.5 text-[#111827] dark:text-white break-keep">
                     합계 ({schedule.installmentLabel})
                   </td>
-                  <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-[#374151] dark:text-slate-300">
+                  <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums text-[#374151] dark:text-slate-300 whitespace-nowrap">
                     {schedule.principalAfter5p.toLocaleString()}원
                   </td>
-                  <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-[#1D4ED8] dark:text-blue-300">
+                  <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
                     -{schedule.appliedPlanDiscountOnInstallments.toLocaleString()}원
                   </td>
-                  <td className="py-2.5 px-2.5 text-right font-mono tabular-nums text-sm font-black text-[#1D4ED8] dark:text-blue-300">
+                  <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums text-xs sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
                     {schedule.totalActualBilled.toLocaleString()}원
                   </td>
                 </tr>
@@ -226,17 +226,17 @@ export const LottePlanTopThreeStageBanner: React.FC<{
         <div
           className={`grid ${
             useMobileFluid
-              ? 'grid-cols-1 @min-[500px]:grid-cols-2 @min-[720px]:grid-cols-3 mobile-keep-grid'
-              : 'grid-cols-1 @min-[500px]:grid-cols-2 @min-[720px]:grid-cols-3 mobile-keep-grid'
-          } divide-y @min-[500px]:divide-y-0 @min-[500px]:divide-x divide-[#E5E7EB] dark:divide-slate-700`}
+              ? 'grid-cols-1 @min-[580px]:grid-cols-3 mobile-keep-grid'
+              : 'grid-cols-1 @min-[580px]:grid-cols-3 mobile-keep-grid'
+          } divide-y @min-[580px]:divide-y-0 @min-[580px]:divide-x divide-[#E5E7EB] dark:divide-slate-700`}
         >
           {/* 1단계: 얼마 결제 */}
-          <div className="p-3.5 flex flex-col justify-between min-w-0 overflow-hidden bg-white dark:bg-[#131C2E]">
+          <div className="p-3 sm:p-3.5 flex flex-col justify-between min-w-0 overflow-hidden bg-white dark:bg-[#131C2E]">
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
-              <span className="text-[11.5px] font-bold text-[#4B5563] dark:text-slate-300 whitespace-nowrap">
+              <span className="text-[11.5px] font-bold text-[#4B5563] dark:text-slate-300 break-keep">
                 ① 당일 카드 결제가
               </span>
-              <span className="px-1.5 py-0.5 rounded-[3px] bg-[#F3F4F6] dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 text-[10px] font-extrabold text-[#111827] dark:text-slate-200 whitespace-nowrap">
+              <span className="px-1.5 py-0.5 rounded-[3px] bg-[#F3F4F6] dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 text-[10px] font-extrabold text-[#111827] dark:text-slate-200 break-keep">
                 {sch.installmentLabel}
               </span>
             </div>
@@ -244,13 +244,13 @@ export const LottePlanTopThreeStageBanner: React.FC<{
               <div
                 className={`${
                   Math.abs(story.cardPayAmount) >= 10_000_000
-                    ? 'text-xl @min-[720px]:text-[1.32rem] tracking-tighter'
-                    : 'text-xl @min-[720px]:text-2xl tracking-tight'
-                } font-extrabold text-[#0F172A] dark:text-white font-mono tabular-nums whitespace-nowrap leading-tight`}
+                    ? 'text-lg @min-[740px]:text-[1.32rem] tracking-tighter'
+                    : 'text-lg @min-[740px]:text-2xl tracking-tight'
+                } font-extrabold text-[#0F172A] dark:text-white font-mono tabular-nums break-keep leading-tight`}
               >
                 <SpringNumberFlow value={story.cardPayAmount} suffix="원" />
               </div>
-              <div className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 mt-1 font-mono tabular-nums whitespace-nowrap">
+              <div className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 mt-1 font-mono tabular-nums break-keep leading-snug">
                 {story.totalInstantDeduct > 0
                   ? `기준가 ${story.baseSum.toLocaleString()}원 − 선차감 ${story.totalInstantDeduct.toLocaleString()}원`
                   : `제품 합계 ${story.baseSum.toLocaleString()}원`}
@@ -259,13 +259,13 @@ export const LottePlanTopThreeStageBanner: React.FC<{
           </div>
 
           {/* 2단계: 청구할인 · 약정할인 후 실제 청구액 */}
-          <div className="p-3.5 flex flex-col justify-between min-w-0 overflow-hidden bg-white dark:bg-[#131C2E]">
+          <div className="p-3 sm:p-3.5 flex flex-col justify-between min-w-0 overflow-hidden bg-white dark:bg-[#131C2E]">
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
-              <span className="text-[11.5px] font-bold text-[#4B5563] dark:text-slate-300 whitespace-nowrap">
+              <span className="text-[11.5px] font-bold text-[#4B5563] dark:text-slate-300 break-keep">
                 ② 청구할인 후 실제 청구액
               </span>
               {story.totalNetBillingDiscount > 0 && (
-                <span className="text-[10.5px] font-bold text-[#374151] dark:text-slate-300 font-mono tabular-nums whitespace-nowrap">
+                <span className="text-[10.5px] font-bold text-[#374151] dark:text-slate-300 font-mono tabular-nums break-keep">
                   -{story.totalNetBillingDiscount.toLocaleString()}원 할인
                 </span>
               )}
@@ -274,9 +274,9 @@ export const LottePlanTopThreeStageBanner: React.FC<{
               <div
                 className={`${
                   Math.abs(story.netCardBillTotal) >= 10_000_000
-                    ? 'text-xl @min-[720px]:text-[1.32rem] tracking-tighter'
-                    : 'text-xl @min-[720px]:text-2xl tracking-tight'
-                } font-extrabold text-[#111827] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap leading-tight`}
+                    ? 'text-lg @min-[740px]:text-[1.32rem] tracking-tighter'
+                    : 'text-lg @min-[740px]:text-2xl tracking-tight'
+                } font-extrabold text-[#111827] dark:text-slate-100 font-mono tabular-nums break-keep leading-tight`}
               >
                 {story.netCardBillTotal < 0 ? (
                   <>
@@ -291,7 +291,7 @@ export const LottePlanTopThreeStageBanner: React.FC<{
               </div>
               {sch.isInstallment ? (
                 <div className="flex items-center justify-between gap-1.5 flex-wrap text-[10.5px]">
-                  <span className="font-semibold text-[#374151] dark:text-slate-300 font-mono tabular-nums whitespace-nowrap">
+                  <span className="font-semibold text-[#374151] dark:text-slate-300 font-mono tabular-nums break-keep leading-snug">
                     첫달 {sch.firstMonthActualBill.toLocaleString()}원 · 2~
                     {sch.installmentMonths}회 월{' '}
                     {sch.subsequentActualBill.toLocaleString()}원
@@ -299,13 +299,13 @@ export const LottePlanTopThreeStageBanner: React.FC<{
                   <button
                     type="button"
                     onClick={() => setIsPopupOpen(true)}
-                    className="no-print text-[#1D4ED8] dark:text-blue-300 font-extrabold underline cursor-pointer whitespace-nowrap"
+                    className="no-print text-[#1D4ED8] dark:text-blue-300 font-extrabold underline cursor-pointer shrink-0"
                   >
                     월별 청구표 →
                   </button>
                 </div>
               ) : (
-                <div className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 whitespace-nowrap">
+                <div className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 break-keep leading-snug">
                   5% 청구할인 · 플랜 약정할인 반영
                 </div>
               )}
@@ -313,13 +313,13 @@ export const LottePlanTopThreeStageBanner: React.FC<{
           </div>
 
           {/* 3단계: 캐시백 · 적립 후 최종 혜택가 */}
-          <div className="bg-[#F8FAFC] dark:bg-blue-950/25 p-3.5 flex flex-col justify-between min-w-0 overflow-hidden @min-[500px]:col-span-2 @min-[720px]:col-span-1">
+          <div className="bg-[#F8FAFC] dark:bg-blue-950/25 p-3 sm:p-3.5 flex flex-col justify-between min-w-0 overflow-hidden">
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
-              <span className="text-[11.5px] font-black text-[#111827] dark:text-white whitespace-nowrap">
+              <span className="text-[11.5px] font-black text-[#111827] dark:text-white break-keep">
                 ③ 최종 혜택가
               </span>
               {story.totalAllBenefits > 0 && (
-                <span className="text-[10.5px] font-bold text-[#4B5563] dark:text-slate-300 font-mono tabular-nums whitespace-nowrap">
+                <span className="text-[10.5px] font-bold text-[#4B5563] dark:text-slate-300 font-mono tabular-nums break-keep">
                   총 -{story.totalAllBenefits.toLocaleString()}원 혜택
                 </span>
               )}
@@ -328,13 +328,13 @@ export const LottePlanTopThreeStageBanner: React.FC<{
               <div
                 className={`${
                   Math.abs(story.finalNetPrice) >= 10_000_000
-                    ? 'text-2xl @min-[720px]:text-[1.5rem] tracking-tighter'
-                    : 'text-2xl @min-[720px]:text-[1.58rem] tracking-tight'
-                } font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap leading-none`}
+                    ? 'text-xl @min-[740px]:text-[1.5rem] tracking-tighter'
+                    : 'text-xl @min-[740px]:text-[1.58rem] tracking-tight'
+                } font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep leading-tight`}
               >
                 <SpringNumberFlow value={story.finalNetPrice} suffix="원" />
               </div>
-              <div className="text-[11px] font-medium text-[#4B5563] dark:text-slate-300 mt-1 font-mono tabular-nums whitespace-nowrap">
+              <div className="text-[11px] font-medium text-[#4B5563] dark:text-slate-300 mt-1 font-mono tabular-nums break-keep leading-snug">
                 {story.totalRefundAndPoints > 0
                   ? `실청구액 − 캐시백·적립 ${story.totalRefundAndPoints.toLocaleString()}원`
                   : '실제 청구 금액 기준 최종 혜택가'}
@@ -637,7 +637,7 @@ export const LottePlanMonthlyFlowSheetBox: React.FC<{
           </span>
         </span>
         {bd.woongjinSummary.totalAccounts > 0 && (
-          <span className="px-2 py-0.5 rounded-[3px] bg-white dark:bg-slate-900 border border-[#D1D5DB] dark:border-slate-600 text-[#111827] dark:text-slate-200 text-[11px] font-bold whitespace-nowrap">
+          <span className="px-2 py-0.5 rounded-[3px] bg-white dark:bg-slate-900 border border-[#D1D5DB] dark:border-slate-600 text-[#111827] dark:text-slate-200 text-[11px] font-bold break-keep max-w-full">
             웅진프리드 상조결합 · {bd.woongjinSummary.shortComboLabel}
           </span>
         )}
@@ -770,7 +770,7 @@ export const LottePlanViewerSimulatorBox: React.FC<{
                     key={opt.months}
                     type="button"
                     onClick={() => onSelectInstallmentMonths(opt.months)}
-                    className={`py-2 px-1 rounded-[4px] border text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+                    className={`py-2 px-0.5 sm:px-1 rounded-[4px] border text-[11px] sm:text-xs font-extrabold transition cursor-pointer break-keep ${
                       active
                         ? 'bg-[#111827] dark:bg-blue-600 text-white border-[#111827] dark:border-blue-500'
                         : 'bg-[#F9FAFB] dark:bg-slate-800 text-[#374151] dark:text-slate-300 border-[#D1D5DB] dark:border-slate-700'
@@ -903,14 +903,14 @@ export const LottePlanViewerSimulatorBox: React.FC<{
               )}
             </div>
 
-            <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 min-[540px]:grid-cols-3 gap-2">
               {WOONGJIN_PLAN_FREED_PLANS.map((plan) => {
                 const cnt = lottePlanMeta.woongjinCounts[plan.id] || 0;
                 const canAdd = woongjinSummary.totalAccounts < MAX_FREED_ACCOUNTS;
                 return (
                   <div
                     key={plan.id}
-                    className={`rounded-[4px] border p-2.5 flex flex-row min-[420px]:flex-col items-center min-[420px]:items-stretch justify-between gap-2 ${
+                    className={`rounded-[4px] border p-2.5 flex flex-row min-[540px]:flex-col items-center min-[540px]:items-stretch justify-between gap-2 ${
                       cnt > 0
                         ? 'bg-white dark:bg-[#131C2E] border-[#111827] dark:border-blue-400'
                         : 'bg-white dark:bg-[#131C2E]/80 border-[#E5E7EB] dark:border-slate-700'
@@ -920,11 +920,11 @@ export const LottePlanViewerSimulatorBox: React.FC<{
                       <div className="text-xs font-extrabold text-[#111827] dark:text-white leading-snug">
                         {plan.buttonLabel}
                       </div>
-                      <div className="text-[11px] font-bold text-[#111827] dark:text-slate-200 font-mono tabular-nums whitespace-nowrap mt-0.5">
+                      <div className="text-[11px] font-bold text-[#111827] dark:text-slate-200 font-mono tabular-nums break-keep mt-0.5">
                         월 -{(plan.monthlySupport36 / 1000).toLocaleString()}천원 (총{' '}
                         {plan.totalSupport / 10000}만)
                       </div>
-                      <div className="text-[10px] font-medium text-[#6B7280] dark:text-slate-400 font-mono tabular-nums whitespace-nowrap">
+                      <div className="text-[10px] font-medium text-[#6B7280] dark:text-slate-400 font-mono tabular-nums break-keep">
                         별도 납입 월 {(plan.monthlyDeposit1to90 / 10000).toLocaleString()}만
                       </div>
                     </div>

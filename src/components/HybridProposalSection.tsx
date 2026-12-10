@@ -32,6 +32,9 @@ export interface HybridProposalSectionProps {
   activePlan: number;
   hasBothPlans: boolean;
   activeCustomer?: { name?: string } | null;
+  customerName?: string;
+  storeName?: string;
+  createdAt?: string;
   embeddedInViewer?: boolean;
   hideInlineSafetyBox?: boolean;
   useMobileFluid?: boolean;
@@ -55,7 +58,10 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
   activePlan,
   hasBothPlans,
   activeCustomer,
-  embeddedInViewer = false,
+  customerName,
+  storeName,
+  createdAt,
+  embeddedInViewer: _embeddedInViewer = false,
   hideInlineSafetyBox = false,
   useMobileFluid = true,
   generalSummary,
@@ -183,7 +189,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
     subSummary.phaseSegments
   )
     ? subSummary.phaseSegments
-    : [];
+  : [];
   const isMixed = Boolean(subSummary.isMixedPeriod) && phaseSegments.length >= 2;
   const isPreed36On60Sub = Boolean(subSummary.isPreed36On60Sub);
   const hasMultiPhaseFeel =
@@ -212,29 +218,36 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
   const step2TotalRefund =
     generalSummary.totalStep2Cashback + generalSummary.totalStep2ExtraBenefit;
 
+  void _embeddedInViewer;
+  const resolvedCustomerName = (customerName || activeCustomer?.name || '').trim();
+  const resolvedDateText =
+    (createdAt || '').trim() ||
+    new Date().toISOString().slice(0, 10).replace(/-/g, '.');
+  const resolvedStoreLabel = (storeName || '').trim();
+
   return (
     <div className="space-y-5">
-      {/* 1. A4 견적서 문서 헤더 */}
-      <div className="border-b-2 border-[#111827] dark:border-slate-500 pb-3 flex flex-wrap items-end justify-between gap-2">
-        <div className="min-w-0 flex-1 basis-48 space-y-1">
+      {/* 1. A4 견적서 문서 헤더 (통합앱 제안서 = 고객 시뮬레이터 1:1 동일) */}
+      <div className="border-b-2 border-[#111827] dark:border-slate-500 pb-3.5 flex flex-col @min-[580px]:flex-row @min-[580px]:items-end justify-between gap-2.5">
+        <div className="min-w-0 flex-1 space-y-1">
           <div className="flex items-center gap-2 flex-wrap">
-            {(!embeddedInViewer || isStaff) && (
-              <span className="text-[11px] font-black tracking-widest text-[#111827] dark:text-slate-200 uppercase whitespace-nowrap">
-                LOTTE HIMART
-              </span>
-            )}
-            <span className="text-[11px] sm:text-xs font-bold text-[#4B5563] dark:text-slate-300 whitespace-nowrap">
-              일반 + 구독 통합 견적 제안서
+            <span className="text-[11px] font-black tracking-widest text-[#111827] dark:text-slate-200 uppercase whitespace-nowrap">
+              LOTTE HIMART
+            </span>
+            <span className="text-xs font-bold text-[#4B5563] dark:text-slate-300 break-keep">
+              {resolvedStoreLabel
+                ? `${resolvedStoreLabel} · 일반 + 구독 통합 견적 제안서`
+                : '일반 + 구독 통합 견적 제안서'}
             </span>
             {hasBothPlans && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#111827] dark:bg-slate-700 text-white text-[10.5px] font-bold whitespace-nowrap">
                 제안 {activePlan}안
               </span>
             )}
-            {isStaff && activeCustomer?.name && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] bg-[#F3F4F6] border border-[#D1D5DB] text-[#111827] text-[11px] font-bold whitespace-nowrap">
+            {resolvedCustomerName && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] bg-[#F3F4F6] dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 text-[#111827] dark:text-slate-100 text-[11px] font-bold break-keep max-w-full">
                 <User className="w-3 h-3 shrink-0" />
-                {activeCustomer.name} 고객님 귀하
+                <span>{resolvedCustomerName} 고객님 귀하</span>
               </span>
             )}
           </div>
@@ -243,18 +256,23 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
               일반 · 구독 통합 맞춤 견적서
             </h1>
           ) : (
-            <h2 className="text-base sm:text-xl font-black tracking-tight text-[#111827] dark:text-white break-keep leading-snug">
+            <h2 className="text-lg sm:text-2xl font-black tracking-tight text-[#111827] dark:text-white break-keep leading-snug">
               일반 · 구독 통합 맞춤 견적서
             </h2>
           )}
         </div>
-        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end text-[11px] font-semibold text-[#374151] dark:text-slate-300">
-          <span className="px-2 py-0.5 rounded-[3px] bg-[#F9FAFB] dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 whitespace-nowrap">
-            일반결제: {generalCardBadgeText}
-          </span>
-          <span className="px-2 py-0.5 rounded-[3px] bg-[#F9FAFB] dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 whitespace-nowrap">
-            구독약정: {periodLabel}
-          </span>
+        <div className="@min-[580px]:text-right space-y-1 max-w-full">
+          <div className="flex items-center gap-1.5 flex-wrap @min-[580px]:justify-end text-[11px] font-semibold text-[#374151] dark:text-slate-300">
+            <span className="px-2 py-0.5 rounded-[3px] bg-[#F9FAFB] dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 break-keep max-w-full">
+              일반결제: {generalCardBadgeText}
+            </span>
+            <span className="px-2 py-0.5 rounded-[3px] bg-[#F9FAFB] dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 break-keep">
+              구독약정: {periodLabel}
+            </span>
+          </div>
+          <div className="text-[11px] text-[#6B7280] dark:text-slate-400 font-medium font-mono tabular-nums">
+            발행일 {resolvedDateText}
+          </div>
         </div>
       </div>
 
@@ -274,9 +292,9 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
         <div
           className={`grid ${
             effectiveFluid
-              ? 'grid-cols-1 @min-[540px]:grid-cols-2 mobile-keep-grid'
+              ? 'grid-cols-1 @min-[580px]:grid-cols-2 mobile-keep-grid'
               : 'grid-cols-2'
-          } divide-y @min-[540px]:divide-y-0 @min-[540px]:divide-x divide-[#E5E7EB] dark:divide-slate-700 bg-white dark:bg-[#131C2E]`}
+          } divide-y @min-[580px]:divide-y-0 @min-[580px]:divide-x divide-[#E5E7EB] dark:divide-slate-700 bg-white dark:bg-[#131C2E]`}
         >
           {/* 요약 열 1: ① 일반구매 */}
           <div className="px-3.5 sm:px-4 py-3 space-y-1 min-w-0 flex flex-col justify-between">
@@ -307,13 +325,13 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
             </div>
 
             {hasMultiPhaseFeel ? (
-              <div className="grid grid-cols-2 mobile-keep-grid gap-2 pt-0.5">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 mobile-keep-grid gap-1.5 pt-0.5">
                 {phaseSegments.slice(0, 2).map((seg) => (
                   <div key={seg.key} className="min-w-0">
-                    <div className="text-[10px] font-semibold text-[#6B7280] dark:text-slate-400 whitespace-nowrap">
+                    <div className="text-[10px] font-semibold text-[#6B7280] dark:text-slate-400 break-keep leading-tight">
                       {seg.startMonth}~{seg.endMonth}개월 (원 월{(seg.rawBaseMonthly ?? seg.baseMonthly).toLocaleString()}원)
                     </div>
-                    <div className="text-xs sm:text-sm font-black font-mono tabular-nums whitespace-nowrap text-[#1D4ED8] dark:text-blue-300">
+                    <div className="text-xs sm:text-sm font-black font-mono tabular-nums break-keep text-[#1D4ED8] dark:text-blue-300">
                       {seg.surplusFinalMonthly > 0
                         ? `+월 ${seg.surplusFinalMonthly.toLocaleString()}원 입금`
                         : `월 ${seg.effectiveFinalMonthly.toLocaleString()}원`}
@@ -379,15 +397,15 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
       {/* 3. ① 일반구매 / ② 구독구매 상세 산출 내역 (A4 문서 2단 명세표) */}
       <div
         className={`grid ${
-          effectiveFluid ? 'grid-cols-1 @min-[720px]:grid-cols-2' : 'grid-cols-2'
-        } gap-4 items-start`}
+          effectiveFluid ? 'grid-cols-1 @min-[580px]:grid-cols-2' : 'grid-cols-2'
+        } gap-3.5 sm:gap-4 items-start`}
       >
         {/* [좌측 표] ① 일반구매 상세 내역 */}
         <section className="rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 border-t-2 border-t-[#111827] dark:border-t-slate-400 bg-white dark:bg-[#131C2E] overflow-hidden">
           <div className="px-3.5 sm:px-4 py-2.5 bg-[#F9FAFB] dark:bg-slate-800/80 border-b border-[#E5E7EB] dark:border-slate-700 flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 min-w-0">
               <ShoppingBag className="w-3.5 h-3.5 text-[#111827] dark:text-slate-200 shrink-0" />
-              <span className="text-xs sm:text-[13px] font-extrabold text-[#111827] dark:text-white whitespace-nowrap">
+              <span className="text-xs sm:text-[13px] font-extrabold text-[#111827] dark:text-white break-keep">
                 ① 일반구매 상세 내역 ({generalSummary.displayItems.length}품목)
               </span>
             </div>
@@ -511,7 +529,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
           <div className="px-3.5 sm:px-4 py-2.5 bg-[#F9FAFB] dark:bg-slate-800/80 border-b border-[#E5E7EB] dark:border-slate-700 flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 min-w-0">
               <Layers className="w-3.5 h-3.5 text-[#111827] dark:text-slate-200 shrink-0" />
-              <span className="text-xs sm:text-[13px] font-extrabold text-[#111827] dark:text-white whitespace-nowrap">
+              <span className="text-xs sm:text-[13px] font-extrabold text-[#111827] dark:text-white break-keep">
                 ② 구독구매 상세 내역 ({subSummary.displayItems.length}품목)
               </span>
             </div>
@@ -572,16 +590,16 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                 </span>
                 <div className="ledger-row-value">
                   {totalPrincipalDiscount > 0 ? (
-                    <span className="font-mono tabular-nums whitespace-nowrap">
-                      <span className="text-[11px] text-[#9CA3AF] line-through mr-1.5">
+                    <span className="font-mono tabular-nums break-keep">
+                      <span className="inline-block text-[11px] text-[#9CA3AF] line-through mr-1.5">
                         월{'\u00A0'}{rawBaseMonthly.toLocaleString()}원
                       </span>
-                      <span className="text-sm font-extrabold text-[#111827] dark:text-white">
+                      <span className="inline-block text-sm font-extrabold text-[#111827] dark:text-white">
                         월{'\u00A0'}{billedBaseMonthly.toLocaleString()}원
                       </span>
                     </span>
                   ) : (
-                    <span className="text-sm font-extrabold text-[#111827] dark:text-white font-mono tabular-nums whitespace-nowrap">
+                    <span className="text-sm font-extrabold text-[#111827] dark:text-white font-mono tabular-nums break-keep">
                       월{'\u00A0'}{rawBaseMonthly.toLocaleString()}원
                     </span>
                   )}
@@ -630,7 +648,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                   <span className="text-xs sm:text-[13px] font-black text-[#111827] dark:text-white">
                     구간별 월 체감 구독료
                   </span>
-                  <span className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-300 whitespace-nowrap">
+                  <span className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-300 break-keep text-right">
                     {isPreed36On60Sub && !isMixed
                       ? '1~36M 프리드 집중 · 37~60M 분리'
                       : '36·60개월 구간 분리 산출'}
@@ -689,7 +707,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
               <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300 shrink-0" />
               <span>↳ [위 선지원금 조건] 하이프리드(웅진프리드 상조결합) 1~150회 별도 납입 · 만기 100% 환급</span>
             </span>
-            <span className="text-[11.5px] font-extrabold text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap">
+            <span className="text-[11.5px] font-extrabold text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep">
               150회 만기 {(Number(generalHiPreedSummary.totalMaturityRefund) || 0).toLocaleString()}원 환급
             </span>
           </div>
