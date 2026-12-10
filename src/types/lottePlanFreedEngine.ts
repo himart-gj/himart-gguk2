@@ -95,8 +95,11 @@ export interface LottePlanInstallmentScheduleRow {
   label: string;
   baseInstallment: number; // 5% 청구할인 우선 차감 후 해당 회차 할부 원금
   planBillingDiscount: number; // 해당 회차에 차감되는 플랜 청구할인 금액
-  actualBilledAmount: number; // 해당 회차 실제 카드 청구 금액
-  isFirstMonthZeroBilled: boolean;
+  installmentBillAfterPlanDiscount: number; // 할부금에서 플랜선할인만 차감한 금액
+  noCardMonthlyCharge: number; // 프리드 미가입 + 카드 미사용 설정 시 해당 회차 미사용 청구금(예: 2만원/2.5만원/3만원)
+  actualBilledAmount: number; // 해당 회차 실제 카드 청구 금액 (미사용 청구금 포함)
+  isFirstMonthInstallmentZero: boolean; // 첫 달 할부금이 플랜할인으로 0원 상쇄되었는지 여부
+  isFirstMonthZeroBilled: boolean; // 첫 달 최종 실청구액이 0원인지 여부
 }
 
 export interface LottePlanInstallmentScheduleBreakdown {
@@ -114,10 +117,30 @@ export interface LottePlanInstallmentScheduleBreakdown {
   firstMonthPlanDiscount: number;
   remainingPlanDiscountAfterFirst: number;
   subsequentMonthlyPlanDiscount: number; // 2~M회차 대표 월 플랜 청구할인액
+  firstMonthInstallmentOnlyBill: number;
+  subsequentInstallmentOnlyBill: number;
   firstMonthActualBill: number;
   subsequentActualBill: number; // 2~M회차 대표 실제 월 청구액
   hasUniformSubsequentBills: boolean;
-  totalActualBilled: number;
+  installmentOnlyTotalBilled: number; // 할부기간 순수 할부 잔여 청구 합계 (미사용 청구금 제외)
+  totalActualBilled: number; // 할부기간(1~M회차) 실제 카드 청구 합계
+  isPlanServiceApplied: boolean;
+  cardUsageMode: LottePlanCardUsageMode;
+  hasPreedApplied: boolean;
+  planTotalMonths: number; // 12 | 24 | 36 | 0
+  planSpendManwon: number; // 70 | 120 | 200 | 0
+  scheduledMonthlyNonUsageCharge: number; // 플랜별 미사용 시 월 청구금 (70만: 20,000 / 120만: 25,000 / 200만: 30,000)
+  applyNoCardMonthlyCharge: boolean; // 카드 미사용 + 프리드 미가입 시 월 미사용 청구금 자동 합산 여부
+  activeMonthlyNonUsageCharge: number; // 현재 할부 회차에 자동 합산되는 월 미사용 청구금
+  totalInstallmentPeriodNoCardCharge: number; // 1~M회차 동안 합산된 미사용 청구금 소계
+  hasRemainingPlanPeriodInfo: boolean; // 프리드 미가입 상태에서 할부 종료 후 남은 약정 기간이 존재하는지 여부
+  remainingPlanStartMonth: number; // 예: 5개월 할부 시 6
+  remainingPlanEndMonth: number; // 예: 12 / 24 / 36
+  remainingPlanMonths: number; // 예: 7 / 19 / 31
+  remainingPlanMonthlyChargeIfNoCard: number; // 남은 기간 실적 미충족·프리드 미가입 시 월 청구금
+  remainingPlanTotalChargeIfNoCard: number; // 남은 기간 실적 미충족·프리드 미가입 시 잔여기간 총 청구금
+  activeRemainingPlanTotalCharge: number; // 현재 카드 미사용 설정 시 잔여기간 확정 청구 총액
+  fullPlanTermActualBilled: number; // 1~약정종료월 전체 총 실제 청구액
   rows: LottePlanInstallmentScheduleRow[];
 }
 
@@ -127,15 +150,25 @@ export interface LottePlanInstallmentScheduleBreakdown {
  * 2) 남은 원금(principalAfter5p)이 선택한 할부 개월(2~5개월, 일시불은 1개월)로 분할됨
  *    (카드 할부 규정에 따라 2~M회차는 백원 단위 절사, 자투리는 1회차 합산).
  * 3) 플랜 약정 할인금(planPreDiscount)이 1회차(첫 달) 할부 청구금에서 우선 차감:
- *    - 첫 달 할부금이 플랜 할인금보다 적으면 첫 달 실제 청구금은 0원(빵원) 처리.
+ *    - 첫 달 할부금이 플랜 할인금보다 적으면 첫 달 할부 청구분은 0원 처리.
  *    - 남은 플랜 할인금(planPreDiscount - 1회차 차감액)은 나머지 할부 개월 수(M - 1개월)로
  *      나누어 매달 청구할인으로 균등 차감됨.
+ * 4) 프리드 미가입(woongjinTotalAccounts === 0) + 카드 미사용(cardUsageMode === 'no_card') 설정 시:
+ *    - 매월 플랜 미사용 청구금(70만: 2만원 / 120만: 2.5만원 / 200만: 3만원)이 1~M회차에 자동 표시·합산되며,
+ *    - 할부 종료 후 남은 약정 기간(M+1 ~ 약정개월) 동안 청구되는 금액이 하단 요약으로 산출됨.
+ *    - 프리드(Hi웅진플랜) 가입 시에는 상조 청구할인으로 상쇄되므로 미사용 청구금을 표시하지 않음.
  */
 export function calculateLottePlanInstallmentSchedule(params: {
   cardPayAmount: number;
   installmentMonths?: number | null;
   billingDiscount5p: number;
   planPreDiscount: number;
+  isPlanServiceApplied?: boolean;
+  planTotalMonths?: number | null;
+  planSpendManwon?: number | null;
+  planMonthlyCharge?: number | null;
+  cardUsageMode?: LottePlanCardUsageMode;
+  woongjinTotalAccounts?: number | null;
 }): LottePlanInstallmentScheduleBreakdown {
   const installmentMonths = normalizeLottePlanInstallmentMonths(
     params.installmentMonths
@@ -150,16 +183,109 @@ export function calculateLottePlanInstallmentSchedule(params: {
   const principalAfter5p = Math.max(0, cardPayAmount - applied5pDiscount);
   const planPreDiscount = Math.max(0, Math.round(Number(params.planPreDiscount) || 0));
 
+  const cardUsageMode: LottePlanCardUsageMode =
+    params.cardUsageMode === 'no_card' ? 'no_card' : 'use_card';
+  const woongjinTotalAccounts = Math.max(
+    0,
+    Math.floor(Number(params.woongjinTotalAccounts) || 0)
+  );
+  const hasPreedApplied = woongjinTotalAccounts > 0;
+  const isPlanServiceApplied =
+    params.isPlanServiceApplied !== undefined
+      ? Boolean(params.isPlanServiceApplied)
+      : planPreDiscount > 0;
+
+  const rawPlanMonths = Number(params.planTotalMonths) || 0;
+  const planTotalMonths = isPlanServiceApplied
+    ? rawPlanMonths === 12
+      ? 12
+      : rawPlanMonths === 36
+      ? 36
+      : rawPlanMonths === 24
+      ? 24
+      : planPreDiscount > 0
+      ? 24
+      : 0
+    : 0;
+
+  const rawSpend = Number(params.planSpendManwon) || 0;
+  const planSpendManwon = isPlanServiceApplied
+    ? rawSpend >= 200
+      ? 200
+      : rawSpend >= 120
+      ? 120
+      : rawSpend > 0
+      ? 70
+      : planTotalMonths > 0 && Math.round(planPreDiscount / planTotalMonths) >= 30000
+      ? 200
+      : planTotalMonths > 0 && Math.round(planPreDiscount / planTotalMonths) >= 25000
+      ? 120
+      : 70
+    : 0;
+
+  const scheduledMonthlyNonUsageCharge =
+    isPlanServiceApplied && planPreDiscount > 0 && planTotalMonths > 0
+      ? Math.max(
+          0,
+          Math.round(
+            Number(params.planMonthlyCharge) > 0
+              ? Number(params.planMonthlyCharge)
+              : planPreDiscount / planTotalMonths
+          )
+        )
+      : 0;
+
+  const applyNoCardMonthlyCharge =
+    isPlanServiceApplied &&
+    planPreDiscount > 0 &&
+    cardUsageMode === 'no_card' &&
+    !hasPreedApplied &&
+    scheduledMonthlyNonUsageCharge > 0;
+
+  const activeMonthlyNonUsageCharge = applyNoCardMonthlyCharge
+    ? scheduledMonthlyNonUsageCharge
+    : 0;
+
+  const hasRemainingPlanPeriodInfo =
+    isPlanServiceApplied &&
+    planPreDiscount > 0 &&
+    !hasPreedApplied &&
+    scheduledMonthlyNonUsageCharge > 0 &&
+    planTotalMonths > installmentMonths;
+
+  const remainingPlanStartMonth = hasRemainingPlanPeriodInfo
+    ? installmentMonths + 1
+    : 0;
+  const remainingPlanEndMonth = hasRemainingPlanPeriodInfo ? planTotalMonths : 0;
+  const remainingPlanMonths = hasRemainingPlanPeriodInfo
+    ? Math.max(0, planTotalMonths - installmentMonths)
+    : 0;
+  const remainingPlanMonthlyChargeIfNoCard = hasRemainingPlanPeriodInfo
+    ? scheduledMonthlyNonUsageCharge
+    : 0;
+  const remainingPlanTotalChargeIfNoCard = hasRemainingPlanPeriodInfo
+    ? scheduledMonthlyNonUsageCharge * remainingPlanMonths
+    : 0;
+  const activeRemainingPlanTotalCharge =
+    applyNoCardMonthlyCharge && hasRemainingPlanPeriodInfo
+      ? remainingPlanTotalChargeIfNoCard
+      : 0;
+
   if (!isInstallment) {
     const firstPlanDisc = Math.min(principalAfter5p, planPreDiscount);
-    const actualBill = Math.max(0, principalAfter5p - firstPlanDisc);
+    const instBill = Math.max(0, principalAfter5p - firstPlanDisc);
+    const actualBill = instBill + activeMonthlyNonUsageCharge;
     const carryOver = Math.max(0, planPreDiscount - firstPlanDisc);
+    const isInstZero = principalAfter5p > 0 && instBill === 0;
     const row: LottePlanInstallmentScheduleRow = {
       monthIndex: 1,
       label: '일시불(익월 1회차)',
       baseInstallment: principalAfter5p,
       planBillingDiscount: firstPlanDisc,
+      installmentBillAfterPlanDiscount: instBill,
+      noCardMonthlyCharge: activeMonthlyNonUsageCharge,
       actualBilledAmount: actualBill,
+      isFirstMonthInstallmentZero: isInstZero,
       isFirstMonthZeroBilled: principalAfter5p > 0 && actualBill === 0,
     };
     return {
@@ -177,10 +303,30 @@ export function calculateLottePlanInstallmentSchedule(params: {
       firstMonthPlanDiscount: firstPlanDisc,
       remainingPlanDiscountAfterFirst: 0,
       subsequentMonthlyPlanDiscount: 0,
+      firstMonthInstallmentOnlyBill: instBill,
+      subsequentInstallmentOnlyBill: 0,
       firstMonthActualBill: actualBill,
       subsequentActualBill: 0,
       hasUniformSubsequentBills: true,
+      installmentOnlyTotalBilled: instBill,
       totalActualBilled: actualBill,
+      isPlanServiceApplied,
+      cardUsageMode,
+      hasPreedApplied,
+      planTotalMonths,
+      planSpendManwon,
+      scheduledMonthlyNonUsageCharge,
+      applyNoCardMonthlyCharge,
+      activeMonthlyNonUsageCharge,
+      totalInstallmentPeriodNoCardCharge: activeMonthlyNonUsageCharge,
+      hasRemainingPlanPeriodInfo,
+      remainingPlanStartMonth,
+      remainingPlanEndMonth,
+      remainingPlanMonths,
+      remainingPlanMonthlyChargeIfNoCard,
+      remainingPlanTotalChargeIfNoCard,
+      activeRemainingPlanTotalCharge,
+      fullPlanTermActualBilled: actualBill + activeRemainingPlanTotalCharge,
       rows: [row],
     };
   }
@@ -196,15 +342,17 @@ export function calculateLottePlanInstallmentSchedule(params: {
     principalAfter5p - subsequentBaseInstallment * remainingMonths
   );
 
-  // 1회차(첫 달): 플랜 약정 할인 우선 적용 (첫 달 할부금이 플랜 할인금보다 적으면 0원 청구)
+  // 1회차(첫 달): 플랜 약정 할인 우선 적용 (첫 달 할부금이 플랜 할인금보다 적으면 할부분 0원 처리)
   const firstMonthPlanDiscount = Math.min(
     firstMonthBaseInstallment,
     planPreDiscount
   );
-  const firstMonthActualBill = Math.max(
+  const firstMonthInstallmentOnlyBill = Math.max(
     0,
     firstMonthBaseInstallment - firstMonthPlanDiscount
   );
+  const firstMonthActualBill =
+    firstMonthInstallmentOnlyBill + activeMonthlyNonUsageCharge;
   const remainingPlanDiscountAfterFirst = Math.max(
     0,
     planPreDiscount - firstMonthPlanDiscount
@@ -227,45 +375,69 @@ export function calculateLottePlanInstallmentSchedule(params: {
   const subDiscRemainder =
     applicableSubsequentDiscount - baseSubPlanDisc * remainingMonths;
 
+  const isFirstInstZero =
+    firstMonthBaseInstallment > 0 && firstMonthInstallmentOnlyBill === 0;
+
   const rows: LottePlanInstallmentScheduleRow[] = [
     {
       monthIndex: 1,
       label: '1회차 (첫달)',
       baseInstallment: firstMonthBaseInstallment,
       planBillingDiscount: firstMonthPlanDiscount,
+      installmentBillAfterPlanDiscount: firstMonthInstallmentOnlyBill,
+      noCardMonthlyCharge: activeMonthlyNonUsageCharge,
       actualBilledAmount: firstMonthActualBill,
+      isFirstMonthInstallmentZero: isFirstInstZero,
       isFirstMonthZeroBilled:
         firstMonthBaseInstallment > 0 && firstMonthActualBill === 0,
     },
   ];
 
-  // 나머지 플랜 할인 금액을 나머지 개월 수(2~M회차)로 균등 배분 (1원 단위 자투리 발생 시 앞 회차부터 1원씩 배분하여 각 회차 할부금 초과 방지)
+  // 나머지 플랜 할인 금액을 나머지 개월 수(2~M회차)로 균등 배분
   for (let i = 0; i < remainingMonths; i++) {
     const monthIndex = i + 2;
     const extraOneWon = i < subDiscRemainder ? 1 : 0;
     const rawDisc = baseSubPlanDisc + extraOneWon;
     const appliedDisc = Math.min(subsequentBaseInstallment, rawDisc);
-    const actualBill = Math.max(0, subsequentBaseInstallment - appliedDisc);
+    const instBill = Math.max(0, subsequentBaseInstallment - appliedDisc);
+    const actualBill = instBill + activeMonthlyNonUsageCharge;
     rows.push({
       monthIndex,
       label: `${monthIndex}회차`,
       baseInstallment: subsequentBaseInstallment,
       planBillingDiscount: appliedDisc,
+      installmentBillAfterPlanDiscount: instBill,
+      noCardMonthlyCharge: activeMonthlyNonUsageCharge,
       actualBilledAmount: actualBill,
+      isFirstMonthInstallmentZero: false,
       isFirstMonthZeroBilled: false,
     });
   }
 
   const subsequentRows = rows.slice(1);
+  const subsequentInstallmentOnlyBill =
+    subsequentRows.length > 0
+      ? subsequentRows[subsequentRows.length - 1].installmentBillAfterPlanDiscount
+      : 0;
   const subsequentActualBill =
-    subsequentRows.length > 0 ? subsequentRows[subsequentRows.length - 1].actualBilledAmount : 0;
+    subsequentRows.length > 0
+      ? subsequentRows[subsequentRows.length - 1].actualBilledAmount
+      : 0;
   const subsequentMonthlyPlanDiscount =
-    subsequentRows.length > 0 ? subsequentRows[subsequentRows.length - 1].planBillingDiscount : 0;
+    subsequentRows.length > 0
+      ? subsequentRows[subsequentRows.length - 1].planBillingDiscount
+      : 0;
   const hasUniformSubsequentBills = subsequentRows.every(
     (r) => r.actualBilledAmount === subsequentActualBill
   );
 
+  const installmentOnlyTotalBilled = rows.reduce(
+    (acc, r) => acc + r.installmentBillAfterPlanDiscount,
+    0
+  );
   const totalActualBilled = rows.reduce((acc, r) => acc + r.actualBilledAmount, 0);
+  const totalInstallmentPeriodNoCardCharge =
+    activeMonthlyNonUsageCharge * installmentMonths;
   const appliedPlanDiscountOnInstallments =
     firstMonthPlanDiscount + applicableSubsequentDiscount;
 
@@ -284,10 +456,30 @@ export function calculateLottePlanInstallmentSchedule(params: {
     firstMonthPlanDiscount,
     remainingPlanDiscountAfterFirst,
     subsequentMonthlyPlanDiscount,
+    firstMonthInstallmentOnlyBill,
+    subsequentInstallmentOnlyBill,
     firstMonthActualBill,
     subsequentActualBill,
     hasUniformSubsequentBills,
+    installmentOnlyTotalBilled,
     totalActualBilled,
+    isPlanServiceApplied,
+    cardUsageMode,
+    hasPreedApplied,
+    planTotalMonths,
+    planSpendManwon,
+    scheduledMonthlyNonUsageCharge,
+    applyNoCardMonthlyCharge,
+    activeMonthlyNonUsageCharge,
+    totalInstallmentPeriodNoCardCharge,
+    hasRemainingPlanPeriodInfo,
+    remainingPlanStartMonth,
+    remainingPlanEndMonth,
+    remainingPlanMonths,
+    remainingPlanMonthlyChargeIfNoCard,
+    remainingPlanTotalChargeIfNoCard,
+    activeRemainingPlanTotalCharge,
+    fullPlanTermActualBilled: totalActualBilled + activeRemainingPlanTotalCharge,
     rows,
   };
 }
@@ -802,6 +994,12 @@ export function buildLottePlanStorySummary(
     installmentMonths: meta.installmentMonths,
     billingDiscount5p,
     planPreDiscount: bd.rawPlanPreDiscount,
+    isPlanServiceApplied: meta.isPlanApplied,
+    planTotalMonths: bd.effectiveMonths,
+    planSpendManwon: bd.effectiveSpend,
+    planMonthlyCharge: bd.scheduledPlanMonthlyCharge,
+    cardUsageMode: meta.cardUsageMode,
+    woongjinTotalAccounts: bd.woongjinSummary.totalAccounts,
   });
 
   const billingRows: LottePlanStoryLineItem[] = [];
@@ -838,6 +1036,14 @@ export function buildLottePlanStorySummary(
         subLabel: `할부원금 선할인(-${bd.rawPlanPreDiscount.toLocaleString()}원) 후 카드 미사용 월 청구금(+월 ${bd.planMonthlyChargeIfNoCard.toLocaleString()}원)을 Hi웅진플랜(월 -${bd.scheduledWoongjinMonthly.toLocaleString()}원 × 36M)으로 상쇄`,
         amount: bd.woongjinTotalDiscount,
         badge: '상쇄 청구할인',
+      });
+    } else {
+      billingRows.push({
+        key: 'bill-plan-nocard',
+        label: `롯데 플랜 선할인 · 미사용 월 청구 상계 (${bd.effectiveMonths}개월 약정 · 카드 미사용)`,
+        subLabel: `선할인(-${bd.rawPlanPreDiscount.toLocaleString()}원) 적용 후 프리드 미가입·카드 미사용에 따라 매월 +${bd.planMonthlyChargeIfNoCard.toLocaleString()}원씩 ${bd.effectiveMonths}개월간 청구`,
+        amount: 0,
+        badge: '미사용 월청구',
       });
     }
   } else if (bd.woongjinSummary.totalAccounts > 0 && bd.woongjinTotalDiscount > 0) {

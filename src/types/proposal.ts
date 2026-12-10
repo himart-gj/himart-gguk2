@@ -1119,16 +1119,49 @@ export interface SubscriptionPhaseSegment {
   surplusFinalMonthly: number;
 }
 
+export interface SubscriptionFirstMonthItemBreakdown {
+  index: number;
+  category: string;
+  modelName: string;
+  period: SubscriptionPeriod;
+  rawPrincipal: number;
+  principalDiscount: number;
+  billedPrincipal: number;
+  rawMonthlyFee: number;
+  firstMonthCardBill: number;
+  subsequentCardBill: number;
+  hasTenWonDifference: boolean;
+}
+
+export interface SubscriptionFirstMonthPhaseRow {
+  key: string;
+  label: string;
+  shortLabel: string;
+  activeItemCount: number;
+  cardBill: number;
+  hiPlusMonthly: number;
+  cardDiscount: number;
+  totalBenefit: number;
+  netFeel: number;
+}
+
 export interface SubscriptionFirstMonthBillingMeta {
   hasPrincipal: boolean;
   hasTenWonDifference: boolean;
   isMixedItemPeriods: boolean;
-  firstMonthCardBill: number; // 첫달 실제 카드 청구금 (십원·일원 단위 전 회차분 일괄 합산)
-  subsequentCardBill: number; // 2회차~ 이후 월 카드 청구금 (십원·일원 단위 절사된 백원 단위)
-  after36CardBill: number; // 36+60 혼합 약정 시 37~60회차 월 카드 청구금
-  firstMonthNetFeel: number; // 첫달 혜택(프리드·카드) 반영 체감 부담금 (음수면 초과입금)
+  hasMultiPhaseBilling: boolean;
+  representativePeriod: SubscriptionPeriod;
+  firstMonthCardBill: number; // 첫달 실제 카드 청구금 (품목별 십원·일원 단위 전 회차분 별도 산출 후 합산)
+  subsequentCardBill: number; // 2회차~ 이후 월 카드 청구금 (품목별 백원 단위 절사 합산)
+  after36CardBill: number; // 36+60 혼합 또는 36M 프리드 집중 시 37~60회차 월 카드 청구금
+  firstMonthNetFeel: number; // 첫달 혜택(지원금·제휴카드) 반영 체감 부담금 (음수면 초과입금)
   subsequentNetFeel: number; // 2회차~ 혜택 반영 체감 부담금 (음수면 초과입금)
   after36NetFeel: number; // 37~60회차 혜택 반영 체감 부담금
+  phase1HiPlusMonthly: number;
+  phase2HiPlusMonthly: number;
+  cardDiscount: number;
+  itemRows: SubscriptionFirstMonthItemBreakdown[];
+  phaseRows: SubscriptionFirstMonthPhaseRow[];
 }
 
 export function calculateSubscriptionFirstMonthBillingMeta(params: {
@@ -1158,6 +1191,8 @@ export function calculateSubscriptionFirstMonthBillingMeta(params: {
       : [safeFallback];
   const uniquePeriods = Array.from(new Set(itemPeriods)).sort((a, b) => a - b);
   const isMixedItemPeriods = uniquePeriods.length > 1;
+  const representativePeriod: SubscriptionPeriod =
+    uniquePeriods[uniquePeriods.length - 1] || safeFallback;
 
   const sourcePrincipals = source.map((it) =>
     getSubscriptionItemPrincipal(it, safeFallback)
@@ -1167,67 +1202,176 @@ export function calculateSubscriptionFirstMonthBillingMeta(params: {
   const targetPeriod: SubscriptionPeriod = has60
     ? 60
     : uniquePeriods[uniquePeriods.length - 1] || safeFallback;
-  const nonTargetPeriod: SubscriptionPeriod = uniquePeriods[0] || 36;
 
   const targetPrincipalSum = sourcePrincipals.reduce(
     (sum, p, idx) => (itemPeriods[idx] === targetPeriod ? sum + p : sum),
     0
   );
-  const nonTargetPrincipalSum = Math.max(
-    0,
-    totalSourcePrincipal - targetPrincipalSum
-  );
-
   const safeTotalDisc = Math.max(
     0,
     Math.min(Math.round(params.subPrincipalDiscount || 0), totalSourcePrincipal)
   );
-  const safeTargetDisc = Math.min(safeTotalDisc, targetPrincipalSum);
-  const spilloverNonTargetDisc = Math.max(0, safeTotalDisc - safeTargetDisc);
+  let remTargetDisc = Math.min(safeTotalDisc, targetPrincipalSum);
+  let remNonTargetDisc = Math.max(0, safeTotalDisc - remTargetDisc);
 
-  const billedTargetPrincipal = Math.max(0, targetPrincipalSum - safeTargetDisc);
-  const billedNonTargetPrincipal = Math.max(
-    0,
-    nonTargetPrincipalSum - spilloverNonTargetDisc
-  );
+  // 각 구독 품목별로 원금 할인 배분 후 품목마다 독립적으로 첫달(십원단위 합산) 및 이후(백원단위) 청구금 산출
+  const itemDiscounts = source.map((_, idx) => {
+    const rawP = sourcePrincipals[idx] || 0;
+    if (rawP <= 0) return 0;
+    if (itemPeriods[idx] === targetPeriod) {
+      const applied = Math.min(rawP, remTargetDisc);
+      remTargetDisc -= applied;
+      return applied;
+    }
+    const applied = Math.min(rawP, remNonTargetDisc);
+    remNonTargetDisc -= applied;
+    return applied;
+  });
 
-  const calcBucket = (principal: number, months: number) => {
+  const calcSingleItemBill = (principal: number, months: number) => {
     if (principal <= 0 || months <= 0) return { first: 0, sub: 0 };
     const sub = Math.floor(principal / months / 100) * 100;
     const first = Math.max(0, principal - sub * Math.max(0, months - 1));
     return { first, sub };
   };
 
-  const targetBill = calcBucket(billedTargetPrincipal, targetPeriod);
-  const nonTargetBill = isMixedItemPeriods
-    ? calcBucket(billedNonTargetPrincipal, nonTargetPeriod)
-    : { first: 0, sub: 0 };
+  const itemRows: SubscriptionFirstMonthItemBreakdown[] = source.map(
+    (it, idx) => {
+      const period = itemPeriods[idx] || safeFallback;
+      const rawPrincipal = sourcePrincipals[idx] || 0;
+      const principalDiscount = itemDiscounts[idx] || 0;
+      const billedPrincipal = Math.max(0, rawPrincipal - principalDiscount);
+      const rawMonthlyFee = getSubscriptionItemMonthlyFee(it, safeFallback);
+      const bill = calcSingleItemBill(billedPrincipal, period);
+      const cat = (it.category || '').trim() || `구독 품목 ${idx + 1}`;
+      const mod = (it.modelName || '').trim();
+      return {
+        index: idx + 1,
+        category: cat,
+        modelName: mod,
+        period,
+        rawPrincipal,
+        principalDiscount,
+        billedPrincipal,
+        rawMonthlyFee,
+        firstMonthCardBill: bill.first,
+        subsequentCardBill: bill.sub,
+        hasTenWonDifference: billedPrincipal > 0 && bill.first !== bill.sub,
+      };
+    }
+  );
 
-  const firstMonthCardBill = targetBill.first + nonTargetBill.first;
-  const subsequentCardBill = targetBill.sub + nonTargetBill.sub;
-  const after36CardBill = isMixedItemPeriods ? targetBill.sub : subsequentCardBill;
+  const p1HiPlus = Math.max(0, Math.round(params.phase1HiPlusMonthly || 0));
+  const p2HiPlus = Math.max(
+    0,
+    Math.round(params.phase2HiPlusMonthly ?? params.phase1HiPlusMonthly ?? 0)
+  );
+  const cDisc = Math.max(0, Math.round(params.cardDiscount || 0));
 
-  const p1Benefit =
-    Math.max(0, Math.round(params.phase1HiPlusMonthly || 0)) +
-    Math.max(0, Math.round(params.cardDiscount || 0));
-  const p2Benefit =
-    Math.max(0, Math.round(params.phase2HiPlusMonthly ?? params.phase1HiPlusMonthly ?? 0)) +
-    Math.max(0, Math.round(params.cardDiscount || 0));
+  const phaseEndSet = new Set<SubscriptionPeriod>(uniquePeriods);
+  if (p1HiPlus !== p2HiPlus && phaseEndSet.has(60)) {
+    phaseEndSet.add(36);
+  }
+  const allPhaseEnds = Array.from(phaseEndSet).sort((a, b) => a - b);
+  const hasMultiPhaseBilling = allPhaseEnds.length > 1;
 
-  const hasPrincipal = billedTargetPrincipal + billedNonTargetPrincipal > 0;
+  const firstMonthCardBill = itemRows.reduce(
+    (sum, r) => sum + r.firstMonthCardBill,
+    0
+  );
+  const subsequentCardBill = itemRows.reduce(
+    (sum, r) => sum + r.subsequentCardBill,
+    0
+  );
+
+  const p1Benefit = p1HiPlus + cDisc;
+  const firstMonthNetFeel = firstMonthCardBill - p1Benefit;
+  const subsequentNetFeel = subsequentCardBill - p1Benefit;
+
+  const firstEnd = allPhaseEnds[0] || representativePeriod;
+  const phaseRows: SubscriptionFirstMonthPhaseRow[] = [
+    {
+      key: 'm-1',
+      label: '1회차 (첫달)',
+      shortLabel: '첫달',
+      activeItemCount: itemRows.filter((r) => r.billedPrincipal > 0).length || itemRows.length,
+      cardBill: firstMonthCardBill,
+      hiPlusMonthly: p1HiPlus,
+      cardDiscount: cDisc,
+      totalBenefit: p1Benefit,
+      netFeel: firstMonthNetFeel,
+    },
+    {
+      key: `m-2-${firstEnd}`,
+      label: hasMultiPhaseBilling
+        ? `2~${firstEnd}회차 (매월)`
+        : `2~${firstEnd}회차 (이후 매월)`,
+      shortLabel: hasMultiPhaseBilling ? `2~${firstEnd}회 월` : '이후 월',
+      activeItemCount: itemRows.filter((r) => r.period >= firstEnd).length || itemRows.length,
+      cardBill: subsequentCardBill,
+      hiPlusMonthly: p1HiPlus,
+      cardDiscount: cDisc,
+      totalBenefit: p1Benefit,
+      netFeel: subsequentNetFeel,
+    },
+  ];
+
+  for (let i = 1; i < allPhaseEnds.length; i++) {
+    const startM = allPhaseEnds[i - 1] + 1;
+    const endM = allPhaseEnds[i];
+    const activeRows = itemRows.filter((r) => r.period >= endM);
+    const segBill = activeRows.reduce((s, r) => s + r.subsequentCardBill, 0);
+    const segHiPlus = endM <= 36 ? p1HiPlus : p2HiPlus;
+    const segBenefit = segHiPlus + cDisc;
+    phaseRows.push({
+      key: `m-${startM}-${endM}`,
+      label: `${startM}~${endM}회차 (매월)`,
+      shortLabel: `${startM}~${endM}회 월`,
+      activeItemCount: activeRows.length,
+      cardBill: segBill,
+      hiPlusMonthly: segHiPlus,
+      cardDiscount: cDisc,
+      totalBenefit: segBenefit,
+      netFeel: segBill - segBenefit,
+    });
+  }
+
+  const lastLaterRow =
+    phaseRows.length >= 3 ? phaseRows[phaseRows.length - 1] : null;
+  const after36CardBill = lastLaterRow
+    ? lastLaterRow.cardBill
+    : subsequentCardBill;
+  const after36NetFeel = lastLaterRow
+    ? lastLaterRow.netFeel
+    : subsequentCardBill - (p2HiPlus + cDisc);
+
+  const totalBilledPrincipal = itemRows.reduce(
+    (sum, r) => sum + r.billedPrincipal,
+    0
+  );
+  const hasPrincipal = totalBilledPrincipal > 0;
   const hasTenWonDifference =
-    hasPrincipal && firstMonthCardBill !== subsequentCardBill;
+    hasPrincipal &&
+    (firstMonthCardBill !== subsequentCardBill ||
+      itemRows.some((r) => r.hasTenWonDifference));
 
   return {
     hasPrincipal,
     hasTenWonDifference,
     isMixedItemPeriods,
+    hasMultiPhaseBilling,
+    representativePeriod,
     firstMonthCardBill,
     subsequentCardBill,
     after36CardBill,
-    firstMonthNetFeel: firstMonthCardBill - p1Benefit,
-    subsequentNetFeel: subsequentCardBill - p1Benefit,
-    after36NetFeel: after36CardBill - p2Benefit,
+    firstMonthNetFeel,
+    subsequentNetFeel,
+    after36NetFeel,
+    phase1HiPlusMonthly: p1HiPlus,
+    phase2HiPlusMonthly: p2HiPlus,
+    cardDiscount: cDisc,
+    itemRows,
+    phaseRows,
   };
 }
 
