@@ -313,6 +313,12 @@ export function evaluateLottePlanDraft(draft: LottePlanDraft) {
     installmentMonths,
     billingDiscount5p,
     planPreDiscount,
+    isPlanServiceApplied: draft.isPlanServiceApplied,
+    planTotalMonths: billingBreakdown.effectiveMonths,
+    planSpendManwon: billingBreakdown.effectiveSpend,
+    planMonthlyCharge: billingBreakdown.scheduledPlanMonthlyCharge,
+    cardUsageMode: draft.cardUsageMode,
+    woongjinTotalAccounts: billingBreakdown.woongjinSummary.totalAccounts,
   });
 
   const totalCashbackBenefit =
@@ -1049,29 +1055,10 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
   };
 
   const handleSelectCardUsageMode = (nextMode: LottePlanCardUsageMode) => {
-    updateActiveDraft((prev) => {
-      const curTotal =
-        (prev.woongjinCounts.hi72 || 0) +
-        (prev.woongjinCounts.hi90 || 0) +
-        (prev.woongjinCounts.hi108 || 0);
-      if (nextMode === 'no_card') {
-        const autoCounts =
-          curTotal === 0 && prev.isPlanServiceApplied
-            ? getRecommendedWoongjinCountsForSpend(prev.selectedSpend)
-            : prev.woongjinCounts;
-        return {
-          ...prev,
-          cardUsageMode: nextMode,
-          selectedMonths: 36,
-          hideWoongjinFreed: false,
-          woongjinCounts: autoCounts,
-        };
-      }
-      return {
-        ...prev,
-        cardUsageMode: nextMode,
-      };
-    });
+    updateActiveDraft((prev) => ({
+      ...prev,
+      cardUsageMode: nextMode,
+    }));
   };
 
   const handleApplyOneToOneMatchPreset = () => {
@@ -1758,7 +1745,8 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                   <CreditCard className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-blue-400 shrink-0" />
                   <span>할부 결제 개월 선택 (1차 5% 청구할인 우선 적용)</span>
                 </span>
-                {calc.installmentSchedule.isInstallment &&
+                {(calc.installmentSchedule.isInstallment ||
+                  calc.installmentSchedule.applyNoCardMonthlyCharge) &&
                   calc.cardPayAmount > 0 && (
                     <button
                       type="button"
@@ -1799,36 +1787,70 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                 })}
               </div>
 
-              {calc.installmentSchedule.isInstallment &&
+              {(calc.installmentSchedule.isInstallment ||
+                calc.installmentSchedule.applyNoCardMonthlyCharge) &&
                 calc.cardPayAmount > 0 && (
-                  <div className="rounded-lg bg-white dark:bg-slate-800 border border-[#E5E7EB] dark:border-slate-700 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-[#374151] dark:text-slate-200 font-mono tabular-nums break-keep">
-                      첫달 청구금{' '}
-                      <strong className="font-black text-[#1D4ED8] dark:text-blue-300">
-                        {calc.installmentSchedule.firstMonthActualBill.toLocaleString()}원
-                      </strong>
-                      {calc.installmentSchedule.firstMonthActualBill === 0 &&
-                        calc.installmentSchedule.firstMonthBaseInstallment >
-                          0 && (
-                          <span className="ml-1 px-1.5 py-0.5 rounded bg-[#EFF6FF] dark:bg-blue-950 text-[#1D4ED8] dark:text-blue-300 text-[10px] font-extrabold">
-                            0원 청구
-                          </span>
+                  <div className="rounded-lg bg-white dark:bg-slate-800 border border-[#E5E7EB] dark:border-slate-700 px-3 py-2 space-y-1 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-[#374151] dark:text-slate-200 font-mono tabular-nums break-keep">
+                        첫달 청구금{' '}
+                        <strong className="font-black text-[#1D4ED8] dark:text-blue-300">
+                          {calc.installmentSchedule.firstMonthActualBill.toLocaleString()}원
+                        </strong>
+                        {calc.installmentSchedule.firstMonthActualBill === 0 &&
+                          calc.installmentSchedule.firstMonthBaseInstallment >
+                            0 && (
+                            <span className="ml-1 px-1.5 py-0.5 rounded bg-[#EFF6FF] dark:bg-blue-950 text-[#1D4ED8] dark:text-blue-300 text-[10px] font-extrabold">
+                              0원 청구
+                            </span>
+                          )}
+                        {calc.installmentSchedule.applyNoCardMonthlyCharge &&
+                          calc.installmentSchedule.firstMonthInstallmentOnlyBill === 0 &&
+                          calc.installmentSchedule.firstMonthBaseInstallment > 0 && (
+                            <span className="ml-1 px-1.5 py-0.5 rounded bg-[#FEE2E2] dark:bg-red-950 text-[#DC2626] dark:text-red-300 text-[10px] font-extrabold">
+                              할부 0원 + 미사용 {calc.installmentSchedule.activeMonthlyNonUsageCharge.toLocaleString()}원
+                            </span>
+                          )}
+                        {calc.installmentSchedule.isInstallment && (
+                          <>
+                            {' · '}2~{calc.installmentSchedule.installmentMonths}회차{' '}
+                            <strong className="font-black text-[#111827] dark:text-white">
+                              월{' '}
+                              {calc.installmentSchedule.subsequentActualBill.toLocaleString()}
+                              원
+                            </strong>
+                          </>
                         )}
-                      {' · '}2~{calc.installmentSchedule.installmentMonths}회차{' '}
-                      <strong className="font-black text-[#111827] dark:text-white">
-                        월{' '}
-                        {calc.installmentSchedule.subsequentActualBill.toLocaleString()}
-                        원
-                      </strong>
-                    </span>
-                    {calc.installmentSchedule.subsequentMonthlyPlanDiscount >
-                      0 && (
-                      <span className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 font-mono tabular-nums">
-                        잔여 플랜할인 매월 -
-                        {calc.installmentSchedule.subsequentMonthlyPlanDiscount.toLocaleString()}
-                        원 차감
                       </span>
-                    )}
+                      {calc.installmentSchedule.applyNoCardMonthlyCharge ? (
+                        <span className="text-[11px] font-bold text-[#DC2626] dark:text-red-400 font-mono tabular-nums break-keep">
+                          카드 미사용 월 +
+                          {calc.installmentSchedule.activeMonthlyNonUsageCharge.toLocaleString()}
+                          원 자동 반영
+                        </span>
+                      ) : (
+                        calc.installmentSchedule.subsequentMonthlyPlanDiscount >
+                          0 && (
+                          <span className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 font-mono tabular-nums">
+                            잔여 플랜할인 매월 -
+                            {calc.installmentSchedule.subsequentMonthlyPlanDiscount.toLocaleString()}
+                            원 차감
+                          </span>
+                        )
+                      )}
+                    </div>
+                    {calc.installmentSchedule.applyNoCardMonthlyCharge &&
+                      calc.installmentSchedule.hasRemainingPlanPeriodInfo && (
+                        <div className="text-[11px] font-semibold text-[#B91C1C] dark:text-red-300 font-mono tabular-nums break-keep">
+                          ↳ 남은 {calc.installmentSchedule.remainingPlanStartMonth}~
+                          {calc.installmentSchedule.remainingPlanEndMonth}회차(잔여{' '}
+                          {calc.installmentSchedule.remainingPlanMonths}개월): 월 +
+                          {calc.installmentSchedule.remainingPlanMonthlyChargeIfNoCard.toLocaleString()}
+                          원씩 총 +
+                          {calc.installmentSchedule.remainingPlanTotalChargeIfNoCard.toLocaleString()}
+                          원 청구
+                        </div>
+                      )}
                   </div>
                 )}
             </div>
@@ -2257,75 +2279,97 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
               </div>
             </div>
 
-            {activeDraft.hideWoongjinFreed ? (
-              <div className="rounded-xl bg-[#F8FAFC] dark:bg-slate-900/60 border border-[#E5E8EB] dark:border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-[#4E5968] dark:text-slate-300">
-                <span>
-                  현재 안({safeActiveIdx + 1}안)에서 Hi웅진플랜 상조결합 영역이 숨김 처리되어 있습니다.
-                </span>
-                <button
-                  type="button"
-                  onClick={handleToggleHideWoongjinFreed}
-                  className="px-2.5 py-1 rounded-lg bg-[#191F28] dark:bg-blue-600 text-white text-[11.5px] font-bold shrink-0 cursor-pointer"
-                >
-                  다시 표시
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {/* 카드 사용하는 경우 vs 카드 사용 안 하는 경우 */}
-                <div className="grid grid-cols-1 @sm:grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectCardUsageMode('use_card')}
-                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                      activeDraft.cardUsageMode === 'use_card'
-                        ? 'bg-white dark:bg-slate-800 border-2 border-[#111827] dark:border-blue-400 shadow-2xs'
-                        : 'bg-[#F8FAFC] dark:bg-slate-900/60 border-[#E5E8EB] dark:border-slate-800 hover:border-[#9CA3AF]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-[#111827] dark:text-white flex items-center gap-1.5">
-                        <CreditCard className="w-3.5 h-3.5 text-[#374151] dark:text-slate-300 shrink-0" />
-                        <span>카드 사용하는 경우</span>
-                      </span>
-                      {activeDraft.cardUsageMode === 'use_card' && (
-                        <Check className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-blue-400 stroke-[3]" />
-                      )}
-                    </div>
-                    <p className="text-[11px] font-medium text-[#4B5563] dark:text-slate-300 mt-1 leading-snug break-keep">
-                      월 {activeDraft.selectedSpend}만원 사용으로{' '}
-                      <strong className="font-bold text-[#111827] dark:text-white">
-                        플랜 선할인 유지 + 매월 프리드 추가 청구할인
-                      </strong>
-                    </p>
-                  </button>
+            {/* 카드 사용하는 경우 vs 카드 사용 안 하는 경우 (프리드 숨김 상태에서도 전환 가능) */}
+            <div className="grid grid-cols-1 @sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleSelectCardUsageMode('use_card')}
+                className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                  activeDraft.cardUsageMode === 'use_card'
+                    ? 'bg-white dark:bg-slate-800 border-2 border-[#111827] dark:border-blue-400 shadow-2xs'
+                    : 'bg-[#F8FAFC] dark:bg-slate-900/60 border-[#E5E8EB] dark:border-slate-800 hover:border-[#9CA3AF]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[#111827] dark:text-white flex items-center gap-1.5">
+                    <CreditCard className="w-3.5 h-3.5 text-[#374151] dark:text-slate-300 shrink-0" />
+                    <span>카드 사용하는 경우</span>
+                  </span>
+                  {activeDraft.cardUsageMode === 'use_card' && (
+                    <Check className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-blue-400 stroke-[3]" />
+                  )}
+                </div>
+                <p className="text-[11px] font-medium text-[#4B5563] dark:text-slate-300 mt-1 leading-snug break-keep">
+                  월 {activeDraft.selectedSpend}만원 사용으로{' '}
+                  <strong className="font-bold text-[#111827] dark:text-white">
+                    {woongjinTotalAccounts > 0
+                      ? '플랜 선할인 유지 + 매월 프리드 추가 청구할인'
+                      : '플랜 선할인 전액 유지 (미사용 청구 0원)'}
+                  </strong>
+                </p>
+              </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleSelectCardUsageMode('no_card')}
-                    className={`p-3 rounded-xl border text-left transition cursor-pointer ${
-                      activeDraft.cardUsageMode === 'no_card'
-                        ? 'bg-white dark:bg-slate-800 border-2 border-[#111827] dark:border-blue-400 shadow-2xs'
-                        : 'bg-[#F8FAFC] dark:bg-slate-900/60 border-[#E5E8EB] dark:border-slate-800 hover:border-[#9CA3AF]'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-[#111827] dark:text-white flex items-center gap-1.5">
-                        <ShieldCheck className="w-3.5 h-3.5 text-[#374151] dark:text-slate-300 shrink-0" />
-                        <span>카드 사용 안 하는 경우</span>
-                      </span>
-                      {activeDraft.cardUsageMode === 'no_card' && (
-                        <Check className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-blue-400 stroke-[3]" />
-                      )}
-                    </div>
-                    <p className="text-[11px] font-medium text-[#4B5563] dark:text-slate-300 mt-1 leading-snug break-keep">
+              <button
+                type="button"
+                onClick={() => handleSelectCardUsageMode('no_card')}
+                className={`p-3 rounded-xl border text-left transition cursor-pointer ${
+                  activeDraft.cardUsageMode === 'no_card'
+                    ? 'bg-white dark:bg-slate-800 border-2 border-[#111827] dark:border-blue-400 shadow-2xs'
+                    : 'bg-[#F8FAFC] dark:bg-slate-900/60 border-[#E5E8EB] dark:border-slate-800 hover:border-[#9CA3AF]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[#111827] dark:text-white flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#374151] dark:text-slate-300 shrink-0" />
+                    <span>카드 사용 안 하는 경우</span>
+                  </span>
+                  {activeDraft.cardUsageMode === 'no_card' && (
+                    <Check className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-blue-400 stroke-[3]" />
+                  )}
+                </div>
+                <p className="text-[11px] font-medium text-[#4B5563] dark:text-slate-300 mt-1 leading-snug break-keep">
+                  {woongjinTotalAccounts > 0 ? (
+                    <>
                       실적 미사용 월 청구금을{' '}
                       <strong className="font-bold text-[#111827] dark:text-white">
                         프리드 월 청구할인으로 0원 상쇄
                       </strong>
-                    </p>
+                    </>
+                  ) : (
+                    <>
+                      프리드 미가입 시{' '}
+                      <strong className="font-bold text-[#DC2626] dark:text-red-400">
+                        월 +{bd.scheduledPlanMonthlyCharge.toLocaleString()}원 미사용 청구 자동 반영
+                      </strong>
+                    </>
+                  )}
+                </p>
+              </button>
+            </div>
+
+            {activeDraft.hideWoongjinFreed ? (
+              <div className="space-y-2.5">
+                <div className="rounded-xl bg-[#F8FAFC] dark:bg-slate-900/60 border border-[#E5E8EB] dark:border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-[#4E5968] dark:text-slate-300">
+                  <span>
+                    현재 안({safeActiveIdx + 1}안)에서 Hi웅진플랜 상조결합 영역이 숨김 처리되어 있습니다.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleToggleHideWoongjinFreed}
+                    className="px-2.5 py-1 rounded-lg bg-[#191F28] dark:bg-blue-600 text-white text-[11.5px] font-bold shrink-0 cursor-pointer"
+                  >
+                    다시 표시
                   </button>
                 </div>
+                {activeDraft.cardUsageMode === 'no_card' && (
+                  <LottePlanMonthlyFlowSheetBox
+                    simState={lotteProposalState}
+                    payPrice={calc.cardPayAmount}
+                  />
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
 
                 {/* 원탭 추천 프리셋 */}
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -2463,11 +2507,16 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                 <div className="text-base font-extrabold text-[#111827] dark:text-slate-100 font-mono tabular-nums">
                   {calc.netCardBillTotal.toLocaleString()}원
                 </div>
-                {calc.installmentSchedule.isInstallment && (
+                {(calc.installmentSchedule.isInstallment ||
+                  calc.installmentSchedule.applyNoCardMonthlyCharge) && (
                   <div className="flex items-center justify-between gap-1 pt-0.5 text-[10.5px]">
-                    <span className="font-mono tabular-nums font-semibold text-[#374151] dark:text-slate-300 truncate">
-                      첫달 {calc.installmentSchedule.firstMonthActualBill.toLocaleString()}원 · 이후 월{' '}
-                      {calc.installmentSchedule.subsequentActualBill.toLocaleString()}원
+                    <span className="font-mono tabular-nums font-semibold text-[#374151] dark:text-slate-300 break-keep leading-tight">
+                      {calc.installmentSchedule.isInstallment
+                        ? `첫달 ${calc.installmentSchedule.firstMonthActualBill.toLocaleString()}원 · 이후 월 ${calc.installmentSchedule.subsequentActualBill.toLocaleString()}원`
+                        : `첫달 ${calc.installmentSchedule.firstMonthActualBill.toLocaleString()}원`}
+                      {calc.installmentSchedule.applyNoCardMonthlyCharge
+                        ? ` (미사용 +${calc.installmentSchedule.activeMonthlyNonUsageCharge.toLocaleString()}원)`
+                        : ''}
                     </span>
                     <button
                       type="button"
@@ -3222,7 +3271,9 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     </span>
                     <span className="text-[11px] font-medium text-[#6B7280]">
                       {activeDraft.cardUsageMode === 'no_card'
-                        ? '카드 미사용 · Hi웅진플랜 청구할인 상쇄형'
+                        ? woongjinTotalAccounts > 0
+                          ? '카드 미사용 · Hi웅진플랜 청구할인 상쇄형'
+                          : '카드 미사용 · 월 미사용 청구 반영'
                         : activeDraft.isPlanServiceApplied
                         ? `결제 익월부터 매월 1일~말일 월 ${activeDraft.selectedSpend}만원 사용 기준`
                         : '기본 혜택 적용 기준'}

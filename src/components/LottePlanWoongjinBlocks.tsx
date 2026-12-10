@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CalendarClock,
   Check,
@@ -35,7 +36,10 @@ export const LottePlanInstallmentPopupModal: React.FC<{
 }> = ({ isOpen, onClose, schedule, cardUsageMode = 'use_card' }) => {
   if (!isOpen) return null;
 
-  return (
+  const showNoCardColumn = schedule.applyNoCardMonthlyCharge;
+  const colCount = showNoCardColumn ? 5 : 4;
+
+  const modalNode = (
     <div
       className="no-print fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
@@ -56,8 +60,14 @@ export const LottePlanInstallmentPopupModal: React.FC<{
               <h3 className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-white break-keep">
                 롯데 플랜 {schedule.installmentLabel} · 월별 청구 금액 상세표
               </h3>
-              <p className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 truncate">
-                1차 5% 청구할인 우선 적용 → {schedule.installmentMonths}개월 할부 분할 → 플랜 할인 차감
+              <p className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 break-keep leading-tight">
+                {showNoCardColumn
+                  ? `1차 5% 할인 → ${
+                      schedule.isInstallment
+                        ? `${schedule.installmentMonths}개월 분할`
+                        : '일시불'
+                    } → 플랜 할인 + 미사용 월 ${schedule.activeMonthlyNonUsageCharge.toLocaleString()}원 자동 반영`
+                  : `1차 5% 청구할인 우선 적용 → ${schedule.installmentMonths}개월 할부 분할 → 플랜 할인 차감`}
               </p>
             </div>
           </div>
@@ -94,15 +104,33 @@ export const LottePlanInstallmentPopupModal: React.FC<{
             <div className="ledger-row">
               <span className="ledger-row-label font-semibold text-[#4B5563] dark:text-slate-300">
                 ③ 플랜 약정 청구할인 총액
+                {schedule.planTotalMonths > 0
+                  ? ` (월 ${schedule.planSpendManwon}만 × ${schedule.planTotalMonths}개월)`
+                  : ''}
               </span>
               <span className="ledger-row-value font-mono tabular-nums font-extrabold text-[#1D4ED8] dark:text-blue-300">
                 -{schedule.planPreDiscount.toLocaleString()}원
               </span>
             </div>
+            {showNoCardColumn && (
+              <div className="ledger-row">
+                <span className="ledger-row-label font-semibold text-[#DC2626] dark:text-red-400">
+                  ④ 프리드 미가입 · 카드 미사용 월 청구금 ({schedule.planTotalMonths}개월)
+                </span>
+                <span className="ledger-row-value font-mono tabular-nums font-extrabold text-[#DC2626] dark:text-red-400">
+                  월 +{schedule.activeMonthlyNonUsageCharge.toLocaleString()}원
+                </span>
+              </div>
+            )}
             {schedule.isInstallment && schedule.planPreDiscount > 0 && (
               <p className="pt-1.5 border-t border-[#E5E7EB] dark:border-slate-700 text-[11px] font-semibold text-[#1E40AF] dark:text-blue-300">
-                {schedule.firstMonthActualBill === 0 &&
-                schedule.firstMonthBaseInstallment > 0
+                {showNoCardColumn
+                  ? schedule.firstMonthInstallmentOnlyBill === 0 &&
+                    schedule.firstMonthBaseInstallment > 0
+                    ? `✓ 첫 달 할부금(${schedule.firstMonthBaseInstallment.toLocaleString()}원)은 플랜 선할인으로 0원 상쇄되나, 프리드 미가입·카드 미사용 설정에 따라 월 미사용 청구금(+${schedule.activeMonthlyNonUsageCharge.toLocaleString()}원)이 자동 합산되어 청구됩니다.`
+                    : `✓ 첫 달 할부금에서 플랜 할인(-${schedule.firstMonthPlanDiscount.toLocaleString()}원) 차감 후, 프리드 미가입·카드 미사용 월 청구금(+${schedule.activeMonthlyNonUsageCharge.toLocaleString()}원)이 매월 자동 반영됩니다.`
+                  : schedule.firstMonthActualBill === 0 &&
+                    schedule.firstMonthBaseInstallment > 0
                   ? `✓ 첫 달 할부금(${schedule.firstMonthBaseInstallment.toLocaleString()}원)이 플랜 신청 할인금(${schedule.planPreDiscount.toLocaleString()}원)보다 적어 첫 달은 0원 청구되며, 남은 플랜 할인금(${schedule.remainingPlanDiscountAfterFirst.toLocaleString()}원)이 나머지 ${
                       schedule.installmentMonths - 1
                     }개월 동안 매월 청구할인으로 차감됩니다.`
@@ -111,7 +139,7 @@ export const LottePlanInstallmentPopupModal: React.FC<{
             )}
           </div>
 
-          {/* 월별 청구 테이블 */}
+          {/* 월별 청구 테이블 (+ 하단 남은 약정 기간 청구 안내 통합) */}
           <div className="rounded-lg border border-[#D1D5DB] dark:border-slate-700 overflow-x-auto">
             <table className="w-full text-left border-collapse text-[10.5px] sm:text-xs">
               <thead>
@@ -123,6 +151,11 @@ export const LottePlanInstallmentPopupModal: React.FC<{
                   <th className="py-2 px-1.5 sm:px-2.5 font-bold text-right break-keep">
                     플랜 청구할인
                   </th>
+                  {showNoCardColumn && (
+                    <th className="py-2 px-1.5 sm:px-2.5 font-bold text-right break-keep text-red-200">
+                      미사용 청구금
+                    </th>
+                  )}
                   <th className="py-2 px-1.5 sm:px-2.5 font-bold text-right break-keep">
                     실제 청구금
                   </th>
@@ -141,10 +174,17 @@ export const LottePlanInstallmentPopupModal: React.FC<{
                     <td className="py-2 px-1.5 sm:px-2.5 font-bold text-[#111827] dark:text-slate-100 break-keep">
                       <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-1.5">
                         <span>{row.label}</span>
-                        {row.isFirstMonthZeroBilled && (
+                        {row.isFirstMonthZeroBilled ? (
                           <span className="self-start px-1 py-0.5 rounded bg-[#1D4ED8] text-white text-[9.5px] font-extrabold whitespace-nowrap">
                             0원 청구
                           </span>
+                        ) : (
+                          showNoCardColumn &&
+                          row.isFirstMonthInstallmentZero && (
+                            <span className="self-start px-1 py-0.5 rounded bg-[#FEE2E2] dark:bg-red-950 text-[#DC2626] dark:text-red-300 text-[9.5px] font-extrabold whitespace-nowrap">
+                              할부 0원+미사용
+                            </span>
+                          )
                         )}
                       </div>
                     </td>
@@ -156,6 +196,11 @@ export const LottePlanInstallmentPopupModal: React.FC<{
                         ? `-${row.planBillingDiscount.toLocaleString()}원`
                         : '0원'}
                     </td>
+                    {showNoCardColumn && (
+                      <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums font-bold text-[#DC2626] dark:text-red-400 whitespace-nowrap">
+                        +{row.noCardMonthlyCharge.toLocaleString()}원
+                      </td>
+                    )}
                     <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums font-black text-[#111827] dark:text-white whitespace-nowrap">
                       {row.actualBilledAmount.toLocaleString()}원
                     </td>
@@ -165,7 +210,9 @@ export const LottePlanInstallmentPopupModal: React.FC<{
               <tfoot>
                 <tr className="bg-[#F8FAFC] dark:bg-slate-800/90 border-t-2 border-[#111827] dark:border-slate-600 font-extrabold">
                   <td className="py-2 px-1.5 sm:px-2.5 text-[#111827] dark:text-white break-keep">
-                    합계 ({schedule.installmentLabel})
+                    {showNoCardColumn && schedule.hasRemainingPlanPeriodInfo
+                      ? `1~${schedule.installmentMonths}회차 소계 (${schedule.installmentLabel})`
+                      : `합계 (${schedule.installmentLabel})`}
                   </td>
                   <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums text-[#374151] dark:text-slate-300 whitespace-nowrap">
                     {schedule.principalAfter5p.toLocaleString()}원
@@ -173,10 +220,80 @@ export const LottePlanInstallmentPopupModal: React.FC<{
                   <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
                     -{schedule.appliedPlanDiscountOnInstallments.toLocaleString()}원
                   </td>
+                  {showNoCardColumn && (
+                    <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums text-[#DC2626] dark:text-red-400 whitespace-nowrap">
+                      +{schedule.totalInstallmentPeriodNoCardCharge.toLocaleString()}원
+                    </td>
+                  )}
                   <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums text-xs sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
                     {schedule.totalActualBilled.toLocaleString()}원
                   </td>
                 </tr>
+
+                {/* 월예시표 하단: 할부 종료 후 남은 약정 기간(플랜 종류별 12/24/36M) 카드 미사용·프리드 미가입 청구 안내 */}
+                {schedule.hasRemainingPlanPeriodInfo &&
+                  schedule.remainingPlanMonths > 0 &&
+                  (showNoCardColumn ? (
+                    <>
+                      <tr className="bg-[#FEF2F2] dark:bg-red-950/30 border-t border-[#FECACA] dark:border-red-900/60">
+                        <td
+                          colSpan={colCount - 1}
+                          className="py-2 px-1.5 sm:px-2.5 font-bold text-[#991B1B] dark:text-red-300 break-keep leading-snug"
+                        >
+                          <div>
+                            남은 약정 기간 ({schedule.remainingPlanStartMonth}~
+                            {schedule.remainingPlanEndMonth}회차 · 잔여{' '}
+                            {schedule.remainingPlanMonths}개월) 미사용 청구금
+                          </div>
+                          <div className="text-[10px] font-medium text-[#B91C1C] dark:text-red-400 font-mono tabular-nums">
+                            카드 미사용 · 프리드 미가입: 월 +
+                            {schedule.remainingPlanMonthlyChargeIfNoCard.toLocaleString()}
+                            원 × {schedule.remainingPlanMonths}개월
+                          </div>
+                        </td>
+                        <td className="py-2 px-1.5 sm:px-2.5 text-right font-mono tabular-nums font-black text-[#DC2626] dark:text-red-300 whitespace-nowrap">
+                          +{schedule.remainingPlanTotalChargeIfNoCard.toLocaleString()}원
+                        </td>
+                      </tr>
+                      <tr className="bg-[#111827] dark:bg-slate-900 text-white font-extrabold">
+                        <td
+                          colSpan={colCount - 1}
+                          className="py-2.5 px-1.5 sm:px-2.5 break-keep"
+                        >
+                          1~{schedule.planTotalMonths}회차 ({schedule.planTotalMonths}개월 약정 전체) 총 실제 청구액
+                        </td>
+                        <td className="py-2.5 px-1.5 sm:px-2.5 text-right font-mono tabular-nums text-xs sm:text-sm font-black text-blue-300 whitespace-nowrap">
+                          {schedule.fullPlanTermActualBilled.toLocaleString()}원
+                        </td>
+                      </tr>
+                    </>
+                  ) : (
+                    <tr className="bg-[#FFFBEB] dark:bg-amber-950/25 border-t border-[#FDE68A] dark:border-amber-800/60">
+                      <td
+                        colSpan={colCount}
+                        className="py-2.5 px-2 sm:px-3 text-[10.5px] sm:text-[11px] text-[#78350F] dark:text-amber-200 break-keep leading-snug space-y-0.5"
+                      >
+                        <div className="font-extrabold text-[#92400E] dark:text-amber-100">
+                          ※ 할부 종료 후 남은 약정 기간 ({schedule.remainingPlanStartMonth}~
+                          {schedule.remainingPlanEndMonth}회차 · 잔여{' '}
+                          {schedule.remainingPlanMonths}개월) 청구 안내
+                        </div>
+                        <div>
+                          • 월 {schedule.planSpendManwon}만원 카드 사용실적 충족 시:{' '}
+                          <strong className="font-extrabold">남은 기간 추가 청구 0원</strong>
+                        </div>
+                        <div>
+                          • 남은 기간 카드 사용실적이 없거나 프리드 미가입 시:{' '}
+                          <strong className="font-mono tabular-nums font-extrabold text-[#DC2626] dark:text-red-300">
+                            월 +{schedule.remainingPlanMonthlyChargeIfNoCard.toLocaleString()}원 ×{' '}
+                            {schedule.remainingPlanMonths}개월 = 총 +
+                            {schedule.remainingPlanTotalChargeIfNoCard.toLocaleString()}원
+                          </strong>{' '}
+                          청구
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
               </tfoot>
             </table>
           </div>
@@ -191,11 +308,13 @@ export const LottePlanInstallmentPopupModal: React.FC<{
             </div>
           )}
 
-          {cardUsageMode === 'no_card' && schedule.planPreDiscount > 0 && (
-            <div className="rounded-lg bg-[#F9FAFB] dark:bg-slate-800/70 border border-[#D1D5DB] dark:border-slate-700 px-3 py-2 text-[11px] font-medium text-[#4B5563] dark:text-slate-300 break-keep">
-              ※ 카드 미사용 선택 시 위 할부 기간에는 선할인이 먼저 적용되며, 약정 기간 매월 발생하는 미사용 청구금은 선택한 Hi웅진플랜 월 청구할인으로 상쇄됩니다.
-            </div>
-          )}
+          {cardUsageMode === 'no_card' &&
+            schedule.hasPreedApplied &&
+            schedule.planPreDiscount > 0 && (
+              <div className="rounded-lg bg-[#F9FAFB] dark:bg-slate-800/70 border border-[#D1D5DB] dark:border-slate-700 px-3 py-2 text-[11px] font-medium text-[#4B5563] dark:text-slate-300 break-keep">
+                ※ 카드 미사용 선택 시 위 할부 기간에는 선할인이 먼저 적용되며, 약정 기간 매월 발생하는 미사용 청구금은 선택한 Hi웅진플랜 월 청구할인으로 상쇄됩니다.
+              </div>
+            )}
         </div>
 
         <div className="px-4 py-2.5 bg-[#F9FAFB] dark:bg-slate-800/80 border-t border-[#E5E7EB] dark:border-slate-700 shrink-0">
@@ -210,6 +329,10 @@ export const LottePlanInstallmentPopupModal: React.FC<{
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalNode, document.body)
+    : modalNode;
 };
 
 export const LottePlanTopThreeStageBanner: React.FC<{
@@ -289,12 +412,15 @@ export const LottePlanTopThreeStageBanner: React.FC<{
                   <SpringNumberFlow value={story.netCardBillTotal} suffix="원" />
                 )}
               </div>
-              {sch.isInstallment ? (
+              {sch.isInstallment || sch.applyNoCardMonthlyCharge ? (
                 <div className="flex items-center justify-between gap-1.5 flex-wrap text-[10.5px]">
                   <span className="font-semibold text-[#374151] dark:text-slate-300 font-mono tabular-nums break-keep leading-snug">
-                    첫달 {sch.firstMonthActualBill.toLocaleString()}원 · 2~
-                    {sch.installmentMonths}회 월{' '}
-                    {sch.subsequentActualBill.toLocaleString()}원
+                    {sch.isInstallment
+                      ? `첫달 ${sch.firstMonthActualBill.toLocaleString()}원 · 2~${sch.installmentMonths}회 월 ${sch.subsequentActualBill.toLocaleString()}원`
+                      : `첫달 ${sch.firstMonthActualBill.toLocaleString()}원`}
+                    {sch.applyNoCardMonthlyCharge
+                      ? ` (미사용 +${sch.activeMonthlyNonUsageCharge.toLocaleString()}원 포함)`
+                      : ''}
                   </span>
                   <button
                     type="button"
@@ -409,7 +535,7 @@ export const LottePlanStoryWaterfallCard: React.FC<{
                 </span>
               </div>
               <span className="ledger-row-value text-xs sm:text-sm font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums">
-                -{row.amount.toLocaleString()}원
+                {row.amount > 0 ? `-${row.amount.toLocaleString()}원` : '0원 (상계)'}
               </span>
             </div>
           ))}
@@ -451,7 +577,7 @@ export const LottePlanStoryWaterfallCard: React.FC<{
                 )}
               </div>
               <span className="ledger-row-value text-xs sm:text-sm font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums">
-                -{row.amount.toLocaleString()}원
+                {row.amount > 0 ? `-${row.amount.toLocaleString()}원` : '0원 (상계)'}
               </span>
             </div>
           ))}
@@ -495,7 +621,7 @@ export const LottePlanStoryWaterfallCard: React.FC<{
               </span>
             </div>
 
-            {sch.isInstallment && (
+            {(sch.isInstallment || sch.applyNoCardMonthlyCharge) && (
               <div className="rounded-[4px] bg-white dark:bg-slate-900 border border-[#CBD5E1] dark:border-slate-700 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="space-y-0.5 min-w-0">
                   <div className="font-bold text-[#111827] dark:text-white break-keep font-mono tabular-nums">
@@ -509,13 +635,31 @@ export const LottePlanStoryWaterfallCard: React.FC<{
                           첫달 0원 청구
                         </span>
                       )}
-                    {' · '}2~{sch.installmentMonths}회차{' '}
-                    <span className="font-black text-[#111827] dark:text-white">
-                      월 {sch.subsequentActualBill.toLocaleString()}원
-                    </span>
+                    {sch.applyNoCardMonthlyCharge &&
+                      sch.firstMonthInstallmentOnlyBill === 0 &&
+                      sch.firstMonthBaseInstallment > 0 && (
+                        <span className="ml-1 px-1.5 py-0.5 rounded bg-[#FEE2E2] dark:bg-red-950 text-[#DC2626] dark:text-red-300 text-[10px] font-extrabold">
+                          할부 0원 + 미사용 {sch.activeMonthlyNonUsageCharge.toLocaleString()}원
+                        </span>
+                      )}
+                    {sch.isInstallment && (
+                      <>
+                        {' · '}2~{sch.installmentMonths}회차{' '}
+                        <span className="font-black text-[#111827] dark:text-white">
+                          월 {sch.subsequentActualBill.toLocaleString()}원
+                        </span>
+                      </>
+                    )}
+                    {sch.applyNoCardMonthlyCharge && (
+                      <span className="ml-1 text-[11px] font-bold text-[#DC2626] dark:text-red-400">
+                        (미사용 월 +{sch.activeMonthlyNonUsageCharge.toLocaleString()}원 반영)
+                      </span>
+                    )}
                   </div>
                   <div className="text-[10.5px] font-medium text-[#4B5563] dark:text-slate-400 break-keep">
-                    {sch.remainingPlanDiscountAfterFirst > 0
+                    {sch.applyNoCardMonthlyCharge && sch.hasRemainingPlanPeriodInfo
+                      ? `할부 종료 후 남은 ${sch.remainingPlanStartMonth}~${sch.remainingPlanEndMonth}회차(${sch.remainingPlanMonths}개월): 프리드 미가입·카드 미사용 시 월 +${sch.remainingPlanMonthlyChargeIfNoCard.toLocaleString()}원씩 총 +${sch.remainingPlanTotalChargeIfNoCard.toLocaleString()}원 청구`
+                      : sch.remainingPlanDiscountAfterFirst > 0
                       ? `1차 5% 할인(-${sch.applied5pDiscount.toLocaleString()}원) 후 ${sch.installmentMonths}개월 분할 · 잔여 플랜할인 매월 -${sch.subsequentMonthlyPlanDiscount.toLocaleString()}원씩 자동 차감`
                       : `1차 5% 할인(-${sch.applied5pDiscount.toLocaleString()}원) 우선 적용 후 ${sch.installmentMonths}개월 할부 분할`}
                   </div>
@@ -555,7 +699,7 @@ export const LottePlanStoryWaterfallCard: React.FC<{
                 )}
               </div>
               <span className="ledger-row-value text-xs sm:text-sm font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums">
-                -{row.amount.toLocaleString()}원
+                {row.amount > 0 ? `-${row.amount.toLocaleString()}원` : '0원 (상계)'}
               </span>
             </div>
           ))}
@@ -751,7 +895,7 @@ export const LottePlanViewerSimulatorBox: React.FC<{
                 <CreditCard className="w-3.5 h-3.5 text-[#374151] dark:text-slate-300 shrink-0" />
                 <span>결제 할부 개월 선택 (1차 5% 청구할인 우선 차감)</span>
               </span>
-              {sch.isInstallment && (
+              {(sch.isInstallment || sch.applyNoCardMonthlyCharge) && (
                 <button
                   type="button"
                   onClick={() => setIsPopupOpen(true)}
@@ -782,22 +926,39 @@ export const LottePlanViewerSimulatorBox: React.FC<{
               })}
             </div>
 
-            {sch.isInstallment && (
-              <div className="rounded-[4px] bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#E5E7EB] dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-[#374151] dark:text-slate-200 flex flex-wrap items-center justify-between gap-1.5 font-mono tabular-nums">
-                <span>
-                  첫달 청구{' '}
-                  <strong className="font-black text-[#1D4ED8] dark:text-blue-300">
-                    {sch.firstMonthActualBill.toLocaleString()}원
-                  </strong>
-                  {' · '}2~{sch.installmentMonths}회차{' '}
-                  <strong className="font-black text-[#111827] dark:text-white">
-                    월 {sch.subsequentActualBill.toLocaleString()}원
-                  </strong>
-                </span>
-                {sch.subsequentMonthlyPlanDiscount > 0 && (
-                  <span className="text-[10.5px] text-[#4B5563] dark:text-slate-400">
-                    (매월 플랜할인 -{sch.subsequentMonthlyPlanDiscount.toLocaleString()}원)
+            {(sch.isInstallment || sch.applyNoCardMonthlyCharge) && (
+              <div className="rounded-[4px] bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#E5E7EB] dark:border-slate-700 px-2.5 py-1.5 text-[11px] font-semibold text-[#374151] dark:text-slate-200 space-y-0.5 font-mono tabular-nums break-keep">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span>
+                    첫달 청구{' '}
+                    <strong className="font-black text-[#1D4ED8] dark:text-blue-300">
+                      {sch.firstMonthActualBill.toLocaleString()}원
+                    </strong>
+                    {sch.isInstallment && (
+                      <>
+                        {' · '}2~{sch.installmentMonths}회차{' '}
+                        <strong className="font-black text-[#111827] dark:text-white">
+                          월 {sch.subsequentActualBill.toLocaleString()}원
+                        </strong>
+                      </>
+                    )}
                   </span>
+                  {sch.applyNoCardMonthlyCharge ? (
+                    <span className="text-[10.5px] font-bold text-[#DC2626] dark:text-red-400">
+                      (미사용 월 +{sch.activeMonthlyNonUsageCharge.toLocaleString()}원 자동 반영)
+                    </span>
+                  ) : (
+                    sch.subsequentMonthlyPlanDiscount > 0 && (
+                      <span className="text-[10.5px] text-[#4B5563] dark:text-slate-400">
+                        (매월 플랜할인 -{sch.subsequentMonthlyPlanDiscount.toLocaleString()}원)
+                      </span>
+                    )
+                  )}
+                </div>
+                {sch.applyNoCardMonthlyCharge && sch.hasRemainingPlanPeriodInfo && (
+                  <div className="text-[10.5px] font-semibold text-[#B91C1C] dark:text-red-300">
+                    ↳ 남은 {sch.remainingPlanStartMonth}~{sch.remainingPlanEndMonth}회차({sch.remainingPlanMonths}개월): 월 +{sch.remainingPlanMonthlyChargeIfNoCard.toLocaleString()}원씩 총 +{sch.remainingPlanTotalChargeIfNoCard.toLocaleString()}원 청구
+                  </div>
                 )}
               </div>
             )}
@@ -864,7 +1025,11 @@ export const LottePlanViewerSimulatorBox: React.FC<{
                   )}
                 </div>
                 <p className="text-[10.5px] font-medium text-[#4B5563] dark:text-slate-300 mt-0.5 break-keep">
-                  미사용 월 청구금을 프리드 청구할인으로 상쇄
+                  {woongjinSummary.totalAccounts > 0
+                    ? '미사용 월 청구금을 프리드 청구할인으로 상쇄'
+                    : story.billingBreakdown.scheduledPlanMonthlyCharge > 0
+                    ? `프리드 미가입 시 월 +${story.billingBreakdown.scheduledPlanMonthlyCharge.toLocaleString()}원 청구 반영`
+                    : '카드 실적 미사용 기준'}
                 </p>
               </button>
             </div>
