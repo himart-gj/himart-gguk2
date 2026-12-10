@@ -877,6 +877,78 @@ export const GeneralPriceWaterfallCard: React.FC<GeneralPriceWaterfallCardProps>
   );
 };
 
+export interface SubscriptionFirstMonthBillingNoticeProps {
+  subSummary: ReturnType<typeof calculateSubscriptionSummary> | Record<string, any>;
+  className?: string;
+}
+
+export const SubscriptionFirstMonthBillingNotice: React.FC<
+  SubscriptionFirstMonthBillingNoticeProps
+> = ({ subSummary, className = '' }) => {
+  const meta = (subSummary as any)?.firstMonthBillingMeta;
+  if (!meta || !meta.hasPrincipal) return null;
+
+  const hasMonthlyBenefit =
+    Math.max(0, Number((subSummary as any)?.hiPlusMonthly) || 0) +
+      Math.max(0, Number((subSummary as any)?.cardDiscount) || 0) >
+    0;
+
+  const fmtFeel = (v: number) =>
+    v < 0
+      ? `0원(+${Math.abs(v).toLocaleString()}원)`
+      : `${Math.max(0, v).toLocaleString()}원`;
+
+  return (
+    <div
+      className={`text-[10.5px] sm:text-[11px] font-medium text-[#4B5563] dark:text-slate-300 leading-snug break-keep ${className}`}
+    >
+      <span
+        className="text-[#DC2626] dark:text-red-400 font-black mr-1"
+        aria-hidden="true"
+      >
+        *
+      </span>
+      {meta.isMixedItemPeriods ? (
+        <>
+          첫달 청구금{' '}
+          <strong className="font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap">
+            {meta.firstMonthCardBill.toLocaleString()}원
+          </strong>
+          {' · '}이후(2~36회차) 청구금{' '}
+          <strong className="font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap">
+            월 {meta.subsequentCardBill.toLocaleString()}원
+          </strong>
+          {' · '}37~60회차{' '}
+          <strong className="font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap">
+            월 {meta.after36CardBill.toLocaleString()}원
+          </strong>{' '}
+          <span className="text-[10px] text-[#6B7280] dark:text-slate-400">
+            (십원단위 첫달 일괄 청구 · 이후 십원단위 제외)
+          </span>
+        </>
+      ) : (
+        <>
+          첫달 청구금{' '}
+          <strong className="font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap">
+            {meta.firstMonthCardBill.toLocaleString()}원
+          </strong>
+          {' · '}이후 청구금{' '}
+          <strong className="font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap">
+            월 {meta.subsequentCardBill.toLocaleString()}원
+          </strong>{' '}
+          <span className="text-[10px] text-[#6B7280] dark:text-slate-400">
+            (십원단위 첫달 일괄 청구 · 이후 십원단위 제외
+            {hasMonthlyBenefit && meta.hasTenWonDifference
+              ? ` / 혜택 반영 체감 첫달 ${fmtFeel(meta.firstMonthNetFeel)} · 이후 월 ${fmtFeel(meta.subsequentNetFeel)}`
+              : ''}
+            )
+          </span>
+        </>
+      )}
+    </div>
+  );
+};
+
 export interface SubscriptionTermTotalsBoxProps {
   subSummary: ReturnType<typeof calculateSubscriptionSummary> | Record<string, any>;
   compact?: boolean;
@@ -892,8 +964,8 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
 
   return (
     <div className={compact ? 'space-y-2' : 'space-y-2.5'}>
-      {/* 36·60개월 혼합 시 좌우 2열 고정 배치 + 구간별 원 구독료 & 체감 구독료 동시 표기 */}
-      {totals.isMixedPeriod && (
+      {/* 36·60개월 혼합 또는 60개월 구독 + 36개월 프리드 집중 수령 시 좌우 2열 구간별 체감 구독료 표기 */}
+      {totals.hasMultiPhaseFeel && totals.phases.length >= 2 && (
         <div className="grid grid-cols-2 mobile-keep-grid gap-2">
           {totals.phases.map((phase) => (
             <div
@@ -905,7 +977,11 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
                   {phase.startMonth}~{phase.endMonth}개월
                 </span>
                 <span className="px-1.5 py-0.5 rounded-[3px] bg-white dark:bg-slate-800 border border-[#E5E7EB] dark:border-slate-700 text-[10px] font-bold text-[#4B5563] dark:text-slate-300 font-mono tabular-nums whitespace-nowrap">
-                  {phase.activeItemCount}품목
+                  {totals.isPreed36On60Sub && !totals.isMixedPeriod
+                    ? phase.hiPlusMonthly > 0
+                      ? '프리드 지원'
+                      : '프리드 종료'
+                    : `${phase.activeItemCount}품목`}
                 </span>
               </div>
 
@@ -1001,7 +1077,8 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
           <div className="ledger-row text-[11.5px] text-[#111827] dark:text-slate-200">
             <span className="ledger-row-label font-semibold text-[#374151] dark:text-slate-300">
               (-) 구독지원금 총액 (웅진프리드 상조결합
-              {totals.preedTotalAccounts > 0 ? ` · ${totals.preedTotalAccounts}구좌` : ''})
+              {totals.preedTotalAccounts > 0 ? ` · ${totals.preedTotalAccounts}구좌` : ''}
+              {totals.isPreed36On60Sub ? ' · 36개월 수령' : ''})
             </span>
             <span className="ledger-row-value font-bold font-mono tabular-nums">
               -{totals.preedTermSupport.toLocaleString()}원
