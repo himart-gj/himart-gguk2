@@ -114,8 +114,7 @@ test('1. [요구사항 1] 구독 첫달 십원단위 일괄 합산 · 이후 십
     '첫달 청구금 안내가 최종 월 체감 구독료 위에 위치해야 함'
   );
   assert.ok(staffHtml.includes('text-[#DC2626]'));
-  assert.ok(staffHtml.includes('37,100원'));
-  assert.ok(staffHtml.includes('월 35,900원'));
+  assert.ok(!staffHtml.includes('37,100원'), '제안서 외부에는 실청구 금액이 중복 노출되지 않아야 함');
 
   // 고객 제안서 & 고객 모바일 시뮬레이터 SSR 검증
   const custHtml = renderToStaticMarkup(
@@ -142,8 +141,7 @@ test('1. [요구사항 1] 구독 첫달 십원단위 일괄 합산 · 이후 십
     })
   );
   assert.ok(custHtml.includes('실 청구예시'));
-  assert.ok(custHtml.includes('37,100원'));
-  assert.ok(custHtml.includes('월 35,900원'));
+  assert.ok(!custHtml.includes('37,100원'));
 
   const mobHtml = renderToStaticMarkup(
     React.createElement(SubscriptionMobileViewerBody, {
@@ -163,7 +161,7 @@ test('1. [요구사항 1] 구독 첫달 십원단위 일괄 합산 · 이후 십
     })
   );
   assert.ok(mobHtml.includes('실 청구예시'));
-  assert.ok(mobHtml.includes('37,100원'));
+  assert.ok(!mobHtml.includes('37,100원'));
 });
 
 test('2. [요구사항 2·3] 플랜계산기 일시불·2~5개월 할부 버튼 및 1차 5% 청구할인 → 할부 분할 → 첫달 0원·잔여 개월 균등 청구할인 연산 검증', () => {
@@ -410,7 +408,7 @@ test('4. [요구사항 5] 60개월 구독 + 프리드 지원금 36개월 수령 
   }
 });
 
-test('5. himart-gguk2 (v112) <-> quote-view (v59) 공유 모듈 1:1 패리티 및 버전 동기화 검증', () => {
+test('5. himart-gguk2 (v113) <-> quote-view (v60) 공유 모듈 1:1 패리티 및 버전 동기화 검증', () => {
   const qvRoot = path.resolve(process.cwd(), '../quote-view');
   if (!fs.existsSync(qvRoot)) return;
 
@@ -434,7 +432,7 @@ test('5. himart-gguk2 (v112) <-> quote-view (v59) 공유 모듈 1:1 패리티 �
     path.resolve(qvRoot, 'src/utils/viewerQuoteDecoder.ts'),
     'utf-8'
   );
-  assert.ok(qvSw.includes('quote-view-shell-v59'));
-  assert.ok(qvMain.includes('./sw.js?v=59'));
+  assert.ok(qvSw.includes('quote-view-shell-v60'));
+  assert.ok(qvMain.includes('./sw.js?v=60'));
   assert.ok(qvDecoder.includes('hiPlusSupportPeriod: 36'));
 });

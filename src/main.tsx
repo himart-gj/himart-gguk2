@@ -34,7 +34,7 @@ if (INITIAL_BOOT_MODE === 'staff-app' && isFriendRestrictedMode()) {
   purgeLocalScheduleAndOwnerState();
 }
 
-export const APP_BUILD_VERSION = 'v112';
+export const APP_BUILD_VERSION = 'v113';
 
 export async function forceRefreshAppNow(): Promise<void> {
   try {
@@ -166,7 +166,7 @@ const RootDispatcher: React.FC = () => {
 
       if (mode !== 'customer-quote') {
         navigator.serviceWorker
-          .register('./sw.js?v=112', { updateViaCache: 'none' })
+          .register('./sw.js?v=113', { updateViaCache: 'none' })
           .then(attachAndActivate)
           .catch(() => {});
       } else {

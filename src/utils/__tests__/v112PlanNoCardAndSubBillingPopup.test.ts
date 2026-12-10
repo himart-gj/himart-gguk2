@@ -327,13 +327,10 @@ test('3. [요구사항 4] 구독·혼합 제안서 실 청구예시 팝업 버�
     })
   );
 
-  // 인라인 영역에 [실 청구예시] 버튼과 옆 괄호 (지원금·제휴카드 적용 체감 첫달 25,400원 · 이후 월 18,800원) 노출 검증
-  assert.ok(hybridHtml.includes('실 청구예시'));
-  assert.ok(
-    hybridHtml.includes(
-      '(지원금·제휴카드 적용 체감 첫달 25,400원 · 이후 월 18,800원)'
-    )
-  );
+  // 인라인 영역에는 [실 청구예시 보기] 버튼만 단독 노출되고 외부에 실청구/체감 숫자가 중복 노출되지 않아야 함
+  assert.ok(hybridHtml.includes('실 청구예시 보기'));
+  assert.ok(!hybridHtml.includes('67,400원'));
+  assert.ok(!hybridHtml.includes('25,400원'));
 
   // [실 청구예시] 팝업 모달 내부: 회차별 실청구/체감가 표 + 품목별 개별 산출 표 노출 검증
   const popupHtml = renderToStaticMarkup(
@@ -346,7 +343,8 @@ test('3. [요구사항 4] 구독·혼합 제안서 실 청구예시 팝업 버�
   assert.ok(popupHtml.includes('구독 월별 실 청구예시 및 체감가 상세'));
   assert.ok(popupHtml.includes('67,400원'));
   assert.ok(popupHtml.includes('월 60,800원'));
-  assert.ok(popupHtml.includes('25,400원'));
+  assert.ok(popupHtml.includes('(지원금·제휴카드 적용 체감 25,400원)'));
+  assert.ok(popupHtml.includes('(지원금·제휴카드 적용 체감 월 18,800원)'));
   assert.ok(popupHtml.includes('월 18,800원'));
   assert.ok(popupHtml.includes('37,100원'));
   assert.ok(popupHtml.includes('30,300원'));
