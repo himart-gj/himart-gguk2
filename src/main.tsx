@@ -34,7 +34,7 @@ if (INITIAL_BOOT_MODE === 'staff-app' && isFriendRestrictedMode()) {
   purgeLocalScheduleAndOwnerState();
 }
 
-export const APP_BUILD_VERSION = 'v106';
+export const APP_BUILD_VERSION = 'v107';
 
 export async function forceRefreshAppNow(): Promise<void> {
   try {
@@ -166,7 +166,7 @@ const RootDispatcher: React.FC = () => {
 
       if (mode !== 'customer-quote') {
         navigator.serviceWorker
-          .register('./sw.js?v=106', { updateViaCache: 'none' })
+          .register('./sw.js?v=107', { updateViaCache: 'none' })
           .then(attachAndActivate)
           .catch(() => {});
       } else {
@@ -195,7 +195,6 @@ const RootDispatcher: React.FC = () => {
         window.clearInterval(pollTimer);
         navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
         document.removeEventListener('visibilitychange', checkSwUpdate);
-        document.removeEventListener('visibilitychange', checkSwUpdate);
         window.removeEventListener('focus', checkSwUpdate);
         window.removeEventListener('pageshow', checkSwUpdate);
       };
@@ -208,9 +207,7 @@ const RootDispatcher: React.FC = () => {
   if (mode === 'public-gate') {
     return (
       <PublicZeroTrustGateRoot
-        onStaffVerified={() => {
-          setMode('staff-app');
-        }}
+        onStaffVerified={() => setMode('staff-app')}
       />
     );
   }

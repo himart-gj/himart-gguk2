@@ -261,7 +261,7 @@ export const STORE_POP_FORMAT_OPTIONS: FormatOptionMeta[] = [
     shortLabel: 'TV 4K 16:9',
     dimLabel: '4K UHD (3840×2160)',
     sub: '43~85인치 대형 TV 송출 · 4K 초고화질 모션 MP4',
-    detail: '43~85인치 대형 4K UHD TV에서도 글씨와 제품 실사가 칼같이 선명하도록 4K UHD(3840×2160 · 36Mbps) 모션 MP4 및 네이티브 벡터 전체화면을 지원합니다.',
+    detail: '43~85인치 대형 4K UHD TV에서도 메인 타이틀과 행사가가 한눈에 꽂히도록 4K UHD(3840×2160 · 36Mbps) 모션 MP4 및 네이티브 벡터 전체화면을 지원합니다.',
   },
 ];
 
@@ -271,28 +271,28 @@ export const STORE_POP_MASTER_THEMES: MasterThemeMeta[] = [
     tag: '상시 주력',
     title: '상시사용형',
     shortTitle: '상시형',
-    desc: '매장 주력·신모델 데일리 쇼카드',
+    desc: '매장 주력·신모델 빅타이틀 쇼카드',
   },
   {
     id: 'limited',
     tag: '집중 판매',
     title: '한정특가형',
     shortTitle: '특가형',
-    desc: '선착순 특가·바우처·타임세일',
+    desc: '선착순 특가·바우처·풀컬러 페스타',
   },
   {
     id: 'package',
     tag: '일반·구독 공용',
     title: '세트판매형',
     shortTitle: '세트형',
-    desc: '다품목 동시구매 · 구독 패키지',
+    desc: '다품목 동시구매 · 구독 빅프라이스 패키지',
   },
   {
     id: 'display',
     tag: '진열 현품',
     title: '전시상품형',
     shortTitle: '전시형',
-    desc: '진열특가 클리어런스 · 할인 쇼카드',
+    desc: '진열특가 클리어런스 · 보증서 · 인하 쇼카드',
   },
 ];
 
@@ -300,105 +300,105 @@ export const THEME_VARIANT_OPTIONS: Record<StorePopMasterKind, VariantDesignMeta
   everyday: [
     {
       v: 'A',
-      badge: '무박스 · 초대형 타이포',
-      title: '시안 A · 스위스 빅타이포',
-      desc: '텍스트 박스 없이 압도적 여백과 대형 서체·오픈 가격으로 시선을 사로잡는 모던 포스터',
+      badge: '무박스 · 초극태 타이틀+가격',
+      title: '시안 A · 스위스 자이언트 포스터',
+      desc: '군더더기 박스 없이 초대형 메인 타이틀과 146px급 오픈 행사가·혜택 배지로 시선을 압도하는 모던 포스터',
     },
     {
       v: 'B',
-      badge: '상단 풀배경 · 오버랩',
-      title: '시안 B · 투톤 컬러블록 백드롭',
-      desc: '상단 55% 진한 시즌 컬러 뒷배경과 제품 오버랩으로 멀리서도 돋보이는 백화점 쇼윈도형',
+      badge: '딥 컬러벽면 · 오버랩 데크',
+      title: '시안 B · 투톤 컬러블록 쇼윈도',
+      desc: '진한 시즌 컬러 상단 벽면에 큼직한 화이트 타이틀을 얹고 하단 화이트 데크에 행사가를 극대화한 쇼윈도형',
     },
     {
       v: 'C',
-      badge: '실전 표준 · 고가독 분할',
-      title: '시안 C · 리테일 스플릿 쇼카드',
-      desc: '굵은 상단 포인트 바와 체크리스트 스펙·직관적 혜택가 박스로 정돈된 실전 매대 쇼카드',
+      badge: '중앙 대칭 타이틀 · 다크골드 독',
+      title: '시안 C · 센터 포커스 시그니처 배너',
+      desc: '정중앙 초대형 타이틀로 무엇인지 단번에 알리고 하단 다크·네온골드 프라이스 독으로 행사가를 각인하는 배너형',
     },
     {
       v: 'D',
-      badge: '아치 무대 · 타공 티켓',
-      title: '시안 D · 매거진 아치 갤러리',
-      desc: '부드러운 곡선 아치 쇼룸 무대와 하단 절취선 프라이스 티켓이 어우러진 에디토리얼형',
+      badge: '곡선 아치 무대 · 타공 티켓',
+      title: '시안 D · 아틀리에 아치 & 티켓',
+      desc: '부드러운 곡선 아치 쇼룸 무대와 절취선 프라이스 티켓에 대형 혜택가를 담은 부티크 에디토리얼형',
     },
   ],
   limited: [
     {
       v: 'A',
-      badge: '기존 인기 · 헤일로 볼트',
-      title: '시안 A · 스포트라이트 도어버스터',
-      desc: '듀얼 원형 헤일로 무대와 하단 풀블리드 프라이스 볼트로 5m 밖 시선을 강탈하는 특가형',
+      badge: '긴급 헤더 · 네온골드 볼트',
+      title: '시안 A · 메가 도어버스터 볼트',
+      desc: '상단 한정수량 긴급 바와 초대형 타이틀, 하단 풀블리드 다크·네온골드 가격 볼트로 8m 밖 시선을 강탈하는 특가형',
     },
     {
       v: 'B',
-      badge: '기존 인기 · 절취 바우처',
+      badge: '수직 골드스파인 · 절취 바우처',
       title: '시안 B · 프라이빗 VIP 바우처',
-      desc: '좌측 수직 블랙·골드 스파인과 바코드 타공 티켓으로 특별 배정 느낌을 주는 바우처형',
+      desc: '좌측 수직 블랙·골드 스파인과 바코드 타공 바우처에 굵직한 특별 행사가를 새긴 VIP 배정 티켓형',
     },
     {
       v: 'C',
-      badge: '무박스 · 극태 빅타이포',
-      title: '시안 C · 자이언트 임팩트 슬래시',
-      desc: '사각 박스 없이 74px 초대형 타이틀과 대각선 컬러 슬래시·원형 스탬프로 폭발적 주목도 구현',
+      badge: '사선 컬러슬래시 · 150px 가격',
+      title: '시안 C · 자이언트 사선 슬래시',
+      desc: '역동적인 대각선 컬러 슬래시와 82px 극태 타이틀, 원형 혜택 스탬프, 초대형 행사가로 폭발적 주목도를 내는 슬래시형',
     },
     {
       v: 'D',
-      badge: '전체 다크배경 · 핀조명',
-      title: '시안 D · 나이트 스포트라이트 다크',
-      desc: '포스터 전체에 딥 옵시디언 뒷배경과 시즌 컬러 후광을 깔아 매장 조명 아래 극적인 대비 연출',
+      badge: '풀컬러 그라데이션 · 화이트 무대',
+      title: '시안 D · 하이볼티지 풀컬러 페스타',
+      desc: '포스터 전체에 생동감 넘치는 비비드 시즌 컬러를 입히고 순백색 쇼케이스 카드와 네온 행사가 바로 대비를 극대화한 페스타형',
     },
   ],
   package: [
     {
       v: 'A',
-      badge: '기존 일반형 · 쇼룸 볼트',
-      title: '시안 A · 클래식 큐레이션 쇼룸',
-      desc: '정돈된 플린스 쇼룸 무대와 번호 명세표·딥 프라이머리 요약 바로 신뢰감을 주는 정통 세트형',
+      badge: '대형 타이틀 · 다크골드 볼트',
+      title: '시안 A · 플래그십 큐레이션 쇼룸',
+      desc: '시원하게 키운 세트 메인 타이틀과 플린스 쇼룸 무대, 딥 프라이머리·골드 초대형 체감가 볼트로 완성한 대표 세트형',
     },
     {
       v: 'B',
-      badge: '컬러 벽면 뒷배경 · 팝업존',
-      title: '시안 B · 컬러월 아키텍처 쇼룸',
-      desc: '제품 무대 뒤편 전체에 시즌 메인 컬러 벽면(Color Wall)을 깔아 다품목 실사가 선명히 돌출',
+      badge: '시즌 컬러월 · 화이트 빅데크',
+      title: '시안 B · 컬러월 파노라마 스테이지',
+      desc: '상단 딥 시즌 컬러 벽면 위에 역상 대형 타이틀과 다품목 무대를 띄우고 하단 화이트 데크에 혜택가를 크게 박은 쇼룸형',
     },
     {
       v: 'C',
-      badge: '무박스 · 화보형 오픈룩북',
-      title: '시안 C · 노박스 에디토리얼 룩북',
-      desc: '답답한 박스를 모두 덜어내고 대형 타이틀·오픈 플로어·실선 리스트·빅 넘버로 마감한 화보형',
+      badge: '무박스 대화형 빅카피 · 오픈가격',
+      title: '시안 C · 노박스 빅카피 매거진',
+      desc: '"이 모든 걸 다 해도 요 금액" 같은 한 줄 카피와 최종 금액이 가장 거대하고 시원하게 터지는 무박스 매거진형',
     },
     {
       v: 'D',
-      badge: '상단 풀배너 · 2단 견적보드',
-      title: '시안 D · 마스터 스플릿 견적형',
-      desc: '상단 역상 빅타이포 배너와 하단 좌(혜택 내역)·우(초대형 체감가) 2단 분할로 설득력 극대화',
+      badge: '상단 풀배너 · 빅프라이스 티켓',
+      title: '시안 D · 빅프라이스 히어로 티켓',
+      desc: '상단 고대비 풀배너 타이틀과 하단 타공 히어로 가격 볼트에 혜택 금액·최종 체감가를 압도적 크기로 집약한 티켓형',
     },
   ],
   display: [
     {
       v: 'A',
-      badge: '기존 유지 · 사선 다크볼트',
-      title: '시안 A · 메가 클리어런스 보드',
-      desc: '상단 사선 스트라이프와 다크 옵시디언·네온골드 가격 볼트로 현품 특가를 강렬히 알리는 보드형',
+      badge: '해저드 스트라이프 · 다크볼트',
+      title: '시안 A · 클리어런스 다크볼트',
+      desc: '상단 사선 해저드 바와 대형 타이틀, 다크·네온골드 클리어런스 볼트로 현품 파격 인하가를 강렬히 알리는 보드형',
     },
     {
       v: 'B',
-      badge: '무박스 · 초대형 할인율',
-      title: '시안 B · 자이언트 할인율 빅타이포',
-      desc: '박스 테두리 없이 거대한 할인율 백그라운드 타이포와 대형 헤드라인으로 세일 폭을 직관 전달',
+      badge: '무박스 거대 할인율 · 오픈특가',
+      title: '시안 B · 자이언트 할인율 워터마크',
+      desc: '배경 초대형 -XX% 할인율 워터마크와 78px 타이틀, 원형 인하 스탬프, 146px 오픈 특가로 할인 폭을 직관 전달하는 포스터형',
     },
     {
       v: 'C',
-      badge: '전체 컬러배경 · 갤러리 조명',
-      title: '시안 C · 딥 백드롭 쇼케이스',
-      desc: '진열 상품이 새 프리미엄 오브제처럼 빛나도록 짙은 시즌 컬러 뒷배경과 핀조명을 입힌 쇼케이스형',
+      badge: '골드 이중프레임 · 네이비 명판',
+      title: '시안 C · 보증 갤러리 골드 프레임',
+      desc: '아이보리 지류 위 골드 이중 보증 프레임과 딥 네이비·골드 가격 명판으로 전시 정품의 신뢰감과 가격 메리트를 동시에 살린 보증서형',
     },
     {
       v: 'D',
-      badge: '레퍼런스 감성 · 3단 가격비교',
-      title: '시안 D · 리테일 프라이스 슬래시',
-      desc: '상단 포인트 헤더 바와 출고가→진열가→최종혜택가 계단식 가격 비교표를 결합한 실전 매대형',
+      badge: '컬러 헤더 · 계단식 인하 쇼카드',
+      title: '시안 D · 프라이스 드롭 스텝 쇼카드',
+      desc: '강렬한 상단 컬러 헤더와 넓은 무대, 출고가→즉시인하→최종진열특가 계단식 가격 보드로 얼마 아끼는지 한눈에 보여주는 매대형',
     },
   ],
 };
@@ -414,31 +414,31 @@ export function getActiveVariantForSpec(spec: StorePopSpec): SubVariantKind {
   return spec.displayVariant || 'A';
 }
 
-/** 숫자 자릿수(예: 1,289.9만원 등 5~8자리)에 맞춰 가격 폰트 크기를 자동 축소해 줄바꿈·넘침 원천 차단 */
+/** 숫자 자릿수(예: 14.9, 1,280, 1,289.9 등)에 맞춰 초대형 가격 폰트를 줄바꿈·넘침 없이 최대 스케일로 유지 */
 export function calcHeroPriceFontPx(
   displayStr: string | null | undefined,
   basePx: number,
-  minPx = 38
+  minPx = 44
 ): number {
   const len = String(displayStr || '').trim().length;
   if (len <= 3) return basePx;
-  if (len === 4) return Math.max(minPx, Math.round(basePx * 0.92));
-  if (len === 5) return Math.max(minPx, Math.round(basePx * 0.82));
-  if (len === 6) return Math.max(minPx, Math.round(basePx * 0.72));
-  return Math.max(minPx, Math.round(basePx * 0.62));
+  if (len === 4) return Math.max(minPx, Math.round(basePx * 0.93));
+  if (len === 5) return Math.max(minPx, Math.round(basePx * 0.83));
+  if (len === 6) return Math.max(minPx, Math.round(basePx * 0.73));
+  return Math.max(minPx, Math.round(basePx * 0.63));
 }
 
-/** 타이틀 글자수(20자~35자 이상 장문)에 맞춰 헤드라인 크기를 자연스럽게 조절 */
+/** 대화형 타이틀("이 모든 걸 다 해도 요 금액" 등 16~28자)도 작아지지 않고 큼직하게 꽂히도록 스케일링 */
 export function calcHeadlineFontPx(
   text: string | null | undefined,
   basePx: number,
-  minPx = 28
+  minPx = 32
 ): number {
   const len = String(text || '').trim().length;
-  if (len <= 15) return basePx;
-  if (len <= 20) return Math.max(minPx, Math.round(basePx * 0.88));
-  if (len <= 26) return Math.max(minPx, Math.round(basePx * 0.78));
-  return Math.max(minPx, Math.round(basePx * 0.68));
+  if (len <= 17) return basePx;
+  if (len <= 22) return Math.max(minPx, Math.round(basePx * 0.9));
+  if (len <= 28) return Math.max(minPx, Math.round(basePx * 0.8));
+  return Math.max(minPx, Math.round(basePx * 0.7));
 }
 
 export interface MonthlyThemeToken {
@@ -703,15 +703,15 @@ export function applyThemeVariantMonthPreset(
 
   if (tpl === 'everyday') {
     const headlineByVar: Record<BuiltinVariantKind, string> = {
-      A: `${th.shortSeason} 프리미엄 추천 가전`,
-      B: `매장 강력추천 · ${th.shortSeason} 주력 모델`,
-      C: `${th.shortSeason} 베스트 추천 모델 특별혜택`,
+      A: `${th.shortSeason} 베스트 추천 가전`,
+      B: `매장 강력추천 · ${th.shortSeason} 주력가전`,
+      C: `이 스펙에 이 금액 · ${th.m}월 추천특가`,
       D: th.headline,
     };
     const kickerByVar: Record<BuiltinVariantKind, string> = {
-      A: `BEST PICK · ${th.m}월 추천`,
+      A: `BEST PICK · ${th.m}월 주력`,
       B: `STORE CHOICE · ${th.kicker}`,
-      C: `추천 주력 모델`,
+      C: `추천 주력 모델 특별혜택`,
       D: th.kicker,
     };
     next.single = {
@@ -727,39 +727,46 @@ export function applyThemeVariantMonthPreset(
   } else if (tpl === 'limited') {
     const headlineByVar: Record<BuiltinVariantKind, string> = {
       A: `${th.shortSeason} 선착순 도어버스터 특가`,
-      B: `${th.shortSeason} 프라이빗 바우처 특가`,
+      B: `${th.shortSeason} VIP 바우처 특별행사가`,
       C: `망설이면 품절! ${th.m}월 단독 집중특가`,
-      D: `${th.shortSeason} 스포트라이트 한정특가`,
+      D: `오늘만 이 혜택가! ${th.m}월 페스타 특가`,
     };
     const kickerByVar: Record<BuiltinVariantKind, string> = {
       A: `${th.m}월 긴급 도어버스터`,
       B: 'VIP SPECIAL VOUCHER',
-      C: 'HOT DEAL · 집중판매',
-      D: 'SPOTLIGHT LIMITED',
+      C: 'HOT DEAL · 집중특가',
+      D: 'FESTA SPECIAL · 파격혜택',
     };
     const stockByVar: Record<BuiltinVariantKind, string> = {
       A: '선착순 5대 한정',
       B: '특별배정 한정수량',
       C: '선착순 긴급물량',
-      D: '매장 단독 한정수량',
+      D: '페스타 단독 한정수량',
     };
     next.single = {
       ...prev.single,
       kicker: kickerByVar[bv],
       stockBadge: stockByVar[bv],
       period: `${th.period} (소진 시 조기마감)`,
-      lead: `${th.shortSeason} 시즌 가장 강력한 체감 혜택으로 준비했습니다`,
+      lead: `${th.shortSeason} 시즌 가장 강력한 체감 행사가로 준비했습니다`,
       headline: headlineByVar[bv],
       benefit:
         prev.single.benefit ||
         '한정수량 특별가 · 제휴카드 캐시백 반영 기준 (전월 실적 조건 충족 시)',
     };
   } else if (tpl === 'package') {
+    const isSubMode = prev.pkg.saleMode === 'sub';
+    const itemCnt = prev.pkg.items.length;
+    const cntLabel = itemCnt >= 2 ? `${itemCnt}품목 ` : '다품목 ';
     const titleByVar: Record<BuiltinVariantKind, string> = {
-      A: `${th.shortSeason} 프리미엄 다품목 패키지`,
-      B: `${th.shortSeason} 공간맞춤 쇼룸 세트`,
-      C: `${th.shortSeason} 에디토리얼 큐레이션 세트`,
-      D: `${th.shortSeason} 다품목 동시구매 스페셜 세트`,
+      A: isSubMode
+        ? `${cntLabel}구독 다 해도 매월 이 금액`
+        : `${th.shortSeason} ${cntLabel}스페셜 세트`,
+      B: isSubMode
+        ? `${th.shortSeason} ${cntLabel}통합 구독 패키지`
+        : `${th.shortSeason} 공간맞춤 쇼룸 세트`,
+      C: `이 모든 걸 다 해도 요 금액`,
+      D: `${cntLabel}동시 혜택으로 이 금액에`,
     };
     next.pkg = {
       ...prev.pkg,
@@ -770,20 +777,20 @@ export function applyThemeVariantMonthPreset(
   } else if (tpl === 'display') {
     const headlineByVar: Record<BuiltinVariantKind, string> = {
       A: `${th.m}월 진열 현품 메가 클리어런스`,
-      B: `매장 진열 정품 파격 할인전`,
-      C: `쇼룸 전시 정품 스페셜 프라이스`,
-      D: `매장 진열 현품 단 1대 특별할인`,
+      B: `진열 정품 단 1대, 파격 인하 특가`,
+      C: `매장 보증 전시정품 스페셜 행사가`,
+      D: `출고가 대비 확 낮춘 진열 1대 특가`,
     };
     const badgeByVar: Record<BuiltinVariantKind, string> = {
       A: '진열현품 마지막 1대',
       B: '현품 파격 인하',
-      C: '프리미엄 전시정품',
+      C: '매장보증 전시정품',
       D: '선착순 1대 즉시할인',
     };
     const gradeByVar: Record<BuiltinVariantKind, string> = {
       A: 'DISPLAY LAST 01',
       B: 'S급 컨디션 정품',
-      C: '전문 매니저 검수완료',
+      C: '전문 매니저 검수보증',
       D: '정품 동일 무상보증',
     };
     next.display = {
@@ -812,7 +819,6 @@ export function applySmartThemeVariantTransition(
 ): StorePopSpec {
   const th = MONTHLY_THEMES_12.find((t) => t.m === nextMonth) || MONTHLY_THEMES_12[0];
 
-  // 1) 같은 주제(동일 테마) 내 시안 또는 시즌 컬러 변경 -> 모든 입력칸 100% 유지
   if (prev.tpl === nextTpl) {
     return {
       ...prev,
@@ -824,7 +830,6 @@ export function applySmartThemeVariantTransition(
     };
   }
 
-  // 2) 다른 주제로 변경 -> 직전 주제의 모델 입력값 + 제품 누끼 추출 후 이관
   let carriedModel = '';
   let carriedBrandCat = '';
   let carriedSpecs = '';
@@ -849,7 +854,6 @@ export function applySmartThemeVariantTransition(
 
   const baseTransition = applyThemeVariantMonthPreset(prev, nextTpl, nextVariant, th.m);
 
-  // 양방향 모델·누끼 보존 동기화
   baseTransition.single = {
     ...baseTransition.single,
     modelCode: carriedModel || prev.single.modelCode,
@@ -1010,11 +1014,11 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       editorialSeal: true,
     },
     single: {
-      kicker: `BEST PICK · ${th.m}월 추천`,
+      kicker: `BEST PICK · ${th.m}월 주력`,
       stockBadge: '선착순 한정수량',
       period: th.period,
       lead: th.lead,
-      headline: `${th.shortSeason} 프리미엄 추천 가전`,
+      headline: `${th.shortSeason} 베스트 추천 가전`,
       brandCat: '',
       modelCode: '',
       specs: '',
@@ -1042,7 +1046,7 @@ export function createDefaultStorePopSpec(): StorePopSpec {
     pkg: {
       subKicker: `${th.shortSeason} 고객 최다 선택 다품목 구성`,
       period: th.period,
-      title: `${th.shortSeason} 프리미엄 다품목 패키지`,
+      title: `${th.shortSeason} 다품목 스페셜 세트`,
       saleMode: 'sale',
       subMonths: '60개월',
       baseTotal: '',
@@ -1537,8 +1541,8 @@ export function computePackageSubCalculation(
   const rawTotalNetPrincipalWon =
     baseMonthlyWon > 0 || totalPrincipalWon > 0
       ? isMixedPeriod
-          ? rawPhase1Net * 36 + rawPhase2Net * 24
-          : rawPhase1Net * representativePeriod
+        ? rawPhase1Net * 36 + rawPhase2Net * 24
+        : rawPhase1Net * representativePeriod
       : 0;
   const totalNetPrincipalWon = Math.max(0, rawTotalNetPrincipalWon);
   const totalNetSurplusWon =

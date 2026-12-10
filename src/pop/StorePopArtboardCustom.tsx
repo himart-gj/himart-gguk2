@@ -29,7 +29,6 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
     spec,
     theme,
     isWide,
-    boardW,
     boardH,
     baseBoardStyle,
     interactive,
@@ -67,20 +66,20 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
     };
   };
 
-  // 와이드(TV 16:9) 출력 시 세로형 커스텀 시안의 좌표를 16:9 2단 구도로 자동 적응 매핑
+  // 와이드(TV 16:9) 출력 시 메인 타이틀과 최종 행사가 영역을 대폭 키워 멀리서도 선명하게 인지되도록 매핑
   const resolveRect = (z: CustomPopFieldZone) => {
     const tplIsPortrait = (template.aspect || 0.7) < 1.05;
     if (isWide && tplIsPortrait) {
       if (z.role === 'productStage') {
-        return { x: 0.53, y: 0.1, w: 0.42, h: 0.8, align: 'center' as const };
+        return { x: 0.54, y: 0.09, w: 0.42, h: 0.82, align: 'center' as const };
       }
-      if (z.role === 'branchName') return { x: 0.05, y: 0.05, w: 0.42, h: 0.06, align: 'left' as const };
-      if (z.role === 'kicker') return { x: 0.05, y: 0.14, w: 0.44, h: 0.06, align: 'left' as const };
-      if (z.role === 'headline') return { x: 0.05, y: 0.22, w: 0.45, h: 0.2, align: 'left' as const };
-      if (z.role === 'modelInfo') return { x: 0.05, y: 0.45, w: 0.45, h: 0.1, align: 'left' as const };
-      if (z.role === 'basePrice') return { x: 0.05, y: 0.62, w: 0.3, h: 0.07, align: 'left' as const };
-      if (z.role === 'finalPrice') return { x: 0.05, y: 0.7, w: 0.45, h: 0.16, align: 'left' as const };
-      return { x: 0.05, y: 0.88, w: 0.46, h: 0.07, align: 'left' as const };
+      if (z.role === 'branchName') return { x: 0.05, y: 0.04, w: 0.42, h: 0.05, align: 'left' as const };
+      if (z.role === 'kicker') return { x: 0.05, y: 0.11, w: 0.45, h: 0.06, align: 'left' as const };
+      if (z.role === 'headline') return { x: 0.05, y: 0.19, w: 0.47, h: 0.23, align: 'left' as const };
+      if (z.role === 'modelInfo') return { x: 0.05, y: 0.44, w: 0.46, h: 0.08, align: 'left' as const };
+      if (z.role === 'basePrice') return { x: 0.05, y: 0.58, w: 0.44, h: 0.07, align: 'left' as const };
+      if (z.role === 'finalPrice') return { x: 0.05, y: 0.67, w: 0.47, h: 0.2, align: 'left' as const };
+      return { x: 0.05, y: 0.89, w: 0.47, h: 0.06, align: 'left' as const };
     }
     return { x: z.x, y: z.y, w: z.w, h: z.h, align: z.align };
   };
@@ -163,7 +162,6 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
     );
   };
 
-  // 현재 테마 데이터 매핑
   const tpl = spec.tpl;
   const isPkg = tpl === 'package';
   const isDisp = tpl === 'display';
@@ -247,7 +245,7 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
       (isPkg ? spec.pkg.saveOverride : spec.single.saveOverride)) ||
     (Number.isFinite(nBase) && Number.isFinite(nFin) && nBase > nFin
       ? isSub
-        ? `월 -${Math.round((nBase - nFin) * 10) / 10}만 절감`
+        ? `월 -${Math.round((nBase - nFin) * 10) / 10}만 혜택`
         : `-${Math.round((nBase - nFin) * 10) / 10}만원 혜택`
       : '');
 
@@ -294,10 +292,10 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
     zIndex,
   });
 
-  const baseHeroPx = Math.min(98, Math.max(54, Math.round(rFinal.h * boardH * 0.74)));
-  const heroPricePx = calcHeroPriceFontPx(dispFinalNum, baseHeroPx, 36);
-  const baseHeadPx = Math.min(62, Math.max(32, Math.round(rHeadline.h * boardH * 0.44)));
-  const headlinePx = calcHeadlineFontPx(headlineVal, baseHeadPx, 26);
+  const baseHeroPx = Math.min(138, Math.max(72, Math.round(rFinal.h * boardH * 0.88)));
+  const heroPricePx = calcHeroPriceFontPx(dispFinalNum, baseHeroPx, 46);
+  const baseHeadPx = Math.min(82, Math.max(44, Math.round(rHeadline.h * boardH * 0.58)));
+  const headlinePx = calcHeadlineFontPx(headlineVal, baseHeadPx, 32);
 
   return (
     <article
@@ -310,7 +308,6 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         background: '#FFFFFF',
       }}
     >
-      {/* 1. 업로드한 커스텀 디자인 원본 배경 이미지 */}
       <img
         src={template.bgImageDataUrl}
         alt={template.title}
@@ -325,13 +322,12 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         }}
       />
 
-      {/* 2. 지점명 영역 */}
       <div style={zoneBoxCss(rBranch, zBranch.maskBgColor, template.maskSampleText, 5)}>
         {renderMoveHandle(zBranch)}
         <span
           {...makeEdProps('store', 'branchName')}
           style={{
-            fontSize: '18px',
+            fontSize: '17px',
             fontWeight: 900,
             color: zBranch.textColor,
             letterSpacing: '-0.02em',
@@ -341,7 +337,6 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         </span>
       </div>
 
-      {/* 3. 상단 포인트 배지 / 키커 */}
       <div
         data-pop-role="kicker"
         style={zoneBoxCss(rKicker, zKicker.maskBgColor, template.maskSampleText, 5)}
@@ -353,7 +348,7 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
             display: 'inline-block',
             background: theme.accent,
             color: '#FFFFFF',
-            fontSize: '15.5px',
+            fontSize: '15px',
             fontWeight: 900,
             padding: '5px 15px',
             borderRadius: '99px',
@@ -364,7 +359,6 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         </span>
       </div>
 
-      {/* 4. 메인 헤드라인 */}
       <div style={zoneBoxCss(rHeadline, zHeadline.maskBgColor, template.maskSampleText, 5)}>
         {renderMoveHandle(zHeadline)}
         <h1
@@ -373,8 +367,8 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
           style={{
             fontSize: `${headlinePx}px`,
             fontWeight: 900,
-            lineHeight: 1.08,
-            letterSpacing: '-0.04em',
+            lineHeight: 1.04,
+            letterSpacing: '-0.046em',
             color: zHeadline.textColor,
             wordBreak: 'keep-all',
             margin: 0,
@@ -384,7 +378,6 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         </h1>
       </div>
 
-      {/* 5. 브랜드 · 품목명 · 모델코드 */}
       <div style={zoneBoxCss(rModel, zModel.maskBgColor, template.maskSampleText, 5)}>
         {renderMoveHandle(zModel)}
         {isPkg ? (
@@ -392,7 +385,7 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
             style={{
               display: 'flex',
               flexWrap: 'wrap',
-              gap: '8px',
+              gap: '6px',
               justifyContent:
                 rModel.align === 'center'
                   ? 'center'
@@ -406,11 +399,11 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
                 <span
                   key={it.id}
                   style={{
-                    background: 'rgba(15,23,42,0.82)',
+                    background: 'rgba(15,23,42,0.84)',
                     color: '#FFFFFF',
-                    fontSize: '14px',
+                    fontSize: '12.5px',
                     fontWeight: 800,
-                    padding: '4px 11px',
+                    padding: '3px 10px',
                     borderRadius: '99px',
                   }}
                 >
@@ -418,7 +411,7 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
                 </span>
               ))
             ) : (
-              <span style={{ fontSize: '16px', fontWeight: 800, color: zModel.textColor, opacity: 0.7 }}>
+              <span style={{ fontSize: '14.5px', fontWeight: 800, color: zModel.textColor, opacity: 0.72 }}>
                 {thumbnailMode ? 'TV + 냉장고 + 세탁건조기 세트' : '좌측에서 세트 품목을 추가해 주세요'}
               </span>
             )}
@@ -428,14 +421,14 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '10px',
+              gap: '9px',
               flexWrap: 'wrap',
             }}
           >
             <span
               {...makeEdProps(isDisp ? 'display' : 'single', 'brandCat')}
               style={{
-                fontSize: '18.5px',
+                fontSize: '16px',
                 fontWeight: 800,
                 color: zModel.textColor,
               }}
@@ -447,7 +440,7 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
               {...makeEdProps(isDisp ? 'display' : 'single', 'modelCode')}
               style={{
                 fontFamily: 'Inter, sans-serif',
-                fontSize: '20px',
+                fontSize: '17.5px',
                 fontWeight: 900,
                 color: theme.accent,
               }}
@@ -459,7 +452,6 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         )}
       </div>
 
-      {/* 6. 제품 실사 누끼 스테이지 (단품 또는 세트 다품목 드래그·리사이즈 무대) */}
       <div
         ref={stageRef}
         onClick={() => onSelectPkgItem?.(null)}
@@ -594,43 +586,44 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         )}
       </div>
 
-      {/* 7. 기준가 / 정상가 */}
-      {(dispBaseNum || interactive) && (
+      {(dispBaseNum || autoSaveBadge || interactive) && (
         <div style={zoneBoxCss(rBase, zBase.maskBgColor, template.maskSampleText, 6)}>
           {renderMoveHandle(zBase)}
           <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '8px',
+              gap: '10px',
               flexWrap: 'wrap',
             }}
           >
-            <span
-              style={{
-                fontSize: '18.5px',
-                fontWeight: 800,
-                color: zBase.textColor,
-                opacity: 0.78,
-                textDecoration: dispBaseNum ? 'line-through' : 'none',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {isDisp ? '출고가 ' : isSub ? '월 기본료 ' : '기준가 '}
-              <span {...makeEdProps(baseSection, baseField)}>
-                {dispBaseNum || (interactive ? '000' : '')}
+            {(dispBaseNum || interactive) && (
+              <span
+                style={{
+                  fontSize: '18.5px',
+                  fontWeight: 800,
+                  color: zBase.textColor,
+                  opacity: 0.8,
+                  textDecoration: dispBaseNum ? 'line-through' : 'none',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {isDisp ? '출고가 ' : isSub ? '월 기본료 ' : '기준가 '}
+                <span {...makeEdProps(baseSection, baseField)}>
+                  {dispBaseNum || (interactive ? '000' : '')}
+                </span>
+                만원
               </span>
-              만원
-            </span>
+            )}
             {autoSaveBadge && (
               <span
                 style={{
                   background: theme.accent,
                   color: '#FFFFFF',
-                  fontSize: '13.5px',
+                  fontSize: '17px',
                   fontWeight: 900,
-                  padding: '3px 9px',
-                  borderRadius: '6px',
+                  padding: '4px 13px',
+                  borderRadius: '7px',
                   whiteSpace: 'nowrap',
                 }}
               >
@@ -641,7 +634,6 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         </div>
       )}
 
-      {/* 8. 최종 최대혜택가 (자릿수 자동 스케일 & 줄바꿈 원천 차단) */}
       <div
         data-pop-role="hero-price"
         style={zoneBoxCss(rFinal, zFinal.maskBgColor, template.maskSampleText, 6)}
@@ -659,7 +651,7 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
           {isSub && (
             <span
               style={{
-                fontSize: `${Math.max(22, Math.round(heroPricePx * 0.36))}px`,
+                fontSize: `${Math.max(24, Math.round(heroPricePx * 0.34))}px`,
                 fontWeight: 900,
                 color: zFinal.textColor,
               }}
@@ -671,10 +663,10 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
             {...makeEdProps(finalSection, finalField)}
             style={{
               fontFamily: 'Inter, Pretendard, sans-serif',
-              fontSize: hasFinal || thumbnailMode ? `${heroPricePx}px` : '44px',
+              fontSize: hasFinal || thumbnailMode ? `${heroPricePx}px` : '52px',
               fontWeight: 900,
-              lineHeight: 0.9,
-              letterSpacing: '-0.05em',
+              lineHeight: 0.86,
+              letterSpacing: '-0.054em',
               color: zFinal.textColor,
               fontVariantNumeric: 'tabular-nums',
               opacity: hasFinal || thumbnailMode ? 1 : interactive ? 0.3 : 0,
@@ -685,7 +677,7 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
           {(hasFinal || interactive || thumbnailMode) && (
             <span
               style={{
-                fontSize: `${Math.max(22, Math.round(heroPricePx * 0.34))}px`,
+                fontSize: `${Math.max(24, Math.round(heroPricePx * 0.32))}px`,
                 fontWeight: 900,
                 color: zFinal.textColor,
               }}
@@ -696,16 +688,15 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         </div>
       </div>
 
-      {/* 9. 하단 혜택 조건 / 유의 문구 */}
       <div style={zoneBoxCss(rBenefit, zBenefit.maskBgColor, template.maskSampleText, 5)}>
         {renderMoveHandle(zBenefit)}
         <div
           {...makeEdProps(benefitSection, benefitField)}
           style={{
-            fontSize: '14.5px',
+            fontSize: '13px',
             fontWeight: 700,
             color: zBenefit.textColor,
-            lineHeight: 1.35,
+            lineHeight: 1.3,
             wordBreak: 'keep-all',
           }}
         >

@@ -1,7 +1,10 @@
 import React from 'react';
-import { calcHeadlineFontPx,
+import {
+  calcHeadlineFontPx,
   calcHeroPriceFontPx,
-  formatManwonDisplay, parseManwonNumber } from './storePopStudioConfig';
+  formatManwonDisplay,
+  parseManwonNumber,
+} from './storePopStudioConfig';
 import {
   ArtboardSharedCtx,
   EmptyProductStagePrompt,
@@ -78,24 +81,25 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
     .slice(0, 3);
 
   /* ═══════════════════════════════════════════════════════════════════
-     [시안 B] 자이언트 할인율 빅타이포 (무박스 · 초대형 타이포 · 거대 할인율 백그라운드)
-     - 텍스트 박스 없이 거대한 할인율 숫자·극태 헤드라인·실선 오픈 가격으로 압도
+     [시안 B] 자이언트 할인율 워터마크 (무박스 거대 -XX% 배경 + 78px 타이틀 + 146px 특가)
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'B') {
+    const heroFontPx = calcHeroPriceFontPx(dispHeroNum, isWide ? 120 : 146, 48);
+    const headFontPx = calcHeadlineFontPx(dp.headline, isWide ? 64 : 78, 36);
+
     return (
       <article
         className="store-pop-artboard"
         style={{ ...baseBoardStyle, background: '#FFFFFF', color: '#0F172A' }}
       >
-        {/* 배경 자이언트 워터마크 타이포 */}
         <div
           aria-hidden="true"
           style={{
             position: 'absolute',
             right: '24px',
-            top: isWide ? '56px' : '78px',
+            top: isWide ? '54px' : '74px',
             fontFamily: 'Inter, sans-serif',
-            fontSize: isWide ? '180px' : '230px',
+            fontSize: isWide ? '185px' : '235px',
             fontWeight: 900,
             lineHeight: 0.8,
             letterSpacing: '-0.07em',
@@ -115,24 +119,22 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             zIndex: 2,
             flex: 1,
             minHeight: 0,
-            padding: isWide ? '20px 50px 16px' : '28px 50px 22px',
+            padding: isWide ? '16px 50px 14px' : '24px 50px 20px',
             display: isWide ? 'grid' : 'flex',
             flexDirection: 'column',
-            gridTemplateColumns: isWide ? '52% 48%' : undefined,
+            gridTemplateColumns: isWide ? '54% 46%' : undefined,
             gridTemplateRows: isWide ? '1fr auto' : undefined,
-            gap: isWide ? '16px 38px' : undefined,
+            gap: isWide ? '14px 34px' : undefined,
           }}
         >
-          {/* 무박스 빅타이포 상단 */}
-          <div style={isWide ? { gridColumn: 1, gridRow: 1 } : undefined}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+          <div style={isWide ? { gridColumn: 1, gridRow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' } : undefined}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
               <span
                 {...makeEdProps('display', 'badgeText')}
                 style={{
-                  fontSize: '18px',
+                  fontSize: '17px',
                   fontWeight: 900,
                   color: theme.accent,
-                  letterSpacing: '-0.01em',
                 }}
               >
                 ● {dp.badgeText}
@@ -141,7 +143,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               <span
                 {...makeEdProps('display', 'conditionGrade')}
                 style={{
-                  fontSize: '17px',
+                  fontSize: '16px',
                   fontWeight: 900,
                   color: theme.primary,
                   textDecoration: 'underline',
@@ -158,12 +160,12 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               data-pop-role="headline"
               {...makeEdProps('display', 'headline')}
               style={{
-                fontSize: `${calcHeadlineFontPx(dp.headline, isWide ? 54 : 68, 26)}px`,
+                fontSize: `${headFontPx}px`,
                 fontWeight: 900,
                 lineHeight: 1.02,
                 letterSpacing: '-0.048em',
                 color: '#0F172A',
-                marginTop: '12px',
+                marginTop: '10px',
                 wordBreak: 'keep-all',
               }}
             >
@@ -173,19 +175,19 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             {hasModelInfo && (
               <div
                 style={{
-                  marginTop: '16px',
-                  paddingTop: '14px',
+                  marginTop: '12px',
+                  paddingTop: '10px',
                   borderTop: '2px solid #0F172A',
                   display: 'flex',
                   alignItems: 'baseline',
                   justifyContent: 'space-between',
-                  gap: '12px',
+                  gap: '10px',
                   flexWrap: 'wrap',
                 }}
               >
                 <span
                   {...makeEdProps('display', 'brandCat')}
-                  style={{ fontSize: '19px', fontWeight: 800, color: dp.brandCat ? '#334155' : '#94A3B8' }}
+                  style={{ fontSize: '15.5px', fontWeight: 800, color: dp.brandCat ? '#334155' : '#94A3B8' }}
                 >
                   {dp.brandCat || (thumbnailMode ? '프리미엄 진열 정품' : interactive ? '브랜드 · 품목명' : '')}
                 </span>
@@ -193,12 +195,12 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   {...makeEdProps('display', 'modelCode')}
                   style={{
                     fontFamily: 'Inter, sans-serif',
-                    fontSize: '22px',
+                    fontSize: '18px',
                     fontWeight: 900,
                     color: dp.modelCode ? theme.accent : '#94A3B8',
                   }}
                 >
-                  {dp.modelCode || (thumbnailMode ? 'DISPLAY-01' : interactive ? '모델코드' : '')}
+                  {dp.modelCode || (thumbnailMode ? 'DISPLAY-02' : interactive ? '모델코드' : '')}
                 </code>
               </div>
             )}
@@ -206,18 +208,18 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             {trustArr.length > 0 && (
               <div
                 style={{
-                  marginTop: '10px',
+                  marginTop: '8px',
                   display: 'flex',
                   flexWrap: 'wrap',
-                  gap: '12px',
-                  fontSize: '14.5px',
+                  gap: '10px',
+                  fontSize: '12.5px',
                   fontWeight: 800,
                   color: '#475569',
                 }}
               >
                 {trustArr.map((tr, i) => (
                   <span key={i}>
-                    <b style={{ color: theme.accent, marginRight: '4px' }}>✓</b>
+                    <b style={{ color: theme.accent, marginRight: '3px' }}>✓</b>
                     {tr}
                   </span>
                 ))}
@@ -225,7 +227,6 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             )}
           </div>
 
-          {/* 오픈 오브제 무대 + 원형 할인율 스탬프 */}
           <div
             style={
               isWide
@@ -244,7 +245,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    margin: '14px 0',
+                    margin: '10px 0',
                   }
             }
           >
@@ -258,12 +259,13 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               }}
             />
             {dp.customImg ? (
-              <img data-pop-role="product-img"
+              <img
+                data-pop-role="product-img"
                 src={dp.customImg}
                 alt={dp.modelCode || '전시 제품'}
                 style={{
-                  maxHeight: isWide ? '390px' : '420px',
-                  maxWidth: '530px',
+                  maxHeight: isWide ? '405px' : '425px',
+                  maxWidth: '94%',
                   objectFit: 'contain',
                   position: 'relative',
                   zIndex: 2,
@@ -282,8 +284,8 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               <div
                 style={{
                   position: 'absolute',
-                  right: '14px',
-                  top: '12px',
+                  right: '10px',
+                  top: '10px',
                   width: '126px',
                   height: '126px',
                   borderRadius: '50%',
@@ -298,23 +300,22 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   zIndex: 3,
                 }}
               >
-                <span style={{ fontSize: '12px', fontWeight: 900, opacity: 0.9 }}>출고가 대비</span>
-                <b style={{ fontFamily: 'Inter, sans-serif', fontSize: '34px', fontWeight: 900, lineHeight: 1.0 }}>
+                <span style={{ fontSize: '11.5px', fontWeight: 900, opacity: 0.92 }}>출고가 대비</span>
+                <b style={{ fontFamily: 'Inter, sans-serif', fontSize: '33px', fontWeight: 900, lineHeight: 1.0 }}>
                   {discPct > 0 ? `-${discPct}%` : `-${diffAmt}만`}
                 </b>
-                <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#FFE600', marginTop: '2px' }}>
+                <span style={{ fontSize: '12px', fontWeight: 900, color: '#FFE600', marginTop: '2px' }}>
                   즉시 인하
                 </span>
               </div>
             )}
           </div>
 
-          {/* 무박스 실선 오픈 프라이스 */}
           <div
             style={{
               ...(isWide ? { gridColumn: 1, gridRow: 2 } : {}),
-              paddingTop: '16px',
-              borderTop: '4px solid #0F172A',
+              paddingTop: '14px',
+              borderTop: '4.5px solid #0F172A',
               display: 'flex',
               alignItems: 'flex-end',
               justifyContent: 'space-between',
@@ -322,19 +323,36 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             }}
           >
             <div>
-              <div style={{ fontSize: '18.5px', fontWeight: 900, color: theme.primary }}>
-                {dp.showExtraCard ? '진열할인 + 제휴혜택 최종가' : '전시 현품 특별할인가'}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '19.5px', fontWeight: 900, color: theme.primary }}>
+                  {dp.showExtraCard ? '제휴혜택 최종 진열특가' : '전시 현품 특별행사가'}
+                </span>
+                {diffAmt > 0 && (
+                  <span
+                    style={{
+                      background: theme.accent,
+                      color: '#FFFFFF',
+                      fontSize: '18.5px',
+                      fontWeight: 900,
+                      padding: '4px 13px',
+                      borderRadius: '7px',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    -{diffAmt}만원 할인
+                  </span>
+                )}
               </div>
               {dispListNum && (
-                <div style={{ fontSize: '18px', fontWeight: 700, color: '#64748B', marginTop: '4px' }}>
-                  출고가 <s>{dispListNum}만원</s>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: '#64748B', marginTop: '4px', whiteSpace: 'nowrap' }}>
+                  출고가 <s {...makeEdProps('display', 'listPrice')}>{dispListNum}만원</s>
                   {dp.showExtraCard && dispMidNum ? ` → 진열가 ${dispMidNum}만원` : ''}
                 </div>
               )}
               {dp.benefit && (
                 <div
                   {...makeEdProps('display', 'benefit')}
-                  style={{ fontSize: '14.5px', fontWeight: 700, color: '#475569', marginTop: '4px' }}
+                  style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569', marginTop: '4px' }}
                 >
                   {dp.benefit}
                 </div>
@@ -347,10 +365,10 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
                 style={{
                   fontFamily: 'Inter, sans-serif',
-                  fontSize: hasHeroNum || thumbnailMode ? `${calcHeroPriceFontPx(dispHeroNum, isWide ? 90 : 114, 36)}px` : '50px',
+                  fontSize: hasHeroNum || thumbnailMode ? `${heroFontPx}px` : '54px',
                   whiteSpace: 'nowrap',
                   fontWeight: 900,
-                  lineHeight: 0.85,
+                  lineHeight: 0.84,
                   letterSpacing: '-0.055em',
                   fontVariantNumeric: 'tabular-nums',
                   opacity: hasHeroNum || thumbnailMode ? 1 : interactive ? 0.28 : 0,
@@ -359,7 +377,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 {dispHeroNum}
               </span>
               {showPriceUnit && (
-                <span style={{ fontSize: '35px', fontWeight: 900, color: '#0F172A' }}>만원</span>
+                <span style={{ fontSize: isWide ? '36px' : '42px', fontWeight: 900, color: '#0F172A' }}>만원</span>
               )}
             </div>
           </div>
@@ -371,40 +389,45 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     [시안 C] 딥 백드롭 쇼케이스 (포스터 전체 진한 시즌 컬러 뒷배경 + 화이트 프라이스 시트)
-     - 진열 상품이 새 프리미엄 오브제처럼 빛나도록 전체 다크 시즌 뒷배경 + 핀조명 연출
+     [시안 C] 보증 갤러리 골드 프레임 (뮤지엄 아이보리 보증서 + 골드 이중 프레임 + 딥네이비 명판)
+     - 기존 중복 올다크 시안을 대체하는 품격 높은 정품 보증서 & 대형 가격 명판 디자인
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'C') {
+    const heroFontPx = calcHeroPriceFontPx(dispHeroNum, isWide ? 112 : 134, 46);
+    const headFontPx = calcHeadlineFontPx(dp.headline, isWide ? 58 : 70, 34);
+    const goldStroke = '#B4832E';
+    const royalNavy = '#132238';
+
     return (
       <article
         className="store-pop-artboard"
         style={{
           ...baseBoardStyle,
-          background: `linear-gradient(160deg, ${theme.primary} 0%, #090D16 58%, ${theme.primary} 100%)`,
-          color: '#F8FAFC',
+          background: '#FCFBF7',
+          color: '#132238',
         }}
       >
+        {/* 골드 이중 보증서 프레임 */}
         <div
           aria-hidden="true"
           style={{
             position: 'absolute',
-            left: '50%',
-            top: '42%',
-            width: '560px',
-            height: '560px',
-            transform: 'translate(-50%, -50%)',
-            borderRadius: '50%',
-            background: `radial-gradient(circle, ${theme.accent} 0%, rgba(0,0,0,0) 68%)`,
-            opacity: 0.24,
+            inset: '14px',
+            border: `2px solid ${goldStroke}`,
             pointerEvents: 'none',
-            zIndex: 0,
+            zIndex: 4,
           }}
-        />
+        >
+          <div
+            style={{
+              position: 'absolute',
+              inset: '5px',
+              border: '1px solid rgba(180,131,46,0.45)',
+            }}
+          />
+        </div>
 
-        {renderMasthead(`${theme.en} · SHOWCASE DISPLAY`, {
-          darkBg: true,
-          rightColor: '#FDE68A',
-        })}
+        {renderMasthead(`${theme.en} · CERTIFIED DISPLAY`, { rightColor: goldStroke })}
 
         <div
           style={{
@@ -412,27 +435,28 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             zIndex: 2,
             flex: 1,
             minHeight: 0,
-            padding: isWide ? '18px 48px' : '24px 48px 22px',
+            padding: isWide ? '14px 50px 14px' : '22px 50px 20px',
             display: isWide ? 'grid' : 'flex',
             flexDirection: 'column',
-            gridTemplateColumns: isWide ? '50% 50%' : undefined,
+            gridTemplateColumns: isWide ? '54% 46%' : undefined,
             gridTemplateRows: isWide ? '1fr auto' : undefined,
-            gap: isWide ? '16px 36px' : undefined,
+            gap: isWide ? '14px 32px' : undefined,
           }}
         >
-          <div style={isWide ? { gridColumn: 1, gridRow: 1 } : undefined}>
+          <div style={isWide ? { gridColumn: 1, gridRow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' } : undefined}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '14px' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px', flexWrap: 'wrap' }}>
                   <span
                     {...makeEdProps('display', 'badgeText')}
                     style={{
-                      background: theme.accent,
-                      color: '#FFFFFF',
-                      fontSize: '15px',
+                      background: royalNavy,
+                      color: '#FDE68A',
+                      fontSize: '14.5px',
                       fontWeight: 900,
-                      padding: '6px 16px',
-                      borderRadius: '99px',
+                      padding: '5px 15px',
+                      borderRadius: '6px',
+                      border: `1.5px solid ${goldStroke}`,
                     }}
                   >
                     {dp.badgeText}
@@ -440,27 +464,28 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   <span
                     {...makeEdProps('display', 'conditionGrade')}
                     style={{
-                      border: '1.5px solid rgba(253,230,138,0.55)',
-                      color: '#FDE68A',
-                      fontSize: '14.5px',
+                      background: '#FBF5E6',
+                      border: `1.5px solid ${goldStroke}`,
+                      color: '#855812',
+                      fontSize: '14px',
                       fontWeight: 900,
-                      padding: '5px 14px',
-                      borderRadius: '99px',
+                      padding: '4px 13px',
+                      borderRadius: '6px',
                     }}
                   >
-                    {dp.conditionGrade}
+                    ★ {dp.conditionGrade}
                   </span>
                 </div>
 
                 <h1
-              data-pop-role="headline"
+                  data-pop-role="headline"
                   {...makeEdProps('display', 'headline')}
                   style={{
-                    fontSize: `${calcHeadlineFontPx(dp.headline, isWide ? 44 : 54, 26)}px`,
+                    fontSize: `${headFontPx}px`,
                     fontWeight: 900,
-                    lineHeight: 1.06,
-                    letterSpacing: '-0.044em',
-                    color: '#FFFFFF',
+                    lineHeight: 1.04,
+                    letterSpacing: '-0.046em',
+                    color: royalNavy,
                     wordBreak: 'keep-all',
                   }}
                 >
@@ -470,51 +495,49 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
 
               {!isWide && (
                 <SignatureEditorialSeal
-                  color="#FDE68A"
-                  sub="DISPLAY VERIFIED"
+                  color={goldStroke}
+                  sub="OFFICIAL WARRANTY"
                   badgeText={discPct > 0 ? `-${discPct}%` : 'S-GRADE'}
                 />
               )}
             </div>
 
-            {hasModelInfo && (
-              <div
-                style={{
-                  marginTop: '14px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '12px',
-                  padding: '8px 18px',
-                  borderRadius: '12px',
-                  background: 'rgba(255,255,255,0.09)',
-                  border: '1px solid rgba(255,255,255,0.2)',
-                }}
-              >
-                <span {...makeEdProps('display', 'brandCat')} style={{ fontSize: '18px', fontWeight: 800, color: '#E2E8F0' }}>
-                  {dp.brandCat || (thumbnailMode ? '프리미엄 전시 정품' : interactive ? '브랜드 · 품목명' : '')}
-                </span>
-                <code
-                  {...makeEdProps('display', 'modelCode')}
-                  style={{ fontFamily: 'Inter, sans-serif', fontSize: '20px', fontWeight: 900, color: '#FDE68A' }}
-                >
-                  {dp.modelCode || (thumbnailMode ? 'SHOWCASE-01' : interactive ? '모델코드' : '')}
-                </code>
-              </div>
-            )}
-
-            {trustArr.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '12px' }}>
+            {(hasModelInfo || trustArr.length > 0) && (
+              <div style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+                {hasModelInfo && (
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '5px 14px',
+                      borderRadius: '8px',
+                      background: '#FFFFFF',
+                      border: '1.5px solid #E2D9C5',
+                    }}
+                  >
+                    <span {...makeEdProps('display', 'brandCat')} style={{ fontSize: '14.5px', fontWeight: 800, color: '#334155' }}>
+                      {dp.brandCat || (thumbnailMode ? '매장 보증 전시정품' : interactive ? '브랜드 · 품목' : '')}
+                    </span>
+                    <code
+                      {...makeEdProps('display', 'modelCode')}
+                      style={{ fontFamily: 'Inter, sans-serif', fontSize: '16px', fontWeight: 900, color: theme.accent }}
+                    >
+                      {dp.modelCode || (thumbnailMode ? 'CERT-03' : interactive ? '모델코드' : '')}
+                    </code>
+                  </span>
+                )}
                 {trustArr.map((tr, i) => (
                   <span
                     key={i}
                     style={{
-                      background: 'rgba(255,255,255,0.08)',
-                      border: '1px solid rgba(255,255,255,0.16)',
+                      background: '#FBF5E6',
+                      border: '1px solid rgba(180,131,46,0.4)',
                       borderRadius: '99px',
-                      padding: '5px 13px',
-                      fontSize: '13.5px',
+                      padding: '4px 11px',
+                      fontSize: '12px',
                       fontWeight: 800,
-                      color: '#F1F5F9',
+                      color: royalNavy,
                     }}
                   >
                     ✓ {tr}
@@ -524,161 +547,149 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             )}
           </div>
 
-          {/* 핀조명 갤러리 스테이지 */}
+          {/* 정품 보증 아이보리 갤러리 무대 */}
           <div
             style={
               isWide
                 ? {
                     gridColumn: 2,
                     gridRow: '1 / 3',
+                    background: '#FFFFFF',
+                    borderRadius: '24px',
+                    border: `1.5px solid rgba(180,131,46,0.45)`,
                     position: 'relative',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
+                    padding: '16px',
                   }
                 : {
                     flex: 1,
                     minHeight: 0,
+                    margin: '12px 0',
+                    background: 'linear-gradient(180deg, #FFFFFF 0%, #F7F2E7 100%)',
+                    borderRadius: '24px',
+                    border: '1.5px solid #E5DEC9',
                     position: 'relative',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    margin: '14px 0',
+                    padding: '16px',
                   }
             }
           >
-            <div
-              style={{
-                position: 'absolute',
-                width: isWide ? '380px' : '440px',
-                height: isWide ? '380px' : '440px',
-                borderRadius: '50%',
-                background: 'radial-gradient(circle, rgba(255,255,255,0.20) 0%, rgba(255,255,255,0) 68%)',
-              }}
-            />
             {dp.customImg ? (
-              <img data-pop-role="product-img"
+              <img
+                data-pop-role="product-img"
                 src={dp.customImg}
                 alt={dp.modelCode || '전시 제품'}
                 style={{
-                  maxHeight: isWide ? '385px' : '415px',
-                  maxWidth: '530px',
+                  maxHeight: isWide ? '395px' : '400px',
+                  maxWidth: '92%',
                   objectFit: 'contain',
                   position: 'relative',
                   zIndex: 2,
-                  filter: 'drop-shadow(0 24px 38px rgba(0,0,0,0.62))',
+                  filter: 'drop-shadow(0 22px 32px rgba(19,34,56,0.22))',
                 }}
               />
             ) : (
               <EmptyProductStagePrompt
                 interactive={interactive}
                 thumbnailMode={thumbnailMode}
-                dark
-                accentColor={theme.accent}
+                accentColor={goldStroke}
               />
             )}
           </div>
 
-          {/* 고대비 화이트 갤러리 프라이스 시트 */}
+          {/* 하단 딥 로얄네이비 & 골드 보증 명판 가격 볼트 */}
           <div
             style={{
               ...(isWide ? { gridColumn: 1, gridRow: 2 } : {}),
-              background: '#FFFFFF',
-              color: '#0F172A',
+              background: royalNavy,
+              color: '#FFFFFF',
               borderRadius: '20px',
-              borderTop: `7px solid ${theme.gold}`,
-              padding: isWide ? '18px 26px' : '22px 30px',
-              boxShadow: '0 22px 44px rgba(0,0,0,0.42)',
+              border: `2.5px solid ${goldStroke}`,
+              padding: isWide ? '16px 26px' : '20px 28px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '16px',
+              boxShadow: '0 18px 36px rgba(19,34,56,0.22)',
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                paddingBottom: '10px',
-                borderBottom: '1.5px dashed #CBD5E1',
-              }}
-            >
-              <span style={{ fontSize: '19px', fontWeight: 900, color: theme.primary }}>
-                {dp.showExtraCard ? '진열할인 + 제휴혜택 최종가' : '쇼룸 전시정품 스페셜가'}
-              </span>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                {dispListNum && (
-                  <span style={{ fontSize: '17.5px', fontWeight: 700, color: '#64748B', textDecoration: 'line-through' }}>
-                    출고가 {dispListNum}만원
-                  </span>
-                )}
-                {diffAmt > 0 && (
-                  <span
-                    style={{
-                      background: theme.accent,
-                      color: '#FFFFFF',
-                      fontSize: '15px',
-                      fontWeight: 900,
-                      padding: '4px 12px',
-                      borderRadius: '6px',
-                    }}
-                  >
-                    -{diffAmt}만원 인하
-                  </span>
-                )}
+            <div style={{ minWidth: 0 }}>
+              {diffAmt > 0 && (
+                <span
+                  style={{
+                    display: 'inline-block',
+                    background: '#FFE600',
+                    color: royalNavy,
+                    fontSize: '18.5px',
+                    fontWeight: 900,
+                    padding: '4px 14px',
+                    borderRadius: '7px',
+                    marginBottom: '6px',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  -{diffAmt}만원 특별인하 {discPct > 0 ? `(${discPct}%↓)` : ''}
+                </span>
+              )}
+              {dispListNum && (
+                <div style={{ fontSize: '17.5px', fontWeight: 700, color: 'rgba(255,255,255,0.75)', whiteSpace: 'nowrap' }}>
+                  출고가 <s {...makeEdProps('display', 'listPrice')}>{dispListNum}만원</s>
+                  {dp.showExtraCard && dispMidNum ? ` → 진열가 ${dispMidNum}만원` : ''}
+                </div>
+              )}
+              <div
+                {...makeEdProps('display', 'benefit')}
+                style={{ fontSize: '12px', fontWeight: 600, color: 'rgba(255,255,255,0.82)', marginTop: '4px', lineHeight: 1.3 }}
+              >
+                {dp.benefit}
               </div>
             </div>
 
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'baseline',
-                justifyContent: 'space-between',
-                marginTop: '12px',
-                gap: '12px',
-              }}
-            >
-              <div style={{ fontSize: '14.5px', fontWeight: 700, color: '#475569' }}>
-                {dp.showExtraCard && dispMidNum ? (
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: '#1E293B', marginBottom: '2px' }}>
-                    기본 진열특가 {dispMidNum}만원
-                  </div>
-                ) : null}
-                <span {...makeEdProps('display', 'benefit')}>{dp.benefit}</span>
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', color: theme.accent, flexShrink: 0 }}>
+            <div style={{ textAlign: 'right', flexShrink: 0 }}>
+              <span style={{ display: 'block', fontSize: '16.5px', fontWeight: 900, color: '#FDE68A' }}>
+                {dp.showExtraCard ? '제휴혜택 최종 보증특가' : '전시정품 스페셜 행사가'}
+              </span>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '5px', color: '#FFE600' }}>
                 <span
                   data-pop-role="hero-price"
-                {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
+                  {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
                   style={{
                     fontFamily: 'Inter, sans-serif',
-                    fontSize: hasHeroNum || thumbnailMode ? `${calcHeroPriceFontPx(dispHeroNum, isWide ? 80 : 98, 36)}px` : '46px',
-                  whiteSpace: 'nowrap',
+                    fontSize: hasHeroNum || thumbnailMode ? `${heroFontPx}px` : '52px',
+                    whiteSpace: 'nowrap',
                     fontWeight: 900,
-                    lineHeight: 0.9,
-                    letterSpacing: '-0.05em',
+                    lineHeight: 0.85,
+                    letterSpacing: '-0.054em',
                     fontVariantNumeric: 'tabular-nums',
-                    opacity: hasHeroNum || thumbnailMode ? 1 : interactive ? 0.28 : 0,
+                    opacity: hasHeroNum || thumbnailMode ? 1 : interactive ? 0.3 : 0,
                   }}
                 >
                   {dispHeroNum}
                 </span>
                 {showPriceUnit && (
-                  <span style={{ fontSize: '32px', fontWeight: 900, color: '#0F172A' }}>만원</span>
+                  <span style={{ fontSize: isWide ? '34px' : '40px', fontWeight: 900, color: '#FFFFFF' }}>만원</span>
                 )}
               </div>
             </div>
           </div>
         </div>
 
-        {renderFooter('전시 쇼케이스 문의', true)}
+        {renderFooter('전시 보증상품 문의', false)}
       </article>
     );
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     [시안 D] 리테일 프라이스 슬래시 (레퍼런스 감성 · 3단 계단식 가격 비교 쇼카드)
-     - himart-display-print 스타일을 세계적 리테일 그리드로 승화 (출고가→진열가→최종가)
+     [시안 D] 프라이스 드롭 스텝 쇼카드 (강렬한 컬러 헤더 + 풀폭 무대 + 계단식 가격 인하 보드)
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'D') {
+    const heroFontPx = calcHeroPriceFontPx(dispHeroNum, isWide ? 112 : 134, 46);
+    const headFontPx = calcHeadlineFontPx(dp.headline, isWide ? 56 : 68, 34);
+
     return (
       <article
         className="store-pop-artboard"
@@ -688,7 +699,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           style={{
             background: theme.accent,
             color: '#FFFFFF',
-            padding: isWide ? '18px 46px' : '22px 46px',
+            padding: isWide ? '16px 46px' : '20px 46px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -700,7 +711,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             <span
               {...makeEdProps('store', 'branchName')}
               style={{
-                fontSize: '18.5px',
+                fontSize: '18px',
                 fontWeight: 900,
                 paddingLeft: '12px',
                 borderLeft: '2px solid rgba(255,255,255,0.45)',
@@ -713,11 +724,11 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             <span
               {...makeEdProps('display', 'conditionGrade')}
               style={{
-                background: 'rgba(0,0,0,0.22)',
+                background: 'rgba(0,0,0,0.24)',
                 color: '#FFFFFF',
-                fontSize: '14px',
+                fontSize: '13.5px',
                 fontWeight: 800,
-                padding: '6px 13px',
+                padding: '5px 13px',
                 borderRadius: '99px',
               }}
             >
@@ -728,9 +739,9 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               style={{
                 background: '#FFE600',
                 color: '#0F172A',
-                fontSize: '15px',
+                fontSize: '14.5px',
                 fontWeight: 900,
-                padding: '6px 15px',
+                padding: '5px 15px',
                 borderRadius: '99px',
               }}
             >
@@ -743,232 +754,203 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           style={{
             flex: 1,
             minHeight: 0,
-            padding: isWide ? '16px 44px' : '22px 42px 18px',
-            display: 'flex',
+            padding: isWide ? '14px 46px 12px' : '20px 44px 16px',
+            display: isWide ? 'grid' : 'flex',
             flexDirection: 'column',
-            gap: '14px',
+            gridTemplateColumns: isWide ? '54% 46%' : undefined,
+            gridTemplateRows: isWide ? '1fr auto' : undefined,
+            gap: isWide ? '12px 30px' : '12px',
           }}
         >
-          {/* 상단 타이틀 + 모델 코드 바 */}
-          <div
-            style={{
-              background: '#FFFFFF',
-              borderRadius: '18px',
-              border: `2px solid ${theme.primary}`,
-              padding: isWide ? '14px 24px' : '20px 26px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '16px',
-              flexWrap: 'wrap',
-            }}
-          >
-            <div>
-              <h1
+          {/* 상단 대형 타이틀 + 인라인 모델/검수 배지 (기존 좁은 좌측 체크박스를 해제해 타이틀과 무대를 극대화) */}
+          <div style={isWide ? { gridColumn: 1, gridRow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' } : undefined}>
+            <h1
               data-pop-role="headline"
-                {...makeEdProps('display', 'headline')}
-                style={{
-                  fontSize: `${calcHeadlineFontPx(dp.headline, isWide ? 36 : 44, 26)}px`,
-                  fontWeight: 900,
-                  lineHeight: 1.08,
-                  letterSpacing: '-0.04em',
-                }}
-              >
-                {dp.headline}
-              </h1>
-              {specArr.length > 0 && (
-                <div style={{ fontSize: '14.5px', fontWeight: 700, color: '#64748B', marginTop: '4px' }}>
-                  {specArr.join(' · ')}
-                </div>
-              )}
-            </div>
-
-            {hasModelInfo && (
-              <div
-                style={{
-                  background: theme.surfaceTint,
-                  borderRadius: '12px',
-                  padding: '10px 18px',
-                  textAlign: 'right',
-                }}
-              >
-                <div {...makeEdProps('display', 'brandCat')} style={{ fontSize: '14.5px', fontWeight: 800, color: '#475569' }}>
-                  {dp.brandCat || (thumbnailMode ? '진열 현품 모델' : interactive ? '브랜드 · 품목' : '')}
-                </div>
-                <code
-                  {...makeEdProps('display', 'modelCode')}
-                  style={{ fontFamily: 'Inter, sans-serif', fontSize: '20px', fontWeight: 900, color: theme.primary }}
-                >
-                  {dp.modelCode || (thumbnailMode ? 'DISPLAY-D' : interactive ? '모델코드' : '')}
-                </code>
-              </div>
-            )}
-          </div>
-
-          {/* 중단 좌측 안심보증 체크 + 우측 제품 실사 */}
-          <div
-            style={{
-              flex: 1,
-              minHeight: 0,
-              display: 'grid',
-              gridTemplateColumns: trustArr.length > 0 ? '38% 62%' : '1fr',
-              gap: '14px',
-            }}
-          >
-            {trustArr.length > 0 && (
-              <div
-                style={{
-                  background: '#FFFFFF',
-                  borderRadius: '18px',
-                  border: '1.5px solid #CBD5E1',
-                  padding: '18px 20px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'center',
-                  gap: '12px',
-                }}
-              >
-                <div style={{ fontSize: '13px', fontWeight: 900, color: theme.accent, letterSpacing: '0.06em' }}>
-                  DISPLAY CHECK · 검수 내역
-                </div>
-                {trustArr.map((tr, i) => (
-                  <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '15px', fontWeight: 800, color: '#1E293B' }}>
-                    <span
-                      style={{
-                        width: '22px',
-                        height: '22px',
-                        borderRadius: '50%',
-                        background: theme.primary,
-                        color: '#FFFFFF',
-                        fontSize: '12px',
-                        fontWeight: 900,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      ✓
-                    </span>
-                    <span style={{ lineHeight: 1.3 }}>{tr}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div
+              {...makeEdProps('display', 'headline')}
               style={{
-                background: '#FFFFFF',
-                borderRadius: '18px',
-                border: '1.5px solid #CBD5E1',
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '14px',
-                overflow: 'hidden',
+                fontSize: `${headFontPx}px`,
+                fontWeight: 900,
+                lineHeight: 1.04,
+                letterSpacing: '-0.046em',
+                color: '#0F172A',
+                wordBreak: 'keep-all',
               }}
             >
-              {dp.customImg ? (
-                <img data-pop-role="product-img"
-                  src={dp.customImg}
-                  alt={dp.modelCode || '전시 제품'}
+              {dp.headline}
+            </h1>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '10px' }}>
+              {hasModelInfo && (
+                <span
                   style={{
-                    maxHeight: isWide ? '240px' : '340px',
-                    maxWidth: '92%',
-                    objectFit: 'contain',
-                    filter: 'drop-shadow(0 18px 26px rgba(15,23,42,0.20))',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    background: '#FFFFFF',
+                    border: `1.5px solid ${theme.primary}`,
+                    borderRadius: '99px',
+                    padding: '4px 14px',
                   }}
-                />
-              ) : (
-                <EmptyProductStagePrompt
-                  interactive={interactive}
-                  thumbnailMode={thumbnailMode}
-                  accentColor={theme.accent}
-                />
+                >
+                  <span {...makeEdProps('display', 'brandCat')} style={{ fontSize: '14px', fontWeight: 800, color: '#334155' }}>
+                    {dp.brandCat || (thumbnailMode ? '진열 현품 모델' : interactive ? '브랜드 · 품목' : '')}
+                  </span>
+                  <code
+                    {...makeEdProps('display', 'modelCode')}
+                    style={{ fontFamily: 'Inter, sans-serif', fontSize: '15.5px', fontWeight: 900, color: theme.accent }}
+                  >
+                    {dp.modelCode || (thumbnailMode ? 'DISPLAY-04' : interactive ? '모델코드' : '')}
+                  </code>
+                </span>
               )}
+              {(trustArr.length > 0 ? trustArr : specArr).map((tr, i) => (
+                <span
+                  key={i}
+                  style={{
+                    background: theme.surfaceTint,
+                    borderRadius: '99px',
+                    padding: '4px 11px',
+                    fontSize: '12px',
+                    fontWeight: 800,
+                    color: theme.primary,
+                  }}
+                >
+                  ✓ {tr}
+                </span>
+              ))}
             </div>
           </div>
 
-          {/* 하단 3단 계단식 가격 슬래시 보드 */}
+          {/* 와이드 단독 제품 스테이지 */}
+          <div
+            style={
+              isWide
+                ? {
+                    gridColumn: 2,
+                    gridRow: '1 / 3',
+                    background: '#FFFFFF',
+                    borderRadius: '24px',
+                    border: '1.5px solid #CBD5E1',
+                    position: 'relative',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '16px',
+                  }
+                : {
+                    flex: 1,
+                    minHeight: 0,
+                    background: '#FFFFFF',
+                    borderRadius: '24px',
+                    border: '1.5px solid #CBD5E1',
+                    position: 'relative',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '14px',
+                    overflow: 'hidden',
+                  }
+            }
+          >
+            {dp.customImg ? (
+              <img
+                data-pop-role="product-img"
+                src={dp.customImg}
+                alt={dp.modelCode || '전시 제품'}
+                style={{
+                  maxHeight: isWide ? '395px' : '380px',
+                  maxWidth: '92%',
+                  objectFit: 'contain',
+                  filter: 'drop-shadow(0 20px 28px rgba(15,23,42,0.20))',
+                }}
+              />
+            ) : (
+              <EmptyProductStagePrompt
+                interactive={interactive}
+                thumbnailMode={thumbnailMode}
+                accentColor={theme.accent}
+              />
+            )}
+          </div>
+
+          {/* 하단 계단식 프라이스 드롭 쇼카드 */}
           <div
             style={{
-              borderRadius: '18px',
+              ...(isWide ? { gridColumn: 1, gridRow: 2 } : {}),
+              borderRadius: '20px',
               overflow: 'hidden',
-              border: `2.5px solid ${theme.primary}`,
+              border: `3px solid ${theme.primary}`,
               background: '#FFFFFF',
+              boxShadow: '0 14px 30px rgba(15,23,42,0.10)',
             }}
           >
-            {/* 1단 + 2단 비교 바 */}
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
+                gridTemplateColumns: '1fr 1.15fr',
                 background: '#F1F5F9',
                 borderBottom: '1.5px solid #CBD5E1',
               }}
             >
               <div
                 style={{
-                  padding: '10px 22px',
+                  padding: '9px 20px',
                   borderRight: '1.5px solid #CBD5E1',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  gap: '8px',
                 }}
               >
-                <span style={{ fontSize: '14.5px', fontWeight: 800, color: '#64748B' }}>정상 출고가</span>
+                <span style={{ fontSize: '13.5px', fontWeight: 800, color: '#64748B' }}>정상 출고가</span>
                 <s
                   {...makeEdProps('display', 'listPrice')}
-                  style={{ fontFamily: 'Inter, sans-serif', fontSize: '20px', fontWeight: 800, color: '#64748B' }}
+                  style={{ fontFamily: 'Inter, sans-serif', fontSize: '19px', fontWeight: 800, color: '#64748B', whiteSpace: 'nowrap' }}
                 >
                   {dispListNum ? `${dispListNum}만원` : interactive ? '입력' : '-'}
                 </s>
               </div>
               <div
                 style={{
-                  padding: '10px 22px',
+                  padding: '9px 20px',
+                  background: theme.surfaceTint,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  gap: '8px',
                 }}
               >
-                <span style={{ fontSize: '14.5px', fontWeight: 900, color: theme.primary }}>
-                  {dp.showExtraCard ? '기본 진열할인가' : '출고가 대비 인하'}
+                <span style={{ fontSize: '13.5px', fontWeight: 900, color: theme.primary }}>
+                  {dp.showExtraCard && dispMidNum ? `진열가 ${dispMidNum}만` : '즉시 할인혜택'}
                 </span>
-                <b style={{ fontFamily: 'Inter, Pretendard, sans-serif', fontSize: '20px', fontWeight: 900, color: theme.accent }}>
-                  {dp.showExtraCard && dispMidNum
-                    ? `${dispMidNum}만원`
-                    : diffAmt > 0
-                    ? `-${diffAmt}만원 (${discPct}%↓)`
-                    : '진열 특별할인'}
+                <b style={{ fontFamily: 'Inter, Pretendard, sans-serif', fontSize: '19.5px', fontWeight: 900, color: theme.accent, whiteSpace: 'nowrap' }}>
+                  {diffAmt > 0 ? `-${diffAmt}만원 (${discPct}%↓)` : '진열 특별할인'}
                 </b>
               </div>
             </div>
 
-            {/* 3단 최종 혜택가 히어로 행 */}
             <div
               style={{
-                padding: isWide ? '14px 26px' : '18px 28px',
+                padding: isWide ? '14px 24px' : '16px 26px',
                 display: 'flex',
-                alignItems: 'center',
+                alignItems: 'flex-end',
                 justifyContent: 'space-between',
-                gap: '16px',
+                gap: '14px',
               }}
             >
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ fontSize: '23px', fontWeight: 900, color: theme.primary }}>
-                    {dp.showExtraCard ? '제휴혜택 최종 진열특가' : '전시 현품 최종할인가'}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '21px', fontWeight: 900, color: theme.primary }}>
+                    {dp.showExtraCard ? '제휴혜택 최종 진열특가' : '전시 현품 최종행사가'}
                   </span>
                   {discPct > 0 && (
                     <span
                       style={{
                         background: theme.accent,
                         color: '#FFFFFF',
-                        fontSize: '14.5px',
+                        fontSize: '15px',
                         fontWeight: 900,
-                        padding: '4px 11px',
+                        padding: '3px 11px',
                         borderRadius: '6px',
                       }}
                     >
@@ -979,24 +961,24 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 {dp.benefit && (
                   <div
                     {...makeEdProps('display', 'benefit')}
-                    style={{ fontSize: '14px', fontWeight: 700, color: '#64748B', marginTop: '4px' }}
+                    style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', marginTop: '4px' }}
                   >
                     {dp.benefit}
                   </div>
                 )}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', color: theme.accent, flexShrink: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px', color: theme.accent, flexShrink: 0 }}>
                 <span
                   data-pop-role="hero-price"
-                {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
+                  {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
                   style={{
                     fontFamily: 'Inter, sans-serif',
-                    fontSize: hasHeroNum || thumbnailMode ? `${calcHeroPriceFontPx(dispHeroNum, isWide ? 78 : 96, 36)}px` : '46px',
-                  whiteSpace: 'nowrap',
+                    fontSize: hasHeroNum || thumbnailMode ? `${heroFontPx}px` : '50px',
+                    whiteSpace: 'nowrap',
                     fontWeight: 900,
-                    lineHeight: 0.88,
-                    letterSpacing: '-0.05em',
+                    lineHeight: 0.85,
+                    letterSpacing: '-0.054em',
                     fontVariantNumeric: 'tabular-nums',
                     opacity: hasHeroNum || thumbnailMode ? 1 : interactive ? 0.28 : 0,
                   }}
@@ -1004,7 +986,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   {dispHeroNum}
                 </span>
                 {showPriceUnit && (
-                  <span style={{ fontSize: '32px', fontWeight: 900, color: '#0F172A' }}>만원</span>
+                  <span style={{ fontSize: isWide ? '34px' : '40px', fontWeight: 900, color: '#0F172A' }}>만원</span>
                 )}
               </div>
             </div>
@@ -1017,8 +999,11 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
   }
 
   /* ═══════════════════════════════════════════════════════════════════
-     [시안 A] 메가 클리어런스 보드 (기존 유지 · 사선 스트라이프 + 다크 골드 볼트)
+     [시안 A] 메가 클리어런스 다크볼트 (상단 사선 스트라이프 + 74px 타이틀 + 140px 네온골드 볼트)
      ═══════════════════════════════════════════════════════════════════ */
+  const aHeroPx = calcHeroPriceFontPx(dispHeroNum, isWide ? 116 : 140, 46);
+  const aHeadPx = calcHeadlineFontPx(dp.headline, isWide ? 60 : 74, 34);
+
   return (
     <article
       className="store-pop-artboard"
@@ -1037,7 +1022,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           zIndex: 3,
           background: '#111318',
           color: '#FFFFFF',
-          padding: isWide ? '18px 48px' : '22px 48px',
+          padding: isWide ? '16px 48px' : '20px 48px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -1074,9 +1059,9 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             style={{
               background: '#FFE600',
               color: '#111318',
-              fontSize: '15.5px',
+              fontSize: '15px',
               fontWeight: 900,
-              padding: '6px 14px',
+              padding: '5px 14px',
               borderRadius: '6px',
             }}
           >
@@ -1091,11 +1076,12 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           zIndex: 2,
           flex: 1,
           minHeight: 0,
-          padding: isWide ? '18px 48px' : '28px 48px 20px',
+          padding: isWide ? '16px 48px' : '24px 48px 18px',
           display: isWide ? 'grid' : 'flex',
           flexDirection: 'column',
-          gridTemplateColumns: isWide ? '48% 52%' : undefined,
+          gridTemplateColumns: isWide ? '52% 48%' : undefined,
           alignItems: 'center',
+          gap: isWide ? '26px' : undefined,
         }}
       >
         <div style={{ width: '100%' }}>
@@ -1105,7 +1091,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               style={{
                 background: theme.primary,
                 color: '#FFFFFF',
-                fontSize: '15px',
+                fontSize: '14.5px',
                 fontWeight: 900,
                 padding: '5px 14px',
                 borderRadius: '6px',
@@ -1119,7 +1105,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   background: theme.accent,
                   color: '#FFFFFF',
                   fontFamily: 'Inter, Pretendard, sans-serif',
-                  fontSize: '16.5px',
+                  fontSize: '16px',
                   fontWeight: 900,
                   padding: '5px 14px',
                   borderRadius: '6px',
@@ -1131,24 +1117,25 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           </div>
 
           <h1
-              data-pop-role="headline"
+            data-pop-role="headline"
             {...makeEdProps('display', 'headline')}
             style={{
-              fontSize: `${calcHeadlineFontPx(dp.headline, isWide ? 46 : 56, 26)}px`,
+              fontSize: `${aHeadPx}px`,
               fontWeight: 900,
-              lineHeight: 1.05,
-              letterSpacing: '-0.042em',
+              lineHeight: 1.03,
+              letterSpacing: '-0.046em',
               color: '#111827',
+              wordBreak: 'keep-all',
             }}
           >
             {dp.headline}
           </h1>
 
           {hasModelInfo && (
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', marginTop: '12px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', marginTop: '10px', flexWrap: 'wrap' }}>
               <span
                 {...makeEdProps('display', 'brandCat')}
-                style={{ fontSize: '19px', fontWeight: 800, color: dp.brandCat ? '#4B5563' : '#9CA3AF' }}
+                style={{ fontSize: '16px', fontWeight: 800, color: dp.brandCat ? '#4B5563' : '#9CA3AF' }}
               >
                 {dp.brandCat || (thumbnailMode ? '프리미엄 진열 정품' : interactive ? '브랜드 · 품목명' : '')}
               </span>
@@ -1156,7 +1143,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 {...makeEdProps('display', 'modelCode')}
                 style={{
                   fontFamily: 'Inter, sans-serif',
-                  fontSize: '22px',
+                  fontSize: '18px',
                   fontWeight: 900,
                   color: dp.modelCode ? theme.accent : '#9CA3AF',
                 }}
@@ -1167,16 +1154,16 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           )}
 
           {trustArr.length > 0 && (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '14px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
               {trustArr.map((tr, i) => (
                 <span
                   key={i}
                   style={{
                     background: '#FFFFFF',
-                    border: '1.5px solid #D1D5DB',
-                    borderRadius: '8px',
-                    padding: '6px 13px',
-                    fontSize: '14px',
+                    border: '1px solid #D1D5DB',
+                    borderRadius: '99px',
+                    padding: '4px 11px',
+                    fontSize: '12.5px',
                     fontWeight: 800,
                     color: '#1F2937',
                   }}
@@ -1197,7 +1184,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            margin: '14px 0',
+            margin: isWide ? 0 : '10px 0',
           }}
         >
           <div
@@ -1210,12 +1197,13 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             }}
           />
           {dp.customImg ? (
-            <img data-pop-role="product-img"
+            <img
+              data-pop-role="product-img"
               src={dp.customImg}
               alt={dp.modelCode || '전시 제품'}
               style={{
-                maxHeight: isWide ? '355px' : '410px',
-                maxWidth: '540px',
+                maxHeight: isWide ? '365px' : '415px',
+                maxWidth: '92%',
                 objectFit: 'contain',
                 position: 'relative',
                 zIndex: 2,
@@ -1238,56 +1226,58 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           zIndex: 3,
           background: '#111318',
           color: '#FFFFFF',
-          padding: isWide ? '18px 48px' : '24px 48px',
-          borderTop: `4px solid ${theme.accent}`,
+          padding: isWide ? '16px 48px' : '22px 48px',
+          borderTop: `5px solid ${theme.accent}`,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '20px',
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-          {dispListNum && (
-            <div style={{ fontSize: '19px', fontWeight: 700, color: 'rgba(255,255,255,0.72)' }}>
-              정상출고가 <s>{dispListNum}만원</s>
-              {dp.showExtraCard && dispMidNum ? ` → 진열특가 ${dispMidNum}만원` : ''}
-            </div>
-          )}
-          {diffAmt > 0 && (
-            <span
-              style={{
-                alignSelf: 'flex-start',
-                background: theme.accent,
-                color: '#FFFFFF',
-                fontSize: '19px',
-                fontWeight: 900,
-                padding: '5px 15px',
-                borderRadius: '6px',
-              }}
-            >
-              총 {diffAmt}만원 즉시 세이브
-            </span>
-          )}
-          <div {...makeEdProps('display', 'benefit')} style={{ fontSize: '14.5px', color: 'rgba(255,255,255,0.86)', fontWeight: 600 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            {diffAmt > 0 && (
+              <span
+                style={{
+                  background: theme.accent,
+                  color: '#FFFFFF',
+                  fontSize: '21px',
+                  fontWeight: 900,
+                  padding: '5px 16px',
+                  borderRadius: '8px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                총 -{diffAmt}만원 즉시 세이브
+              </span>
+            )}
+            {dispListNum && (
+              <span style={{ fontSize: '18.5px', fontWeight: 700, color: 'rgba(255,255,255,0.74)', whiteSpace: 'nowrap' }}>
+                출고가 <s {...makeEdProps('display', 'listPrice')}>{dispListNum}만원</s>
+                {dp.showExtraCard && dispMidNum ? ` → 진열가 ${dispMidNum}만원` : ''}
+              </span>
+            )}
+          </div>
+          <div {...makeEdProps('display', 'benefit')} style={{ fontSize: '13px', color: 'rgba(255,255,255,0.86)', fontWeight: 600 }}>
             {dp.benefit}
           </div>
         </div>
 
-        <div style={{ textAlign: 'right' }}>
-          <span style={{ display: 'block', fontSize: '17.5px', fontWeight: 800, color: '#FFE600' }}>
+        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+          <span style={{ display: 'block', fontSize: '17.5px', fontWeight: 900, color: '#FFE600' }}>
             {dp.showExtraCard ? '제휴혜택 최종 진열특가' : '전시 현품 클리어런스가'}
           </span>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '6px', color: '#FFE600' }}>
             <span
               data-pop-role="hero-price"
-                {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
+              {...makeEdProps('display', dp.showExtraCard ? 'extraCardPrice' : 'displayPrice')}
               style={{
                 fontFamily: 'Inter, sans-serif',
-                fontSize: hasHeroNum || thumbnailMode ? `${calcHeroPriceFontPx(dispHeroNum, isWide ? 86 : 106, 36)}px` : '50px',
-                  whiteSpace: 'nowrap',
+                fontSize: hasHeroNum || thumbnailMode ? `${aHeroPx}px` : '52px',
+                whiteSpace: 'nowrap',
                 fontWeight: 900,
-                lineHeight: 0.88,
-                letterSpacing: '-0.05em',
+                lineHeight: 0.84,
+                letterSpacing: '-0.055em',
                 fontVariantNumeric: 'tabular-nums',
                 opacity: hasHeroNum || thumbnailMode ? 1 : interactive ? 0.35 : 0,
               }}
@@ -1295,7 +1285,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               {dispHeroNum}
             </span>
             {showPriceUnit && (
-              <span style={{ fontSize: '35px', fontWeight: 900, color: '#FFFFFF' }}>만원</span>
+              <span style={{ fontSize: isWide ? '36px' : '42px', fontWeight: 900, color: '#FFFFFF' }}>만원</span>
             )}
           </div>
         </div>
