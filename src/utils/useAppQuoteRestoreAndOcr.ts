@@ -131,6 +131,9 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
             parsed.generalPlan1?.hiPlusCounts ||
             parsed.hiPlusCounts ||
             base.generalPlan1.hiPlusCounts,
+          hiPlusSupportPeriod:
+            parsed.generalPlan1?.hiPlusSupportPeriod ??
+            parsed.hiPlusSupportPeriod,
           hideHiPreed: Boolean(
             parsed.generalPlan1?.hideHiPreed ?? parsed.hideHiPreed
           ),

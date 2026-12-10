@@ -527,7 +527,9 @@ function packPlanTuple(plan: GeneralPlanData): any[] {
       : effectivePlanWarranty;
 
   const hidePreedMask =
-    (plan.hideHiPreed ? 1 : 0) | (plan.hideSubPreed ? 2 : 0);
+    (plan.hideHiPreed ? 1 : 0) |
+    (plan.hideSubPreed ? 2 : 0) |
+    (plan.hiPlusSupportPeriod === 36 ? 4 : 0);
 
   const payoutMethod = normalizeHiPlusPayoutMethod(plan.hiPlusPayoutMethod);
   const payoutMethodCode =
@@ -706,6 +708,7 @@ function unpackPlanTuple(tuple: any[], prefix: string): GeneralPlanData {
       hi90: Number(rawHiPlus[1]) || 0,
       hi108: Number(rawHiPlus[2]) || 0,
     },
+    ...(hidePreedMask & 4 ? { hiPlusSupportPeriod: 36 as SubscriptionPeriod } : {}),
     hideSubPreed: Boolean(hidePreedMask & 2),
     hiPlusPayoutMethod,
     countPreedTowardCardSpend,
