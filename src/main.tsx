@@ -34,7 +34,7 @@ if (INITIAL_BOOT_MODE === 'staff-app' && isFriendRestrictedMode()) {
   purgeLocalScheduleAndOwnerState();
 }
 
-export const APP_BUILD_VERSION = 'v109';
+export const APP_BUILD_VERSION = 'v110';
 
 export async function forceRefreshAppNow(): Promise<void> {
   try {
