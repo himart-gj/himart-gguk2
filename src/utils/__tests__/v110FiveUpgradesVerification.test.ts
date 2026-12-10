@@ -410,7 +410,7 @@ test('4. [요구사항 5] 60개월 구독 + 프리드 지원금 36개월 수령 
   }
 });
 
-test('5. himart-gguk2 (v110) <-> quote-view (v57) 공유 모듈 1:1 패리티 및 버전 동기화 검증', () => {
+test('5. himart-gguk2 (v111) <-> quote-view (v58) 공유 모듈 1:1 패리티 및 버전 동기화 검증', () => {
   const qvRoot = path.resolve(process.cwd(), '../quote-view');
   if (!fs.existsSync(qvRoot)) return;
 
@@ -434,7 +434,7 @@ test('5. himart-gguk2 (v110) <-> quote-view (v57) 공유 모듈 1:1 패리티 �
     path.resolve(qvRoot, 'src/utils/viewerQuoteDecoder.ts'),
     'utf-8'
   );
-  assert.ok(qvSw.includes('quote-view-shell-v57'));
-  assert.ok(qvMain.includes('./sw.js?v=57'));
+  assert.ok(qvSw.includes('quote-view-shell-v58'));
+  assert.ok(qvMain.includes('./sw.js?v=58'));
   assert.ok(qvDecoder.includes('hiPlusSupportPeriod: 36'));
 });
