@@ -1,11 +1,15 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
+  CalendarClock,
   Check,
   CreditCard,
   Info,
+  ListOrdered,
   ShieldCheck,
   Wallet,
+  X,
 } from 'lucide-react';
 import {
   GeneralPlanData,
@@ -877,75 +881,398 @@ export const GeneralPriceWaterfallCard: React.FC<GeneralPriceWaterfallCardProps>
   );
 };
 
+export interface SubscriptionBillingExamplePopupModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  subSummary: ReturnType<typeof calculateSubscriptionSummary> | Record<string, any>;
+  fmtCat?: (raw?: string | null) => string;
+  fmtModel?: (raw?: string | null) => string;
+}
+
+export const SubscriptionBillingExamplePopupModal: React.FC<
+  SubscriptionBillingExamplePopupModalProps
+> = ({
+  isOpen,
+  onClose,
+  subSummary,
+  fmtCat = (v) => (v || '').trim(),
+  fmtModel = (v) => (v || '').trim(),
+}) => {
+  useEffect(() => {
+    if (!isOpen || typeof document === 'undefined') return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const meta = (subSummary as any)?.firstMonthBillingMeta;
+  if (!meta || !meta.hasPrincipal) return null;
+
+  const hiPlusMonthly = Math.max(
+    0,
+    Number((subSummary as any)?.hiPlusMonthly ?? meta.phase1HiPlusMonthly) || 0
+  );
+  const cardDiscount = Math.max(
+    0,
+    Number((subSummary as any)?.cardDiscount ?? meta.cardDiscount) || 0
+  );
+  const hasPreed = hiPlusMonthly > 0;
+  const hasCard = cardDiscount > 0;
+  const hasAnyBenefit = hasPreed || hasCard;
+
+  const benefitTitle =
+    hasPreed && hasCard
+      ? '지원금·제휴카드 적용 체감가'
+      : hasPreed
+      ? '지원금 적용 체감가'
+      : hasCard
+      ? '제휴카드 적용 체감가'
+      : '실제 부담 금액';
+
+  const fmtFeel = (v: number) =>
+    v < 0
+      ? `0원 (+${Math.abs(v).toLocaleString()}원 입금)`
+      : `${Math.max(0, v).toLocaleString()}원`;
+
+  const itemRows: any[] = Array.isArray(meta.itemRows) ? meta.itemRows : [];
+  const phaseRows: any[] = Array.isArray(meta.phaseRows) ? meta.phaseRows : [];
+  const totalBilledPrincipal = itemRows.reduce(
+    (s, r) => s + (Number(r.billedPrincipal) || 0),
+    0
+  );
+
+  const modalNode = (
+    <div
+      className="no-print fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="구독 실 청구예시 및 혜택 적용 체감가 상세"
+    >
+      <div
+        className="w-full sm:max-w-xl max-h-[90dvh] flex flex-col rounded-t-2xl sm:rounded-xl bg-white dark:bg-[#131C2E] border border-[#CBD5E1] dark:border-slate-700 border-t-4 border-t-[#111827] dark:border-t-blue-500 shadow-2xl overflow-hidden text-[#111827] dark:text-slate-100"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="px-4 py-3 bg-[#F9FAFB] dark:bg-slate-800/80 border-b border-[#E5E7EB] dark:border-slate-700 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-7 h-7 rounded-md bg-[#111827] dark:bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <CalendarClock className="w-4 h-4" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-white break-keep">
+                구독 월별 실 청구예시 및 체감가 상세
+              </h3>
+              <p className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 break-keep leading-tight">
+                구독 품목별 십원단위 첫달 일괄 청구 · 2회차부터 십원단위 제외
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="실 청구예시 팝업 닫기"
+            className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 text-[#4B5563] dark:text-slate-300 cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-4 overflow-y-auto overscroll-contain space-y-4 text-xs">
+          {/* 1. 회차별 실 청구금액 vs 지원금·제휴카드 적용 체감가 */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-extrabold text-[#111827] dark:text-white">
+                ① 회차별 실제 카드 청구금 · {benefitTitle}
+              </span>
+              {hasAnyBenefit && (
+                <span className="text-[10.5px] font-bold text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep">
+                  {hasPreed && hasCard
+                    ? `지원금 -${hiPlusMonthly.toLocaleString()}원 · 카드 -${cardDiscount.toLocaleString()}원`
+                    : hasPreed
+                    ? `지원금 월 -${hiPlusMonthly.toLocaleString()}원`
+                    : `제휴카드 월 -${cardDiscount.toLocaleString()}원`}
+                </span>
+              )}
+            </div>
+
+            <div className="rounded-lg border border-[#D1D5DB] dark:border-slate-700 overflow-x-auto">
+              <table className="w-full text-left border-collapse text-[10.5px] sm:text-xs">
+                <thead>
+                  <tr className="bg-[#111827] dark:bg-slate-800 text-white text-[10px] sm:text-[11px]">
+                    <th className="py-2 px-2 sm:px-2.5 font-bold break-keep">청구 구간</th>
+                    <th className="py-2 px-2 sm:px-2.5 font-bold text-right break-keep">
+                      실제 카드 청구금
+                    </th>
+                    {hasAnyBenefit && (
+                      <th className="py-2 px-2 sm:px-2.5 font-bold text-right break-keep">
+                        지원금·카드 혜택
+                      </th>
+                    )}
+                    <th className="py-2 px-2 sm:px-2.5 font-bold text-right break-keep">
+                      {benefitTitle}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E5E7EB] dark:divide-slate-700/80 bg-white dark:bg-[#131C2E]">
+                  {phaseRows.map((row, idx) => (
+                    <tr
+                      key={row.key}
+                      className={
+                        idx === 0 ? 'bg-[#EFF6FF]/60 dark:bg-blue-950/30' : ''
+                      }
+                    >
+                      <td className="py-2 px-2 sm:px-2.5 font-bold text-[#111827] dark:text-slate-100 break-keep">
+                        <div>{row.label}</div>
+                        {idx === 0 && meta.hasTenWonDifference && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-[#FEE2E2] dark:bg-red-950 text-[#DC2626] dark:text-red-300 text-[9.5px] font-extrabold">
+                            품목별 십원단위 합산
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-extrabold text-[#111827] dark:text-white whitespace-nowrap">
+                        {idx === 0
+                          ? `${row.cardBill.toLocaleString()}원`
+                          : `월 ${row.cardBill.toLocaleString()}원`}
+                      </td>
+                      {hasAnyBenefit && (
+                        <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-bold text-[#374151] dark:text-slate-300 whitespace-nowrap">
+                          {row.totalBenefit > 0
+                            ? `-${row.totalBenefit.toLocaleString()}원`
+                            : '0원'}
+                        </td>
+                      )}
+                      <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-black text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
+                        {idx === 0
+                          ? fmtFeel(row.netFeel)
+                          : `월 ${fmtFeel(row.netFeel)}`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* 2. 구독 품목별 별도 산출 내역 */}
+          {itemRows.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-xs font-extrabold text-[#111827] dark:text-white">
+                  ② 구독 품목별 실 청구금 내역 ({itemRows.length}품목 개별 산출)
+                </span>
+                <span className="text-[10.5px] font-medium text-[#6B7280] dark:text-slate-400">
+                  품목마다 십원단위 별도 계산
+                </span>
+              </div>
+
+              <div className="rounded-lg border border-[#D1D5DB] dark:border-slate-700 overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[10.5px] sm:text-xs">
+                  <thead>
+                    <tr className="bg-[#F8FAFC] dark:bg-slate-800/90 border-b border-[#D1D5DB] dark:border-slate-700 text-[#111827] dark:text-slate-200 text-[10px] sm:text-[11px]">
+                      <th className="py-2 px-2 sm:px-2.5 font-extrabold break-keep">
+                        구독 품목 (약정)
+                      </th>
+                      <th className="py-2 px-2 sm:px-2.5 font-extrabold text-right break-keep">
+                        약정원금
+                      </th>
+                      <th className="py-2 px-2 sm:px-2.5 font-extrabold text-right break-keep">
+                        첫달 실청구
+                      </th>
+                      <th className="py-2 px-2 sm:px-2.5 font-extrabold text-right break-keep">
+                        2회차~ 월청구
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E5E7EB] dark:divide-slate-700/80 bg-white dark:bg-[#131C2E]">
+                    {itemRows.map((it) => {
+                      const catText = fmtCat(it.category) || `품목 ${it.index}`;
+                      const modText = fmtModel(it.modelName);
+                      return (
+                        <tr key={`sub-bill-item-${it.index}`}>
+                          <td className="py-2 px-2 sm:px-2.5 font-bold text-[#111827] dark:text-slate-100 break-keep">
+                            <div>
+                              {it.index}. {catText}{' '}
+                              <span className="text-[10px] font-semibold text-[#6B7280] dark:text-slate-400">
+                                ({it.period}개월)
+                              </span>
+                            </div>
+                            {modText && (
+                              <div className="text-[10px] font-mono text-[#6B7280] dark:text-slate-400 break-all">
+                                {modText}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-semibold text-[#374151] dark:text-slate-300 whitespace-nowrap">
+                            <div>{it.billedPrincipal.toLocaleString()}원</div>
+                            {it.principalDiscount > 0 && (
+                              <div className="text-[9.5px] text-[#1D4ED8] dark:text-blue-300">
+                                (-{it.principalDiscount.toLocaleString()}원 반영)
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-extrabold text-[#111827] dark:text-white whitespace-nowrap">
+                            {it.firstMonthCardBill.toLocaleString()}원
+                          </td>
+                          <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-bold text-[#374151] dark:text-slate-200 whitespace-nowrap">
+                            월 {it.subsequentCardBill.toLocaleString()}원
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  {itemRows.length >= 2 && (
+                    <tfoot>
+                      <tr className="bg-[#F8FAFC] dark:bg-slate-800/90 border-t-2 border-[#111827] dark:border-slate-600 font-extrabold">
+                        <td className="py-2 px-2 sm:px-2.5 text-[#111827] dark:text-white break-keep">
+                          품목 합산 ({itemRows.length}품목)
+                        </td>
+                        <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums text-[#374151] dark:text-slate-300 whitespace-nowrap">
+                          {totalBilledPrincipal.toLocaleString()}원
+                        </td>
+                        <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-black text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
+                          {meta.firstMonthCardBill.toLocaleString()}원
+                        </td>
+                        <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-black text-[#111827] dark:text-white whitespace-nowrap">
+                          월 {meta.subsequentCardBill.toLocaleString()}원
+                        </td>
+                      </tr>
+                    </tfoot>
+                  )}
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-lg bg-[#F8FAFC] dark:bg-slate-900/80 border border-[#E5E7EB] dark:border-slate-700 px-3 py-2 text-[11px] font-medium text-[#4B5563] dark:text-slate-300 leading-snug break-keep">
+            ※ 구독 결제는 전체 합계 금액이 아닌 <strong className="font-bold text-[#111827] dark:text-white">각 구독 품목별로 별도 계산</strong>되어 품목마다 십원단위 금액이 첫 달(1회차)에 일괄 청구되며, 2회차부터는 십원단위를 제외한 금액으로 매월 청구됩니다.
+          </div>
+        </div>
+
+        <div className="px-4 py-2.5 bg-[#F9FAFB] dark:bg-slate-800/80 border-t border-[#E5E7EB] dark:border-slate-700 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full min-h-[40px] py-2 px-4 rounded-lg bg-[#111827] dark:bg-blue-600 text-white text-xs font-extrabold cursor-pointer"
+          >
+            확인 완료 (닫기)
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalNode, document.body)
+    : modalNode;
+};
+
 export interface SubscriptionFirstMonthBillingNoticeProps {
   subSummary: ReturnType<typeof calculateSubscriptionSummary> | Record<string, any>;
   className?: string;
+  fmtCat?: (raw?: string | null) => string;
+  fmtModel?: (raw?: string | null) => string;
 }
 
 export const SubscriptionFirstMonthBillingNotice: React.FC<
   SubscriptionFirstMonthBillingNoticeProps
-> = ({ subSummary, className = '' }) => {
+> = ({ subSummary, className = '', fmtCat, fmtModel }) => {
+  const [isPopupOpen, setIsPopupOpen] = useState(false);
   const meta = (subSummary as any)?.firstMonthBillingMeta;
   if (!meta || !meta.hasPrincipal) return null;
 
-  const hasMonthlyBenefit =
-    Math.max(0, Number((subSummary as any)?.hiPlusMonthly) || 0) +
-      Math.max(0, Number((subSummary as any)?.cardDiscount) || 0) >
-    0;
+  const hiPlusMonthly = Math.max(
+    0,
+    Number((subSummary as any)?.hiPlusMonthly ?? meta.phase1HiPlusMonthly) || 0
+  );
+  const cardDiscount = Math.max(
+    0,
+    Number((subSummary as any)?.cardDiscount ?? meta.cardDiscount) || 0
+  );
+  const hasPreed = hiPlusMonthly > 0;
+  const hasCard = cardDiscount > 0;
+  const hasMonthlyBenefit = hasPreed || hasCard;
+
+  const benefitPrefix =
+    hasPreed && hasCard
+      ? '지원금·제휴카드 적용 체감'
+      : hasPreed
+      ? '지원금 적용 체감'
+      : hasCard
+      ? '제휴카드 적용 체감'
+      : '실청구 기준';
 
   const fmtFeel = (v: number) =>
     v < 0
       ? `0원(+${Math.abs(v).toLocaleString()}원)`
       : `${Math.max(0, v).toLocaleString()}원`;
 
+  const phaseRows: any[] = Array.isArray(meta.phaseRows) ? meta.phaseRows : [];
+
+  const feelSegmentsText =
+    phaseRows.length >= 3
+      ? phaseRows
+          .map((r, idx) =>
+            idx === 0
+              ? `첫달 ${fmtFeel(hasMonthlyBenefit ? r.netFeel : r.cardBill)}`
+              : `${r.shortLabel} ${fmtFeel(hasMonthlyBenefit ? r.netFeel : r.cardBill)}`
+          )
+          .join(' · ')
+      : `첫달 ${fmtFeel(
+          hasMonthlyBenefit ? meta.firstMonthNetFeel : meta.firstMonthCardBill
+        )} · 이후 월 ${fmtFeel(
+          hasMonthlyBenefit ? meta.subsequentNetFeel : meta.subsequentCardBill
+        )}`;
+
   return (
-    <div
-      className={`text-[10.5px] sm:text-[11px] font-medium text-[#4B5563] dark:text-slate-300 leading-snug break-keep ${className}`}
-    >
-      <span
-        className="text-[#DC2626] dark:text-red-400 font-black mr-1"
-        aria-hidden="true"
+    <>
+      <div
+        className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10.5px] sm:text-[11px] font-medium text-[#4B5563] dark:text-slate-300 leading-snug break-keep ${className}`}
       >
-        *
-      </span>
-      {meta.isMixedItemPeriods ? (
-        <>
-          첫달 청구금{' '}
-          <strong className="font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap">
-            {meta.firstMonthCardBill.toLocaleString()}원
-          </strong>
-          {' · '}이후(2~36회차) 청구금{' '}
-          <strong className="font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap">
-            월 {meta.subsequentCardBill.toLocaleString()}원
-          </strong>
-          {' · '}37~60회차{' '}
-          <strong className="font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap">
-            월 {meta.after36CardBill.toLocaleString()}원
-          </strong>{' '}
-          <span className="text-[10px] text-[#6B7280] dark:text-slate-400">
-            (십원단위 첫달 일괄 청구 · 이후 십원단위 제외)
+        <button
+          type="button"
+          onClick={() => setIsPopupOpen(true)}
+          className="no-print inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#FEF2F2] dark:bg-red-950/40 hover:bg-[#FEE2E2] dark:hover:bg-red-950/60 border border-[#FECACA] dark:border-red-800/70 text-[#111827] dark:text-slate-100 text-[10.5px] sm:text-[11px] font-extrabold cursor-pointer transition shrink-0"
+        >
+          <span
+            className="text-[#DC2626] dark:text-red-400 font-black"
+            aria-hidden="true"
+          >
+            *
           </span>
-        </>
-      ) : (
-        <>
-          첫달 청구금{' '}
-          <strong className="font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap">
-            {meta.firstMonthCardBill.toLocaleString()}원
-          </strong>
-          {' · '}이후 청구금{' '}
-          <strong className="font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap">
-            월 {meta.subsequentCardBill.toLocaleString()}원
-          </strong>{' '}
-          <span className="text-[10px] text-[#6B7280] dark:text-slate-400">
-            (십원단위 첫달 일괄 청구 · 이후 십원단위 제외
-            {hasMonthlyBenefit && meta.hasTenWonDifference
-              ? ` / 혜택 반영 체감 첫달 ${fmtFeel(meta.firstMonthNetFeel)} · 이후 월 ${fmtFeel(meta.subsequentNetFeel)}`
-              : ''}
-            )
-          </span>
-        </>
-      )}
-    </div>
+          <ListOrdered className="w-3 h-3 text-[#DC2626] dark:text-red-400 shrink-0" />
+          <span>실 청구예시</span>
+        </button>
+
+        <span className="no-print text-[10.5px] sm:text-[11px] font-semibold text-[#374151] dark:text-slate-300 font-mono tabular-nums break-keep">
+          ({benefitPrefix} {feelSegmentsText})
+        </span>
+
+        {/* 인쇄 시에는 팝업을 열 수 없으므로 첫달·이후 실청구 금액과 체감가를 함께 출력 */}
+        <span className="hidden print:inline text-[10px] text-[#4B5563] font-mono tabular-nums break-keep">
+          <span className="text-[#DC2626] font-black mr-1">*</span>
+          실 청구예시: 첫달 {meta.firstMonthCardBill.toLocaleString()}원 · 이후 월{' '}
+          {meta.subsequentCardBill.toLocaleString()}원 ({benefitPrefix}{' '}
+          {feelSegmentsText})
+        </span>
+      </div>
+
+      <SubscriptionBillingExamplePopupModal
+        isOpen={isPopupOpen}
+        onClose={() => setIsPopupOpen(false)}
+        subSummary={subSummary}
+        fmtCat={fmtCat}
+        fmtModel={fmtModel}
+      />
+    </>
   );
 };
 

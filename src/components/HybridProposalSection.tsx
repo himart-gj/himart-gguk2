@@ -189,7 +189,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
     subSummary.phaseSegments
   )
     ? subSummary.phaseSegments
-  : [];
+    : [];
   const isMixed = Boolean(subSummary.isMixedPeriod) && phaseSegments.length >= 2;
   const isPreed36On60Sub = Boolean(subSummary.isPreed36On60Sub);
   const hasMultiPhaseFeel =
@@ -638,7 +638,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
 
             {/* 첫달 및 이후 청구금 빨간 별표 안내 */}
             <div className="px-3.5 sm:px-4 py-2 bg-white dark:bg-[#131C2E]">
-              <SubscriptionFirstMonthBillingNotice subSummary={subSummary} />
+              <SubscriptionFirstMonthBillingNotice subSummary={subSummary} fmtCat={formatCat} fmtModel={formatMod} />
             </div>
 
             {/* 최종 월 체감 구독료 & 구간별·약정 총 혜택가 */}
