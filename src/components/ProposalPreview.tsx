@@ -19,7 +19,9 @@ import {
 import {
   BookOpen,
   Check,
+  CheckCircle2,
   ChevronDown,
+  Info,
   CreditCard,
   Download,
   Eye,
@@ -107,7 +109,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
     typeof window !== 'undefined' ? window.innerWidth < 880 : false
   );
   const [isCompactStage, setIsCompactStage] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 920 || embeddedSplitMode : embeddedSplitMode
+    typeof window !== 'undefined' ? window.innerWidth < 960 || embeddedSplitMode : embeddedSplitMode
   );
   const [mobileReadableMode, setMobileReadableMode] = useState<boolean>(true);
   const [isExporting, setIsExporting] = useState(false);
@@ -332,7 +334,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
 
       const viewportWidth = window.innerWidth || availW;
       setIsMobilePhone(viewportWidth < 880);
-      setIsCompactStage(viewportWidth < 920 || (availW > 0 && availW < 900));
+      setIsCompactStage(viewportWidth < 960 || (availW > 0 && availW < 920));
       const nextScale = Math.min(1, Math.max(0.32, (availW - 24) / sheetW));
       void availH;
 
@@ -1269,21 +1271,25 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                       transformOrigin: 'top left',
                     }
               }
-              className={`@container print-sheet shrink-0 bg-white rounded-[3px] shadow-[0_6px_28px_rgba(15,23,42,0.08)] border border-[#CBD5E1] overflow-hidden p-4 sm:p-7 lg:p-9 space-y-5 text-[#111827] ${
+              className={`@container print-sheet shrink-0 bg-white rounded-[3px] shadow-[0_6px_28px_rgba(15,23,42,0.08)] border border-[#CBD5E1] overflow-hidden p-4 sm:p-6 lg:p-8 space-y-5 text-[#111827] ${
                 useMobileFluid ? 'mobile-fluid-sheet' : ''
               }`}
             >
               {/* -------------------- CASE A: 일반구매 단독 A4 공식 견적서 -------------------- */}
               {state.quoteMode === 'general' && (
                 <div className="space-y-5">
-                  <div className="border-b-2 border-[#111827] pb-3.5 flex flex-wrap items-end justify-between gap-2.5">
+                  <div className="border-b-2 border-[#111827] pb-3.5 flex flex-col @min-[580px]:flex-row @min-[580px]:items-end justify-between gap-2.5">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-[11px] font-black tracking-widest text-[#111827] uppercase whitespace-nowrap">
                           LOTTE HIMART
                         </span>
-                        <span className="text-xs font-bold text-[#4B5563] whitespace-nowrap">
-                          {previewShortBranch
+                        <span className="text-xs font-bold text-[#4B5563] break-keep">
+                          {isLottePlanQuote
+                            ? previewShortBranch
+                              ? `${previewShortBranch} 롯데 플랜 공식 견적 제안서`
+                              : '롯데 플랜 공식 견적 제안서'
+                            : previewShortBranch
                             ? `${previewShortBranch} 공식 견적 제안서`
                             : '공식 맞춤 견적 제안서'}
                         </span>
@@ -1293,9 +1299,9 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                           </span>
                         )}
                         {activeCustomer && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] bg-[#F3F4F6] border border-[#D1D5DB] text-[#111827] text-[11px] font-bold whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] bg-[#F3F4F6] border border-[#D1D5DB] text-[#111827] text-[11px] font-bold break-keep max-w-full">
                             <User className="w-3 h-3 shrink-0" />
-                            {activeCustomer.name} 고객님 귀하
+                            <span>{activeCustomer.name} 고객님 귀하</span>
                           </span>
                         )}
                       </div>
@@ -1303,14 +1309,30 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                         {generalHeaderTitle}
                       </h1>
                     </div>
-                    <div className="flex flex-col items-end gap-1 shrink-0 text-right">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#F9FAFB] border border-[#D1D5DB] text-xs font-bold text-[#111827] whitespace-nowrap">
-                        <CreditCard className="w-3.5 h-3.5 text-[#374151]" />
-                        {state.generalCardType === '미정' || state.generalCardType === '일반카드'
-                          ? '제휴카드 미적용'
-                          : state.generalCardType}
+                    <div className="flex flex-col @min-[580px]:items-end gap-1 max-w-full @min-[580px]:text-right">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#F9FAFB] border border-[#D1D5DB] text-xs font-bold text-[#111827] break-keep max-w-full self-start @min-[580px]:self-end">
+                        <CreditCard className="w-3.5 h-3.5 text-[#374151] shrink-0" />
+                        <span>
+                          {isLottePlanQuote
+                            ? lottePlanMeta.isPlanApplied
+                              ? `롯데 플랜 (월 ${lottePlanMeta.spendManwon}만 × ${lottePlanMeta.months}M · ${
+                                  lottePlanMeta.cardUsageMode === 'no_card' ? '미사용' : '사용'
+                                }${
+                                  lottePlanMeta.installmentMonths >= 2
+                                    ? ` · ${lottePlanMeta.installmentMonths}개월 할부`
+                                    : ''
+                                })`
+                              : `롯데 플랜 카드${
+                                  lottePlanMeta.installmentMonths >= 2
+                                    ? ` (${lottePlanMeta.installmentMonths}개월 할부)`
+                                    : ''
+                                }`
+                            : state.generalCardType === '미정' || state.generalCardType === '일반카드'
+                            ? '제휴카드 미적용'
+                            : state.generalCardType}
+                        </span>
                       </span>
-                      <span className="text-[11px] font-medium text-[#6B7280] tabular-nums">
+                      <span className="text-[11px] font-medium text-[#6B7280] font-mono tabular-nums">
                         발행일 {todayText}
                       </span>
                     </div>
@@ -1324,25 +1346,25 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     <div
                       className={`grid ${
                         useMobileFluid
-                          ? 'grid-cols-1 @min-[500px]:grid-cols-2 @min-[720px]:grid-cols-3 mobile-keep-grid'
+                          ? 'grid-cols-1 @min-[580px]:grid-cols-3 mobile-keep-grid'
                           : 'grid-cols-3 mobile-keep-grid'
-                      } divide-y @min-[500px]:divide-y-0 @min-[500px]:divide-x divide-[#E5E7EB]`}
+                      } divide-y @min-[580px]:divide-y-0 @min-[580px]:divide-x divide-[#E5E7EB]`}
                     >
-                      <div className="p-3.5 flex flex-col justify-between min-w-0 overflow-hidden bg-white">
-                        <span className="text-[11.5px] font-bold text-[#4B5563] whitespace-nowrap">
+                      <div className="p-3 sm:p-3.5 flex flex-col justify-between min-w-0 overflow-hidden bg-white">
+                        <span className="text-[11.5px] font-bold text-[#4B5563] break-keep">
                           ① 당일 카드 실결제가
                         </span>
                         <div className="mt-1.5">
                           <div
                             className={`${
                               Math.abs(generalSummary.payPrice) >= 10_000_000
-                                ? 'text-xl @min-[720px]:text-[1.32rem] tracking-tighter'
-                                : 'text-xl @min-[720px]:text-2xl tracking-tight'
-                            } font-extrabold text-[#0F172A] font-mono tabular-nums whitespace-nowrap leading-tight`}
+                                ? 'text-lg @min-[740px]:text-[1.32rem] tracking-tighter'
+                                : 'text-lg @min-[740px]:text-2xl tracking-tight'
+                            } font-extrabold text-[#0F172A] font-mono tabular-nums break-keep leading-tight`}
                           >
                             <SpringNumberFlow value={generalSummary.payPrice} suffix="원" />
                           </div>
-                          <div className="text-[11px] font-medium text-[#6B7280] mt-1 font-mono tabular-nums whitespace-nowrap">
+                          <div className="text-[11px] font-medium text-[#6B7280] mt-1 font-mono tabular-nums break-keep leading-snug">
                             {generalSummary.totalStep1InstantDiscount + generalSummary.hiFreedSupport > 0
                               ? `기준가 ${generalSummary.sum.toLocaleString()}원 − 할인 ${(generalSummary.totalStep1InstantDiscount + generalSummary.hiFreedSupport).toLocaleString()}원`
                               : `제품 합계 ${generalSummary.sum.toLocaleString()}원`}
@@ -1350,23 +1372,23 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                         </div>
                       </div>
 
-                      <div className="p-3.5 flex flex-col justify-between min-w-0 overflow-hidden bg-white">
-                        <span className="text-[11.5px] font-bold text-[#4B5563] whitespace-nowrap">
+                      <div className="p-3 sm:p-3.5 flex flex-col justify-between min-w-0 overflow-hidden bg-white">
+                        <span className="text-[11.5px] font-bold text-[#4B5563] break-keep">
                           ② 사후 캐시백 · 적립
                         </span>
                         <div className="mt-1.5">
                           <div
                             className={`${
                               step2RefundAmount >= 10_000_000
-                                ? 'text-xl @min-[720px]:text-[1.32rem] tracking-tighter'
-                                : 'text-xl @min-[720px]:text-2xl tracking-tight'
-                            } font-extrabold text-[#111827] font-mono tabular-nums whitespace-nowrap leading-tight`}
+                                ? 'text-lg @min-[740px]:text-[1.32rem] tracking-tighter'
+                                : 'text-lg @min-[740px]:text-2xl tracking-tight'
+                            } font-extrabold text-[#111827] font-mono tabular-nums break-keep leading-tight`}
                           >
                             {step2RefundAmount > 0
                               ? `-${step2RefundAmount.toLocaleString()}원`
                               : '0원'}
                           </div>
-                          <div className="text-[11px] font-medium text-[#6B7280] mt-1 whitespace-nowrap">
+                          <div className="text-[11px] font-medium text-[#6B7280] mt-1 break-keep leading-snug">
                             {step2RefundAmount > 0
                               ? '결제 후 캐시백 · 포인트 환급'
                               : '현장 즉시 차감 적용'}
@@ -1374,17 +1396,13 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                         </div>
                       </div>
 
-                      <div
-                        className={`bg-[#F8FAFC] p-3.5 flex flex-col justify-between min-w-0 overflow-hidden ${
-                          useMobileFluid ? '@min-[500px]:col-span-2 @min-[720px]:col-span-1' : ''
-                        }`}
-                      >
+                      <div className="bg-[#F8FAFC] p-3 sm:p-3.5 flex flex-col justify-between min-w-0 overflow-hidden">
                         <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                          <span className="text-[11.5px] font-black text-[#111827] whitespace-nowrap">
+                          <span className="text-[11.5px] font-black text-[#111827] break-keep">
                             ③ 최종 혜택가
                           </span>
                           {generalSummary.totalDiscountAndBenefit > 0 && (
-                            <span className="text-[10.5px] font-bold text-[#4B5563] font-mono tabular-nums whitespace-nowrap">
+                            <span className="text-[10.5px] font-bold text-[#4B5563] font-mono tabular-nums break-keep">
                               총 -{generalSummary.totalDiscountAndBenefit.toLocaleString()}원 혜택
                             </span>
                           )}
@@ -1393,13 +1411,13 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                           <div
                             className={`${
                               Math.abs(generalSummary.rawNet) >= 10_000_000
-                                ? 'text-2xl @min-[720px]:text-[1.5rem] tracking-tighter'
-                                : 'text-2xl @min-[720px]:text-[26px] tracking-tight'
-                            } font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap leading-none`}
+                                ? 'text-xl @min-[740px]:text-[1.5rem] tracking-tighter'
+                                : 'text-xl @min-[740px]:text-[26px] tracking-tight'
+                            } font-black text-[#1D4ED8] font-mono tabular-nums break-keep leading-tight`}
                           >
                             <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
                           </div>
-                          <div className="text-[11px] font-medium text-[#4B5563] mt-1 whitespace-nowrap">
+                          <div className="text-[11px] font-medium text-[#4B5563] mt-1 break-keep leading-snug">
                             당일 실결제가 − 사후 환급 반영
                           </div>
                         </div>
@@ -1422,6 +1440,22 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     <>
                       <LottePlanStoryWaterfallCard planData={state} stepBadge="STEP 2" />
                       <LottePlanMonthlyFlowSheetBox simState={state} payPrice={generalSummary.payPrice} />
+                      <div className="rounded-[4px] bg-[#F9FAFB] border border-[#D1D5DB] p-3 space-y-2 text-xs">
+                        <div className="flex items-center gap-1.5 font-extrabold text-[#111827]">
+                          <Info className="w-4 h-4 text-[#374151] shrink-0" />
+                          <span>롯데 플랜 카드 정산 안내</span>
+                        </div>
+                        <div className="grid grid-cols-1 @min-[580px]:grid-cols-2 gap-2">
+                          <div className="p-2 rounded-[4px] bg-white border border-[#E5E7EB] break-keep">
+                            <CheckCircle2 className="w-3.5 h-3.5 inline text-[#374151] mr-1" />
+                            캐시백: <strong>결제일 익월 말일</strong> 입금
+                          </div>
+                          <div className="p-2 rounded-[4px] bg-white border border-[#E5E7EB] break-keep">
+                            <CheckCircle2 className="w-3.5 h-3.5 inline text-[#374151] mr-1" />
+                            롤라머니: <strong>결제 1주 내</strong> 적립 (현금교환)
+                          </div>
+                        </div>
+                      </div>
                     </>
                   ) : (
                     <GeneralPriceWaterfallCard planData={state} stepBadge="STEP 2" accentTone="blue" />
@@ -1439,7 +1473,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                           (미이용 시)
                         </span>
                       </span>
-                      <span className="text-[11.5px] font-bold text-[#111827] font-mono tabular-nums whitespace-nowrap">
+                      <span className="text-[11.5px] font-bold text-[#111827] font-mono tabular-nums break-keep">
                         별도 납입 월 {generalHiPreedSummary.totalMonthlyDeposit.toLocaleString()}원
                       </span>
                     </div>
