@@ -1378,7 +1378,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     return `${planIdx + 1}안 · ${Math.round(ev.finalNetPrice / 10000).toLocaleString()}만`;
   };
 
-  const isLockedStageHeight = stageMode === 'split' || stageMode === 'preview';
+  const isLockedStageHeight = stageMode === 'split';
 
   // ==================== 좌측/단독 입력 스튜디오 렌더러 ====================
   const renderInputStudio = (embedded: boolean) => {
@@ -2608,16 +2608,16 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
       <div
         className={`${
           embedded
-            ? 'h-full'
-            : 'min-h-[calc(100dvh-54px)] min-[680px]:h-full min-[680px]:min-h-0'
+            ? 'flex-1 h-full min-h-0 overflow-hidden'
+            : 'min-h-[calc(100dvh-var(--app-header-h,54px))]'
         } w-full flex flex-col ${
           isDark ? 'bg-[#0B1120]' : 'bg-[#E9EDF2]'
-        } select-none`}
+        }`}
       >
         {/* 상단 엔터프라이즈 액션바 (ProposalPreview 1:1 패리티) */}
         <header
           className={`no-print sticky ${
-            embedded ? 'top-0' : 'top-[var(--app-header-h,54px)] min-[680px]:top-0'
+            embedded ? 'top-0' : 'top-[var(--app-header-h,54px)]'
           } z-30 shrink-0 w-full backdrop-blur-md border-b px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 ${
             isDark
               ? 'bg-[#131C2E]/95 border-white/10 text-slate-100'
@@ -3142,8 +3142,12 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
         {/* 중앙 2D Auto-Fit A4 원페이지 종이 뷰포트 (ProposalPreview 1:1 패리티) */}
         <div
           ref={viewportRef}
-          data-scroll-container="true"
-          className="print-stage flex-1 min-h-0 w-full flex items-start justify-center overflow-x-hidden overflow-y-auto p-2 sm:p-4"
+          data-scroll-container={embedded ? 'true' : undefined}
+          className={`print-stage w-full flex items-start justify-center overflow-x-hidden p-2 sm:p-4 pb-16 ${
+            embedded
+              ? 'flex-1 min-h-0 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]'
+              : 'flex-1'
+          }`}
         >
           <div
             style={
@@ -3493,12 +3497,12 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
           </div>
 
           {/* 우측 제안서 미리보기: 상단 액션바 고정 + 내부 독립 스크롤 */}
-          <div className="hidden min-[680px]:block min-[680px]:h-full min-[680px]:min-h-0 min-[680px]:overflow-hidden min-w-0 print:block print:h-auto print:overflow-visible">
+          <div className="hidden min-[680px]:flex min-[680px]:flex-col min-[680px]:h-full min-[680px]:min-h-0 min-[680px]:overflow-hidden min-w-0 print:block print:h-auto print:overflow-visible">
             {renderProposalPreviewPane(true)}
           </div>
         </div>
       ) : stageMode === 'preview' ? (
-        <div className="flex-1 min-h-0 w-full min-[680px]:overflow-hidden print:h-auto print:overflow-visible">
+        <div className="flex-1 w-full print:h-auto print:overflow-visible">
           {renderProposalPreviewPane(false)}
         </div>
       ) : (

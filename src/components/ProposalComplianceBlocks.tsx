@@ -987,6 +987,44 @@ export const SubscriptionBillingExamplePopupModal: React.FC<
         </div>
 
         <div className="p-4 overflow-y-auto overscroll-contain space-y-4 text-xs">
+          {/* 핵심 한줄 요약: 실 청구금 + 옆 괄호 (지원금·제휴카드 적용 체감가) */}
+          <div className="rounded-lg bg-[#F8FAFC] dark:bg-slate-900/90 border border-[#CBD5E1] dark:border-slate-700 p-3 space-y-1.5 leading-snug break-keep">
+            {phaseRows.map((row, idx) => {
+              const billText =
+                idx === 0
+                  ? `${row.cardBill.toLocaleString()}원`
+                  : `월 ${row.cardBill.toLocaleString()}원`;
+              const feelLabel =
+                row.hiPlusMonthly > 0 && row.cardDiscount > 0
+                  ? '지원금·제휴카드 적용 체감'
+                  : row.hiPlusMonthly > 0
+                  ? '지원금 적용 체감'
+                  : row.cardDiscount > 0
+                  ? '제휴카드 적용 체감'
+                  : '';
+              const feelValue =
+                idx === 0 ? fmtFeel(row.netFeel) : `월 ${fmtFeel(row.netFeel)}`;
+              return (
+                <div
+                  key={`summary-line-${row.key}`}
+                  className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5"
+                >
+                  <span className="font-extrabold text-[#111827] dark:text-white">
+                    • {row.label} 실 청구금
+                  </span>
+                  <span className="font-mono tabular-nums font-black text-[#111827] dark:text-white ml-auto text-right">
+                    {billText}
+                    {feelLabel && (
+                      <span className="ml-1.5 font-extrabold text-[#1D4ED8] dark:text-blue-300">
+                        ({feelLabel} {feelValue})
+                      </span>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
           {/* 1. 회차별 실 청구금액 vs 지원금·제휴카드 적용 체감가 */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1189,58 +1227,15 @@ export const SubscriptionFirstMonthBillingNotice: React.FC<
   const meta = (subSummary as any)?.firstMonthBillingMeta;
   if (!meta || !meta.hasPrincipal) return null;
 
-  const hiPlusMonthly = Math.max(
-    0,
-    Number((subSummary as any)?.hiPlusMonthly ?? meta.phase1HiPlusMonthly) || 0
-  );
-  const cardDiscount = Math.max(
-    0,
-    Number((subSummary as any)?.cardDiscount ?? meta.cardDiscount) || 0
-  );
-  const hasPreed = hiPlusMonthly > 0;
-  const hasCard = cardDiscount > 0;
-  const hasMonthlyBenefit = hasPreed || hasCard;
-
-  const benefitPrefix =
-    hasPreed && hasCard
-      ? '지원금·제휴카드 적용 체감'
-      : hasPreed
-      ? '지원금 적용 체감'
-      : hasCard
-      ? '제휴카드 적용 체감'
-      : '실청구 기준';
-
-  const fmtFeel = (v: number) =>
-    v < 0
-      ? `0원(+${Math.abs(v).toLocaleString()}원)`
-      : `${Math.max(0, v).toLocaleString()}원`;
-
-  const phaseRows: any[] = Array.isArray(meta.phaseRows) ? meta.phaseRows : [];
-
-  const feelSegmentsText =
-    phaseRows.length >= 3
-      ? phaseRows
-          .map((r, idx) =>
-            idx === 0
-              ? `첫달 ${fmtFeel(hasMonthlyBenefit ? r.netFeel : r.cardBill)}`
-              : `${r.shortLabel} ${fmtFeel(hasMonthlyBenefit ? r.netFeel : r.cardBill)}`
-          )
-          .join(' · ')
-      : `첫달 ${fmtFeel(
-          hasMonthlyBenefit ? meta.firstMonthNetFeel : meta.firstMonthCardBill
-        )} · 이후 월 ${fmtFeel(
-          hasMonthlyBenefit ? meta.subsequentNetFeel : meta.subsequentCardBill
-        )}`;
-
   return (
     <>
       <div
-        className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10.5px] sm:text-[11px] font-medium text-[#4B5563] dark:text-slate-300 leading-snug break-keep ${className}`}
+        className={`no-print flex items-center text-[10.5px] sm:text-[11px] leading-snug ${className}`}
       >
         <button
           type="button"
           onClick={() => setIsPopupOpen(true)}
-          className="no-print inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#FEF2F2] dark:bg-red-950/40 hover:bg-[#FEE2E2] dark:hover:bg-red-950/60 border border-[#FECACA] dark:border-red-800/70 text-[#111827] dark:text-slate-100 text-[10.5px] sm:text-[11px] font-extrabold cursor-pointer transition shrink-0"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[4px] bg-[#FEF2F2] dark:bg-red-950/40 hover:bg-[#FEE2E2] dark:hover:bg-red-950/60 border border-[#FECACA] dark:border-red-800/70 text-[#111827] dark:text-slate-100 text-[10.5px] sm:text-[11px] font-extrabold cursor-pointer transition shrink-0"
         >
           <span
             className="text-[#DC2626] dark:text-red-400 font-black"
@@ -1249,20 +1244,8 @@ export const SubscriptionFirstMonthBillingNotice: React.FC<
             *
           </span>
           <ListOrdered className="w-3 h-3 text-[#DC2626] dark:text-red-400 shrink-0" />
-          <span>실 청구예시</span>
+          <span>실 청구예시 보기</span>
         </button>
-
-        <span className="no-print text-[10.5px] sm:text-[11px] font-semibold text-[#374151] dark:text-slate-300 font-mono tabular-nums break-keep">
-          ({benefitPrefix} {feelSegmentsText})
-        </span>
-
-        {/* 인쇄 시에는 팝업을 열 수 없으므로 첫달·이후 실청구 금액과 체감가를 함께 출력 */}
-        <span className="hidden print:inline text-[10px] text-[#4B5563] font-mono tabular-nums break-keep">
-          <span className="text-[#DC2626] font-black mr-1">*</span>
-          실 청구예시: 첫달 {meta.firstMonthCardBill.toLocaleString()}원 · 이후 월{' '}
-          {meta.subsequentCardBill.toLocaleString()}원 ({benefitPrefix}{' '}
-          {feelSegmentsText})
-        </span>
       </div>
 
       <SubscriptionBillingExamplePopupModal
