@@ -835,7 +835,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
 
       const vpW = window.innerWidth || availW;
       setIsMobilePhone(vpW < 880);
-      setIsCompactStage(vpW < 920 || (availW > 0 && availW < 900));
+      setIsCompactStage(vpW < 960 || (availW > 0 && availW < 920));
       const nextScale = Math.min(1, Math.max(0.32, (availW - 24) / SHEET_WIDTH));
       setScale(Math.max(0.25, nextScale));
     };
@@ -1787,7 +1787,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                           installmentMonths: opt.months,
                         }))
                       }
-                      className={`py-2 px-1 rounded-lg border text-xs font-extrabold transition cursor-pointer whitespace-nowrap ${
+                      className={`py-2 px-0.5 sm:px-1 rounded-lg border text-[11px] sm:text-xs font-extrabold transition cursor-pointer break-keep ${
                         active
                           ? 'bg-[#111827] dark:bg-blue-600 text-white border-[#111827] dark:border-blue-500 shadow-2xs'
                           : 'bg-white dark:bg-slate-800 text-[#374151] dark:text-slate-200 border-[#D1D6DB] dark:border-slate-700 hover:border-[#111827]'
@@ -3131,18 +3131,18 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                         transformOrigin: 'top left',
                       }
                 }
-                className={`@container print-sheet shrink-0 bg-white rounded-[3px] shadow-[0_6px_28px_rgba(15,23,42,0.08)] border border-[#CBD5E1] overflow-hidden p-4 sm:p-7 lg:p-9 space-y-5 text-[#111827] ${
+                className={`@container print-sheet shrink-0 bg-white rounded-[3px] shadow-[0_6px_28px_rgba(15,23,42,0.08)] border border-[#CBD5E1] overflow-hidden p-4 sm:p-6 lg:p-8 space-y-5 text-[#111827] ${
                   useMobileFluid ? 'mobile-fluid-sheet' : ''
                 }`}
               >
                 {/* 1) 공식 A4 원페이지 문서 헤더 */}
-                <div className="border-b-2 border-[#111827] pb-3.5 flex flex-wrap items-end justify-between gap-2.5">
+                <div className="border-b-2 border-[#111827] pb-3.5 flex flex-col @min-[580px]:flex-row @min-[580px]:items-end justify-between gap-2.5">
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-[11px] font-black tracking-widest text-[#111827] uppercase whitespace-nowrap">
                         LOTTE HIMART
                       </span>
-                      <span className="text-xs font-bold text-[#4B5563] whitespace-nowrap">
+                      <span className="text-xs font-bold text-[#4B5563] break-keep">
                         {shortBranch
                           ? `${shortBranch} 롯데 플랜 공식 견적 제안서`
                           : '롯데 플랜 공식 견적 제안서'}
@@ -3164,9 +3164,9 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     </h1>
                   </div>
 
-                  <div className="flex flex-col items-end gap-1 shrink-0 text-right">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#F9FAFB] border border-[#D1D5DB] text-xs font-bold text-[#111827] whitespace-nowrap">
-                      <CreditCard className="w-3.5 h-3.5 text-[#374151]" />
+                  <div className="flex flex-col @min-[580px]:items-end gap-1 max-w-full @min-[580px]:text-right">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] bg-[#F9FAFB] border border-[#D1D5DB] text-xs font-bold text-[#111827] break-keep max-w-full self-start @min-[580px]:self-end">
+                      <CreditCard className="w-3.5 h-3.5 text-[#374151] shrink-0" />
                       {activeDraft.isPlanServiceApplied
                         ? `롯데 플랜 (월 ${activeDraft.selectedSpend}만 × ${calc.effectiveMonths}M · ${
                             activeDraft.cardUsageMode === 'no_card'
