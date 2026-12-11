@@ -1,7 +1,47 @@
-export type StorePopMasterKind = 'everyday' | 'limited' | 'package' | 'display';
+import {
+  CompareBest3PopFields,
+  createDefaultCompareBest3Fields,
+  createDefaultDockHandFields,
+  createDefaultEdgeCuttingFields,
+  createDefaultSolutionExpFields,
+  SOLUTION_EXP_PRESETS,
+  DockHandPopFields,
+  EdgeCuttingPopFields,
+  SolutionExpPopFields,
+  StorePopHubMenuId,
+} from './storePopIspConfig';
+import {
+  createDefaultPopColorConfig,
+  createDefaultPopTypoConfig,
+  PopColorConfig,
+  PopTypoConfig,
+} from './storePopPaletteAndTypo';
+import {
+  createDefaultPopSalesCalcHelper,
+  PopSalesCalcHelperState,
+} from './storePopSalesCalcEngine';
+
+export type StorePopMasterKind =
+  | 'everyday'
+  | 'limited'
+  | 'package'
+  | 'display'
+  | 'dock_hand'
+  | 'compare_best3'
+  | 'edge_cutting'
+  | 'solution_exp';
 export type BuiltinVariantKind = 'A' | 'B' | 'C' | 'D';
 export type SubVariantKind = BuiltinVariantKind | `custom_${string}`;
-export type StorePopFormat = 'A4' | 'A5_2UP' | 'A3' | 'TV_16_9';
+export type StorePopFormat =
+  | 'A4'
+  | 'A5_2UP'
+  | 'ESL_DOCK_4UP'
+  | 'A3'
+  | 'A3_LANDSCAPE'
+  | 'A3_SPLIT_A4_2UP'
+  | 'CUTTING_A3_6UP'
+  | 'CUTTING_A4_4UP'
+  | 'TV_16_9';
 export type PackageSaleMode = 'sale' | 'sub';
 export type PackageSubPeriod = 36 | 60;
 export type PackageHiPlusKey = 'hi72' | 'hi90' | 'hi108';
@@ -186,27 +226,45 @@ export interface PackagePopFields {
   subHiPlusCounts?: PackageHiPlusCounts;
   subCardMonthlyDiscount?: number;
   subCardMinSpendWon?: number;
+  zeroAddonEnabled?: boolean;
+  zeroAddonCat?: string;
+  zeroAddonModel?: string;
+  zeroAddonOrigFee?: string;
+  zeroAddonImg?: string;
   items: PackageStageItem[];
 }
 
 export interface StorePopSpec {
   id: string;
+  hubMenu: StorePopHubMenuId;
   tpl: StorePopMasterKind;
   everydayVariant: SubVariantKind;
   limitedVariant: SubVariantKind;
   packageVariant: SubVariantKind;
   displayVariant: SubVariantKind;
+  dockHandVariant: SubVariantKind;
+  compareVariant: SubVariantKind;
+  cuttingVariant: SubVariantKind;
+  solutionVariant: SubVariantKind;
   month: number;
   fmt: StorePopFormat;
+  colorConfig: PopColorConfig;
+  typoConfig: PopTypoConfig;
+  salesCalc: PopSalesCalcHelperState;
   store: StoreBranchInfo;
   signature: SignatureStyleOptions;
   single: SinglePopFields;
   display: DisplayPopFields;
   pkg: PackagePopFields;
+  dockHand: DockHandPopFields;
+  compare: CompareBest3PopFields;
+  cutting: EdgeCuttingPopFields;
+  solution: SolutionExpPopFields;
 }
 
 export interface MasterThemeMeta {
   id: StorePopMasterKind;
+  hubMenu: StorePopHubMenuId;
   tag: string;
   title: string;
   shortTitle: string;
@@ -233,27 +291,67 @@ export interface FormatOptionMeta {
 export const STORE_POP_FORMAT_OPTIONS: FormatOptionMeta[] = [
   {
     id: 'A4',
-    title: 'A4 세로 (기본 쇼카드)',
+    title: 'A4 세로 (기본 쇼카드 · 손글씨 · 솔루션)',
     shortLabel: 'A4 세로',
     dimLabel: '210 × 297mm',
-    sub: '아크릴 스탠드 · 제품 상단 비치용',
+    sub: '아크릴 스탠드 · 제품 상단 기본 비치용',
     detail: '매장 아크릴 스탠드 및 제품 위 기본 비치에 가장 많이 쓰는 표준 세로 규격입니다.',
   },
   {
     id: 'A5_2UP',
-    title: 'A5 2분할 (A4에 2장 인쇄)',
+    title: 'A5 2분할 (A4에 2장 인쇄 · LIVE 체험존)',
     shortLabel: 'A5 2분할',
     dimLabel: 'A4 가로 2분할',
-    sub: '중소형 가전 · 선반 진열 쇼카드',
-    detail: 'A4 용지 1장에 중형 쇼카드 2장을 나란히 인쇄합니다. 보관함에 2개 이상 담으면 서로 다른 모델이 짝지어 인쇄됩니다.',
+    sub: '중소형 가전 · 스탠바이미/미라이 체험존 아크릴',
+    detail: 'A4 용지 1장에 중형 쇼카드·체험 카드 2장을 나란히 인쇄합니다. 보관함에 2개 이상 담으면 짝지어 인쇄됩니다.',
+  },
+  {
+    id: 'ESL_DOCK_4UP',
+    title: '가격표 도크 4분할 (A4 1장에 4장 인쇄)',
+    shortLabel: '도크 4분할',
+    dimLabel: 'A4 4분할 (105 × 148mm)',
+    sub: '전자가격표(ESL) 옆 · 아래 밀착 부착용 올인원 카드',
+    detail: '벽면 조각 종이들을 대체하는 ESL 가격표 옆 올인원 도크 카드를 A4 1장에 4장씩 정밀 재단선과 함께 인쇄합니다.',
   },
   {
     id: 'A3',
-    title: 'A3 대형 포스터',
-    shortLabel: 'A3 대형',
+    title: 'A3 세로 대형 포스터 · 철제 배너',
+    shortLabel: 'A3 세로',
     dimLabel: '297 × 420mm',
-    sub: '매대 입구 · 이젤 거치 대형 포스터',
-    detail: '주력 행사존 입구나 이젤 스탠드에 거치해 멀리서도 시선을 끄는 대형 포스터 규격입니다.',
+    sub: '철제 스탠드 · 입구 A보드 · 대형 손글씨 배너',
+    detail: '주력 코너 철제 배너, 입구 양면 A보드, 대형 손글씨 특가에 쓰는 A3 세로 규격입니다.',
+  },
+  {
+    id: 'A3_LANDSCAPE',
+    title: 'A3 가로 와이드 (BEST 3 비교 · 상단 배너)',
+    shortLabel: 'A3 가로',
+    dimLabel: '420 × 297mm',
+    sub: '선반 상단 가로 홀더 · BEST 3 스펙 비교 표준',
+    detail: '본사 ISP 3.0 가이드가 권장하는 BEST 3 스펙 비교표 및 냉장고·소형가전 상단 가로형 배너 전용 규격입니다.',
+  },
+  {
+    id: 'A3_SPLIT_A4_2UP',
+    title: 'A3 가로 → A4 프린터 2장 분할 인쇄',
+    shortLabel: 'A3→A4 2장분할',
+    dimLabel: 'A4 세로 2장 이어붙임 (420 × 297mm)',
+    sub: 'A4 프린터만 있을 때 A3 가로 비교표 원사이즈 제작',
+    detail: 'A3 프린터가 없어도 A4 용지 2장에 좌·우 절반을 정밀 분할 인쇄해 A3 투명 코팅지·홀더에 딱 맞게 합칠 수 있습니다.',
+  },
+  {
+    id: 'CUTTING_A3_6UP',
+    title: '엣지 컷팅 멀티시트 (A3 6분할 · 130mm 표준)',
+    shortLabel: '컷팅 A3 6개',
+    dimLabel: 'A3 1장 · 130×130mm 6개',
+    sub: '본사 ISP 17p 표준 컷팅 규격 · 재단선+1/3 접이선',
+    detail: 'A3 한 장에 130×130mm급 엣지 컷팅 POP 6개를 오릴 선과 하단 1/3 입체 부착 가이드와 함께 출력합니다.',
+  },
+  {
+    id: 'CUTTING_A4_4UP',
+    title: '엣지 컷팅 멀티시트 (A4 4분할 · 일반 프린터용)',
+    shortLabel: '컷팅 A4 4개',
+    dimLabel: 'A4 1장 · 115×115mm 4개',
+    sub: '매장 A4 컬러 프린터 전용 컷팅 POP 시트',
+    detail: '일반 A4 컬러 프린터로 즉시 뽑아 코팅 후 오려 붙일 수 있는 4분할 엣지 컷팅 시트입니다.',
   },
   {
     id: 'TV_16_9',
@@ -268,31 +366,67 @@ export const STORE_POP_FORMAT_OPTIONS: FormatOptionMeta[] = [
 export const STORE_POP_MASTER_THEMES: MasterThemeMeta[] = [
   {
     id: 'everyday',
-    tag: '상시 주력',
-    title: '상시사용형',
-    shortTitle: '상시형',
-    desc: '매장 주력·신모델 빅타이틀 쇼카드',
+    hubMenu: 'showcase',
+    tag: '대표메뉴 1 · 단품 주력',
+    title: '상시 · 갤러리 단품형',
+    shortTitle: '주력단품',
+    desc: '매장 주력·신모델 키아트 쇼카드',
   },
   {
     id: 'limited',
-    tag: '집중 판매',
-    title: '한정특가형',
-    shortTitle: '특가형',
-    desc: '선착순 특가·바우처·풀컬러 페스타',
-  },
-  {
-    id: 'package',
-    tag: '일반·구독 공용',
-    title: '세트판매형',
-    shortTitle: '세트형',
-    desc: '다품목 동시구매 · 구독 빅프라이스 패키지',
+    hubMenu: 'showcase',
+    tag: '대표메뉴 1 · 집중 특가',
+    title: '한정특가 · 바우처형',
+    shortTitle: '한정특가',
+    desc: '선착순 특가·타공 VIP 바우처 티켓',
   },
   {
     id: 'display',
-    tag: '진열 현품',
-    title: '전시상품형',
-    shortTitle: '전시형',
-    desc: '진열특가 클리어런스 · 보증서 · 인하 쇼카드',
+    hubMenu: 'showcase',
+    tag: '대표메뉴 1 · 진열 보증',
+    title: '전시상품 보증형',
+    shortTitle: '진열특가',
+    desc: '진열정품 골드 보증서 · 계단식 인하',
+  },
+  {
+    id: 'package',
+    hubMenu: 'showcase',
+    tag: '대표메뉴 1 · 다품목 세트',
+    title: '세트 · 구독 · 0원결합형',
+    shortTitle: '세트·패키지',
+    desc: '다품목 쇼룸 · 혼합구독 · 소형 0원 스포트라이트',
+  },
+  {
+    id: 'dock_hand',
+    hubMenu: 'dock_hand',
+    tag: '대표메뉴 2 · 가격표·손글씨',
+    title: '가격표 도크 & 손글씨 특가',
+    shortTitle: '도크·손글씨',
+    desc: 'ESL 옆 올인원 도크 · 입체 타일 마카/수기 특가',
+  },
+  {
+    id: 'compare_best3',
+    hubMenu: 'compare_best3',
+    tag: '대표메뉴 3 · 스펙 비교',
+    title: 'BEST 3 · VS 비교 보드',
+    shortTitle: 'BEST3 비교',
+    desc: 'A3 가로/세로 3열 비교표 · 1:1 VS 맞대결',
+  },
+  {
+    id: 'edge_cutting',
+    hubMenu: 'edge_cutting',
+    tag: '대표메뉴 4 · 입체 컷팅',
+    title: '엣지 컷팅 멀티시트',
+    shortTitle: '엣지 컷팅',
+    desc: '메탈릭 1~3위 · 실드 · 말풍선 · 치수 배지 시트',
+  },
+  {
+    id: 'solution_exp',
+    hubMenu: 'solution_exp',
+    tag: '대표메뉴 5 · 설치·체험·동선',
+    title: '설치솔루션 · 체험 · 동선',
+    shortTitle: '설치·체험',
+    desc: '슬림수전·무타공 도해 · LIVE 체험 · 층별 동선',
   },
 ];
 
@@ -300,105 +434,191 @@ export const THEME_VARIANT_OPTIONS: Record<StorePopMasterKind, VariantDesignMeta
   everyday: [
     {
       v: 'A',
-      badge: '무박스 · 초극태 타이틀+가격',
-      title: '시안 A · 스위스 자이언트 포스터',
-      desc: '군더더기 박스 없이 초대형 메인 타이틀과 146px급 오픈 행사가·혜택 배지로 시선을 압도하는 모던 포스터',
+      badge: '시안 1-A · 무박스 키아트',
+      title: '스위스 갤러리 무박스 포스터',
+      desc: '군더더기 사각 박스를 걷어내고 초대형 타이틀·실사 누끼·146px 오픈 행사가로 압도하는 갤러리 포스터',
+    },
+    {
+      v: 'D',
+      badge: '시안 1-B · 곡선 아치 무대',
+      title: '투톤 아틀리에 아치 쇼윈도',
+      desc: '상단 컬러 벽면 위로 부드러운 아치형 무대가 올라오고 절취선 티켓에 혜택가를 담은 쇼윈도형',
     },
     {
       v: 'B',
       badge: '딥 컬러벽면 · 오버랩 데크',
-      title: '시안 B · 투톤 컬러블록 쇼윈도',
-      desc: '진한 시즌 컬러 상단 벽면에 큼직한 화이트 타이틀을 얹고 하단 화이트 데크에 행사가를 극대화한 쇼윈도형',
+      title: '투톤 컬러블록 쇼카드',
+      desc: '진한 컬러 상단 벽면에 큼직한 화이트 타이틀을 얹고 하단 화이트 데크에 행사가를 극대화한 쇼카드',
     },
     {
       v: 'C',
       badge: '중앙 대칭 타이틀 · 다크골드 독',
-      title: '시안 C · 센터 포커스 시그니처 배너',
-      desc: '정중앙 초대형 타이틀로 무엇인지 단번에 알리고 하단 다크·네온골드 프라이스 독으로 행사가를 각인하는 배너형',
-    },
-    {
-      v: 'D',
-      badge: '곡선 아치 무대 · 타공 티켓',
-      title: '시안 D · 아틀리에 아치 & 티켓',
-      desc: '부드러운 곡선 아치 쇼룸 무대와 절취선 프라이스 티켓에 대형 혜택가를 담은 부티크 에디토리얼형',
+      title: '센터 포커스 시그니처 배너',
+      desc: '정중앙 초대형 타이틀과 하단 다크·골드 프라이스 독으로 행사가를 각인하는 배너형',
     },
   ],
   limited: [
     {
-      v: 'A',
-      badge: '긴급 헤더 · 네온골드 볼트',
-      title: '시안 A · 메가 도어버스터 볼트',
-      desc: '상단 한정수량 긴급 바와 초대형 타이틀, 하단 풀블리드 다크·네온골드 가격 볼트로 8m 밖 시선을 강탈하는 특가형',
+      v: 'B',
+      badge: '시안 1-C · 절취선 VIP 티켓',
+      title: '타공 프라이빗 VIP 바우처',
+      desc: '좌측 수직 블랙·골드 스파인과 바코드 타공 바우처에 특별 배정 행사가를 새긴 VIP 티켓형',
     },
     {
-      v: 'B',
-      badge: '수직 골드스파인 · 절취 바우처',
-      title: '시안 B · 프라이빗 VIP 바우처',
-      desc: '좌측 수직 블랙·골드 스파인과 바코드 타공 바우처에 굵직한 특별 행사가를 새긴 VIP 배정 티켓형',
+      v: 'A',
+      badge: '긴급 헤더 · 네온골드 볼트',
+      title: '메가 도어버스터 볼트',
+      desc: '상단 한정수량 긴급 바와 하단 풀블리드 다크·네온골드 가격 볼트로 8m 밖 시선을 사로잡는 특가형',
     },
     {
       v: 'C',
       badge: '사선 컬러슬래시 · 150px 가격',
-      title: '시안 C · 자이언트 사선 슬래시',
-      desc: '역동적인 대각선 컬러 슬래시와 82px 극태 타이틀, 원형 혜택 스탬프, 초대형 행사가로 폭발적 주목도를 내는 슬래시형',
+      title: '자이언트 사선 슬래시',
+      desc: '역동적인 대각선 컬러 슬래시와 원형 혜택 스탬프, 초대형 행사가로 주목도를 높인 슬래시형',
     },
     {
       v: 'D',
       badge: '풀컬러 그라데이션 · 화이트 무대',
-      title: '시안 D · 하이볼티지 풀컬러 페스타',
-      desc: '포스터 전체에 생동감 넘치는 비비드 시즌 컬러를 입히고 순백색 쇼케이스 카드와 네온 행사가 바로 대비를 극대화한 페스타형',
+      title: '하이볼티지 풀컬러 페스타',
+      desc: '비비드 컬러 배경 위 순백색 쇼케이스 카드와 네온 행사가 바로 대비를 극대화한 페스타형',
+    },
+  ],
+  display: [
+    {
+      v: 'C',
+      badge: '시안 1-D · 골드 이중 보증프레임',
+      title: '진열정품 골드 보증서 프레임',
+      desc: '이중 골드 보증 프레임과 딥 네이비·골드 명판으로 전시 정품의 신뢰감과 가격 메리트를 동시에 살린 보증서형',
+    },
+    {
+      v: 'D',
+      badge: '계단식 3단 인하 쇼카드',
+      title: '프라이스 드롭 스텝 쇼카드',
+      desc: '출고가 → 즉시인하 → 최종 진열특가 3단 계단식 보드로 할인 폭을 직관적으로 보여주는 매대형',
+    },
+    {
+      v: 'A',
+      badge: '해저드 스트라이프 · 다크볼트',
+      title: '클리어런스 다크볼트',
+      desc: '상단 사선 해저드 바와 다크·골드 클리어런스 볼트로 현품 단 1대 파격가를 알리는 보드형',
+    },
+    {
+      v: 'B',
+      badge: '거대 할인율 워터마크',
+      title: '자이언트 할인율 포스터',
+      desc: '배경 대형 -XX% 할인율 워터마크와 원형 인하 스탬프로 할인율을 직관 전달하는 포스터형',
     },
   ],
   package: [
     {
       v: 'A',
-      badge: '대형 타이틀 · 다크골드 볼트',
-      title: '시안 A · 플래그십 큐레이션 쇼룸',
-      desc: '시원하게 키운 세트 메인 타이틀과 플린스 쇼룸 무대, 딥 프라이머리·골드 초대형 체감가 볼트로 완성한 대표 세트형',
-    },
-    {
-      v: 'B',
-      badge: '시즌 컬러월 · 화이트 빅데크',
-      title: '시안 B · 컬러월 파노라마 스테이지',
-      desc: '상단 딥 시즌 컬러 벽면 위에 역상 대형 타이틀과 다품목 무대를 띄우고 하단 화이트 데크에 혜택가를 크게 박은 쇼룸형',
+      badge: '시안 2-A · 파노라마 쇼룸',
+      title: '플래그십 파노라마 쇼룸',
+      desc: '실제 가전 폭 비율대로 정렬된 다품목 쇼룸 무대와 하단 딥 프라이머리·골드 합산 체감가 볼트',
     },
     {
       v: 'C',
-      badge: '무박스 대화형 빅카피 · 오픈가격',
-      title: '시안 C · 노박스 빅카피 매거진',
-      desc: '"이 모든 걸 다 해도 요 금액" 같은 한 줄 카피와 최종 금액이 가장 거대하고 시원하게 터지는 무박스 매거진형',
+      badge: '시안 2-B · 대화형 빅카피 매거진',
+      title: '노박스 빅카피 매거진',
+      desc: '"세탁기+건조기 다 해도 요 금액"처럼 한 줄 대화형 빅카피와 최종 금액 숫자가 시원하게 터지는 잡지 표지형',
+    },
+    {
+      v: 'B',
+      badge: '시안 2-C · 다품목 혼합구독 특화',
+      title: '컬러월 & 구간별 구독 패키지',
+      desc: '36·60개월 혼합 다품목 구독의 구간별 월 체감가와 Hi구독플러스 만기 100% 환급 혜택을 명쾌히 정리한 쇼룸형',
     },
     {
       v: 'D',
-      badge: '상단 풀배너 · 빅프라이스 티켓',
-      title: '시안 D · 빅프라이스 히어로 티켓',
-      desc: '상단 고대비 풀배너 타이틀과 하단 타공 히어로 가격 볼트에 혜택 금액·최종 체감가를 압도적 크기로 집약한 티켓형',
+      badge: '시안 2-D · 본품 + 소형 체감 0원',
+      title: '본품 + 소형가전 0원 스포트라이트',
+      desc: '주력 가전 옆 원형 스포트라이트 무대에 "+ 결합 시 월 체감 0원" 소형 품목을 부각하는 고전환 티켓형',
     },
   ],
-  display: [
+  dock_hand: [
     {
       v: 'A',
-      badge: '해저드 스트라이프 · 다크볼트',
-      title: '시안 A · 클리어런스 다크볼트',
-      desc: '상단 사선 해저드 바와 대형 타이틀, 다크·네온골드 클리어런스 볼트로 현품 파격 인하가를 강렬히 알리는 보드형',
+      badge: '시안 3-A · 조각 종이 5장 → 1장 통합',
+      title: 'ESL 전자가격표 밀착 올인원 도크',
+      desc: '가격표 옆에 딱 붙어 ① 핵심 장점 1줄 + ② 일반가·구독 월체감가 비교 + ③ 가전수리 올케어 5만원 바를 한 장에 통합',
     },
     {
       v: 'B',
-      badge: '무박스 거대 할인율 · 오픈특가',
-      title: '시안 B · 자이언트 할인율 워터마크',
-      desc: '배경 초대형 -XX% 할인율 워터마크와 78px 타이틀, 원형 인하 스탬프, 146px 오픈 특가로 할인 폭을 직관 전달하는 포스터형',
+      badge: '시안 3-B · 본사 ISP 타일형 진화',
+      title: '입체 낱글자 타일 손글씨 특가',
+      desc: '입력한 키워드가 [단][독][특][가] 입체 정사각 타일로 자동 쪼개지며, 리얼 유성매직 인쇄와 수기용 빈칸을 1초 전환',
     },
     {
       v: 'C',
-      badge: '골드 이중프레임 · 네이비 명판',
-      title: '시안 C · 보증 갤러리 골드 프레임',
-      desc: '아이보리 지류 위 골드 이중 보증 프레임과 딥 네이비·골드 가격 명판으로 전시 정품의 신뢰감과 가격 메리트를 동시에 살린 보증서형',
+      badge: '시안 3-C · 본사 ISP 빛살형 진화',
+      title: '톤온톤 선버스트 두 줄 단독특가',
+      desc: '세련된 마이크로 방사형 선버스트 헤더 위에 2줄 임팩트 타이틀과 대형 마카/수기 특가 보드를 배치한 고주목 대지',
+    },
+  ],
+  compare_best3: [
+    {
+      v: 'A',
+      badge: '시안 4-A · 선반 상단 와이드 표준',
+      title: 'A3 가로 BEST 3 스펙 비교 매트릭스',
+      desc: '금·은·동 메달 헤더 + 5행 핵심 스펙 비교표(우위 항목 하이라이트) + 하단 3열 "이런 분께 딱!" 추천 결론',
+    },
+    {
+      v: 'B',
+      badge: '시안 4-B · 철제 스탠드 눈높이 거치',
+      title: 'A3 세로 철제 스탠드 BEST 3 보드',
+      desc: '통로 철제 스탠드에 세웠을 때 멀리서도 1·2·3위 스펙 차이와 행사가·월구독료가 한눈에 읽히는 세로 압축 보드',
+    },
+    {
+      v: 'C',
+      badge: '시안 4-C · 골든존 투톱 비교',
+      title: '1 : 1 라이벌 VS 맞대결 보드',
+      desc: 'AI 콤보 vs 워시콤보, Micro RGB vs OLED처럼 고객이 가장 고민하는 양대 모델을 좌우 대칭으로 정면 비교',
+    },
+  ],
+  edge_cutting: [
+    {
+      v: 'A',
+      badge: '시안 5-A · 스톤월·오브제 순정 퀄리티',
+      title: '메탈릭 크라운 엠블럼 판매 1·2·3위',
+      desc: '골드(1위)·실버(2위)·브론즈(3위) 메탈 프레임과 지점명이 각인된 프리미엄 순위 배지 (외곽 오릴 선 + 1/3 접이선)',
+    },
+    {
+      v: 'B',
+      badge: '시안 5-B · 타깃 맞춤 큐레이션',
+      title: '시그니처 실드 추천 엠블럼',
+      desc: '점장 강력추천, 1인 가구 추천, 웨딩·입주 베스트 등 핵심 키워드를 정품 보증 실드 조형으로 보여주는 배지',
+    },
+    {
+      v: 'C',
+      badge: '시안 5-C · 모서리 토킹 버블',
+      title: '비대칭 모던 말풍선 특징 태그',
+      desc: '제품 상단 모서리 밖으로 튀어나와 "무반사 패널로 낮에도 선명!" 같은 결정적 한 줄 장점을 건네는 모던 말풍선',
     },
     {
       v: 'D',
-      badge: '컬러 헤더 · 계단식 인하 쇼카드',
-      title: '시안 D · 프라이스 드롭 스텝 쇼카드',
-      desc: '강렬한 상단 컬러 헤더와 넓은 무대, 출고가→즉시인하→최종진열특가 계단식 가격 보드로 얼마 아끼는지 한눈에 보여주는 매대형',
+      badge: '시안 5-D · 줄자·효율 빅넘버',
+      title: '치수 · 에너지등급 테크 엣지 배지',
+      desc: '"가로 58cm 슬림핏", "으뜸효율 1등급"처럼 설치 치수와 핵심 수치를 굵직한 아이콘·빅넘버로 각인하는 테크 배지',
+    },
+  ],
+  solution_exp: [
+    {
+      v: 'A',
+      badge: '시안 6-A · BEFORE → AFTER 도해',
+      title: '설치 고민 해결 솔루션 보드 (슬림수전·무타공)',
+      desc: '좁은 세탁실 슬림수전(9.9만)과 벽 타공 0% 무타공 TV(29.9만)의 시공 전·후 구조 도해와 확정 시공가를 명쾌히 안내',
+    },
+    {
+      v: 'B',
+      badge: '시안 6-B · 액정 가림 없는 스탠드형',
+      title: 'LIVE 상시 작동 체험존 액션 카드',
+      desc: '상시 전원 ON 인디케이터와 "화면을 직접 돌려보세요 / 말소리를 직접 들어보세요" 행동 유도 카피로 체험→상담을 연결',
+    },
+    {
+      v: 'C',
+      badge: '시안 6-C · 입구·계단·모니터 후면 겸용',
+      title: '1F·2F 층별 동선 & 모바일 상담존 안내 보드',
+      desc: '1F 모토피아·통신비 절약 상담존과 2F 대형가전관 동선을 큼직한 방향 화살표로 안내하며 모니터 뒷면 가림판으로도 활용',
     },
   ],
 };
@@ -407,11 +627,24 @@ export function isBuiltinVariant(v: string): v is BuiltinVariantKind {
   return v === 'A' || v === 'B' || v === 'C' || v === 'D';
 }
 
+export function getHubMenuForTpl(tpl: StorePopMasterKind): StorePopHubMenuId {
+  if (tpl === 'dock_hand') return 'dock_hand';
+  if (tpl === 'compare_best3') return 'compare_best3';
+  if (tpl === 'edge_cutting') return 'edge_cutting';
+  if (tpl === 'solution_exp') return 'solution_exp';
+  return 'showcase';
+}
+
 export function getActiveVariantForSpec(spec: StorePopSpec): SubVariantKind {
   if (spec.tpl === 'everyday') return spec.everydayVariant || 'A';
   if (spec.tpl === 'limited') return spec.limitedVariant || 'A';
   if (spec.tpl === 'package') return spec.packageVariant || 'A';
-  return spec.displayVariant || 'A';
+  if (spec.tpl === 'display') return spec.displayVariant || 'A';
+  if (spec.tpl === 'dock_hand') return spec.dockHandVariant || 'A';
+  if (spec.tpl === 'compare_best3') return spec.compareVariant || 'A';
+  if (spec.tpl === 'edge_cutting') return spec.cuttingVariant || 'A';
+  if (spec.tpl === 'solution_exp') return spec.solutionVariant || 'A';
+  return 'A';
 }
 
 /** 숫자 자릿수(예: 14.9, 1,280, 1,289.9 등)에 맞춰 초대형 가격 폰트를 줄바꿈·넘침 없이 최대 스케일로 유지 */
@@ -682,6 +915,9 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
 /**
  * 테마 + 디자인 시안 + 월별 컬러 기준 기본 문구 생성기 (미리보기 및 신규 주제 전환용)
  */
+/**
+ * 테마 + 디자인 시안 + 월별 컬러 기준 기본 문구 생성기 (미리보기 및 신규 주제 전환용)
+ */
 export function applyThemeVariantMonthPreset(
   prev: StorePopSpec,
   tpl: StorePopMasterKind,
@@ -693,12 +929,17 @@ export function applyThemeVariantMonthPreset(
 
   const next: StorePopSpec = {
     ...prev,
+    hubMenu: getHubMenuForTpl(tpl),
     tpl,
     month: th.m,
     everydayVariant: tpl === 'everyday' ? variant : prev.everydayVariant,
     limitedVariant: tpl === 'limited' ? variant : prev.limitedVariant,
     packageVariant: tpl === 'package' ? variant : prev.packageVariant,
     displayVariant: tpl === 'display' ? variant : prev.displayVariant,
+    dockHandVariant: tpl === 'dock_hand' ? variant : prev.dockHandVariant,
+    compareVariant: tpl === 'compare_best3' ? variant : prev.compareVariant,
+    cuttingVariant: tpl === 'edge_cutting' ? variant : prev.cuttingVariant,
+    solutionVariant: tpl === 'solution_exp' ? variant : prev.solutionVariant,
   };
 
   if (tpl === 'everyday') {
@@ -766,7 +1007,9 @@ export function applyThemeVariantMonthPreset(
         ? `${th.shortSeason} ${cntLabel}통합 구독 패키지`
         : `${th.shortSeason} 공간맞춤 쇼룸 세트`,
       C: `이 모든 걸 다 해도 요 금액`,
-      D: `${cntLabel}동시 혜택으로 이 금액에`,
+      D: prev.pkg.zeroAddonEnabled
+        ? `주력가전 구독하면 인기 소형가전 월 체감 0원`
+        : `${cntLabel}동시 혜택으로 이 금액에`,
     };
     next.pkg = {
       ...prev.pkg,
@@ -806,10 +1049,6 @@ export function applyThemeVariantMonthPreset(
 
 /**
  * [스마트 테마·시안·컬러 전환 규칙]
- * 1) 같은 주제(prev.tpl === nextTpl) 내에서 디자인 시안·월별 색상만 변경할 때:
- *    -> 사용자가 입력해둔 제목·문구·금액·모델·실사 입력칸 전체 100% 그대로 유지!
- * 2) 다른 주제(prev.tpl !== nextTpl)로 테마가 바뀔 때:
- *    -> 새 주제에 맞는 기본 타이틀·배지는 세팅하되, 입력해둔 [모델입력칸(모델코드·브랜드품목·스펙)]과 [제품누끼(customImg)]는 새 주제로 자동 이관 유지!
  */
 export function applySmartThemeVariantTransition(
   prev: StorePopSpec,
@@ -820,13 +1059,35 @@ export function applySmartThemeVariantTransition(
   const th = MONTHLY_THEMES_12.find((t) => t.m === nextMonth) || MONTHLY_THEMES_12[0];
 
   if (prev.tpl === nextTpl) {
+    let nextSolution = prev.solution;
+    if (nextTpl === 'solution_exp' && nextVariant !== prev.solutionVariant) {
+      const presetHeadlines = new Set(SOLUTION_EXP_PRESETS.map((p) => p.patch.mainHeadline));
+      if (!prev.solution.mainHeadline || presetHeadlines.has(prev.solution.mainHeadline)) {
+        const defaultMatch = SOLUTION_EXP_PRESETS.find((p) => p.recommendedVariant === nextVariant);
+        if (defaultMatch) {
+          nextSolution = { ...prev.solution, ...defaultMatch.patch };
+        }
+      }
+    }
+    const nextPkg =
+      nextTpl === 'package' && nextVariant === 'D'
+        ? { ...prev.pkg, zeroAddonEnabled: true }
+        : prev.pkg;
+
     return {
       ...prev,
+      hubMenu: getHubMenuForTpl(nextTpl),
       month: th.m,
+      pkg: nextPkg,
+      solution: nextSolution,
       everydayVariant: nextTpl === 'everyday' ? nextVariant : prev.everydayVariant,
       limitedVariant: nextTpl === 'limited' ? nextVariant : prev.limitedVariant,
       packageVariant: nextTpl === 'package' ? nextVariant : prev.packageVariant,
       displayVariant: nextTpl === 'display' ? nextVariant : prev.displayVariant,
+      dockHandVariant: nextTpl === 'dock_hand' ? nextVariant : prev.dockHandVariant,
+      compareVariant: nextTpl === 'compare_best3' ? nextVariant : prev.compareVariant,
+      cuttingVariant: nextTpl === 'edge_cutting' ? nextVariant : prev.cuttingVariant,
+      solutionVariant: nextTpl === 'solution_exp' ? nextVariant : prev.solutionVariant,
     };
   }
 
@@ -845,6 +1106,11 @@ export function applySmartThemeVariantTransition(
     carriedBrandCat = prev.display.brandCat;
     carriedSpecs = prev.display.specs;
     carriedImg = prev.display.customImg;
+  } else if (prev.tpl === 'dock_hand') {
+    carriedModel = prev.dockHand.modelCode;
+    carriedBrandCat = prev.dockHand.brandCat;
+    carriedSpecs = prev.dockHand.featureOneLine;
+    carriedImg = prev.dockHand.customImg;
   } else if (prev.tpl === 'package' && prev.pkg.items.length > 0) {
     const first = prev.pkg.items[0];
     carriedModel = first.model || '';
@@ -870,10 +1136,19 @@ export function applySmartThemeVariantTransition(
     customImg: carriedImg || prev.display.customImg,
   };
 
+  if (carriedModel || carriedBrandCat) {
+    baseTransition.dockHand = {
+      ...baseTransition.dockHand,
+      modelCode: carriedModel || prev.dockHand.modelCode,
+      brandCat: carriedBrandCat || prev.dockHand.brandCat,
+      customImg: carriedImg || prev.dockHand.customImg,
+    };
+  }
+
   if (nextTpl === 'package') {
     if (prev.pkg.items.length > 0) {
       baseTransition.pkg = {
-        ...baseTransition.pkg,
+        ...prev.pkg,
         items: prev.pkg.items,
       };
     } else if (carriedModel || carriedImg) {
@@ -897,6 +1172,13 @@ export function applySmartThemeVariantTransition(
     }
   }
 
+  // 메뉴별 최적 기본 출력 규격 자동 추천 전환
+  if (nextTpl === 'compare_best3' && nextVariant === 'A' && prev.fmt === 'A4') {
+    baseTransition.fmt = 'A3_LANDSCAPE';
+  } else if (nextTpl === 'edge_cutting' && (prev.fmt === 'A4' || prev.fmt === 'A3_LANDSCAPE')) {
+    baseTransition.fmt = 'CUTTING_A3_6UP';
+  }
+
   return baseTransition;
 }
 
@@ -910,6 +1192,10 @@ export function createEmptyHiddenVariantsMap(): HiddenVariantsMap {
     limited: [],
     package: [],
     display: [],
+    dock_hand: [],
+    compare_best3: [],
+    edge_cutting: [],
+    solution_exp: [],
   };
 }
 
@@ -925,6 +1211,16 @@ export function loadHiddenBuiltinVariants(): HiddenVariantsMap {
       limited: Array.isArray(parsed?.limited) ? parsed.limited.filter(isBuiltinVariant) : [],
       package: Array.isArray(parsed?.package) ? parsed.package.filter(isBuiltinVariant) : [],
       display: Array.isArray(parsed?.display) ? parsed.display.filter(isBuiltinVariant) : [],
+      dock_hand: Array.isArray(parsed?.dock_hand) ? parsed.dock_hand.filter(isBuiltinVariant) : [],
+      compare_best3: Array.isArray(parsed?.compare_best3)
+        ? parsed.compare_best3.filter(isBuiltinVariant)
+        : [],
+      edge_cutting: Array.isArray(parsed?.edge_cutting)
+        ? parsed.edge_cutting.filter(isBuiltinVariant)
+        : [],
+      solution_exp: Array.isArray(parsed?.solution_exp)
+        ? parsed.solution_exp.filter(isBuiltinVariant)
+        : [],
     };
   } catch {
     return empty;
@@ -995,13 +1291,21 @@ export function createDefaultStorePopSpec(): StorePopSpec {
 
   const base: StorePopSpec = {
     id: 'spec_init',
+    hubMenu: 'showcase',
     tpl: 'everyday',
     everydayVariant: 'A',
-    limitedVariant: 'A',
+    limitedVariant: 'B',
     packageVariant: 'A',
-    displayVariant: 'A',
+    displayVariant: 'C',
+    dockHandVariant: 'A',
+    compareVariant: 'A',
+    cuttingVariant: 'A',
+    solutionVariant: 'A',
     month: th.m,
     fmt: 'A4',
+    colorConfig: createDefaultPopColorConfig(),
+    typoConfig: createDefaultPopTypoConfig(),
+    salesCalc: createDefaultPopSalesCalcHelper(),
     store: {
       branchName: '경기광주점',
       tel: '031-767-1044',
@@ -1063,8 +1367,17 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       subHiPlusCounts: { hi72: 0, hi90: 0, hi108: 0 },
       subCardMonthlyDiscount: 0,
       subCardMinSpendWon: 300000,
+      zeroAddonEnabled: false,
+      zeroAddonCat: '인기 소형가전 결합 혜택',
+      zeroAddonModel: '필립스 면도기 / 플럭스 IH밥솥',
+      zeroAddonOrigFee: '월 1.8만원 상당',
+      zeroAddonImg: '',
       items: [],
     },
+    dockHand: createDefaultDockHandFields(),
+    compare: createDefaultCompareBest3Fields(),
+    cutting: createDefaultEdgeCuttingFields(),
+    solution: createDefaultSolutionExpFields(),
   };
 
   return base;
