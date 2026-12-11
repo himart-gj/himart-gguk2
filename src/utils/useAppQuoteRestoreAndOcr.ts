@@ -159,6 +159,14 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
           subLotteBilling5p: Boolean(
             parsed.generalPlan1?.subLotteBilling5p ?? parsed.subLotteBilling5p
           ),
+          subPrepayAmount:
+            parsed.generalPlan1?.subPrepayAmount ??
+            parsed.subPrepayAmount ??
+            0,
+          subPrepayCardType:
+            parsed.generalPlan1?.subPrepayCardType ??
+            parsed.subPrepayCardType ??
+            'none',
         });
 
         const mergedPlan2 = extractGeneralPlanData({

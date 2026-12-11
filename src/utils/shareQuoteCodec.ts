@@ -8,14 +8,17 @@ import {
   getActiveCompareModes,
   HiPlusPayoutMethod,
   MAX_QUOTE_PLANS,
+  normalizeAffiliateCardId,
   normalizeHiPlusPayoutMethod,
   normalizeSelectedCardTierId,
+  normalizeSubPrepayCardType,
   normalizeSubscriptionPeriod,
   ProposalState,
   QuoteMode,
   resolveComparisonModePlanData,
   resolveGeneralPlansFromState,
   SUB_CARE_OPTIONS,
+  SubPrepayCardType,
   SubscriptionPeriod,
   switchQuoteModeInState,
 } from '../types/proposal';
@@ -115,6 +118,18 @@ const SUB_CARD_IDS: AffiliateCardId[] = [
   'samsung',
   'shinhan',
   'woori',
+  'lotte_members',
+  'lotte_class',
+];
+
+const SUB_PREPAY_CARD_IDS: SubPrepayCardType[] = [
+  'none',
+  'lotte_members',
+  'lotte_class',
+  'samsung',
+  'shinhan',
+  'kb',
+  'other',
 ];
 
 const QUOTE_MODES: QuoteMode[] = ['general', 'subscription', 'hybrid'];
@@ -512,8 +527,13 @@ function packPlanTuple(plan: GeneralPlanData): any[] {
   const careIdx = SUB_CARE_OPTIONS.indexOf(effectivePlanCare as any);
   const carePacked = careIdx >= 0 ? careIdx : effectivePlanCare;
 
-  const subCardIdx = SUB_CARD_IDS.indexOf(plan.selectedCardId || 'none');
-  const subCardPacked = subCardIdx >= 0 ? subCardIdx : plan.selectedCardId || 'none';
+  const normSelectedCardId = normalizeAffiliateCardId(plan.selectedCardId);
+  const subCardIdx = SUB_CARD_IDS.indexOf(normSelectedCardId);
+  const subCardPacked = subCardIdx >= 0 ? subCardIdx : normSelectedCardId;
+
+  const normPrepayCard = normalizeSubPrepayCardType(plan.subPrepayCardType);
+  const prepayCardIdx = SUB_PREPAY_CARD_IDS.indexOf(normPrepayCard);
+  const prepayCardPacked = prepayCardIdx >= 0 ? prepayCardIdx : 0;
 
   const hiPlus = plan.hiPlusCounts || { hi72: 0, hi90: 0, hi108: 0 };
   const hiPlusArr =
@@ -565,6 +585,8 @@ function packPlanTuple(plan: GeneralPlanData): any[] {
     countPreedFlag,
     lotteBilling5pFlag,
     packMoney(plan.subInstantDiscount),
+    packMoney(plan.subPrepayAmount),
+    prepayCardPacked,
   ]);
 }
 
@@ -665,12 +687,23 @@ function unpackPlanTuple(tuple: any[], prefix: string): GeneralPlanData {
 
   const rawHp = Array.isArray(arr[10]) ? arr[10] : [0, 0, 0, 0];
 
-  const selectedCardId: AffiliateCardId =
+  const rawSelectedCardId =
     typeof arr[15] === 'number' && SUB_CARD_IDS[arr[15]]
       ? SUB_CARD_IDS[arr[15]]
       : typeof arr[15] === 'string' && arr[15]
-      ? (arr[15] as AffiliateCardId)
+      ? arr[15]
       : 'none';
+  const selectedCardId: AffiliateCardId =
+    normalizeAffiliateCardId(rawSelectedCardId);
+
+  const rawPrepayCard =
+    typeof arr[28] === 'number' && SUB_PREPAY_CARD_IDS[arr[28]]
+      ? SUB_PREPAY_CARD_IDS[arr[28]]
+      : typeof arr[28] === 'string' && arr[28]
+      ? arr[28]
+      : 'none';
+  const subPrepayCardType: SubPrepayCardType =
+    normalizeSubPrepayCardType(rawPrepayCard);
 
   const rawHiPlus = Array.isArray(arr[17]) ? arr[17] : [0, 0, 0];
   const hidePreedMask = Number(arr[22]) || 0;
@@ -716,7 +749,10 @@ function unpackPlanTuple(tuple: any[], prefix: string): GeneralPlanData {
     subManualTierCashback: unpackMoney(arr[19]),
     subExtraCashback: unpackMoney(arr[20]),
     subInstantDiscount: unpackMoney(arr[26]),
-    subLotteBilling5p: Boolean(arr[25]),
+    subLotteBilling5p:
+      selectedCardId === 'lotte_members' ? false : Boolean(arr[25]),
+    subPrepayAmount: unpackMoney(arr[27]),
+    subPrepayCardType,
   };
 }
 
@@ -727,7 +763,7 @@ function isPlanEffectivelyEmpty(plan: GeneralPlanData): boolean {
   const hasSub = (plan.items || []).some(
     (it) => (it.category || '').trim() !== '' || (Number(it.monthlyFee) || 0) > 0
   );
-  return !hasGen && !hasSub;
+  return !hasGen && !hasSub && !(Number(plan.subPrepayAmount) > 0);
 }
 
 export function packCompactQuoteV2(payload: SharedQuotePayload): any[] {
