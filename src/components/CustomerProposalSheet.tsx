@@ -332,11 +332,11 @@ export const SubscriptionMobileViewerBody: React.FC<
 
   const heroLabel =
     activeCompareMode === 'both'
-      ? `웅진프리드 상조결합 + ${cardDisplayShort} 적용`
+      ? `Hi구독플러스 + ${cardDisplayShort} 적용`
       : activeCompareMode === 'preed'
       ? planHasCard
-        ? '웅진프리드 상조결합 단독 적용'
-        : '웅진프리드 상조결합 지원 적용'
+        ? 'Hi구독플러스 단독 적용'
+        : 'Hi구독플러스 지원 적용'
       : activeCompareMode === 'card'
       ? `${cardDisplayShort} ${refCardBenefitLabel} 적용`
       : '원래의 기본 구독료 기준';
@@ -359,7 +359,7 @@ export const SubscriptionMobileViewerBody: React.FC<
                       : 'font-semibold text-[#374151] dark:text-slate-300'
                   }`}
                 >
-                  상조결합+카드
+                  Hi구독플러스+카드
                 </button>
                 <button
                   type="button"
@@ -370,7 +370,7 @@ export const SubscriptionMobileViewerBody: React.FC<
                       : 'font-semibold text-[#374151] dark:text-slate-300'
                   }`}
                 >
-                  상조결합만
+                  Hi구독플러스만
                 </button>
                 <button
                   type="button"
@@ -420,7 +420,7 @@ export const SubscriptionMobileViewerBody: React.FC<
                       : 'font-semibold text-[#374151] dark:text-slate-300'
                   }`}
                 >
-                  프리드 ({refAccTotal}구좌)
+                  Hi구독플러스 ({refAccTotal}구좌)
                 </button>
                 <button
                   type="button"
@@ -536,10 +536,10 @@ export const SubscriptionMobileViewerBody: React.FC<
             >
               <div className="ledger-row-label space-y-0.5">
                 <div className="font-semibold">
-                  (-) 웅진프리드 상조결합 월 지원 ({refAccTotal}구좌{isPreed36On60Sub ? ' · 1~36개월' : ''})
+                  (-) {hiPlusSummary?.comboLabel || `Hi구독플러스 ${refAccTotal}구좌`} 월 지원{isPreed36On60Sub ? ' (1~36개월)' : ''}
                 </div>
                 <div className="text-[10.5px] font-medium text-[#6B7280] dark:text-slate-400">
-                  ↳ 아래 프리드 별도 납입(만기 100% 환급) 결합 가입 조건
+                  ↳ 아래 Hi구독플러스 별도 납입(만기 100% 환급) 조건
                 </div>
               </div>
               <span className="ledger-row-value font-bold font-mono tabular-nums">
@@ -609,7 +609,7 @@ export const SubscriptionMobileViewerBody: React.FC<
         <div className="bg-white dark:bg-[#131C2E] rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 p-3.5 sm:p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2 flex-wrap border-b border-[#E5E7EB] dark:border-slate-700 pb-2">
             <span className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-white break-keep">
-              ↳ [위 지원금 조건] 웅진프리드(상조·라이프케어) 납입 · 만기 100% 환급
+              ↳ [위 지원금 조건] Hi구독플러스 납입 · 만기 100% 환급
             </span>
             <span className="px-2 py-0.5 rounded-[3px] bg-[#F3F4F6] dark:bg-slate-800 border border-[#D1D5DB] dark:border-slate-700 text-[#111827] dark:text-slate-200 text-[10.5px] font-bold whitespace-nowrap">
               원금 100% 보전
@@ -658,7 +658,7 @@ export const SubscriptionMobileViewerBody: React.FC<
           ) : (
             <div className="text-[11px] font-semibold text-[#374151] dark:text-slate-200 bg-[#F9FAFB] dark:bg-slate-800/70 rounded-[4px] px-2.5 py-2 border border-[#E5E7EB] dark:border-slate-700 flex flex-wrap items-center justify-between gap-1.5">
               <span className="break-keep">
-                상조 미이용 시 120개월 만기 원금{' '}
+                미이용 시 120개월 만기 원금{' '}
                 {Math.round(hiPlusSummary.totalMaturityRefund / 10000).toLocaleString()}만원 100% 환급
               </span>
               {onOpenFreedGuideTab && (
@@ -667,7 +667,7 @@ export const SubscriptionMobileViewerBody: React.FC<
                   onClick={onOpenFreedGuideTab}
                   className="text-[#111827] dark:text-blue-300 font-bold underline cursor-pointer shrink-0"
                 >
-                  안내서 →
+                  Hi구독플러스 →
                 </button>
               )}
             </div>
@@ -697,9 +697,9 @@ export const SubscriptionMobileViewerBody: React.FC<
           >
             <span className="break-keep text-left">
               {planHasPreed && originSubAffiliateCard
-                ? '상조결합 구좌 수 · 카드 실적 구간 직접 조절'
+                ? 'Hi구독플러스 구좌 수 · 카드 실적 구간 직접 조절'
                 : planHasPreed
-                ? `상조결합 구좌 수 직접 조절 (최대 ${MAX_FREED_ACCOUNTS}구좌)`
+                ? `Hi구독플러스 구좌 수 직접 조절 (최대 ${MAX_FREED_ACCOUNTS}구좌)`
                 : '카드 실적 구간별 요금 비교'}
             </span>
             <span className="text-[#374151] dark:text-slate-300 shrink-0 whitespace-nowrap">
@@ -713,7 +713,7 @@ export const SubscriptionMobileViewerBody: React.FC<
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="text-xs font-extrabold text-[#111827] dark:text-white">
-                      웅진프리드(Hi구독플러스) 구좌 조절 ({curAccounts}/{MAX_FREED_ACCOUNTS}구좌)
+                      Hi구독플러스 구좌 조절 ({curAccounts}/{MAX_FREED_ACCOUNTS}구좌)
                     </span>
                     <div className="flex flex-wrap gap-1">
                       <button
@@ -896,17 +896,17 @@ export const SubscriptionMobileViewerBody: React.FC<
         <div className="bg-[#F9FAFB] dark:bg-slate-800/70 rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 p-3.5 space-y-1.5 text-[11px] text-[#374151] dark:text-slate-300 leading-relaxed break-keep">
           <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] dark:border-slate-700 pb-1.5 flex-wrap">
             <span className="font-extrabold text-[#111827] dark:text-white">
-              웅진프리드라이프(상조·라이프케어) 결합 필수 확인사항
+              Hi구독플러스 필수 확인사항
             </span>
             <span className="text-[10.5px] font-medium text-[#6B7280] dark:text-slate-400">
               제1금융권 8개 은행 지급보증
             </span>
           </div>
           <div>
-            · <strong className="text-[#111827] dark:text-white">지원금·만기환급:</strong> 구독 유지 및 웅진프리드(Hi구독플러스) 1~90회 정상 납입 시 구독기간 매월 지원금이 입금되며, 91~120회(30개월) 0원 거치 후 120개월 만기 해약 신청 시(상조·전환 미이용 시) 납입 원금 100%를 환급합니다.
+            · <strong className="text-[#111827] dark:text-white">지원금·만기환급:</strong> 구독 유지 및 Hi구독플러스 1~90회 정상 납입 시 구독기간 매월 지원금이 입금되며, 91~120회(30개월) 0원 거치 후 120개월 만기 해약 신청 시(전환 서비스 미이용 시) 납입 원금 100%를 환급합니다.
           </div>
           <div>
-            · <strong className="text-[#111827] dark:text-white">중도해지·상품성격:</strong> 중도 해지·3회 연체 시 지원 중단·환수 및 공정위 해약환급금 고시가 적용됩니다. 예·적금이 아닌 웅진프리드라이프 선불식 할부거래(상조·라이프케어) 상품(수령 후 14일 내 청약철회 가능)이며 선수금 50%를 제1금융권 8개 은행 지급보증으로 보전합니다.
+            · <strong className="text-[#111827] dark:text-white">중도해지·상품성격:</strong> 중도 해지·3회 연체 시 지원 중단·환수 및 공정위 해약환급금 고시가 적용됩니다. 예·적금이 아닌 선불식 할부거래(라이프케어) 상품(수령 후 14일 내 청약철회 가능)이며 선수금 50%를 제1금융권 8개 은행 지급보증으로 보전합니다.
           </div>
         </div>
       ) : (
@@ -1045,11 +1045,11 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
 
   const proposalHeroLabel =
     effectiveSubCompareMode === 'both'
-      ? `웅진프리드 상조결합 + ${currentCard?.shortName || currentCard?.name || effectiveOriginCardShort} 혜택 적용`
+      ? `Hi구독플러스 + ${currentCard?.shortName || currentCard?.name || effectiveOriginCardShort} 혜택 적용`
       : effectiveSubCompareMode === 'preed'
       ? effectiveOriginHasCard
-        ? '웅진프리드 상조결합 단독 적용 (카드 미적용)'
-        : '웅진프리드 상조결합 지원금 적용'
+        ? 'Hi구독플러스 단독 적용 (카드 미적용)'
+        : 'Hi구독플러스 지원금 적용'
       : effectiveSubCompareMode === 'card'
       ? `${currentCard?.shortName || currentCard?.name || effectiveOriginCardShort} ${resolvedSubCardBenefitLabel} 적용`
       : '원래의 기본 구독료 기준';
@@ -1312,7 +1312,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
               <span className="flex items-center gap-1.5 font-semibold text-[#111827] dark:text-white break-keep">
                 <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300 shrink-0" />
                 <span>
-                  ↳ [위 선지원금 조건] 웅진프리드라이프(상조·라이프케어) 1~150회 별도 납입 후 만기 시 원금{' '}
+                  ↳ [위 선지원금 조건] {generalHiPreed.comboLabel || 'Hi프리드'} · 1~150회 별도 납입 후 만기 시 원금{' '}
                   <strong className="text-[#1D4ED8] dark:text-blue-300 font-black font-mono tabular-nums break-keep">
                     {generalHiPreed.totalMaturityRefund.toLocaleString()}원 100% 환급
                   </strong>{' '}
@@ -1410,7 +1410,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                             : 'font-semibold text-[#374151] dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
                         }`}
                       >
-                        상조결합+카드
+                        Hi구독플러스+카드
                       </button>
                       <button
                         type="button"
@@ -1421,7 +1421,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                             : 'font-semibold text-[#374151] dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
                         }`}
                       >
-                        상조결합만
+                        Hi구독플러스만
                       </button>
                       <button
                         type="button"
@@ -1471,7 +1471,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                             : 'font-semibold text-[#374151] dark:text-slate-300 hover:bg-white/60 dark:hover:bg-slate-700/60'
                         }`}
                       >
-                        프리드(상조) 지원 적용
+                        Hi구독플러스 지원 적용
                       </button>
                       <button
                         type="button"
@@ -1550,7 +1550,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
               <h3 className="text-sm sm:text-base font-extrabold text-[#111827] dark:text-white break-keep">
                 2.{' '}
                 {hasPreedBenefit
-                  ? '월 할인 산출 내역 및 웅진프리드(상조·라이프케어) 결합 조건'
+                  ? '월 할인 산출 내역 및 Hi구독플러스 납입 · 환급 조건'
                   : `월 구독 할인 및 제휴카드(${resolvedSubCardBenefitLabel}) 실적 안내`}
               </h3>
 
@@ -1571,13 +1571,13 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                         <div className="ledger-row text-[#111827] dark:text-slate-100">
                           <div className="ledger-row-label space-y-0.5">
                             <div className="font-semibold text-[#111827] dark:text-white">
-                              (-) 웅진프리드 상조결합 월 지원 ({hiPlusSummary?.totalAccounts || 0}구좌
-                              {isPreed36On60Sub ? ' · 1~36개월' : ''})
+                              (-) {hiPlusSummary?.comboLabel || `Hi구독플러스 ${hiPlusSummary?.totalAccounts || 0}구좌`} 월 지원
+                              {isPreed36On60Sub ? ' (1~36개월)' : ''}
                             </div>
                             <div className="text-[10.5px] font-medium text-[#6B7280] dark:text-slate-400">
                               {isPreed36On60Sub
                                 ? '↳ 1~36개월 집중 수령(37~60개월 0원) · B항목 만기 100% 환급 조건'
-                                : '↳ B항목 프리드 별도 납입(만기 100% 환급) 결합 가입 조건'}
+                                : '↳ B항목 Hi구독플러스 별도 납입(만기 100% 환급) 조건'}
                             </div>
                           </div>
                           <span className="ledger-row-value font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums">
@@ -1645,14 +1645,14 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] dark:border-slate-700 pb-2">
                         <span className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-white break-keep">
-                          B. [위 지원금 조건] 웅진프리드 상조결합 납입 · 100% 환급
+                          B. [위 지원금 조건] Hi구독플러스 납입 · 100% 환급
                         </span>
                         <span className="px-2 py-0.5 rounded-[3px] bg-white dark:bg-slate-900 border border-[#D1D5DB] dark:border-slate-700 text-[#111827] dark:text-slate-100 text-[11px] font-bold font-mono tabular-nums whitespace-nowrap shrink-0">
-                          {hiPlusSummary?.totalAccounts || 0}구좌 결합
+                          {hiPlusSummary?.totalAccounts || 0}구좌
                         </span>
                       </div>
                       <p className="text-[11px] font-medium text-[#4B5563] dark:text-slate-300 leading-snug break-keep">
-                        A항목의 월 지원금은 <strong className="font-bold text-[#111827] dark:text-white">웅진프리드라이프 상조·라이프케어 상품 별도 가입·납입</strong> 조건으로 지급되며, 상조 미이용 시 만기에 원금 100%를 돌려받습니다.
+                        A항목의 월 지원금은 <strong className="font-bold text-[#111827] dark:text-white">{hiPlusSummary?.comboLabel || 'Hi구독플러스'} 별도 가입·납입</strong> 조건으로 지급되며, 전환 서비스 미이용 시 만기에 원금 100%를 돌려받습니다.
                       </p>
                       <div className="grid grid-cols-1 min-[360px]:grid-cols-3 mobile-keep-grid gap-1.5 min-[360px]:text-center pt-0.5">
                         <div className="bg-white dark:bg-slate-900 rounded-[4px] px-2.5 py-1.5 min-[360px]:px-1.5 min-[360px]:py-2 sm:p-2 flex items-center justify-between gap-2 min-[360px]:block border border-[#E5E7EB] dark:border-slate-700 min-w-0 overflow-hidden">
@@ -1696,7 +1696,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                     ) : (
                       <div className="rounded-[4px] bg-white dark:bg-slate-900 border border-[#E5E7EB] dark:border-slate-700 px-3 py-2 text-xs text-[#1F2937] dark:text-slate-200 flex flex-wrap items-center justify-between gap-2">
                         <span className="font-medium text-[#4B5563] dark:text-slate-300 break-keep">
-                          상조 미이용 시 120개월 만기 납입원금 100% 환급
+                          미이용 시 120개월 만기 납입원금 100% 환급
                         </span>
                         <span className="font-bold text-[#111827] dark:text-slate-100 break-keep">
                           제1금융권 8개 은행 보증
@@ -1845,7 +1845,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                   onClick={onOpenSubGuide}
                   className="no-print text-xs font-bold text-[#111827] dark:text-blue-300 underline cursor-pointer break-keep"
                 >
-                  웅진프리드 전환 · 멤버십 상세 안내 →
+                  Hi구독플러스 →
                 </button>
               )}
             </div>
@@ -1867,7 +1867,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
               <div className="rounded-[4px] bg-[#F9FAFB] dark:bg-slate-800/70 border border-[#D1D5DB] dark:border-slate-700 p-3.5 sm:p-4 space-y-2 text-xs text-[#374151] dark:text-slate-300">
                 <div className="flex items-center justify-between border-b border-[#E5E7EB] dark:border-slate-700 pb-1.5 flex-wrap gap-2">
                   <span className="font-extrabold text-[#111827] dark:text-white break-keep">
-                    웅진프리드라이프(상조·라이프케어) 결합 필수 확인사항
+                    Hi구독플러스 필수 확인사항
                   </span>
                   <span className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 break-keep">
                     할부거래법 제27조 제1금융권 8개 은행 지급보증
@@ -1875,16 +1875,16 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                 </div>
                 <div className="grid grid-cols-1 @min-[580px]:grid-cols-2 gap-x-6 gap-y-1.5 text-[11px] leading-relaxed break-keep">
                   <div>
-                    <strong className="text-[#111827] dark:text-white">· 지원금 지급:</strong> 구독 유지 및 웅진프리드(Hi구독플러스) 1~90회 정상 납입 시 구독기간 매월 계좌로 현금 지원금이 별도 입금됩니다.
+                    <strong className="text-[#111827] dark:text-white">· 지원금 지급:</strong> 구독 유지 및 Hi구독플러스 1~90회 정상 납입 시 구독기간 매월 계좌로 현금 지원금이 별도 입금됩니다.
                   </div>
                   <div>
-                    <strong className="text-[#111827] dark:text-white">· 만기 100% 환급:</strong> 1~90회 납입 및 91~120회(30개월) 0원 거치 후 120개월 만기 해약 신청 시(상조·전환 미이용 시) 납입 원금 100%를 환급합니다.
+                    <strong className="text-[#111827] dark:text-white">· 만기 100% 환급:</strong> 1~90회 납입 및 91~120회(30개월) 0원 거치 후 120개월 만기 해약 신청 시(전환 서비스 미이용 시) 납입 원금 100%를 환급합니다.
                   </div>
                   <div>
                     <strong className="text-[#111827] dark:text-white">· 중도 해지 유의:</strong> 중도 해지·3회 이상 연체 시 지원금 중단·환수 및 잔여 구독료 본인 부담 전환(공정위 해약환급금 고시 적용 · 수령 후 14일 내 청약철회 가능).
                   </div>
                   <div>
-                    <strong className="text-[#111827] dark:text-white">· 상품 성격·보증:</strong> 예·적금이 아닌 웅진프리드라이프 선불식 할부거래(상조·라이프케어) 상품이며, 선수금 50%를 우리·신한·하나·KB국민·IBK기업·수협·아이엠뱅크·BNK부산은행 지급보증으로 보전합니다.
+                    <strong className="text-[#111827] dark:text-white">· 상품 성격·보증:</strong> 예·적금이 아닌 선불식 할부거래(라이프케어) 상품이며, 선수금 50%를 우리·신한·하나·KB국민·IBK기업·수협·아이엠뱅크·BNK부산은행 지급보증으로 보전합니다.
                   </div>
                 </div>
               </div>
