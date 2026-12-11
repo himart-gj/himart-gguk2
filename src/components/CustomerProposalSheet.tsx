@@ -24,6 +24,7 @@ import {
   HiPlusCounts,
   HiPlusKey,
   HiPlusPayoutMethod,
+  isLotteClassCardId,
   MAX_FREED_ACCOUNTS,
   SubscriptionPhaseSegment,
 } from '../types/proposal';
@@ -125,7 +126,12 @@ export const SubscriptionMobileViewerBody: React.FC<
 
   const planHasPreed =
     !simState.hideSubPreed && (originAccTotal > 0 || curAccounts > 0);
-  const planHasCard = Boolean(originSubAffiliateCard) || curHasCard;
+  const planHasCard =
+    Boolean(
+      originSubAffiliateCard &&
+        Array.isArray(originSubAffiliateCard.tiers) &&
+        originSubAffiliateCard.tiers.length > 0
+    ) || curHasCard;
 
   const savedActiveConfigRef = useRef<{
     hiPlusCounts: HiPlusCounts;
@@ -221,7 +227,7 @@ export const SubscriptionMobileViewerBody: React.FC<
         selectedCardId: fallbackCardId,
         selectedCardTierId: fallbackCardId !== 'none' ? fallbackTierId : '',
         subLotteBilling5p:
-          fallbackCardId !== 'none'
+          isLotteClassCardId(fallbackCardId)
             ? savedActiveConfigRef.current.subLotteBilling5p
             : false,
       }));
@@ -240,7 +246,7 @@ export const SubscriptionMobileViewerBody: React.FC<
         selectedCardId: fallbackCardId,
         selectedCardTierId: fallbackCardId !== 'none' ? fallbackTierId : '',
         subLotteBilling5p:
-          fallbackCardId !== 'none'
+          isLotteClassCardId(fallbackCardId)
             ? savedActiveConfigRef.current.subLotteBilling5p
             : false,
       }));
@@ -289,7 +295,7 @@ export const SubscriptionMobileViewerBody: React.FC<
   const refCardObj = currentCard || originSubAffiliateCard || null;
   const refTierObj =
     currentCardTier ||
-    (refCardObj
+    (refCardObj && Array.isArray(refCardObj.tiers)
       ? refCardObj.tiers.find(
           (t: any) => t.id === originCleanPlan?.selectedCardTierId
         ) || refCardObj.tiers[0]
@@ -315,19 +321,7 @@ export const SubscriptionMobileViewerBody: React.FC<
   const refCardBenefitLabel = getSubCardBenefitLabel(refCardObj);
 
   const totalPrincipalVal = Math.max(0, Number(subSummary.totalPrincipal) || 0);
-  const activeLotteTotalDisc = Math.max(
-    0,
-    Number(subSummary.subLotteBillingDiscount) || 0
-  );
-  const activeSubInstantDisc = Math.max(
-    0,
-    Number(subSummary.subInstantDiscount) || 0
-  );
-  const isLotte5pAppliedNow =
-    curHasCard && activeLotteTotalDisc > 0;
-  const hasAnyPrincipalDiscNow =
-    (activeSubInstantDisc > 0 || isLotte5pAppliedNow) &&
-    baseMonthly !== rawBaseMonthly;
+  const hasAnyPrincipalDiscNow = baseMonthly !== rawBaseMonthly;
   void getSubLotteBilling5pMeta;
 
   const heroLabel =
@@ -463,6 +457,9 @@ export const SubscriptionMobileViewerBody: React.FC<
                       : 'text-[clamp(1.52rem,6.5vw,1.9rem)] tracking-tight'
                   } font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap ml-auto leading-tight`}
                 >
+                  <span className="font-sans text-[11px] sm:text-xs font-extrabold text-[#1D4ED8] dark:text-blue-300 mr-1.5 align-baseline">
+                    체감가
+                  </span>
                   {finalSurplus.isSurplusZone ? (
                     '월\u00A00원'
                   ) : (
@@ -500,7 +497,16 @@ export const SubscriptionMobileViewerBody: React.FC<
                       • {seg.startMonth}~{seg.endMonth}개월 ({seg.activeItemCount}품목)
                     </span>
                     <span className="ledger-row-value font-extrabold text-[#111827] dark:text-white font-mono tabular-nums">
-                      월 {segRaw.toLocaleString()}원
+                      {segRaw !== seg.baseMonthly ? (
+                        <>
+                          <span className="text-[11px] text-[#9CA3AF] line-through mr-1.5">
+                            월 {segRaw.toLocaleString()}원
+                          </span>
+                          월 {seg.baseMonthly.toLocaleString()}원
+                        </>
+                      ) : (
+                        <>월 {segRaw.toLocaleString()}원</>
+                      )}
                     </span>
                   </div>
                 );
@@ -697,10 +703,10 @@ export const SubscriptionMobileViewerBody: React.FC<
           >
             <span className="break-keep text-left">
               {planHasPreed && originSubAffiliateCard
-                ? 'Hi구독플러스 구좌 수 · 카드 실적 구간 직접 조절'
+                ? 'Hi구독플러스 구좌 수 · 제휴카드 비교'
                 : planHasPreed
                 ? `Hi구독플러스 구좌 수 직접 조절 (최대 ${MAX_FREED_ACCOUNTS}구좌)`
-                : '카드 실적 구간별 요금 비교'}
+                : '제휴카드 혜택 비교'}
             </span>
             <span className="text-[#374151] dark:text-slate-300 shrink-0 whitespace-nowrap">
               {drawerOpen ? '접기 ▲' : '열기 ▼'}
@@ -723,33 +729,36 @@ export const SubscriptionMobileViewerBody: React.FC<
                       >
                         추천 복원
                       </button>
-                      {autoSpendHiPlusPreset && originSubAffiliateCard && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onSetSimState((prev: any) => ({
-                              ...prev,
-                              selectedCardId: originSubAffiliateCard.id,
-                              selectedCardTierId:
-                                prev.selectedCardTierId ||
-                                originCleanPlan.selectedCardTierId ||
-                                originSubAffiliateCard.tiers[0]?.id ||
-                                '',
-                              subLotteBilling5p:
-                                originSubAffiliateCard.id === 'lotte'
-                                  ? Boolean(
-                                      prev.subLotteBilling5p ||
-                                        originCleanPlan?.subLotteBilling5p
-                                    )
-                                  : false,
-                              hiPlusCounts: { ...autoSpendHiPlusPreset },
-                            }));
-                          }}
-                          className="px-2 py-1 rounded-[3px] bg-white border border-[#CBD5E1] text-[11px] font-bold text-[#111827] cursor-pointer whitespace-nowrap"
-                        >
-                          실적 자동충족
-                        </button>
-                      )}
+                      {autoSpendHiPlusPreset &&
+                        originSubAffiliateCard &&
+                        Array.isArray(originSubAffiliateCard.tiers) &&
+                        originSubAffiliateCard.tiers.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSetSimState((prev: any) => ({
+                                ...prev,
+                                selectedCardId: originSubAffiliateCard.id,
+                                selectedCardTierId:
+                                  prev.selectedCardTierId ||
+                                  originCleanPlan.selectedCardTierId ||
+                                  originSubAffiliateCard.tiers[0]?.id ||
+                                  '',
+                                subLotteBilling5p:
+                                  isLotteClassCardId(originSubAffiliateCard.id)
+                                    ? Boolean(
+                                        prev.subLotteBilling5p ||
+                                          originCleanPlan?.subLotteBilling5p
+                                      )
+                                    : false,
+                                hiPlusCounts: { ...autoSpendHiPlusPreset },
+                              }));
+                            }}
+                            className="px-2 py-1 rounded-[3px] bg-white border border-[#CBD5E1] text-[11px] font-bold text-[#111827] cursor-pointer whitespace-nowrap"
+                          >
+                            실적 자동충족
+                          </button>
+                        )}
                       <button
                         type="button"
                         onClick={() =>
@@ -780,7 +789,7 @@ export const SubscriptionMobileViewerBody: React.FC<
                               {p.name}
                             </div>
                             <div className="text-[11px] font-semibold text-[#374151] dark:text-slate-300 font-mono tabular-nums break-keep">
-                              월 -{unitSup.toLocaleString()}원 지원 (별도납입 {p.monthlyDeposit1to90.toLocaleString()}원)
+                              상조납입금 월 {p.monthlyDeposit1to90.toLocaleString()}원 · 월 할인 -{unitSup.toLocaleString()}원
                             </div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
@@ -821,7 +830,7 @@ export const SubscriptionMobileViewerBody: React.FC<
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-xs font-extrabold text-[#111827] dark:text-white">
-                      {originSubAffiliateCard.shortName || originSubAffiliateCard.name} 혜택 · 실적 구간
+                      {originSubAffiliateCard.shortName || originSubAffiliateCard.name} 혜택
                     </span>
                     <button
                       type="button"
@@ -842,37 +851,44 @@ export const SubscriptionMobileViewerBody: React.FC<
                     </button>
                   </div>
 
-                  {currentCard && currentCard.id === originSubAffiliateCard.id && (
-                    <div className="grid grid-cols-3 mobile-keep-grid gap-1.5">
-                      {currentCard.tiers.map((tier: any) => {
-                        const active = simState.selectedCardTierId === tier.id;
-                        return (
-                          <button
-                            key={tier.id}
-                            type="button"
-                            onClick={() =>
-                              onSetSimState((prev: any) => ({
-                                ...prev,
-                                selectedCardTierId: tier.id,
-                              }))
-                            }
-                            className={`py-1.5 px-2 rounded-[4px] border text-center cursor-pointer transition ${
-                              active
-                                ? 'bg-white border-2 border-[#111827] text-[#111827]'
-                                : 'bg-[#F9FAFB] border-[#E5E7EB] text-[#6B7280]'
-                            }`}
-                          >
-                            <div className="text-[10.5px] font-semibold whitespace-nowrap">
-                              {tier.minSpendShort}↑
-                            </div>
-                            <div className="text-xs font-extrabold text-[#111827] font-mono tabular-nums whitespace-nowrap">
-                              -{(tier.monthlyDiscount / 1000).toLocaleString()}천원
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  {currentCard &&
+                    currentCard.id === originSubAffiliateCard.id &&
+                    Array.isArray(currentCard.tiers) &&
+                    (currentCard.tiers.length > 0 ? (
+                      <div className="grid grid-cols-3 mobile-keep-grid gap-1.5">
+                        {currentCard.tiers.map((tier: any) => {
+                          const active = simState.selectedCardTierId === tier.id;
+                          return (
+                            <button
+                              key={tier.id}
+                              type="button"
+                              onClick={() =>
+                                onSetSimState((prev: any) => ({
+                                  ...prev,
+                                  selectedCardTierId: tier.id,
+                                }))
+                              }
+                              className={`py-1.5 px-2 rounded-[4px] border text-center cursor-pointer transition ${
+                                active
+                                  ? 'bg-white border-2 border-[#111827] text-[#111827]'
+                                  : 'bg-[#F9FAFB] border-[#E5E7EB] text-[#6B7280]'
+                              }`}
+                            >
+                              <div className="text-[10.5px] font-semibold whitespace-nowrap">
+                                {tier.minSpendShort}↑
+                              </div>
+                              <div className="text-xs font-extrabold text-[#111827] font-mono tabular-nums whitespace-nowrap">
+                                -{(tier.monthlyDiscount / 1000).toLocaleString()}천원
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="rounded-[4px] bg-[#F9FAFB] dark:bg-slate-800/70 border border-[#E5E7EB] dark:border-slate-700 px-2.5 py-2 text-[11px] font-semibold text-[#4B5563] dark:text-slate-300 break-keep">
+                        전월 실적 조건 없음 · 선납 금액대 캐시백 자동 반영
+                      </div>
+                    ))}
                 </div>
               )}
             </div>
@@ -988,15 +1004,10 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
   const hasPreedBenefit =
     hasSubPreedActive && (Number(subSummary.hiPlusMonthly) || 0) > 0;
 
-  const subInstantDiscount = Math.max(
-    0,
-    Number(subSummary.subInstantDiscount) || 0
-  );
   const lotteBillingDiscount = Math.max(
     0,
     Number(subSummary.subLotteBillingDiscount) || 0
   );
-  const totalPrincipalDiscount = subInstantDiscount + lotteBillingDiscount;
   const resolvedSubCardBenefitLabel =
     subCardBenefitLabel || getSubCardBenefitLabel(currentCard);
   const rawTotalBaseMonthly =
@@ -1097,7 +1108,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
         <span className="ledger-row-label font-bold text-[#374151] dark:text-slate-300">
           원래의 월 구독료 ({subSummary.displayItems.length}품목)
         </span>
-        {totalPrincipalDiscount > 0 ? (
+        {rawTotalBaseMonthly !== billedBaseMonthly ? (
           <span className="ledger-row-value font-mono tabular-nums">
             <span className="inline-block text-xs text-[#9CA3AF] line-through mr-1.5">
               월 {rawTotalBaseMonthly.toLocaleString()}원
@@ -1514,6 +1525,9 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                             : 'text-3xl sm:text-[2.25rem] tracking-tight'
                         } font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap ml-auto leading-tight`}
                       >
+                        <span className="font-sans text-xs sm:text-sm font-extrabold text-[#1D4ED8] dark:text-blue-300 mr-1.5 align-baseline">
+                          체감가
+                        </span>
                         {subSurplus.isSurplusZone ? (
                           '월\u00A00원'
                         ) : (
@@ -1820,10 +1834,10 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                       {(lotteBillingDiscount > 0 || totalOneTimeCb > 0) && (
                         <div className="text-[11px] font-semibold text-[#374151] dark:text-slate-300 font-mono tabular-nums break-keep">
                           {lotteBillingDiscount > 0 && totalOneTimeCb > 0
-                            ? `※ 5% 청구할인(-${lotteBillingDiscount.toLocaleString()}원) · 추가 캐시백(-${totalOneTimeCb.toLocaleString()}원) 포함`
+                            ? `※ 5% 청구할인(-${lotteBillingDiscount.toLocaleString()}원) · 캐시백(-${totalOneTimeCb.toLocaleString()}원) 포함`
                             : lotteBillingDiscount > 0
                             ? `※ 롯데카드 5% 청구할인(-${lotteBillingDiscount.toLocaleString()}원) 포함`
-                            : `※ 추가 캐시백(-${totalOneTimeCb.toLocaleString()}원) 포함`}
+                            : `※ 캐시백(-${totalOneTimeCb.toLocaleString()}원) 포함`}
                         </div>
                       )}
                     </div>
