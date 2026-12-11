@@ -64,10 +64,10 @@ export function buildGeneralWaterfallBreakdown(
   if (!planData.hideHiPreed && gen.hiFreedSupport > 0) {
     instantRows.push({
       key: 'hipreed-support',
-      label: `하이프리드 상조결합 선지원 (${gen.comboLabel || `${gen.hiFreedAccounts}구좌`})`,
-      subLabel: '↳ 아래 웅진프리드라이프 150회 별도납입 · 만기 100% 환급 결합 조건',
+      label: `${gen.comboLabel || `Hi프리드 ${gen.hiFreedAccounts}건`} 선지원`,
+      subLabel: '↳ 아래 Hi프리드 150회 별도납입 · 만기 100% 환급 조건',
       amount: gen.hiFreedSupport,
-      badge: '상조결합',
+      badge: 'Hi프리드',
     });
   }
 
@@ -168,6 +168,7 @@ export interface SubscriptionTermTotalsBreakdown {
   subPrincipalDiscount: number;
   billedPrincipal: number;
   preedTotalAccounts: number;
+  preedComboLabel: string;
   preedTermSupport: number;
   cardTermDiscount: number;
   phases: SubscriptionPhaseTotalRow[];
@@ -265,6 +266,7 @@ export function buildSubscriptionTermTotalsBreakdown(
       (subSummary.subInstantDiscount || 0) + (subSummary.subLotteBillingDiscount || 0),
     billedPrincipal: subSummary.billedPrincipal,
     preedTotalAccounts: subSummary.hiSummary?.totalAccounts || 0,
+    preedComboLabel: subSummary.hiSummary?.comboLabel || '',
     preedTermSupport,
     cardTermDiscount,
     phases,

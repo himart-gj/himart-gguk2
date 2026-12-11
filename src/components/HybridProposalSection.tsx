@@ -451,11 +451,10 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
               <div className="ledger-row px-3.5 sm:px-4 py-2 text-xs bg-white dark:bg-[#131C2E]">
                 <div className="ledger-row-label space-y-0.5">
                   <div className="font-semibold text-[#111827] dark:text-slate-100">
-                    (-) 하이프리드 상조결합 선지원
-                    {generalHiPreedAcc > 0 ? ` (${generalHiPreedAcc}구좌)` : ''}
+                    (-) {generalHiPreedSummary?.comboLabel || `Hi프리드 ${generalHiPreedAcc}건`} 선지원
                   </div>
                   <div className="text-[10.5px] font-medium text-[#6B7280] dark:text-slate-400">
-                    ↳ 아래 웅진프리드 150회 별도 납입 · 만기 100% 환급 조건
+                    ↳ 아래 Hi프리드 150회 별도 납입 · 만기 100% 환급 조건
                   </div>
                 </div>
                 <span className="ledger-row-value font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums">
@@ -612,10 +611,10 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
               <div className="ledger-row px-3.5 sm:px-4 py-2 bg-white dark:bg-[#131C2E] text-xs">
                 <div className="ledger-row-label space-y-0.5">
                   <div className="font-semibold text-[#111827] dark:text-slate-100">
-                    (-) 웅진프리드 상조결합 월 지원 ({preedAccounts}구좌{isPreed36On60Sub ? ' · 1~36개월' : ''})
+                    (-) {effectiveHiSummary?.comboLabel || `Hi구독플러스 ${preedAccounts}구좌`} 월 지원{isPreed36On60Sub ? ' (1~36개월)' : ''}
                   </div>
                   <div className="text-[10.5px] font-medium text-[#6B7280] dark:text-slate-400">
-                    ↳ 아래 프리드 별도 납입(만기 100% 환급) 결합 가입 조건
+                    ↳ 아래 Hi구독플러스 별도 납입(만기 100% 환급) 조건
                   </div>
                 </div>
                 <span className="ledger-row-value text-sm font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums">
@@ -650,7 +649,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                   </span>
                   <span className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-300 break-keep text-right">
                     {isPreed36On60Sub && !isMixed
-                      ? '1~36M 프리드 집중 · 37~60M 분리'
+                      ? '1~36M Hi구독플러스 집중 · 37~60M 분리'
                       : '36·60개월 구간 분리 산출'}
                   </span>
                 </div>
@@ -705,7 +704,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
           <div className="rounded-[4px] bg-[#F9FAFB] dark:bg-slate-800/70 border border-[#D1D5DB] dark:border-slate-700 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="flex items-center gap-1.5 font-bold text-[#111827] dark:text-white break-keep">
               <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300 shrink-0" />
-              <span>↳ [위 선지원금 조건] 하이프리드(웅진프리드 상조결합) 1~150회 별도 납입 · 만기 100% 환급</span>
+              <span>↳ [위 선지원금 조건] {generalHiPreedSummary.comboLabel || 'Hi프리드'} · 1~150회 별도 납입 · 만기 100% 환급</span>
             </span>
             <span className="text-[11.5px] font-extrabold text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep">
               150회 만기 {(Number(generalHiPreedSummary.totalMaturityRefund) || 0).toLocaleString()}원 환급

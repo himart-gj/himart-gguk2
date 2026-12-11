@@ -60,11 +60,11 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
         return `${dispName} × ${p.count}구좌`;
       })
       .join(' + ') ||
-    (isWoongjinPlanMode ? 'Hi웅진플랜 108 × 1구좌' : 'Hi구독 플러스 108 × 1구좌');
+    (isWoongjinPlanMode ? 'Hi웅진플랜 108 × 1구좌' : 'Hi구독플러스 108 × 1구좌');
   const genComboLabel =
     guideGeneralSummary?.activePlans
       ?.map((p: any) => `${p.name} × ${p.count}건`)
-      .join(' + ') || '하이프리드 150 × 1건';
+      .join(' + ') || 'Hi프리드 150 × 1건';
 
   return (
     <>
@@ -107,7 +107,7 @@ export const ProposalPreviewFreedGuide: React.FC<Record<string, any>> = ({
                   ? 'Hi웅진플랜 핵심 가이드'
                   : isSubGuide
                   ? 'Hi구독플러스 핵심 가이드'
-                  : '하이프리드 핵심 가이드'}
+                  : 'Hi프리드 핵심 가이드'}
               </h1>
             </div>
             <span className="inline-flex items-center px-3 py-1.5 rounded-lg bg-[#111827] dark:bg-slate-800 text-white text-xs font-extrabold font-mono tabular-nums break-keep max-w-full self-start @min-[580px]:self-auto">
