@@ -127,8 +127,8 @@ test('2. 모든 제안서 및 고객 뷰어에서 원 구독료 비노출 가드
       `${name}에 단일 약정 원래의 월 구독료 표시가 있어야 함`
     );
     assert.ok(
-      src.includes('웅진프리드 상조결합'),
-      `${name}에 웅진프리드 상조결합 명시가 있어야 함`
+      src.includes('Hi구독플러스'),
+      `${name}에 Hi구독플러스 상품명 명시가 있어야 함`
     );
   }
 
@@ -137,19 +137,19 @@ test('2. 모든 제안서 및 고객 뷰어에서 원 구독료 비노출 가드
     '고객 공유 뷰어가 단일 A4 원페이지 종이 컨테이너로 통합되어야 함'
   );
   assert.ok(
-    complianceSrc.includes('[위 지원금 적용 조건] 웅진프리드라이프(상조·라이프케어)'),
+    complianceSrc.includes('[위 지원금 적용 조건] Hi구독플러스'),
     '프리드 환급 블록이 위 지원금 적용 조건임을 직결 안내해야 함'
   );
 });
 
-test('3. PWA 버전 3종(main.tsx · sw.js · MODIFICATION_MAP.md)이 v113로 일치한다', () => {
+test('3. PWA 버전 3종(main.tsx · sw.js · MODIFICATION_MAP.md)이 v114로 일치한다', () => {
   const mainSrc = fs.readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf-8');
   const swSrc = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf-8');
   const mapSrc = fs.readFileSync(path.join(ROOT, 'MODIFICATION_MAP.md'), 'utf-8');
 
-  assert.ok(mainSrc.includes("APP_BUILD_VERSION = 'v113'"));
-  assert.ok(mainSrc.includes('./sw.js?v=113'));
-  assert.ok(swSrc.includes('himart-shell-v113'));
-  assert.ok(swSrc.includes('himart-data-v113'));
-  assert.ok(mapSrc.includes('v113'));
+  assert.ok(mainSrc.includes("APP_BUILD_VERSION = 'v114'"));
+  assert.ok(mainSrc.includes('./sw.js?v=114'));
+  assert.ok(swSrc.includes('himart-shell-v114'));
+  assert.ok(swSrc.includes('himart-data-v114'));
+  assert.ok(mapSrc.includes('v114'));
 });
