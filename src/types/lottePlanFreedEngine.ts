@@ -49,7 +49,7 @@ export const WOONGJIN_PLAN_FREED_PLANS: HiPlusPlanSpec[] = [
   {
     id: 'hi72',
     name: 'Hi웅진플랜 72',
-    buttonLabel: '웅진플랜 72',
+    buttonLabel: 'Hi웅진플랜 72',
     planCode: '72',
     totalSupport: 720000,
     monthlySupport36: 20000,
@@ -63,7 +63,7 @@ export const WOONGJIN_PLAN_FREED_PLANS: HiPlusPlanSpec[] = [
   {
     id: 'hi90',
     name: 'Hi웅진플랜 90',
-    buttonLabel: '웅진플랜 90',
+    buttonLabel: 'Hi웅진플랜 90',
     planCode: '90',
     totalSupport: 900000,
     monthlySupport36: 25000,
@@ -77,7 +77,7 @@ export const WOONGJIN_PLAN_FREED_PLANS: HiPlusPlanSpec[] = [
   {
     id: 'hi108',
     name: 'Hi웅진플랜 108',
-    buttonLabel: '웅진플랜 108',
+    buttonLabel: 'Hi웅진플랜 108',
     planCode: '108',
     totalSupport: 1080000,
     monthlySupport36: 30000,
@@ -567,7 +567,7 @@ export function calculateWoongjinPlanFreedSummary(
       totalHiPlusSupport += count * plan.totalSupport;
       totalMonthlyDeposit += count * plan.monthlyDeposit1to90;
       totalMaturityRefund += count * plan.maturityRefund;
-      comboParts.push(`웅진프리드라이프 ${plan.name} × ${count}구좌`);
+      comboParts.push(`${plan.name} × ${count}구좌`);
       shortParts.push(`${plan.name} × ${count}구좌`);
       activePlans.push({
         plan,
@@ -1041,7 +1041,7 @@ export function buildLottePlanStorySummary(
       billingRows.push({
         key: 'bill-plan-nocard',
         label: `롯데 플랜 선할인 · 미사용 월 청구 상계 (${bd.effectiveMonths}개월 약정 · 카드 미사용)`,
-        subLabel: `선할인(-${bd.rawPlanPreDiscount.toLocaleString()}원) 적용 후 프리드 미가입·카드 미사용에 따라 매월 +${bd.planMonthlyChargeIfNoCard.toLocaleString()}원씩 ${bd.effectiveMonths}개월간 청구`,
+        subLabel: `선할인(-${bd.rawPlanPreDiscount.toLocaleString()}원) 적용 후 Hi웅진플랜 미가입·카드 미사용에 따라 매월 +${bd.planMonthlyChargeIfNoCard.toLocaleString()}원씩 ${bd.effectiveMonths}개월간 청구`,
         amount: 0,
         badge: '미사용 월청구',
       });
