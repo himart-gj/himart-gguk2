@@ -996,44 +996,6 @@ export const SubscriptionBillingExamplePopupModal: React.FC<
         </div>
 
         <div className="p-4 overflow-y-auto overscroll-contain space-y-4 text-xs">
-          {/* 핵심 한줄 요약: 실 청구금 + 옆 괄호 (지원금·제휴카드 적용 체감가) */}
-          <div className="rounded-lg bg-[#F8FAFC] dark:bg-slate-900/90 border border-[#CBD5E1] dark:border-slate-700 p-3 space-y-1.5 leading-snug break-keep">
-            {phaseRows.map((row, idx) => {
-              const billText =
-                idx === 0
-                  ? `${row.cardBill.toLocaleString()}원`
-                  : `월 ${row.cardBill.toLocaleString()}원`;
-              const feelLabel =
-                row.hiPlusMonthly > 0 && row.cardDiscount > 0
-                  ? '지원금·제휴카드 적용 체감'
-                  : row.hiPlusMonthly > 0
-                  ? '지원금 적용 체감'
-                  : row.cardDiscount > 0
-                  ? '제휴카드 적용 체감'
-                  : '';
-              const feelValue =
-                idx === 0 ? fmtFeel(row.netFeel) : `월 ${fmtFeel(row.netFeel)}`;
-              return (
-                <div
-                  key={`summary-line-${row.key}`}
-                  className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5"
-                >
-                  <span className="font-extrabold text-[#111827] dark:text-white">
-                    • {row.label} 실 청구금
-                  </span>
-                  <span className="font-mono tabular-nums font-black text-[#111827] dark:text-white ml-auto text-right">
-                    {billText}
-                    {feelLabel && (
-                      <span className="ml-1.5 font-extrabold text-[#1D4ED8] dark:text-blue-300">
-                        ({feelLabel} {feelValue})
-                      </span>
-                    )}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
           {/* 1. 회차별 실 청구금액 vs 지원금·제휴카드 적용 체감가 */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2 flex-wrap">
