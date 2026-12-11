@@ -28,9 +28,25 @@ import { waitForPrintFontsAndPaint } from '../utils/highDpiPrintExport';
 import { ViewportSafePopover } from '../components/ui/ViewportSafePopover';
 import { parseDisplayCatalogFile } from './displayExcel';
 import { DisplayCatalogEntry } from './displayTypes';
-import { openPopTypeSelectModal } from './popModeSelector';
+import {
+  consumeOpenStorePopHubRequest,
+  OPEN_STORE_POP_HUB_EVENT,
+  openPopTypeSelectModal,
+} from './popModeSelector';
+import {
+  COMPARE_CATEGORY_PRESETS,
+  Isp30CornerPreset,
+  SOLUTION_EXP_PRESETS,
+  StorePopHubMenuId,
+} from './storePopIspConfig';
+import {
+  pickAiShuffledPalette,
+  PopInteriorMood,
+} from './storePopPaletteAndTypo';
+import StorePopHubLauncher from './StorePopHubLauncher';
+import { EditableSpecSection } from './StorePopVectorParts';
 import { fetchModelCutoutWithAi } from './storePopAiCutout';
-import StorePopArtboard from './StorePopArtboard';
+import StorePopArtboard, { getArtboardNaturalDimensions } from './StorePopArtboard';
 import {
   CUSTOM_TEMPLATES_CHANGED_EVENT,
   getCachedCustomTemplates,
@@ -52,6 +68,7 @@ import {
   estimateApplianceBaseWidth,
   FORBIDDEN_POP_RULES,
   getActiveVariantForSpec,
+  getHubMenuForTpl,
   HiddenVariantsMap,
   loadHiddenBuiltinVariants,
   PackageStageItem,
@@ -101,7 +118,16 @@ function normalizeVariant(raw: unknown): SubVariantKind {
 }
 
 function normalizeTpl(raw: unknown): StorePopMasterKind {
-  if (raw === 'everyday' || raw === 'limited' || raw === 'package' || raw === 'display') {
+  if (
+    raw === 'everyday' ||
+    raw === 'limited' ||
+    raw === 'package' ||
+    raw === 'display' ||
+    raw === 'dock_hand' ||
+    raw === 'compare_best3' ||
+    raw === 'edge_cutting' ||
+    raw === 'solution_exp'
+  ) {
     return raw;
   }
   return 'everyday';
@@ -113,18 +139,50 @@ function loadSavedSpec(): StorePopSpec {
     const raw = localStorage.getItem(STUDIO_STATE_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const nextTpl = normalizeTpl(parsed.tpl);
       return {
         ...fallback,
         ...parsed,
-        tpl: normalizeTpl(parsed.tpl),
+        hubMenu: parsed.hubMenu || getHubMenuForTpl(nextTpl),
+        tpl: nextTpl,
         everydayVariant: normalizeVariant(parsed.everydayVariant),
-        limitedVariant: normalizeVariant(parsed.limitedVariant),
+        limitedVariant: normalizeVariant(parsed.limitedVariant || 'B'),
         packageVariant: normalizeVariant(parsed.packageVariant),
-        displayVariant: normalizeVariant(parsed.displayVariant),
+        displayVariant: normalizeVariant(parsed.displayVariant || 'C'),
+        dockHandVariant: normalizeVariant(parsed.dockHandVariant),
+        compareVariant: normalizeVariant(parsed.compareVariant),
+        cuttingVariant: normalizeVariant(parsed.cuttingVariant),
+        solutionVariant: normalizeVariant(parsed.solutionVariant),
+        colorConfig: { ...fallback.colorConfig, ...(parsed.colorConfig || {}) },
+        typoConfig: { ...fallback.typoConfig, ...(parsed.typoConfig || {}) },
+        salesCalc: { ...fallback.salesCalc, ...(parsed.salesCalc || {}) },
         store: { ...fallback.store, ...(parsed.store || {}) },
         signature: { ...fallback.signature, ...(parsed.signature || {}) },
         single: { ...fallback.single, ...(parsed.single || {}) },
         display: { ...fallback.display, ...(parsed.display || {}) },
+        dockHand: { ...fallback.dockHand, ...(parsed.dockHand || {}) },
+        compare: {
+          ...fallback.compare,
+          ...(parsed.compare || {}),
+          specRowLabels:
+            Array.isArray(parsed.compare?.specRowLabels) &&
+            parsed.compare.specRowLabels.length === 5
+              ? parsed.compare.specRowLabels
+              : fallback.compare.specRowLabels,
+          models:
+            Array.isArray(parsed.compare?.models) && parsed.compare.models.length === 3
+              ? parsed.compare.models
+              : fallback.compare.models,
+        },
+        cutting: {
+          ...fallback.cutting,
+          ...(parsed.cutting || {}),
+          badges:
+            Array.isArray(parsed.cutting?.badges) && parsed.cutting.badges.length === 6
+              ? parsed.cutting.badges
+              : fallback.cutting.badges,
+        },
+        solution: { ...fallback.solution, ...(parsed.solution || {}) },
         pkg: syncPackageSubAutoFields({
           ...fallback.pkg,
           ...(parsed.pkg || {}),
@@ -185,6 +243,12 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   const [isSubMenuOpen, setIsSubMenuOpen] = useState<boolean>(false);
 
   // 팝업 모달 상태 (테마·디자인·컬러 마법사 + 출력규격 팝업)
+  const [isHubOpen, setIsHubOpen] = useState<boolean>(() => {
+    const req = consumeOpenStorePopHubRequest();
+    return req || true;
+  });
+  const [hubMood, setHubMood] = useState<PopInteriorMood>(() => spec.colorConfig?.mood || 'stone');
+  const [activeCornerRule, setActiveCornerRule] = useState<string | null>(null);
   const [wizardTheme, setWizardTheme] = useState<StorePopMasterKind | null>(null);
   const [isFormatModalOpen, setIsFormatModalOpen] = useState<boolean>(false);
 
@@ -221,6 +285,15 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   const studioGridRef = useRef<HTMLDivElement | null>(null);
   const subMenuBtnRef = useRef<HTMLButtonElement | null>(null);
   const splitDragRef = useRef<{ startX: number; origPct: number } | null>(null);
+
+  useEffect(() => {
+    const onOpenHub = () => {
+      consumeOpenStorePopHubRequest();
+      setIsHubOpen(true);
+    };
+    window.addEventListener(OPEN_STORE_POP_HUB_EVENT, onOpenHub);
+    return () => window.removeEventListener(OPEN_STORE_POP_HUB_EVENT, onOpenHub);
+  }, []);
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -304,11 +377,10 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     if (!vp) return;
     const availW = Math.max(220, vp.clientWidth - 28);
     const availH = Math.max(360, window.innerHeight - 195);
-    const natW = spec.fmt === 'TV_16_9' ? 1280 : 840;
-    const natH = spec.fmt === 'TV_16_9' ? 720 : 1188;
+    const { boardW: natW, boardH: natH } = getArtboardNaturalDimensions(spec);
     const sc = Math.min(0.86, availW / natW, availH / natH);
     setPreviewScale(Number(Math.max(0.22, sc).toFixed(4)));
-  }, [spec.fmt]);
+  }, [spec.fmt, spec.tpl, spec.compareVariant, isHubOpen]);
 
   useEffect(() => {
     recalcScale();
@@ -842,7 +914,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   };
 
   const handleInlineEdit = useCallback(
-    (section: 'store' | 'single' | 'display' | 'pkg', field: string, value: string) => {
+    (section: EditableSpecSection, field: string, value: string) => {
       setSpec((prev) => ({
         ...prev,
         [section]: {
@@ -852,6 +924,113 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
       }));
     },
     []
+  );
+
+  const handleAddCustomSpecToQueue = useCallback(
+    (customSpec: StorePopSpec, msg?: string) => {
+      const clone: StorePopSpec = JSON.parse(JSON.stringify(customSpec));
+      clone.id = 'q_' + Date.now().toString(36);
+      setQueue((prev) => [...prev, clone]);
+      notify(msg || '인쇄 보관함에 시안을 추가했습니다.');
+    },
+    [notify]
+  );
+
+  const handleSelectHubMenu = useCallback(
+    (menuId: StorePopHubMenuId) => {
+      setActiveCornerRule(null);
+      setSpec((prev) => {
+        const nextColor = pickAiShuffledPalette(prev.colorConfig, hubMood);
+        if (menuId === 'showcase') {
+          const keepTpl =
+            prev.tpl === 'everyday' ||
+            prev.tpl === 'limited' ||
+            prev.tpl === 'display' ||
+            prev.tpl === 'package'
+              ? prev.tpl
+              : 'everyday';
+          return {
+            ...applySmartThemeVariantTransition(
+              prev,
+              keepTpl,
+              getActiveVariantForSpec({ ...prev, tpl: keepTpl }),
+              prev.month
+            ),
+            hubMenu: 'showcase',
+            colorConfig: nextColor,
+          };
+        }
+        const nextTpl: StorePopMasterKind = menuId;
+        const transitioned = applySmartThemeVariantTransition(
+          prev,
+          nextTpl,
+          getActiveVariantForSpec({ ...prev, tpl: nextTpl }),
+          prev.month
+        );
+        return {
+          ...transitioned,
+          hubMenu: menuId,
+          colorConfig: nextColor,
+        };
+      });
+      setIsHubOpen(false);
+    },
+    [hubMood]
+  );
+
+  const handleSelectIsp12Preset = useCallback(
+    (pr: Isp30CornerPreset) => {
+      setHubMood(pr.mood);
+      setActiveCornerRule(`${pr.circleNum} ${pr.cornerName} 코너 합격 기준: ${pr.vmdRule}`);
+      setSpec((prev) => {
+        const transitioned = applySmartThemeVariantTransition(
+          prev,
+          pr.tpl,
+          pr.variant,
+          prev.month
+        );
+        const next: StorePopSpec = {
+          ...transitioned,
+          hubMenu: pr.hubMenu,
+          fmt: pr.fmt as any,
+          colorConfig: pickAiShuffledPalette(prev.colorConfig, pr.mood),
+        };
+        if (pr.no === 1 || pr.no === 2) {
+          const fp = SOLUTION_EXP_PRESETS.find((x) => x.id === 'floor_wayfinding');
+          if (fp) next.solution = { ...next.solution, ...fp.patch };
+        } else if (pr.no === 10) {
+          const sp = SOLUTION_EXP_PRESETS.find((x) => x.id === 'slim_faucet');
+          if (sp) next.solution = { ...next.solution, ...sp.patch };
+        } else if (pr.no === 11) {
+          const mp = SOLUTION_EXP_PRESETS.find((x) => x.id === 'mobile_saving');
+          if (mp) next.solution = { ...next.solution, ...mp.patch };
+        } else if (pr.no === 12) {
+          const ep = SOLUTION_EXP_PRESETS.find((x) => x.id === 'live_stanbyme');
+          if (ep) next.solution = { ...next.solution, ...ep.patch };
+        } else if (pr.no === 6) {
+          const kp = COMPARE_CATEGORY_PRESETS.find((x) => x.id === 'kitchen_disposer_best3');
+          if (kp) next.compare = JSON.parse(JSON.stringify(kp.fields));
+        } else if (pr.no === 4) {
+          next.cutting = {
+            ...next.cutting,
+            badges: next.cutting.badges.map((b, i) =>
+              i < 3
+                ? {
+                    ...b,
+                    rankNum: (i + 1) as 1 | 2 | 3,
+                    categoryLabel: '전기압력밥솥',
+                    mainTitle: `판매 ${i + 1}위`,
+                  }
+                : b
+            ) as any,
+          };
+        }
+        return next;
+      });
+      setIsHubOpen(false);
+      notify(`${pr.circleNum} ${pr.cornerName} 코너 프리셋이 적용되었습니다!`);
+    },
+    [notify]
   );
 
   const handleClearProductInputs = () => {
@@ -1000,8 +1179,14 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           return;
         }
 
-        const isLandscape = spec.fmt === 'A5_2UP';
-        const pdfFormat = spec.fmt === 'A3' ? 'a3' : 'a4';
+        const isLandscape =
+          spec.fmt === 'A5_2UP' || spec.fmt === 'A3_LANDSCAPE';
+        const pdfFormat =
+          spec.fmt === 'A3' ||
+          spec.fmt === 'A3_LANDSCAPE' ||
+          spec.fmt === 'CUTTING_A3_6UP'
+            ? 'a3'
+            : 'a4';
         const pdf = new jsPDF({
           orientation: isLandscape ? 'landscape' : 'portrait',
           unit: 'mm',
@@ -1045,10 +1230,11 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     setIsExporting(true);
     try {
       const targetWide = spec.fmt === 'TV_16_9';
-      // 축소된 미리보기(scale 0.54x) 대신 1:1 무변형 오프스크린 마운트에서 네이티브 벡터 래스터화
+      const { boardW, boardH } = getArtboardNaturalDimensions(
+        spec,
+        targetWide ? true : undefined
+      );
       const board = await mountOffscreenBoard(spec, targetWide);
-      const boardW = targetWide ? 1280 : 840;
-      const boardH = targetWide ? 720 : 1188;
       // TV 16:9 -> 3840×2160 (True 4K UHD) / 인쇄 포스터 -> 3528×4990 (A4 426DPI · A3 302DPI)
       const ratio = targetWide ? 3 : 4.2;
 
@@ -1133,14 +1319,159 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   };
 
   const isWideMode = spec.fmt === 'TV_16_9';
-  const natW = isWideMode ? 1280 : 840;
-  const natH = isWideMode ? 720 : 1188;
+  const { boardW: natW, boardH: natH } = getArtboardNaturalDimensions(spec);
   const activeFmtShort =
     STORE_POP_FORMAT_OPTIONS.find((f) => f.id === spec.fmt)?.shortLabel || spec.fmt;
   const hasSavedQueue = queue.length > 0;
 
   const renderPrintSheets = (targets: StorePopSpec[]) => {
     if (targets.length === 0) return null;
+
+    if (spec.fmt === 'ESL_DOCK_4UP') {
+      const padded = [...targets];
+      while (padded.length % 4 !== 0) {
+        padded.push(padded[padded.length - 1]);
+      }
+      const quads: StorePopSpec[][] = [];
+      for (let i = 0; i < padded.length; i += 4) {
+        quads.push(padded.slice(i, i + 4));
+      }
+      const cellScale = 396.85 / 840;
+      return quads.map((qGroup, idx) => (
+        <div
+          key={idx}
+          className="studio-print-sheet"
+          style={{
+            width: '210mm',
+            height: '297mm',
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gridTemplateRows: '1fr 1fr',
+            background: '#FFFFFF',
+            overflow: 'hidden',
+            breakInside: 'avoid',
+            pageBreakInside: 'avoid',
+            breakAfter: idx < quads.length - 1 ? 'page' : 'auto',
+            pageBreakAfter: idx < quads.length - 1 ? 'always' : 'auto',
+          }}
+        >
+          {qGroup.map((cellSpec, cIdx) => (
+            <div
+              key={cIdx}
+              style={{
+                overflow: 'hidden',
+                position: 'relative',
+                borderRight: cIdx % 2 === 0 ? '0.3mm dashed #94A3B8' : 'none',
+                borderBottom: cIdx < 2 ? '0.3mm dashed #94A3B8' : 'none',
+              }}
+            >
+              <div
+                className="studio-print-scale-box"
+                style={{
+                  ['--print-scale' as any]: cellScale.toFixed(5),
+                  transform: `scale(${cellScale.toFixed(5)})`,
+                  transformOrigin: 'top left',
+                }}
+              >
+                <StorePopArtboard
+                  spec={cellSpec}
+                  customTemplates={customTemplates}
+                  forceWide={false}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      ));
+    }
+
+    if (spec.fmt === 'A3_LANDSCAPE') {
+      const a3LandScale = 1587.4 / 1188;
+      return targets.map((sp, idx) => {
+        const landSpec: StorePopSpec = { ...sp, fmt: 'A3_LANDSCAPE' };
+        return (
+          <div
+            key={idx}
+            className="studio-print-sheet"
+            style={{
+              width: '420mm',
+              height: '297mm',
+              background: '#FFFFFF',
+              overflow: 'hidden',
+              breakInside: 'avoid',
+              pageBreakInside: 'avoid',
+              breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
+              pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
+            }}
+          >
+            <div
+              className="studio-print-scale-box"
+              style={{
+                ['--print-scale' as any]: a3LandScale.toFixed(5),
+                transform: `scale(${a3LandScale.toFixed(5)})`,
+                transformOrigin: 'top left',
+              }}
+            >
+              <StorePopArtboard
+                spec={landSpec}
+                customTemplates={customTemplates}
+              />
+            </div>
+          </div>
+        );
+      });
+    }
+
+    if (spec.fmt === 'A3_SPLIT_A4_2UP') {
+      // A3 가로(1188×840) 보드를 좌·우 절반(594×840)씩 A4 세로 2장으로 무손실 원사이즈 분할 인쇄!
+      const halfScale = 793.7 / 594;
+      const splitPages: Array<{ sp: StorePopSpec; half: 'left' | 'right' }> = [];
+      for (const sp of targets) {
+        splitPages.push({ sp: { ...sp, fmt: 'A3_LANDSCAPE' }, half: 'left' });
+        splitPages.push({ sp: { ...sp, fmt: 'A3_LANDSCAPE' }, half: 'right' });
+      }
+      return splitPages.map((pg, idx) => (
+        <div
+          key={idx}
+          className="studio-print-sheet"
+          style={{
+            width: '210mm',
+            height: '297mm',
+            background: '#FFFFFF',
+            overflow: 'hidden',
+            position: 'relative',
+            breakInside: 'avoid',
+            pageBreakInside: 'avoid',
+            breakAfter: idx < splitPages.length - 1 ? 'page' : 'auto',
+            pageBreakAfter: idx < splitPages.length - 1 ? 'always' : 'auto',
+          }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: pg.half === 'right' ? '-210mm' : '0',
+              width: '420mm',
+              height: '297mm',
+            }}
+          >
+            <div
+              className="studio-print-scale-box"
+              style={{
+                ['--print-scale' as any]: halfScale.toFixed(5),
+                transform: `scale(${halfScale.toFixed(5)})`,
+                transformOrigin: 'top left',
+              }}
+            >
+              <StorePopArtboard
+                spec={pg.sp}
+                customTemplates={customTemplates}
+              />
+            </div>
+          </div>
+        </div>
+      ));
+    }
 
     if (spec.fmt === 'A5_2UP') {
       const padded = targets.length >= 2 ? targets : [targets[0], targets[0]];
@@ -1202,7 +1533,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
       ));
     }
 
-    if (spec.fmt === 'A3') {
+    if (spec.fmt === 'A3' || spec.fmt === 'CUTTING_A3_6UP') {
       const a3Scale = 1122.5 / 840;
       return targets.map((sp, idx) => (
         <div
@@ -1312,8 +1643,10 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   // 다중 페이지 잘림 방지 + 브라우저 직접 인쇄 시 CSS transform/drop-shadow로 인한 96DPI 저화질 비트맵 강등 원천 차단
   const pageCssRule = `@media print {
     @page { size: ${
-      spec.fmt === 'A3'
+      spec.fmt === 'A3' || spec.fmt === 'CUTTING_A3_6UP'
         ? 'A3 portrait'
+        : spec.fmt === 'A3_LANDSCAPE'
+        ? 'A3 landscape'
         : spec.fmt === 'A5_2UP' || spec.fmt === 'TV_16_9'
         ? 'A4 landscape'
         : 'A4 portrait'
@@ -1357,6 +1690,28 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   const tvSlides = queue.length > 0 ? queue : [spec];
   const activeTvSpec = tvSlides[tvSlideIdx % tvSlides.length] || spec;
 
+  if (isHubOpen) {
+    return (
+      <>
+        <StorePopHubLauncher
+          branchName={spec.store.branchName}
+          selectedMood={hubMood}
+          queueCount={queue.length}
+          onChangeMood={(m) => setHubMood(m)}
+          onSelectHubMenu={handleSelectHubMenu}
+          onSelectIsp12Preset={handleSelectIsp12Preset}
+          onResumeCurrentEditor={() => setIsHubOpen(false)}
+          onSwitchPopType={() => openPopTypeSelectModal()}
+        />
+        {toast && (
+          <div className="no-print fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[#191F28] text-white text-xs font-extrabold shadow-2xl">
+            {toast}
+          </div>
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#EDECE8] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100">
       <style>{pageCssRule}</style>
@@ -1374,8 +1729,15 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                 POP STUDIO
               </span>
               <h1 className="text-xs sm:text-sm font-black tracking-tight whitespace-nowrap">
-                매장 POP
+                매장 시그니처 POP
               </h1>
+              <button
+                type="button"
+                onClick={() => setIsHubOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#191F28] dark:bg-blue-600 text-white text-[10.5px] sm:text-[11px] font-extrabold hover:opacity-90 transition cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>← 5대 메뉴 선택</span>
+              </button>
               <button
                 type="button"
                 onClick={() => openPopTypeSelectModal()}
@@ -1613,6 +1975,19 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           </div>
         </ViewportSafePopover>
 
+        {activeCornerRule && (
+          <div className="bg-[#EFF6FF] dark:bg-blue-950/50 border-b border-[#93C5FD] dark:border-blue-800 px-4 py-1.5 flex items-center justify-between gap-2 text-xs font-extrabold text-[#1E3A8A] dark:text-blue-200">
+            <span>✓ {activeCornerRule}</span>
+            <button
+              type="button"
+              onClick={() => setActiveCornerRule(null)}
+              className="text-[11px] underline cursor-pointer shrink-0"
+            >
+              닫기
+            </button>
+          </div>
+        )}
+
         {complianceHits.length > 0 && (
           <div className="bg-[#FFF6E5] border-b-2 border-[#D97706] px-4 py-2 flex items-center justify-between gap-2 flex-wrap text-xs font-bold text-[#78350F]">
             <span>
@@ -1659,6 +2034,8 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             setIsExcelModalOpen={setIsExcelModalOpen}
             onOpenDesignWizard={(kind) => setWizardTheme(kind)}
             onOpenFormatModal={() => setIsFormatModalOpen(true)}
+            onOpenHubLauncher={() => setIsHubOpen(true)}
+            onAddSpecToQueue={handleAddCustomSpecToQueue}
             notify={notify}
           />
 
@@ -1776,7 +2153,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                   <StorePopArtboard
                     spec={spec}
                     customTemplates={customTemplates}
-                    forceWide={isWideMode}
+                    forceWide={isWideMode ? true : undefined}
                     interactive
                     selectedPkgItemId={selectedPkgItemId}
                     onSelectPkgItem={setSelectedPkgItemId}
@@ -1817,7 +2194,15 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                       const vCode = getActiveVariantForSpec(qItem);
                       const vShort = vCode.startsWith('custom_') ? '커스텀' : vCode;
                       const title =
-                        qItem.tpl === 'package'
+                        qItem.tpl === 'dock_hand'
+                          ? `[도크·${vShort}] ${qItem.dockHand?.modelCode || qItem.dockHand?.tileKeyword || '특가'}`
+                          : qItem.tpl === 'compare_best3'
+                          ? `[비교·${vShort}] ${qItem.compare?.boardTitle || 'BEST 3'}`
+                          : qItem.tpl === 'edge_cutting'
+                          ? `[컷팅·${vShort}] ${qItem.cutting?.badges?.[0]?.categoryLabel || '멀티시트'}`
+                          : qItem.tpl === 'solution_exp'
+                          ? `[솔루션·${vShort}] ${qItem.solution?.mainHeadline || '안내'}`
+                          : qItem.tpl === 'package'
                           ? `[세트·${vShort}] ${qItem.pkg.title}`
                           : qItem.tpl === 'display'
                           ? `[전시·${vShort}] ${qItem.display.modelCode || '진열특가'}`
@@ -1901,8 +2286,18 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             position: 'fixed',
             left: '-19999px',
             top: 0,
-            width: offscreenStageJob.forceWide ? '1280px' : '840px',
-            height: offscreenStageJob.forceWide ? '720px' : '1188px',
+            width: `${
+              getArtboardNaturalDimensions(
+                offscreenStageJob.spec,
+                offscreenStageJob.forceWide ? true : undefined
+              ).boardW
+            }px`,
+            height: `${
+              getArtboardNaturalDimensions(
+                offscreenStageJob.spec,
+                offscreenStageJob.forceWide ? true : undefined
+              ).boardH
+            }px`,
             overflow: 'hidden',
             pointerEvents: 'none',
             zIndex: -10,
@@ -1911,7 +2306,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           <StorePopArtboard
             spec={offscreenStageJob.spec}
             customTemplates={customTemplates}
-            forceWide={offscreenStageJob.forceWide}
+            forceWide={offscreenStageJob.forceWide ? true : undefined}
           />
         </div>
       )}
