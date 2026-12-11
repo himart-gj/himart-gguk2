@@ -130,10 +130,10 @@ function describePlanBenefitBadge(
       : 0;
     const hasCard = isAffiliateGeneralCardType(planData.generalCardType);
     if (gCnt > 0 && hasCard) {
-      return `하이프리드 ${gCnt}건 + ${planData.generalCardType}`;
+      return `Hi프리드 ${gCnt}건 + ${planData.generalCardType}`;
     }
     if (gCnt > 0) {
-      return `하이프리드 ${gCnt}건 결합`;
+      return `Hi프리드 ${gCnt}건`;
     }
     if (hasCard) {
       return `${planData.generalCardType} 혜택`;
@@ -637,7 +637,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
     subFormulaParts.push(`제휴카드${subCardBenefitLabel}`);
   }
   if (!simState.hideSubPreed && subSummary.hiPlusMonthly > 0) {
-    subFormulaParts.push('구독프리드');
+    subFormulaParts.push('Hi구독플러스');
   }
   const subFormulaText = subFormulaParts.join(' − ');
 
@@ -882,13 +882,14 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
       : hasActiveSubPreedGuide
       ? 'guide-sub'
       : 'guide-general';
-  const activePreedGuideTitle = hasActiveWoongjinPreedGuide
-    ? 'Hi웅진플랜 안내서'
+  const activePreedRepName = hasActiveWoongjinPreedGuide
+    ? 'Hi웅진플랜'
     : hasActiveGenPreedGuide && hasActiveSubPreedGuide
-    ? '하이프리드 · Hi구독 플러스 안내서'
+    ? 'Hi프리드 · Hi구독플러스'
     : hasActiveSubPreedGuide
-    ? 'Hi구독 플러스 안내서'
-    : '하이프리드 안내서';
+    ? 'Hi구독플러스'
+    : 'Hi프리드';
+  const activePreedGuideTitle = `${activePreedRepName} 핵심 가이드`;
 
   useEffect(() => {
     if (!hasAnyActivePreedGuide && viewerDocTab === 'freed-guide') {
@@ -1158,7 +1159,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
               }`}
             >
               <BookOpen className="w-3.5 h-3.5 shrink-0 text-[#374151] dark:text-slate-300" />
-              <span>웅진프리드(상조) 환급 안내</span>
+              <span>{activePreedRepName}</span>
             </button>
           </div>
         )}
@@ -1176,7 +1177,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                       : 'text-[#4B5563] dark:text-slate-300'
                   }`}
                 >
-                  구독 웅진프리드 ({hiPlusSummary.totalAccounts}구좌)
+                  Hi구독플러스 ({hiPlusSummary.totalAccounts}구좌)
                 </button>
                 <button
                   type="button"
@@ -1187,30 +1188,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                       : 'text-[#4B5563] dark:text-slate-300'
                   }`}
                 >
-                  일반 하이프리드 ({generalHiPreed.totalAccounts}건)
+                  Hi프리드 ({generalHiPreed.totalAccounts}건)
                 </button>
-              </div>
-            )}
-
-            {effectiveFreedGuideTab === 'guide-sub' && (
-              <div className="no-print bg-white dark:bg-[#131C2E] rounded-[4px] border border-[#CBD5E1] dark:border-slate-700 p-4 space-y-2">
-                <span className="inline-block px-2 py-0.5 rounded-[3px] bg-[#F3F4F6] text-[#111827] text-[10.5px] font-bold">
-                  웅진프리드라이프(상조·라이프케어) × 롯데하이마트
-                </span>
-                <h3 className="text-base font-black text-[#111827] dark:text-white">
-                  왜 여러 구좌로 나누어 결합하면 유리한가요?
-                </h3>
-                <p className="text-xs text-[#374151] dark:text-slate-300 leading-relaxed break-keep">
-                  큰 구좌 1개는 한 번 쓰면 끝나지만,{' '}
-                  <strong className="text-[#111827] dark:text-white">
-                    여러 구좌로 나누어 두시면 상조·웨딩·크루즈·인테리어·골프 등 필요할 때 1구좌씩 선택해 전환 사용
-                  </strong>
-                  하고, 미이용 구좌는 120개월 만기 시{' '}
-                  <strong className="text-[#1D4ED8] dark:text-blue-300">
-                    납입 원금 100%를 그대로 환급
-                  </strong>
-                  받습니다.
-                </p>
               </div>
             )}
 
@@ -1275,7 +1254,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                         className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-[3px] bg-white dark:bg-slate-800 hover:bg-[#F3F4F6] border border-[#D1D5DB] dark:border-slate-700 text-[#111827] dark:text-slate-100 text-[11px] font-bold break-keep transition cursor-pointer"
                       >
                         <BookOpen className="w-3 h-3 shrink-0" />
-                        <span>프리드 상세 안내</span>
+                        <span>{activePreedRepName}</span>
                       </button>
                     )}
                     {showSimulatorSection && (
@@ -1512,7 +1491,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                               <div>
                                 <div className="text-xs font-extrabold text-[#111827] dark:text-white flex items-center gap-1.5">
                                   <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300" />
-                                  <span>하이프리드(웅진프리드 상조결합) 구좌 조절</span>
+                                  <span>Hi프리드 구좌 조절</span>
                                 </div>
                                 <p className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 mt-0.5">
                                   합산 최대 {MAX_FREED_ACCOUNTS}구좌까지 선택하여 선지원금을 비교해 보세요
@@ -1579,7 +1558,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                                 <strong className="text-[#1D4ED8] dark:text-blue-300 font-extrabold font-mono tabular-nums whitespace-nowrap">
                                   {generalHiPreed.totalMaturityRefund.toLocaleString()}원 100% 전액 환급
                                 </strong>{' '}
-                                (상조 미이용 시 · 월 납입금{' '}
+                                (미이용 시 · 월 납입금{' '}
                                 <span className="font-mono tabular-nums whitespace-nowrap">
                                   {generalHiPreed.totalMonthlyDeposit.toLocaleString()}원
                                 </span>
@@ -1599,7 +1578,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                               <div>
                                 <div className="text-xs font-extrabold text-[#111827] dark:text-white flex items-center gap-1.5">
                                   <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300" />
-                                  <span>웅진프리드(상조·라이프케어) 결합 구좌 조절</span>
+                                  <span>Hi구독플러스 구좌 조절</span>
                                 </div>
                                 <p className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 mt-0.5">
                                   최대 {MAX_FREED_ACCOUNTS}구좌 범위에서 월 지원금 규모를 비교해 보세요
@@ -1799,7 +1778,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
           onClick={() => setIsFreedGuideModalOpen(false)}
           role="dialog"
           aria-modal="true"
-          aria-label={`웅진프리드라이프 ${activePreedGuideTitle}`}
+          aria-label={activePreedGuideTitle}
         >
           <div
             className="w-full sm:max-w-3xl max-h-[92dvh] sm:max-h-[88dvh] flex flex-col rounded-t-xl sm:rounded-[6px] bg-[#F2F4F6] dark:bg-[#0B1120] border border-[#CBD5E1] dark:border-slate-700 border-t-[4px] border-t-[#111827] shadow-2xl overflow-hidden"
@@ -1812,7 +1791,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                 </span>
                 <div className="min-w-0">
                   <div className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-white break-keep leading-snug">
-                    웅진프리드라이프(상조·라이프케어) {activePreedGuideTitle}
+                    {activePreedGuideTitle}
                   </div>
                   <div className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 truncate">
                     만기 100% 환급 구조 · 8대 전환 서비스 · 멤버십 우대 안내
@@ -1832,7 +1811,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                           : 'text-[#4B5563] dark:text-slate-300'
                       }`}
                     >
-                      하이프리드 ({generalHiPreed.totalAccounts}건)
+                      Hi프리드 ({generalHiPreed.totalAccounts}건)
                     </button>
                     <button
                       type="button"
@@ -1843,7 +1822,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                           : 'text-[#4B5563] dark:text-slate-300'
                       }`}
                     >
-                      Hi구독 플러스 ({hiPlusSummary.totalAccounts}구좌)
+                      Hi구독플러스 ({hiPlusSummary.totalAccounts}구좌)
                     </button>
                   </div>
                 )}
