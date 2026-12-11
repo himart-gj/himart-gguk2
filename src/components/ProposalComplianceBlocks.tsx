@@ -1330,6 +1330,9 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
                         체감 구독료
                       </span>
                       <span className="text-sm sm:text-base font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums ml-auto leading-tight">
+                        <span className="font-sans text-[10.5px] font-extrabold mr-1 align-baseline">
+                          체감가
+                        </span>
                         월{'\u00A0'}0원
                       </span>
                     </div>
@@ -1343,6 +1346,9 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
                       체감 구독료
                     </span>
                     <span className="text-sm sm:text-base font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums ml-auto leading-tight">
+                      <span className="font-sans text-[10.5px] font-extrabold mr-1 align-baseline">
+                        체감가
+                      </span>
                       월{'\u00A0'}{phase.effectiveFinalMonthly.toLocaleString()}원
                     </span>
                   </div>
@@ -1369,6 +1375,17 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
             {totals.totalPrincipal.toLocaleString()}원
           </span>
         </div>
+
+        {totals.subPrepayDiscount > 0 && (
+          <div className="ledger-row text-[11.5px] text-[#111827] dark:text-slate-200">
+            <span className="ledger-row-label font-semibold text-[#374151] dark:text-slate-300">
+              (-) 선납금 7% 즉시할인
+            </span>
+            <span className="ledger-row-value font-bold font-mono tabular-nums">
+              -{totals.subPrepayDiscount.toLocaleString()}원
+            </span>
+          </div>
+        )}
 
         {totals.subInstantDiscount > 0 && (
           <div className="ledger-row text-[11.5px] text-[#111827] dark:text-slate-200">
@@ -1422,7 +1439,11 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
         {totals.oneTimeCashback > 0 && (
           <div className="ledger-row text-[11.5px] text-[#111827] dark:text-slate-200">
             <span className="ledger-row-label font-semibold text-[#374151] dark:text-slate-300">
-              (-) 추가 캐시백
+              {totals.subTierCashback > 0 && totals.subExtraCashback > 0
+                ? '(-) 금액대·추가 캐시백'
+                : totals.subTierCashback > 0
+                ? '(-) 금액대별 캐시백'
+                : '(-) 추가 캐시백'}
             </span>
             <span className="ledger-row-value font-bold font-mono tabular-nums">
               -{totals.oneTimeCashback.toLocaleString()}원
@@ -1431,9 +1452,16 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
         )}
 
         <div className="pt-2 border-t-2 border-[#111827] dark:border-slate-600 ledger-row items-center">
-          <span className="ledger-row-label text-xs sm:text-sm font-black text-[#111827] dark:text-white">
-            최종 혜택가
-          </span>
+          <div className="ledger-row-label flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+            <span className="text-xs sm:text-sm font-black text-[#111827] dark:text-white">
+              최종 혜택가
+            </span>
+            {totals.subActualPrepayPaid > 0 && (
+              <span className="text-[11px] sm:text-xs font-bold text-[#4B5563] dark:text-slate-300 font-mono tabular-nums break-keep">
+                (고객 실제 선납금 {totals.subActualPrepayPaid.toLocaleString()}원 포함)
+              </span>
+            )}
+          </div>
           <div className="ledger-row-value flex flex-wrap items-center justify-end gap-1.5">
             {totals.finalTermNetTotal < 0 && (
               <span className="px-1.5 py-0.5 rounded-[3px] bg-[#1D4ED8] text-white text-[10.5px] font-bold font-mono tabular-nums whitespace-nowrap">

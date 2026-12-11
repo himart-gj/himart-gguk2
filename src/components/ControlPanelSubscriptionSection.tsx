@@ -21,6 +21,7 @@ import {
   SUB_CARE_OPTIONS,
   SUB_PREPAY_AFFILIATE_OPTIONS,
   SubPrepayCardType,
+  SubscriptionPhaseSegment,
   SubscriptionPeriod,
   syncActivePlanIntoGeneralPlans,
 } from '../types/proposal';
@@ -213,6 +214,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
         defaultTier.minSpendAmount,
         maxSubAccountsAvailable
       );
+      if (!rec) return;
       onChange((prev: any) => ({
         ...prev,
         selectedCardId: defaultLotte.id,
@@ -1565,11 +1567,12 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                   <div className="text-sm sm:text-base font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
                     {activePreedMonthly > 0 ? '최종 체감가 ' : '체감가 '}
                     {liveSubSummary.phaseSegments
-                      .map((seg: any) =>
-                        seg.surplusFinal > 0
-                          ? `${seg.shortLabel} 월 0원 (+${seg.surplusFinal.toLocaleString()}원)`
-                          : `${seg.shortLabel} 월 ${seg.effectiveFinalMonthly.toLocaleString()}원`
-                      )
+                      .map((seg: SubscriptionPhaseSegment) => {
+                        const segShort = `${seg.startMonth}~${seg.endMonth}M`;
+                        return seg.surplusFinalMonthly > 0
+                          ? `${segShort} 월 0원 (+${seg.surplusFinalMonthly.toLocaleString()}원)`
+                          : `${segShort} 월 ${seg.effectiveFinalMonthly.toLocaleString()}원`;
+                      })
                       .join(' · ')}
                   </div>
                 ) : (

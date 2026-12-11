@@ -163,15 +163,6 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
     60
   );
   const totalPrincipal = Math.max(0, Number(subSummary.totalPrincipal) || 0);
-  const subInstantDiscount = Math.max(
-    0,
-    Number(subSummary.subInstantDiscount) || 0
-  );
-  const lotteBillingDiscount = Math.max(
-    0,
-    Number(subSummary.subLotteBillingDiscount) || 0
-  );
-  const totalPrincipalDiscount = subInstantDiscount + lotteBillingDiscount;
   const billedBaseMonthly = Math.max(0, Number(subSummary.totalBaseMonthly) || 0);
   const rawBaseMonthly =
     typeof subSummary.rawTotalBaseMonthly === 'number'
@@ -332,8 +323,11 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                       {seg.startMonth}~{seg.endMonth}개월 (원 월{(seg.rawBaseMonthly ?? seg.baseMonthly).toLocaleString()}원)
                     </div>
                     <div className="text-xs sm:text-sm font-black font-mono tabular-nums break-keep text-[#1D4ED8] dark:text-blue-300">
+                      <span className="font-sans text-[10.5px] font-extrabold mr-1 align-baseline">
+                        체감가
+                      </span>
                       {seg.surplusFinalMonthly > 0
-                        ? `+월 ${seg.surplusFinalMonthly.toLocaleString()}원 입금`
+                        ? `월 0원 (+월 ${seg.surplusFinalMonthly.toLocaleString()}원 입금)`
                         : `월 ${seg.effectiveFinalMonthly.toLocaleString()}원`}
                     </div>
                   </div>
@@ -344,6 +338,9 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                 {finalSurplus.isSurplusZone ? (
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-lg sm:text-2xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap leading-tight">
+                      <span className="font-sans text-xs sm:text-sm font-extrabold mr-1.5 align-baseline">
+                        체감가
+                      </span>
                       월{'\u00A0'}0원
                     </span>
                     {finalSurplus.monthlySurplus > 0 && (
@@ -360,6 +357,9 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                         : 'text-xl sm:text-2xl tracking-tight'
                     } font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap leading-tight`}
                   >
+                    <span className="font-sans text-xs sm:text-sm font-extrabold mr-1.5 align-baseline">
+                      체감가
+                    </span>
                     <SpringNumberFlow
                       value={Math.max(0, finalMonthlyFee)}
                       prefix={'월\u00A0'}
@@ -588,7 +588,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                   원래의 월 구독료 합계
                 </span>
                 <div className="ledger-row-value">
-                  {totalPrincipalDiscount > 0 ? (
+                  {rawBaseMonthly !== billedBaseMonthly ? (
                     <span className="font-mono tabular-nums break-keep">
                       <span className="inline-block text-[11px] text-[#9CA3AF] line-through mr-1.5">
                         월{'\u00A0'}{rawBaseMonthly.toLocaleString()}원
