@@ -115,7 +115,7 @@ export const LottePlanInstallmentPopupModal: React.FC<{
             {showNoCardColumn && (
               <div className="ledger-row">
                 <span className="ledger-row-label font-semibold text-[#DC2626] dark:text-red-400">
-                  ④ 프리드 미가입 · 카드 미사용 월 청구금 ({schedule.planTotalMonths}개월)
+                  ④ Hi웅진플랜 미가입 · 카드 미사용 월 청구금 ({schedule.planTotalMonths}개월)
                 </span>
                 <span className="ledger-row-value font-mono tabular-nums font-extrabold text-[#DC2626] dark:text-red-400">
                   월 +{schedule.activeMonthlyNonUsageCharge.toLocaleString()}원
@@ -127,8 +127,8 @@ export const LottePlanInstallmentPopupModal: React.FC<{
                 {showNoCardColumn
                   ? schedule.firstMonthInstallmentOnlyBill === 0 &&
                     schedule.firstMonthBaseInstallment > 0
-                    ? `✓ 첫 달 할부금(${schedule.firstMonthBaseInstallment.toLocaleString()}원)은 플랜 선할인으로 0원 상쇄되나, 프리드 미가입·카드 미사용 설정에 따라 월 미사용 청구금(+${schedule.activeMonthlyNonUsageCharge.toLocaleString()}원)이 자동 합산되어 청구됩니다.`
-                    : `✓ 첫 달 할부금에서 플랜 할인(-${schedule.firstMonthPlanDiscount.toLocaleString()}원) 차감 후, 프리드 미가입·카드 미사용 월 청구금(+${schedule.activeMonthlyNonUsageCharge.toLocaleString()}원)이 매월 자동 반영됩니다.`
+                    ? `✓ 첫 달 할부금(${schedule.firstMonthBaseInstallment.toLocaleString()}원)은 플랜 선할인으로 0원 상쇄되나, Hi웅진플랜 미가입·카드 미사용 설정에 따라 월 미사용 청구금(+${schedule.activeMonthlyNonUsageCharge.toLocaleString()}원)이 자동 합산되어 청구됩니다.`
+                    : `✓ 첫 달 할부금에서 플랜 할인(-${schedule.firstMonthPlanDiscount.toLocaleString()}원) 차감 후, Hi웅진플랜 미가입·카드 미사용 월 청구금(+${schedule.activeMonthlyNonUsageCharge.toLocaleString()}원)이 매월 자동 반영됩니다.`
                   : schedule.firstMonthActualBill === 0 &&
                     schedule.firstMonthBaseInstallment > 0
                   ? `✓ 첫 달 할부금(${schedule.firstMonthBaseInstallment.toLocaleString()}원)이 플랜 신청 할인금(${schedule.planPreDiscount.toLocaleString()}원)보다 적어 첫 달은 0원 청구되며, 남은 플랜 할인금(${schedule.remainingPlanDiscountAfterFirst.toLocaleString()}원)이 나머지 ${
@@ -246,7 +246,7 @@ export const LottePlanInstallmentPopupModal: React.FC<{
                             {schedule.remainingPlanMonths}개월) 미사용 청구금
                           </div>
                           <div className="text-[10px] font-medium text-[#B91C1C] dark:text-red-400 font-mono tabular-nums">
-                            카드 미사용 · 프리드 미가입: 월 +
+                            카드 미사용 · Hi웅진플랜 미가입: 월 +
                             {schedule.remainingPlanMonthlyChargeIfNoCard.toLocaleString()}
                             원 × {schedule.remainingPlanMonths}개월
                           </div>
@@ -283,7 +283,7 @@ export const LottePlanInstallmentPopupModal: React.FC<{
                           <strong className="font-extrabold">남은 기간 추가 청구 0원</strong>
                         </div>
                         <div>
-                          • 남은 기간 카드 사용실적이 없거나 프리드 미가입 시:{' '}
+                          • 남은 기간 카드 사용실적이 없거나 Hi웅진플랜 미가입 시:{' '}
                           <strong className="font-mono tabular-nums font-extrabold text-[#DC2626] dark:text-red-300">
                             월 +{schedule.remainingPlanMonthlyChargeIfNoCard.toLocaleString()}원 ×{' '}
                             {schedule.remainingPlanMonths}개월 = 총 +
@@ -658,7 +658,7 @@ export const LottePlanStoryWaterfallCard: React.FC<{
                   </div>
                   <div className="text-[10.5px] font-medium text-[#4B5563] dark:text-slate-400 break-keep">
                     {sch.applyNoCardMonthlyCharge && sch.hasRemainingPlanPeriodInfo
-                      ? `할부 종료 후 남은 ${sch.remainingPlanStartMonth}~${sch.remainingPlanEndMonth}회차(${sch.remainingPlanMonths}개월): 프리드 미가입·카드 미사용 시 월 +${sch.remainingPlanMonthlyChargeIfNoCard.toLocaleString()}원씩 총 +${sch.remainingPlanTotalChargeIfNoCard.toLocaleString()}원 청구`
+                      ? `할부 종료 후 남은 ${sch.remainingPlanStartMonth}~${sch.remainingPlanEndMonth}회차(${sch.remainingPlanMonths}개월): Hi웅진플랜 미가입·카드 미사용 시 월 +${sch.remainingPlanMonthlyChargeIfNoCard.toLocaleString()}원씩 총 +${sch.remainingPlanTotalChargeIfNoCard.toLocaleString()}원 청구`
                       : sch.remainingPlanDiscountAfterFirst > 0
                       ? `1차 5% 할인(-${sch.applied5pDiscount.toLocaleString()}원) 후 ${sch.installmentMonths}개월 분할 · 잔여 플랜할인 매월 -${sch.subsequentMonthlyPlanDiscount.toLocaleString()}원씩 자동 차감`
                       : `1차 5% 할인(-${sch.applied5pDiscount.toLocaleString()}원) 우선 적용 후 ${sch.installmentMonths}개월 할부 분할`}
@@ -782,7 +782,7 @@ export const LottePlanMonthlyFlowSheetBox: React.FC<{
         </span>
         {bd.woongjinSummary.totalAccounts > 0 && (
           <span className="px-2 py-0.5 rounded-[3px] bg-white dark:bg-slate-900 border border-[#D1D5DB] dark:border-slate-600 text-[#111827] dark:text-slate-200 text-[11px] font-bold break-keep max-w-full">
-            웅진프리드 상조결합 · {bd.woongjinSummary.shortComboLabel}
+            {bd.woongjinSummary.shortComboLabel}
           </span>
         )}
       </div>
@@ -800,7 +800,7 @@ export const LottePlanMonthlyFlowSheetBox: React.FC<{
           {bd.woongjinSummary.totalAccounts > 0 && (
             <div className="ledger-row font-semibold text-[#374151] dark:text-slate-300">
               <span className="ledger-row-label">
-                ② Hi웅진플랜(웅진프리드 상조결합) 36개월 청구할인
+                ② {bd.woongjinSummary.shortComboLabel} (36개월 청구할인)
               </span>
               <span className="ledger-row-value font-mono font-bold text-[#111827] dark:text-slate-100">
                 월 -{bd.scheduledWoongjinMonthly.toLocaleString()}원
@@ -809,7 +809,7 @@ export const LottePlanMonthlyFlowSheetBox: React.FC<{
           )}
           <p className="pt-1.5 border-t border-[#E5E7EB] dark:border-slate-800 text-[11px] font-medium text-[#374151] dark:text-slate-300">
             {bd.woongjinSummary.totalAccounts === 0
-              ? `※ 프리드 미적용·카드 미사용 시 선할인금이 매월 +${bd.scheduledPlanMonthlyCharge.toLocaleString()}원 청구됩니다.`
+              ? `※ Hi웅진플랜 미적용·카드 미사용 시 선할인금이 매월 +${bd.scheduledPlanMonthlyCharge.toLocaleString()}원 청구됩니다.`
               : bd.extraMonthlyNeedBillInNoCard > 0
               ? `※ 미사용 청구금을 0원 상쇄 후 월 -${bd.extraMonthlyNeedBillInNoCard.toLocaleString()}원 추가 청구할인 (월 청구액 한도 내 차감 · 현금 캐시백 불가)`
               : bd.unoffsetMonthlyChargeInNoCard === 0
@@ -832,7 +832,7 @@ export const LottePlanMonthlyFlowSheetBox: React.FC<{
           {bd.woongjinSummary.totalAccounts > 0 && (
             <div className="ledger-row font-semibold text-[#374151] dark:text-slate-300">
               <span className="ledger-row-label">
-                ② Hi웅진플랜(웅진프리드 상조결합) 36개월 추가 청구할인
+                ② {bd.woongjinSummary.shortComboLabel} (36개월 추가 청구할인)
               </span>
               <span className="ledger-row-value font-mono font-bold text-[#111827] dark:text-slate-100">
                 월 -{bd.scheduledWoongjinMonthly.toLocaleString()}원
@@ -845,11 +845,11 @@ export const LottePlanMonthlyFlowSheetBox: React.FC<{
       {bd.woongjinSummary.totalAccounts > 0 && (
         <div className="rounded-[4px] bg-white dark:bg-slate-900 border border-[#D1D5DB] dark:border-slate-700 px-3 py-2 flex flex-wrap items-center justify-between gap-1.5">
           <span className="font-semibold text-[#374151] dark:text-slate-200 break-keep">
-            ↳ [위 청구할인 조건] 웅진프리드 별도 납입 · 120개월 만기 시{' '}
+            ↳ [위 청구할인 조건] Hi웅진플랜 별도 납입 · 120개월 만기 시{' '}
             <strong className="text-[#1D4ED8] dark:text-blue-300 font-extrabold font-mono tabular-nums whitespace-nowrap">
               {bd.woongjinSummary.totalMaturityRefund.toLocaleString()}원 100% 환급
             </strong>{' '}
-            (상조 미이용 시)
+            (미이용 시)
           </span>
           <span className="font-bold text-[#111827] dark:text-slate-100 font-mono tabular-nums whitespace-nowrap">
             별도 납입 월 {bd.woongjinSummary.totalMonthlyDeposit.toLocaleString()}원
@@ -971,10 +971,10 @@ export const LottePlanViewerSimulatorBox: React.FC<{
               <div>
                 <div className="text-xs font-extrabold text-[#111827] dark:text-white flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300 shrink-0" />
-                  <span>롯데 플랜 · Hi웅진플랜(웅진프리드 상조결합) 조건 비교</span>
+                  <span>롯데 플랜 · Hi웅진플랜 조건 비교</span>
                 </div>
                 <p className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 mt-0.5 break-keep">
-                  카드 사용 여부 및 상조결합 구좌 수(최대 {MAX_FREED_ACCOUNTS}구좌 · 120개월 만기 100% 환급) 비교
+                  카드 사용 여부 및 Hi웅진플랜 구좌 수(최대 {MAX_FREED_ACCOUNTS}구좌 · 120개월 만기 100% 환급) 비교
                 </p>
               </div>
               <span className="px-2 py-0.5 rounded-[3px] border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#131C2E] text-[11.5px] font-bold font-mono tabular-nums whitespace-nowrap text-[#111827] dark:text-white">
@@ -1026,9 +1026,9 @@ export const LottePlanViewerSimulatorBox: React.FC<{
                 </div>
                 <p className="text-[10.5px] font-medium text-[#4B5563] dark:text-slate-300 mt-0.5 break-keep">
                   {woongjinSummary.totalAccounts > 0
-                    ? '미사용 월 청구금을 프리드 청구할인으로 상쇄'
+                    ? '미사용 월 청구금을 Hi웅진플랜 청구할인으로 상쇄'
                     : story.billingBreakdown.scheduledPlanMonthlyCharge > 0
-                    ? `프리드 미가입 시 월 +${story.billingBreakdown.scheduledPlanMonthlyCharge.toLocaleString()}원 청구 반영`
+                    ? `Hi웅진플랜 미가입 시 월 +${story.billingBreakdown.scheduledPlanMonthlyCharge.toLocaleString()}원 청구 반영`
                     : '카드 실적 미사용 기준'}
                 </p>
               </button>
