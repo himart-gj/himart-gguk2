@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { addEmptyGeneralPlanInState, AFFILIATE_CARDS, AffiliateCardId, AFFILIATE_GENERAL_CARD_OPTIONS, calculateGeneralHiPreedSummary, calculateGeneralPurchaseSummary, calculateHiPlusSummary, calculateSubscriptionSummary, confirmActiveGeneralPlanInState, deleteGeneralPlanInState, duplicateActiveGeneralPlanInState, GENERAL_CATEGORY_PRESETS, GENERAL_HIPREED_PLANS, GeneralExtraBenefitItem, GeneralExtraBenefitType, GeneralHiPreedKey, GeneralPurchaseItem, getGeneralPlan1And2Summaries, getSubscriptionPeriodSummary, getSubscriptionSurplusMeta, HiPlusKey, isAffiliateGeneralCardType, MAX_FREED_ACCOUNTS, MAX_QUOTE_PLANS, normalizeSubscriptionPeriod, ProposalState, QuoteMode, SUB_CARE_OPTIONS, SubscriptionItem, SubscriptionPeriod, switchGeneralPlanInState, syncActivePlanIntoGeneralPlans } from '../types/proposal';
+import { addEmptyGeneralPlanInState, AFFILIATE_CARDS, AffiliateCardId, AFFILIATE_GENERAL_CARD_OPTIONS, calculateGeneralHiPreedSummary, calculateGeneralPurchaseSummary, calculateSubscriptionSummary, confirmActiveGeneralPlanInState, deleteGeneralPlanInState, duplicateActiveGeneralPlanInState, GENERAL_HIPREED_PLANS, GeneralExtraBenefitItem, GeneralExtraBenefitType, GeneralHiPreedKey, GeneralPurchaseItem, getGeneralPlan1And2Summaries, getSubscriptionPeriodSummary, getSubscriptionSurplusMeta, HiPlusKey, isAffiliateGeneralCardType, MAX_FREED_ACCOUNTS, MAX_QUOTE_PLANS, normalizeAffiliateCardId, normalizeSubscriptionPeriod, ProposalState, QuoteMode, SUB_CARE_OPTIONS, SubscriptionItem, SubscriptionPeriod, switchGeneralPlanInState, syncActivePlanIntoGeneralPlans } from '../types/proposal';
 import { SpringNumberFlow } from './SpringNumberFlow';
 import {
   getStoredGeminiApiKey,
@@ -193,7 +193,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       : plan2Summary.rawNet - plan1Summary.rawNet;
 
   const validSubPlans = allPlans.filter(
-    (p) => p.subSummary.totalBaseMonthly > 0
+    (p) =>
+      (p.subSummary.rawTotalBaseMonthly || p.subSummary.totalBaseMonthly) > 0
   );
   const bothSubPlansHavePrice = validSubPlans.length >= 2;
   const subNetDiff =
@@ -258,34 +259,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       await onParseGeneralImage(file);
       e.target.value = '';
     }
-  };
-
-  const handleAddGeneralCategory = (categoryName: string) => {
-    onChange((prev) => {
-      const emptyIdx = prev.generalItems.findIndex(
-        (it) =>
-          it.category.trim() === '' && (!it.unitPrice || it.unitPrice === 0)
-      );
-      if (emptyIdx !== -1) {
-        return {
-          ...prev,
-          generalItems: prev.generalItems.map((it, idx) =>
-            idx === emptyIdx ? { ...it, category: categoryName } : it
-          ),
-        };
-      }
-      const newItem: GeneralPurchaseItem = {
-        id: `gen-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        category: categoryName,
-        modelName: '',
-        quantity: 1,
-        unitPrice: 0,
-      };
-      return {
-        ...prev,
-        generalItems: [...prev.generalItems, newItem],
-      };
-    });
   };
 
   const handleAddEmptyGeneralItem = () => {
@@ -450,16 +423,18 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   };
 
   const handleCardSelect = (cardId: AffiliateCardId) => {
-    const cardSpec = AFFILIATE_CARDS.find((c) => c.id === cardId);
+    const normId = normalizeAffiliateCardId(cardId);
+    const cardSpec = AFFILIATE_CARDS.find((c) => c.id === normId);
     onChange((prev) => ({
       ...prev,
-      selectedCardId: cardId,
-      selectedCardTierId: cardSpec?.tiers[0]?.id || '',
+      selectedCardId: normId,
+      selectedCardTierId:
+        normId === 'lotte_members' ? '' : cardSpec?.tiers[0]?.id || '',
       subAutoTierCashback: true,
       subManualTierCashback: 0,
       subLotteBilling5p:
-        cardId === 'lotte'
-          ? prev.selectedCardId === 'lotte'
+        normId === 'lotte'
+          ? normalizeAffiliateCardId(prev.selectedCardId) === 'lotte'
             ? Boolean(prev.subLotteBilling5p)
             : true
           : false,
@@ -535,6 +510,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       subExtraCashback: 0,
       subInstantDiscount: 0,
       subLotteBilling5p: false,
+      subPrepayAmount: 0,
+      subPrepayCardType: 'none',
       selectedCardId: 'none',
       selectedCardTierId: '',
       hiPlusCounts: {
@@ -604,7 +581,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   };
 
   const currentCard = AFFILIATE_CARDS.find(
-    (c) => c.id === state.selectedCardId
+    (c) => c.id === normalizeAffiliateCardId(state.selectedCardId)
   );
   const subPeriodInfo = getSubscriptionPeriodSummary(
     state.items,
@@ -626,8 +603,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   const maxContainerCls =
     state.quoteMode === 'hybrid'
       ? 'max-w-3xl lg:max-w-6xl xl:max-w-7xl'
-      : state.quoteMode === 'subscription' && !embeddedSplitMode
-      ? 'max-w-3xl lg:max-w-7xl'
       : 'max-w-2xl min-[680px]:max-w-3xl';
 
   return (
@@ -726,7 +701,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                         </span>
                       )}
                       {state.quoteMode === 'subscription' &&
-                        pSub.totalBaseMonthly > 0 && (
+                        (pSub.rawTotalBaseMonthly > 0 || pSub.totalBaseMonthly > 0) && (
                           <span className="font-mono text-[11px] text-[#1D4ED8] dark:text-blue-300 tabular-nums">
                             {pSub.isPreed36On60Sub && pSub.phaseSegments?.length >= 2
                               ? `1~36M 월 ${pSub.phaseSegments[0].effectiveFinalMonthly.toLocaleString()}원`
@@ -734,7 +709,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                           </span>
                         )}
                       {state.quoteMode === 'hybrid' &&
-                        (pGen.sum > 0 || pSub.totalBaseMonthly > 0) && (
+                        (pGen.sum > 0 ||
+                          pSub.rawTotalBaseMonthly > 0 ||
+                          pSub.totalBaseMonthly > 0) && (
                           <span className="font-mono text-[11px] text-[#E60012] dark:text-[#FF3B47] tabular-nums">
                             {Math.round(pGen.rawNet / 10000).toLocaleString()}만+월{' '}
                             {Math.max(0, pSub.finalMonthlyFee).toLocaleString()}원
@@ -905,20 +882,6 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   {parseGeneralError}
                 </p>
               )}
-
-              {/* 빠른 품목 프리셋 칩 */}
-              <div className="flex flex-wrap gap-1">
-                {GENERAL_CATEGORY_PRESETS.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => handleAddGeneralCategory(cat)}
-                    className="px-2.5 py-1 rounded-md bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#EFF6FF] dark:hover:bg-blue-500/15 text-[#4E5968] dark:text-slate-300 hover:text-[#1B64DA] dark:hover:text-blue-300 font-bold text-[11.5px] border border-[#E5E8EB] dark:border-slate-700 hover:border-[#BFDBFE] transition cursor-pointer"
-                  >
-                    +{cat}
-                  </button>
-                ))}
-              </div>
 
               {/* Spacious 2-Row Item Cards (Zero Clipping for 14-char Model Codes + Natural Single Scroll) */}
               <div className="space-y-2">
@@ -1633,8 +1596,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             <div className="min-w-0">
               <div className="text-[11.5px] font-bold text-[#4E5968] dark:text-slate-300 truncate">
                 {state.quoteMode === 'subscription'
-                  ? liveSubSummary.totalSubCashback > 0
-                    ? `구독 (${liveSubSummary.periodLabel}) · 최종 체감 ${liveSubSummary.finalTotalFee.toLocaleString()}원`
+                  ? liveSubSummary.totalSubCashback > 0 || liveSubSummary.subPrepayAmount > 0
+                    ? `구독 (${liveSubSummary.periodLabel}) · 최종 혜택가 ${liveSubSummary.finalTotalFee.toLocaleString()}원`
                     : `구독 (${liveSubSummary.periodLabel}) 월 체감가`
                   : state.quoteMode === 'hybrid'
                   ? `일반 체감 + 월 구독료 (통합 체감 ${(liveGenSummary.rawNet + liveSubSummary.finalTotalFee).toLocaleString()}원)`
@@ -1662,7 +1625,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   );
                   return dockSurplus.isSurplusZone ? (
                     <>
-                      <span>월 0원</span>
+                      <span>체감가 월 0원</span>
                       {dockSurplus.monthlySurplus > 0 && (
                         <span className="px-2 py-0.5 rounded-md bg-[#0F766E] text-white text-xs sm:text-sm font-black">
                           +매월 {dockSurplus.monthlySurplus.toLocaleString()}원 초과입금
@@ -1671,7 +1634,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                     </>
                   ) : (
                     <span>
-                      월 <SpringNumberFlow value={liveSubSummary.finalMonthlyFee} suffix="원" />
+                      체감가 월 <SpringNumberFlow value={liveSubSummary.finalMonthlyFee} suffix="원" />
                     </span>
                   );
                 })() : state.quoteMode === 'hybrid' ? (

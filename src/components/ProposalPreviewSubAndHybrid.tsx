@@ -148,16 +148,12 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
     viewSubSummary.hiPlusPayoutMethod
   );
   void finalMonthlyFee;
+  void viewFinalTotalFee;
 
-  const viewSubInstantDiscount = Math.max(
-    0,
-    Number(viewSubSummary.subInstantDiscount) || 0
-  );
   const lotteBillingDiscount = Math.max(
     0,
     Number(viewSubSummary.subLotteBillingDiscount) || 0
   );
-  const viewPrincipalDiscount = viewSubInstantDiscount + lotteBillingDiscount;
   const resolvedSubCardBenefitLabel =
     getSubCardBenefitLabel(viewCurrentCard || currentCard);
   const rawTotalBaseMonthly =
@@ -233,7 +229,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
         <span className="ledger-row-label font-bold text-[#374151]">
           원래의 월 구독료 ({viewSubSummary.displayItems.length}품목)
         </span>
-        {viewPrincipalDiscount > 0 ? (
+        {rawTotalBaseMonthly !== viewTotalBaseMonthly ? (
           <span className="ledger-row-value font-mono tabular-nums">
             <span className="inline-block text-xs text-[#9CA3AF] line-through mr-1.5">
               월 {rawTotalBaseMonthly.toLocaleString()}원
@@ -430,6 +426,9 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                             : 'text-3xl sm:text-[2.25rem] tracking-tight'
                         } font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap ml-auto leading-tight`}
                       >
+                        <span className="font-sans text-xs sm:text-sm font-extrabold text-[#1D4ED8] mr-1.5 align-baseline">
+                          체감가
+                        </span>
                         {finalSurplus.isSurplusZone ? (
                           '월\u00A00원'
                         ) : (
@@ -736,10 +735,10 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                       {(lotteBillingDiscount > 0 || totalOneTimeCb > 0) && (
                         <div className="text-[11px] font-semibold text-[#374151] font-mono tabular-nums">
                           {lotteBillingDiscount > 0 && totalOneTimeCb > 0
-                            ? `※ 5% 청구할인(-${lotteBillingDiscount.toLocaleString()}원) · 추가 캐시백(-${totalOneTimeCb.toLocaleString()}원) 포함`
+                            ? `※ 5% 청구할인(-${lotteBillingDiscount.toLocaleString()}원) · 캐시백(-${totalOneTimeCb.toLocaleString()}원) 포함`
                             : lotteBillingDiscount > 0
                             ? `※ 롯데카드 5% 청구할인(-${lotteBillingDiscount.toLocaleString()}원) 포함`
-                            : `※ 추가 캐시백(-${totalOneTimeCb.toLocaleString()}원) 포함`}
+                            : `※ 캐시백(-${totalOneTimeCb.toLocaleString()}원) 포함`}
                         </div>
                       )}
                     </div>

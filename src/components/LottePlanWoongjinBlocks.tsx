@@ -973,9 +973,6 @@ export const LottePlanViewerSimulatorBox: React.FC<{
                   <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300 shrink-0" />
                   <span>롯데 플랜 · Hi웅진플랜 조건 비교</span>
                 </div>
-                <p className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 mt-0.5 break-keep">
-                  카드 사용 여부 및 Hi웅진플랜 구좌 수(최대 {MAX_FREED_ACCOUNTS}구좌 · 120개월 만기 100% 환급) 비교
-                </p>
               </div>
               <span className="px-2 py-0.5 rounded-[3px] border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#131C2E] text-[11.5px] font-bold font-mono tabular-nums whitespace-nowrap text-[#111827] dark:text-white">
                 {woongjinSummary.totalAccounts}/{MAX_FREED_ACCOUNTS}구좌
@@ -1026,7 +1023,7 @@ export const LottePlanViewerSimulatorBox: React.FC<{
                 </div>
                 <p className="text-[10.5px] font-medium text-[#4B5563] dark:text-slate-300 mt-0.5 break-keep">
                   {woongjinSummary.totalAccounts > 0
-                    ? '미사용 월 청구금을 Hi웅진플랜 청구할인으로 상쇄'
+                    ? '미사용 월 청구금을 월 할인으로 상쇄'
                     : story.billingBreakdown.scheduledPlanMonthlyCharge > 0
                     ? `Hi웅진플랜 미가입 시 월 +${story.billingBreakdown.scheduledPlanMonthlyCharge.toLocaleString()}원 청구 반영`
                     : '카드 실적 미사용 기준'}
@@ -1063,7 +1060,7 @@ export const LottePlanViewerSimulatorBox: React.FC<{
                   onClick={() => onSetWoongjinCounts({ hi72: 0, hi90: 0, hi108: 0 })}
                   className="px-2.5 py-1 rounded-[4px] bg-white dark:bg-[#131C2E] border border-[#D1D5DB] dark:border-slate-700 text-[11px] font-semibold text-[#4B5563] dark:text-slate-300 cursor-pointer"
                 >
-                  0구좌 해제
+                  초기화
                 </button>
               )}
             </div>
@@ -1081,16 +1078,15 @@ export const LottePlanViewerSimulatorBox: React.FC<{
                         : 'bg-white dark:bg-[#131C2E]/80 border-[#E5E7EB] dark:border-slate-700'
                     }`}
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 space-y-0.5">
                       <div className="text-xs font-extrabold text-[#111827] dark:text-white leading-snug">
                         {plan.buttonLabel}
                       </div>
-                      <div className="text-[11px] font-bold text-[#111827] dark:text-slate-200 font-mono tabular-nums break-keep mt-0.5">
-                        월 -{(plan.monthlySupport36 / 1000).toLocaleString()}천원 (총{' '}
-                        {plan.totalSupport / 10000}만)
+                      <div className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-300 font-mono tabular-nums break-keep">
+                        상조납입금 월 {plan.monthlyDeposit1to90.toLocaleString()}원
                       </div>
-                      <div className="text-[10px] font-medium text-[#6B7280] dark:text-slate-400 font-mono tabular-nums break-keep">
-                        별도 납입 월 {(plan.monthlyDeposit1to90 / 10000).toLocaleString()}만
+                      <div className="text-xs font-extrabold text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep">
+                        월 할인 -{plan.monthlySupport36.toLocaleString()}원
                       </div>
                     </div>
                     <div className="flex items-center justify-between gap-1.5 shrink-0">

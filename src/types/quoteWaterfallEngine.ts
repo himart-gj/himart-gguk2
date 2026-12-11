@@ -166,6 +166,9 @@ export interface SubscriptionTermTotalsBreakdown {
   subInstantDiscount: number;
   subLotteBillingDiscount: number;
   subPrincipalDiscount: number;
+  subPrepayAmount: number;
+  subPrepayDiscount: number;
+  subActualPrepayPaid: number;
   billedPrincipal: number;
   preedTotalAccounts: number;
   preedComboLabel: string;
@@ -234,7 +237,9 @@ export function buildSubscriptionTermTotalsBreakdown(
             phaseBaseTotal: subSummary.billedPrincipal,
             phasePaidTotal:
               Math.max(0, subSummary.finalMonthlyFee) * subSummary.representativePeriod,
-            phaseNetTotal: subSummary.totalTermBillingBeforeCashback,
+            phaseNetTotal:
+              (subSummary as any).monthlyTermNetTotal ??
+              subSummary.totalTermBillingBeforeCashback,
             phaseSurplusTotal:
               Math.max(0, -subSummary.finalMonthlyFee) * subSummary.representativePeriod,
           },
@@ -249,8 +254,23 @@ export function buildSubscriptionTermTotalsBreakdown(
   const hiPlusSupportPeriod: SubscriptionPeriod =
     (subSummary as any).hiPlusSupportPeriod === 36 ? 36 : repMonths === 36 ? 36 : 60;
   const preedTermSupport =
-    Math.max(0, Number(subSummary.hiPlusMonthly) || 0) * hiPlusSupportPeriod;
-  const cardTermDiscount = Math.max(0, Number(subSummary.cardDiscount) || 0) * repMonths;
+    hasMultiPhaseFeel && segs.length >= 2
+      ? segs.reduce((acc, seg) => acc + seg.hiPlusMonthly * seg.months, 0)
+      : Math.max(0, Number(subSummary.hiPlusMonthly) || 0) * hiPlusSupportPeriod;
+  const cardTermDiscount =
+    hasMultiPhaseFeel && segs.length >= 2
+      ? segs.reduce((acc, seg) => acc + seg.cardDiscount * seg.months, 0)
+      : Math.max(0, Number(subSummary.cardDiscount) || 0) * repMonths;
+
+  const subPrepayAmount = Math.max(0, Number((subSummary as any).subPrepayAmount) || 0);
+  const subPrepayDiscount = Math.max(
+    0,
+    Number((subSummary as any).subPrepayDiscount) || 0
+  );
+  const subActualPrepayPaid = Math.max(
+    0,
+    Number((subSummary as any).subActualPrepayPaid) || 0
+  );
 
   return {
     isMixedPeriod,
@@ -264,6 +284,9 @@ export function buildSubscriptionTermTotalsBreakdown(
     subLotteBillingDiscount: subSummary.subLotteBillingDiscount || 0,
     subPrincipalDiscount:
       (subSummary.subInstantDiscount || 0) + (subSummary.subLotteBillingDiscount || 0),
+    subPrepayAmount,
+    subPrepayDiscount,
+    subActualPrepayPaid,
     billedPrincipal: subSummary.billedPrincipal,
     preedTotalAccounts: subSummary.hiSummary?.totalAccounts || 0,
     preedComboLabel: subSummary.hiSummary?.comboLabel || '',

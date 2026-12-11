@@ -241,52 +241,189 @@ export function calculateGeneralHiPreedSummary(
   };
 }
 
+export function calculateTierCashbackByAmount(amount: number): number {
+  if (amount >= 20000000) return 1000000;
+  if (amount >= 15000000) return 750000;
+  if (amount >= 12000000) return 600000;
+  if (amount >= 10000000) return 500000;
+  if (amount >= 7000000) return 350000;
+  if (amount >= 5000000) return 250000;
+  if (amount >= 3000000) return 150000;
+  return 0;
+}
+
 export function calculateAutoTierCashback(
   payPrice: number,
   cardType: GeneralCardType
 ): number {
   if (cardType === '미정' || cardType === '일반카드') return 0;
-  if (payPrice >= 20000000) return 1000000;
-  if (payPrice >= 15000000) return 750000;
-  if (payPrice >= 12000000) return 600000;
-  if (payPrice >= 10000000) return 500000;
-  if (payPrice >= 7000000) return 350000;
-  if (payPrice >= 5000000) return 250000;
-  if (payPrice >= 3000000) return 150000;
-  return 0;
+  return calculateTierCashbackByAmount(payPrice);
+}
+
+// ==================== 구독 선납(Prepayment) 결제카드 타입 ====================
+export type SubPrepayCardType =
+  | 'none'
+  | 'lotte_members'
+  | 'lotte_class'
+  | 'samsung'
+  | 'shinhan'
+  | 'kb'
+  | 'other';
+
+export const SUB_PREPAY_AFFILIATE_OPTIONS: {
+  id: SubPrepayCardType;
+  label: string;
+  shortLabel: string;
+  tierCashbackEligible: boolean;
+}[] = [
+  { id: 'lotte_members', label: '롯데 멤버스', shortLabel: '멤버스', tierCashbackEligible: true },
+  { id: 'lotte_class', label: '롯데 클래스', shortLabel: '클래스', tierCashbackEligible: false },
+  { id: 'samsung', label: '삼성 제휴', shortLabel: '삼성', tierCashbackEligible: true },
+  { id: 'shinhan', label: '신한 제휴', shortLabel: '신한', tierCashbackEligible: true },
+];
+
+export function normalizeSubPrepayCardType(raw?: unknown): SubPrepayCardType {
+  const s = String(raw || '').trim();
+  if (
+    s === 'lotte_members' ||
+    s === 'lotte_class' ||
+    s === 'samsung' ||
+    s === 'shinhan' ||
+    s === 'kb' ||
+    s === 'other'
+  ) {
+    return s;
+  }
+  return 'none';
+}
+
+export function isPrepayAffiliatePopupCard(
+  card?: SubPrepayCardType | string | null
+): boolean {
+  return (
+    card === 'lotte_members' ||
+    card === 'lotte_class' ||
+    card === 'samsung' ||
+    card === 'shinhan'
+  );
+}
+
+export function isPrepayTierCashbackEligibleCard(
+  card?: SubPrepayCardType | string | null
+): boolean {
+  return (
+    card === 'lotte_members' ||
+    card === 'samsung' ||
+    card === 'shinhan' ||
+    card === 'kb'
+  );
+}
+
+export function getSubPrepayCardLabel(
+  card?: SubPrepayCardType | string | null
+): string {
+  switch (card) {
+    case 'lotte_members':
+      return '제휴카드(멤버스)';
+    case 'lotte_class':
+      return '제휴카드(클래스)';
+    case 'samsung':
+      return '제휴카드(삼성)';
+    case 'shinhan':
+      return '제휴카드(신한)';
+    case 'kb':
+      return '국민카드';
+    case 'other':
+      return '그 외 카드';
+    default:
+      return '미선택';
+  }
+}
+
+export function calculateSubPrepayMeta(
+  rawPrepayAmount?: number,
+  maxAllowed?: number
+): {
+  subPrepayAmount: number;
+  subPrepayDiscount: number;
+  subActualPrepayPaid: number;
+} {
+  const raw = Math.max(0, Math.round(Number(rawPrepayAmount) || 0));
+  const subPrepayAmount =
+    typeof maxAllowed === 'number' && maxAllowed >= 0
+      ? Math.min(raw, Math.max(0, Math.round(maxAllowed)))
+      : raw;
+  // 선납 신청금액의 7% 즉시할인 (1원 단위 정밀 계산: 예 1,000,000원 신청 → 70,000원 즉시할인 → 실제 선납 결제금 930,000원)
+  const subPrepayDiscount = Math.round(subPrepayAmount * 0.07);
+  const subActualPrepayPaid = Math.max(0, subPrepayAmount - subPrepayDiscount);
+  return {
+    subPrepayAmount,
+    subPrepayDiscount,
+    subActualPrepayPaid,
+  };
+}
+
+export function normalizeAffiliateCardId(raw?: unknown): AffiliateCardId {
+  const s = String(raw || '').trim();
+  if (s === 'lotte_class') return 'lotte';
+  if (
+    s === 'woori' ||
+    s === 'lotte' ||
+    s === 'lotte_members' ||
+    s === 'samsung' ||
+    s === 'shinhan' ||
+    s === 'none'
+  ) {
+    return s;
+  }
+  return 'none';
+}
+
+export function isLotteClassCardId(cardId?: AffiliateCardId | string | null): boolean {
+  return cardId === 'lotte' || cardId === 'lotte_class';
 }
 
 export function isSubTierCashbackEligibleCard(
   cardId?: AffiliateCardId | string
 ): boolean {
-  return cardId === 'samsung' || cardId === 'shinhan';
+  return (
+    cardId === 'lotte_members' ||
+    cardId === 'samsung' ||
+    cardId === 'shinhan'
+  );
+}
+
+export function isAnySubTierCashbackEligible(
+  cardId?: AffiliateCardId | string | null,
+  prepayCardType?: SubPrepayCardType | string | null
+): boolean {
+  return (
+    isPrepayTierCashbackEligibleCard(prepayCardType) ||
+    isSubTierCashbackEligibleCard(cardId || undefined)
+  );
 }
 
 export function normalizeSelectedCardTierId(
   cardId?: AffiliateCardId | string,
   tierId?: string | null
 ): string {
+  if (cardId === 'lotte_members') return '';
   const raw = String(tierId || '').trim();
   if (!raw) return '';
   if (raw === 'samsung-40') return 'samsung-30';
-  if (raw === 'samsung-70') return 'samsung-80';
+  if (raw === 'samsung-80') return 'samsung-70';
   if (cardId === 'samsung' && raw === '40') return 'samsung-30';
+  if (cardId === 'samsung' && (raw === '70' || raw === '80')) return 'samsung-70';
   return raw;
 }
 
 export function calculateAutoSubscriptionTierCashback(
-  totalPrincipal: number,
-  cardId?: AffiliateCardId | string
+  prepayAmount: number,
+  cardId?: AffiliateCardId | string,
+  prepayCardType?: SubPrepayCardType | string
 ): number {
-  if (!isSubTierCashbackEligibleCard(cardId)) return 0;
-  if (totalPrincipal >= 20000000) return 1000000;
-  if (totalPrincipal >= 15000000) return 750000;
-  if (totalPrincipal >= 12000000) return 600000;
-  if (totalPrincipal >= 10000000) return 500000;
-  if (totalPrincipal >= 7000000) return 350000;
-  if (totalPrincipal >= 5000000) return 250000;
-  if (totalPrincipal >= 3000000) return 150000;
-  return 0;
+  if (!isAnySubTierCashbackEligible(cardId, prepayCardType)) return 0;
+  return calculateTierCashbackByAmount(Math.max(0, Number(prepayAmount) || 0));
 }
 
 export function calculateSubLotteBilling5pDiscount(
@@ -294,12 +431,12 @@ export function calculateSubLotteBilling5pDiscount(
   cardId?: AffiliateCardId | string,
   enabled?: boolean
 ): number {
-  if (cardId !== 'lotte' || !enabled || !(totalPrincipal > 0)) return 0;
+  if (!isLotteClassCardId(cardId) || !enabled || !(totalPrincipal > 0)) return 0;
   return Math.min(Math.floor(totalPrincipal * 0.05), 50000);
 }
 
 /**
- * 롯데 제휴카드 5% 청구할인(최대 5만원, 계약 통합 1회 한도) 산출 메타:
+ * 롯데 클래스 제휴카드 5% 청구할인(최대 5만원, 계약 통합 1회 한도) 산출 메타:
  * - 60개월 품목이 1개라도 포함되어 있으면 60개월 품목 합산 계약금에 대해서만 5%(최대 5만원) 적용
  * - 36개월 품목만 있으면 36개월 품목 합산 총 계약금에 대해 5%(최대 5만원) 적용
  * - 품목이 여러 개여도 품목별 각각 5만원이 아닌 합산 최대 5만원 1회 한도만 적용
@@ -309,7 +446,8 @@ export function getSubLotteBilling5pMeta(
   fallbackPeriod: SubscriptionPeriod = 60,
   cardId?: AffiliateCardId | string,
   enabled?: boolean,
-  subInstantDiscount: number = 0
+  subInstantDiscount: number = 0,
+  subPrepayAmount: number = 0
 ): {
   targetPeriod: SubscriptionPeriod;
   eligiblePrincipal: number;
@@ -342,11 +480,12 @@ export function getSubLotteBilling5pMeta(
     return sum + getSubscriptionItemPrincipal(it, safeFallback);
   }, 0);
 
-  const safeInstantOnTarget = Math.min(
+  const priorDeductOnTarget = Math.min(
     eligiblePrincipal,
-    Math.max(0, Math.round(Number(subInstantDiscount) || 0))
+    Math.max(0, Math.round(Number(subInstantDiscount) || 0)) +
+      Math.max(0, Math.round(Number(subPrepayAmount) || 0))
   );
-  const eligibleAfterInstant = Math.max(0, eligiblePrincipal - safeInstantOnTarget);
+  const eligibleAfterInstant = Math.max(0, eligiblePrincipal - priorDeductOnTarget);
   const discountAmount = calculateSubLotteBilling5pDiscount(
     eligibleAfterInstant,
     cardId,
@@ -392,12 +531,15 @@ export interface GeneralPlanData {
   subExtraCashback?: number;
   subInstantDiscount?: number;
   subLotteBilling5p?: boolean;
+  subPrepayAmount?: number;
+  subPrepayCardType?: SubPrepayCardType;
 }
 
 export function extractGeneralPlanData(
   source?: Partial<GeneralPlanData> | null
 ): GeneralPlanData {
   const s = source || {};
+  const normCardId = normalizeAffiliateCardId(s.selectedCardId);
   return {
     generalItems: (s.generalItems || []).map((it) => ({ ...it })),
     generalCardType: s.generalCardType || '미정',
@@ -429,8 +571,8 @@ export function extractGeneralPlanData(
     warrantyType: s.warrantyType || 'AS연장보험',
     warrantyYears: 5,
     allCare: s.allCare ?? false,
-    selectedCardId: s.selectedCardId || 'none',
-    selectedCardTierId: normalizeSelectedCardTierId(s.selectedCardId, s.selectedCardTierId),
+    selectedCardId: normCardId,
+    selectedCardTierId: normalizeSelectedCardTierId(normCardId, s.selectedCardTierId),
     hiPlusCounts: {
       hi72: 0,
       hi90: 0,
@@ -447,7 +589,9 @@ export function extractGeneralPlanData(
     subManualTierCashback: Math.max(0, Number(s.subManualTierCashback) || 0),
     subExtraCashback: Math.max(0, Number(s.subExtraCashback) || 0),
     subInstantDiscount: Math.max(0, Number(s.subInstantDiscount) || 0),
-    subLotteBilling5p: Boolean(s.subLotteBilling5p),
+    subLotteBilling5p: normCardId === 'lotte_members' ? false : Boolean(s.subLotteBilling5p),
+    subPrepayAmount: Math.max(0, Math.round(Number(s.subPrepayAmount) || 0)),
+    subPrepayCardType: normalizeSubPrepayCardType(s.subPrepayCardType),
   };
 }
 
@@ -455,6 +599,7 @@ export function cloneGeneralPlanData(
   source: GeneralPlanData,
   idPrefix = 'plan2'
 ): GeneralPlanData {
+  const normCardId = normalizeAffiliateCardId(source.selectedCardId);
   return {
     generalItems: (source.generalItems || []).map((it, idx) => ({
       ...it,
@@ -499,8 +644,8 @@ export function cloneGeneralPlanData(
     warrantyType: source.warrantyType || 'AS연장보험',
     warrantyYears: 5,
     allCare: source.allCare ?? false,
-    selectedCardId: source.selectedCardId || 'none',
-    selectedCardTierId: normalizeSelectedCardTierId(source.selectedCardId, source.selectedCardTierId),
+    selectedCardId: normCardId,
+    selectedCardTierId: normalizeSelectedCardTierId(normCardId, source.selectedCardTierId),
     hiPlusCounts: {
       hi72: 0,
       hi90: 0,
@@ -517,7 +662,9 @@ export function cloneGeneralPlanData(
     subManualTierCashback: Math.max(0, Number(source.subManualTierCashback) || 0),
     subExtraCashback: Math.max(0, Number(source.subExtraCashback) || 0),
     subInstantDiscount: Math.max(0, Number(source.subInstantDiscount) || 0),
-    subLotteBilling5p: Boolean(source.subLotteBilling5p),
+    subLotteBilling5p: normCardId === 'lotte_members' ? false : Boolean(source.subLotteBilling5p),
+    subPrepayAmount: Math.max(0, Math.round(Number(source.subPrepayAmount) || 0)),
+    subPrepayCardType: normalizeSubPrepayCardType(source.subPrepayCardType),
   };
 }
 
@@ -547,6 +694,7 @@ export function hasPlanMeaningfulContent(
     (Number(plan.extraCashback) || 0) > 0 ||
     (Number(plan.subExtraCashback) || 0) > 0 ||
     (Number(plan.subInstantDiscount) || 0) > 0 ||
+    (Number(plan.subPrepayAmount) || 0) > 0 ||
     Boolean(plan.subLotteBilling5p)
   ) {
     return true;
@@ -1214,7 +1362,7 @@ export function calculateSubscriptionFirstMonthBillingMeta(params: {
   let remTargetDisc = Math.min(safeTotalDisc, targetPrincipalSum);
   let remNonTargetDisc = Math.max(0, safeTotalDisc - remTargetDisc);
 
-  // 각 구독 품목별로 원금 할인 배분 후 품목마다 독립적으로 첫달(십원단위 합산) 및 이후(백원단위) 청구금 산출
+  // 각 구독 품목별로 원금 차감(즉시할인·청구할인·선납금) 배분 후 품목마다 독립적으로 첫달(십원단위 합산) 및 이후(백원단위) 청구금 산출
   const itemDiscounts = source.map((_, idx) => {
     const rawP = sourcePrincipals[idx] || 0;
     if (rawP <= 0) return 0;
@@ -1611,11 +1759,14 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   const rawTotalBaseMonthly = periodInfo.totalBaseMonthly;
   const totalPrincipal = periodInfo.totalPrincipal;
 
+  const normalizedSelectedCardId = normalizeAffiliateCardId(
+    planData.selectedCardId
+  );
   const currentCard = AFFILIATE_CARDS.find(
-    (c) => c.id === planData.selectedCardId
+    (c) => c.id === normalizedSelectedCardId
   );
   const normalizedSelectedTierId = normalizeSelectedCardTierId(
-    planData.selectedCardId,
+    normalizedSelectedCardId,
     planData.selectedCardTierId
   );
   const currentCardTier = currentCard?.tiers.find(
@@ -1651,10 +1802,40 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
     targetCardMinSpend - recognizedPreedSpend
   );
 
-  const isTierCashbackCard = isSubTierCashbackEligibleCard(planData.selectedCardId);
+  const rawSubInstantDiscount = Math.max(
+    0,
+    Math.round(Number(planData.subInstantDiscount) || 0)
+  );
+  const effectiveSubInstantDiscount = Math.min(rawSubInstantDiscount, totalPrincipal);
+  const subInstantDiscount =
+    totalPrincipal > 0 ? effectiveSubInstantDiscount : rawSubInstantDiscount;
+
+  // 선납(Prepayment) 7% 즉시할인 및 실제 선납 결제금액 (1원 단위 정밀 산출)
+  const subPrepayCardType = normalizeSubPrepayCardType(planData.subPrepayCardType);
+  const maxPrepayAllowed =
+    totalPrincipal > 0
+      ? Math.max(0, totalPrincipal - effectiveSubInstantDiscount)
+      : undefined;
+  const prepayMeta = calculateSubPrepayMeta(
+    planData.subPrepayAmount,
+    maxPrepayAllowed
+  );
+  const subPrepayAmount = prepayMeta.subPrepayAmount;
+  const subPrepayDiscount = prepayMeta.subPrepayDiscount;
+  const subActualPrepayPaid = prepayMeta.subActualPrepayPaid;
+
+  // 300만원 이상 금액대 캐시백: 선납 결제카드(멤버스·삼성·신한·국민) 또는 STEP 3(멤버스·삼성·신한) 선택 시 선납 신청금액 기준 1회 자동 산출
+  const isPrepayTierCashbackCard =
+    isPrepayTierCashbackEligibleCard(subPrepayCardType);
+  const isStep3TierCashbackCard = isSubTierCashbackEligibleCard(
+    normalizedSelectedCardId
+  );
+  const isTierCashbackCard =
+    isPrepayTierCashbackCard || isStep3TierCashbackCard;
   const autoSubTierCashback = calculateAutoSubscriptionTierCashback(
-    totalPrincipal,
-    planData.selectedCardId
+    subPrepayAmount,
+    normalizedSelectedCardId,
+    subPrepayCardType
   );
   const subTierCashback = isTierCashbackCard
     ? planData.subAutoTierCashback !== false
@@ -1664,30 +1845,33 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   const subExtraCashback = Math.max(0, Number(planData.subExtraCashback) || 0);
   const totalSubCashback = subTierCashback + subExtraCashback;
 
-  const rawSubInstantDiscount = Math.max(
-    0,
-    Math.round(Number(planData.subInstantDiscount) || 0)
-  );
-  const effectiveSubInstantDiscount = Math.min(rawSubInstantDiscount, totalPrincipal);
-  const subInstantDiscount =
-    totalPrincipal > 0 ? effectiveSubInstantDiscount : rawSubInstantDiscount;
-
-  const subLotteBilling5p = Boolean(planData.subLotteBilling5p);
+  const subLotteBilling5p =
+    isLotteClassCardId(normalizedSelectedCardId) &&
+    Boolean(planData.subLotteBilling5p);
   const lotte5pMeta = getSubLotteBilling5pMeta(
     items,
     fallbackPeriod,
-    planData.selectedCardId,
+    normalizedSelectedCardId,
     subLotteBilling5p,
-    effectiveSubInstantDiscount
+    effectiveSubInstantDiscount,
+    subPrepayAmount
   );
   const subLotteTargetPeriod = lotte5pMeta.targetPeriod;
   const subLotteEligiblePrincipal = lotte5pMeta.eligiblePrincipal;
   const subLotteBillingDiscount = lotte5pMeta.discountAmount;
+
   const subPrincipalDiscount = Math.min(
     totalPrincipal,
     effectiveSubInstantDiscount + subLotteBillingDiscount
   );
-  const billedPrincipal = Math.max(0, totalPrincipal - subPrincipalDiscount);
+  const totalMonthlyPrincipalReduction = Math.min(
+    totalPrincipal,
+    subPrincipalDiscount + subPrepayAmount
+  );
+  const billedPrincipal = Math.max(
+    0,
+    totalPrincipal - totalMonthlyPrincipalReduction
+  );
 
   const isPreed36On60Sub =
     hasActiveSubPreed &&
@@ -1700,21 +1884,21 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
     fallbackPeriod,
     hiPlusMonthly,
     cardDiscount,
-    subPrincipalDiscount,
+    totalMonthlyPrincipalReduction,
     effectiveHiPlusPeriod
   );
 
   const firstMonthBillingMeta = calculateSubscriptionFirstMonthBillingMeta({
     items,
     fallbackPeriod,
-    subPrincipalDiscount,
+    subPrincipalDiscount: totalMonthlyPrincipalReduction,
     phase1HiPlusMonthly: hiPlusMonthly,
     phase2HiPlusMonthly: isPreed36On60Sub ? 0 : hiPlusMonthly,
     cardDiscount,
   });
 
   const billedBaseMonthly =
-    subPrincipalDiscount > 0
+    totalMonthlyPrincipalReduction > 0
       ? isMixedPeriod
         ? phaseSegments[0]?.baseMonthly ?? rawTotalBaseMonthly
         : representativePeriod > 0
@@ -1740,15 +1924,17 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   const finalMonthlyFee = monthlyBillingAfterCardAndHiPlus;
 
   const totalMonthlyDiscountOverTerm =
-    cardDiscount * representativePeriod +
-    hiPlusMonthly * effectiveHiPlusPeriod;
-  const totalTermBillingBeforeCashback =
     hasMultiPhaseFeel && phaseSegments.length >= 2
       ? phaseSegments.reduce(
-          (acc, seg) => acc + seg.rawFinalMonthly * seg.months,
+          (acc, seg) => acc + (seg.hiPlusMonthly + seg.cardDiscount) * seg.months,
           0
         )
-      : billedPrincipal - totalMonthlyDiscountOverTerm;
+      : cardDiscount * representativePeriod +
+        hiPlusMonthly * effectiveHiPlusPeriod;
+
+  const monthlyTermNetTotal = billedPrincipal - totalMonthlyDiscountOverTerm;
+  const totalTermBillingBeforeCashback =
+    monthlyTermNetTotal + subActualPrepayPaid;
 
   const finalTotalFee = totalTermBillingBeforeCashback - totalSubCashback;
   const totalSubBenefit = totalPrincipal - finalTotalFee;
@@ -1766,6 +1952,7 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   const hasSubData =
     rawTotalBaseMonthly > 0 ||
     totalPrincipal > 0 ||
+    subPrepayAmount > 0 ||
     items.some(
       (it) =>
         (it.category || '').trim() !== '' || (it.modelName || '').trim() !== ''
@@ -1806,11 +1993,18 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
     recognizedPreedSpend,
     additionalCardSpendNeeded,
     isTierCashbackCard,
+    isPrepayTierCashbackCard,
+    isStep3TierCashbackCard,
     autoSubTierCashback,
     subTierCashback,
     subExtraCashback,
     subInstantDiscount,
     subPrincipalDiscount,
+    totalMonthlyPrincipalReduction,
+    subPrepayAmount,
+    subPrepayDiscount,
+    subActualPrepayPaid,
+    subPrepayCardType,
     totalSubCashback,
     subLotteBilling5p,
     subLotteTargetPeriod,
@@ -1819,6 +2013,7 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
     monthlyCashbackEquiv,
     monthlyBillingAfterCardAndHiPlus,
     totalMonthlyDiscountOverTerm,
+    monthlyTermNetTotal,
     totalTermBillingBeforeCashback,
     finalMonthlyFee,
     finalTotalFee,
@@ -1948,7 +2143,14 @@ export interface SubscriptionItem {
   contractAmount?: number;
 }
 
-export type AffiliateCardId = 'woori' | 'lotte' | 'samsung' | 'shinhan' | 'none';
+export type AffiliateCardId =
+  | 'woori'
+  | 'lotte'
+  | 'lotte_class'
+  | 'lotte_members'
+  | 'samsung'
+  | 'shinhan'
+  | 'none';
 
 export interface CardTier {
   id: string;
@@ -1973,6 +2175,8 @@ export function getSubCardBenefitLabel(
     card?.benefitType === '캐시백(현금입금)' ||
     card?.benefitType === '캐시백' ||
     card?.id === 'lotte' ||
+    card?.id === 'lotte_class' ||
+    card?.id === 'lotte_members' ||
     card?.id === 'shinhan'
   ) {
     return '캐시백(현금입금)';
@@ -2073,14 +2277,16 @@ export interface ProposalState {
   subExtraCashback?: number;
   subInstantDiscount?: number;
   subLotteBilling5p?: boolean;
+  subPrepayAmount?: number;
+  subPrepayCardType?: SubPrepayCardType;
 }
 
 export const MAX_HI_PLUS_ACCOUNTS = MAX_FREED_ACCOUNTS;
 
 /**
  * [매장 제휴카드 월 혜택 단가표 유지보수 안내]
- * - 카드사 월별 프로모션(예: 하이-클래스 롯데카드 기본 16,000/19,000/21,000원 vs 매장 추가 프로모션 18,000/20,000/22,000원 등)에 따라
- *   아래 tiers의 monthlyDiscount / minSpendAmount 값만 갱신하면 전체 계산식·제안서·공유뷰어에 일괄 반영됩니다.
+ * - 카드사 월별 프로모션에 따라 아래 tiers의 monthlyDiscount / minSpendAmount 값만 갱신하면
+ *   전체 계산식·제안서·공유뷰어에 일괄 반영됩니다.
  */
 export const AFFILIATE_CARDS: AffiliateCardSpec[] = [
   {
@@ -2096,8 +2302,8 @@ export const AFFILIATE_CARDS: AffiliateCardSpec[] = [
   },
   {
     id: 'lotte',
-    name: '롯데 제휴카드',
-    shortName: '롯데 제휴카드',
+    name: '롯데 클래스 제휴카드',
+    shortName: '롯데 클래스',
     benefitType: '캐시백(현금입금)',
     tiers: [
       { id: 'lotte-30', minSpendLabel: '전월 실적 30만원 이상', minSpendShort: '30만원', minSpendAmount: 300000, monthlyDiscount: 18000 },
@@ -2106,13 +2312,20 @@ export const AFFILIATE_CARDS: AffiliateCardSpec[] = [
     ],
   },
   {
+    id: 'lotte_members',
+    name: '롯데 멤버스 제휴카드',
+    shortName: '롯데 멤버스',
+    benefitType: '캐시백(현금입금)',
+    tiers: [],
+  },
+  {
     id: 'samsung',
     name: '삼성 제휴카드',
     shortName: '삼성 제휴카드',
     benefitType: '청구할인',
     tiers: [
       { id: 'samsung-30', minSpendLabel: '전월 실적 30만원 이상', minSpendShort: '30만원', minSpendAmount: 300000, monthlyDiscount: 13000 },
-      { id: 'samsung-80', minSpendLabel: '전월 실적 80만원 이상', minSpendShort: '80만원', minSpendAmount: 800000, monthlyDiscount: 17000 },
+      { id: 'samsung-70', minSpendLabel: '전월 실적 70만원 이상', minSpendShort: '70만원', minSpendAmount: 700000, monthlyDiscount: 17000 },
       { id: 'samsung-150', minSpendLabel: '전월 실적 150만원 이상', minSpendShort: '150만원', minSpendAmount: 1500000, monthlyDiscount: 20000 },
     ],
   },
@@ -2379,6 +2592,8 @@ export function resolveComparisonModePlanData(
       subExtraCashback: subFallback.subExtraCashback,
       subInstantDiscount: subFallback.subInstantDiscount,
       subLotteBilling5p: subFallback.subLotteBilling5p,
+      subPrepayAmount: subFallback.subPrepayAmount,
+      subPrepayCardType: subFallback.subPrepayCardType,
     };
   }
 
@@ -2428,6 +2643,8 @@ export function resolveComparisonModePlanData(
           subExtraCashback: subFallback.subExtraCashback,
           subInstantDiscount: subFallback.subInstantDiscount,
           subLotteBilling5p: subFallback.subLotteBilling5p,
+          subPrepayAmount: subFallback.subPrepayAmount,
+          subPrepayCardType: subFallback.subPrepayCardType,
         }
       : {}),
   };
@@ -2515,6 +2732,8 @@ export const createEmptyGeneralPlanData = (
   subExtraCashback: 0,
   subInstantDiscount: 0,
   subLotteBilling5p: false,
+  subPrepayAmount: 0,
+  subPrepayCardType: "none",
 });
 
 export const createInitialState = (mode: QuoteMode): ProposalState => {
@@ -2633,6 +2852,8 @@ export function buildProposalStateFromHisisSlip(
       subExtraCashback: 0,
       subInstantDiscount: 0,
       subLotteBilling5p: false,
+      subPrepayAmount: 0,
+      subPrepayCardType: 'none',
     };
 
     return {
