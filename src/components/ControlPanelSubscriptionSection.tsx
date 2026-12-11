@@ -752,7 +752,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                     isOpen={isPrepayAffiliateOpen}
                     onClose={() => setIsPrepayAffiliateOpen(false)}
                     anchorRef={prepayAffiliateBtnRef}
-                    preferredWidth={230}
+                    preferredWidth={240}
                     align="start"
                     className="rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#131C2E] shadow-xl p-2 space-y-1"
                   >
@@ -774,7 +774,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                         >
                           <span>{opt.shortLabel}</span>
                           <span className="text-[10.5px] font-semibold text-[#6B7280] dark:text-slate-400">
-                            {opt.tierCashbackEligible ? '300만↑ 캐시백' : '캐시백 제외'}
+                            {opt.tierCashbackEligible ? '실결제 300만↑ 캐시백' : '캐시백 제외'}
                           </span>
                         </button>
                       );
@@ -823,11 +823,11 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
               </div>
             )}
 
-            {/* 선납 금액대 캐시백 대상 카드(멤버스·삼성·신한·국민) 선택 시에만 노출 */}
+            {/* 선납 금액대 캐시백 대상 카드(멤버스·삼성·신한·국민) 선택 시에만 노출 (7% 할인 제외 실제 선납 결제금 300만원 이상 기준) */}
             {showPrepayTierCashbackBox && (
               <div className="bg-[#EFF6FF]/70 dark:bg-blue-950/35 rounded-lg p-2.5 border border-[#BFDBFE] dark:border-blue-800/70 space-y-1">
                 <div className="flex items-center justify-between text-[11.5px] font-bold text-[#1E3A8A] dark:text-blue-200 gap-2 flex-wrap">
-                  <span>금액대별 캐시백 (선납 300만원 이상)</span>
+                  <span>금액대별 캐시백 (7% 할인 후 실제 선납 300만원 이상)</span>
                   {state.subAutoTierCashback === false ? (
                     <button
                       type="button"
@@ -838,7 +838,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                     </button>
                   ) : (
                     <span className="text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
-                      선납 {liveSubSummary.subPrepayAmount.toLocaleString()}원 기준 자동
+                      실제 선납 {liveSubSummary.subActualPrepayPaid.toLocaleString()}원 기준 자동
                     </span>
                   )}
                 </div>
@@ -846,7 +846,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                   stepAmount={10000}
                   value={liveSubSummary.subTierCashback || ''}
                   onValueChange={handleTierCashbackInput}
-                  placeholder="선납 300만 이상 시 자동 적용 (0원)"
+                  placeholder="7% 할인 후 실제 선납 300만 이상 시 자동 적용 (0원)"
                   className="w-full px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#93C5FD] dark:border-blue-700 text-right text-base sm:text-xs font-extrabold text-[#111827] dark:text-white font-mono tabular-nums focus:outline-none focus:border-[#1D4ED8]"
                 />
               </div>
@@ -1206,7 +1206,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                   }`}
                 >
                   {isStep3LotteMembers
-                    ? '300만↑ 금액대 캐시백'
+                    ? '실결제 300만↑ 캐시백'
                     : isStep3LotteClass
                     ? '캐시백 · 5% 청구할인'
                     : '멤버스 · 클래스 선택'}
@@ -1238,7 +1238,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                 >
                   <span>멤버스</span>
                   <span className="text-[10.5px] font-semibold text-[#6B7280] dark:text-slate-400">
-                    금액대 캐시백 전용
+                    실결제 300만↑ 캐시백
                   </span>
                 </button>
                 <button
@@ -1285,7 +1285,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                       }`}
                     >
                       {getSubCardBenefitLabel(card)}
-                      {hasPrincipalTier ? ' · 300만↑추가' : ''}
+                      {hasPrincipalTier ? ' · 실결제 300만↑추가' : ''}
                     </div>
                   </button>
                 );
@@ -1401,12 +1401,12 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
             />
           )}
 
-          {/* 금액대별 캐시백(롯데 멤버스·삼성·신한 선택 시에만 노출) + 추가 즉시할인 / 추가 일시 캐시백 */}
+          {/* 금액대별 캐시백(롯데 멤버스·삼성·신한 선택 시에만 노출 · 7% 할인 후 실제 선납 결제금 300만원 이상 기준) + 추가 즉시할인 / 추가 일시 캐시백 */}
           <div className="space-y-2.5 pt-1">
             {showStep3TierCashbackBox && (
               <div className="bg-[#EFF6FF]/60 dark:bg-blue-950/30 rounded-xl p-3 border border-[#BFDBFE] dark:border-blue-800/70">
                 <div className="flex items-center justify-between text-xs font-bold text-[#1E3A8A] dark:text-blue-200 mb-1 gap-2 flex-wrap">
-                  <span>금액대별 캐시백 (멤버스·삼성·신한 · 선납 300만원 이상)</span>
+                  <span>금액대별 캐시백 (멤버스·삼성·신한 · 7% 할인 후 실제 선납 300만원 이상)</span>
                   {state.subAutoTierCashback === false ? (
                     <button
                       type="button"
@@ -1417,7 +1417,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                     </button>
                   ) : (
                     <span className="text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
-                      선납 {liveSubSummary.subPrepayAmount.toLocaleString()}원 기준 자동 산출
+                      실제 선납 {liveSubSummary.subActualPrepayPaid.toLocaleString()}원 기준 자동 산출
                     </span>
                   )}
                 </div>
@@ -1425,7 +1425,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                   stepAmount={10000}
                   value={liveSubSummary.subTierCashback || ''}
                   onValueChange={handleTierCashbackInput}
-                  placeholder="선납 300만 이상 시 자동 적용 (0원)"
+                  placeholder="7% 할인 후 실제 선납 300만 이상 시 자동 적용 (0원)"
                   className="w-full px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#93C5FD] dark:border-blue-700 text-right text-base sm:text-sm font-extrabold text-[#111827] dark:text-white font-mono tabular-nums focus:outline-none focus:border-[#1D4ED8]"
                 />
               </div>
