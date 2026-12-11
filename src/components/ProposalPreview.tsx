@@ -400,9 +400,9 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       const link = document.createElement('a');
       const suffix =
         activeTab === 'guide-general'
-          ? '하이프리드안내서'
+          ? 'Hi프리드_안내서'
           : activeTab === 'guide-sub'
-          ? '구독프리드안내서'
+          ? 'Hi구독플러스_안내서'
           : maskModels
           ? '맞춤제안서_모델가림'
           : '맞춤제안서';
@@ -435,9 +435,9 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       await waitForPrintFontsAndPaint();
       const suffix =
         activeTab === 'guide-general'
-          ? '하이프리드안내서_A4고화질'
+          ? 'Hi프리드_안내서_A4고화질'
           : activeTab === 'guide-sub'
-          ? '구독프리드안내서_A4고화질'
+          ? 'Hi구독플러스_안내서_A4고화질'
           : maskModels
           ? '맞춤제안서_모델가림_A4고화질'
           : '맞춤제안서_A4고화질';
@@ -577,7 +577,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
 
   const subFormulaParts = ['월 구독료'];
   if (cardMonthlyDiscount > 0) subFormulaParts.push(`제휴카드${subCardBenefitLabel}`);
-  if (hiPlusMonthlySupport > 0) subFormulaParts.push('구독프리드');
+  if (hiPlusMonthlySupport > 0) subFormulaParts.push('Hi구독플러스');
   const subFormulaText = subFormulaParts.join(' − ');
 
   const hybridTotalDiscountAndSupport =
@@ -675,7 +675,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                 }`}
               >
                 <BookOpen className="w-3 h-3" />
-                <span>하이프리드 안내</span>
+                <span>Hi프리드</span>
                 {generalHiPreedSummary.totalAccounts > 0 && (
                   <span className="px-1.5 py-0.2 rounded-full bg-black/15 text-[11.5px]">
                     {generalHiPreedSummary.totalAccounts}
@@ -697,7 +697,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                 }`}
               >
                 <BookOpen className="w-3 h-3" />
-                <span>구독프리드 안내</span>
+                <span>Hi구독플러스</span>
                 {hiSummary.totalAccounts > 0 && (
                   <span className="px-1.5 py-0.2 rounded-full bg-black/15 text-[11.5px]">
                     {hiSummary.totalAccounts}
@@ -721,7 +721,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     }`}
                   >
                     <BookOpen className="w-3 h-3" />
-                    <span>일반프리드</span>
+                    <span>Hi프리드</span>
                   </button>
                 )}
                 {!state.hideSubPreed && (
@@ -737,7 +737,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     }`}
                   >
                     <BookOpen className="w-3 h-3" />
-                    <span>구독프리드</span>
+                    <span>Hi구독플러스</span>
                   </button>
                 )}
               </>
@@ -1466,7 +1466,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                       <span className="flex items-center gap-1.5 font-semibold text-[#111827] break-keep">
                         <ShieldCheck className="w-4 h-4 text-[#374151] shrink-0" />
                         <span>
-                          ↳ [위 선지원금 조건] 웅진프리드라이프(상조·라이프케어) 1~150회 별도 납입 후 만기 시 원금{' '}
+                          ↳ [위 선지원금 조건] {generalHiPreedSummary.comboLabel || 'Hi프리드'} · 1~150회 별도 납입 후 만기 시 원금{' '}
                           <strong className="font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap">
                             {generalHiPreedSummary.totalMaturityRefund.toLocaleString()}원 100% 환급
                           </strong>{' '}
