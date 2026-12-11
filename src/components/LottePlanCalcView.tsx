@@ -49,7 +49,6 @@ import {
   calculateLottePlanBillingBreakdown,
   calculateLottePlanInstallmentSchedule,
   calculateWoongjinPlanFreedSummary,
-  GENERAL_CATEGORY_PRESETS,
   GeneralExtraBenefitItem,
   GeneralExtraBenefitType,
   GeneralPlanData,
@@ -96,7 +95,6 @@ import {
   LottePlanStoryWaterfallCard,
   LottePlanTopThreeStageBanner,
 } from './LottePlanWoongjinBlocks';
-import { SpringNumberFlow } from './SpringNumberFlow';
 import { SaveToCrmModal } from '../crm/components/SaveToCrmModal';
 
 interface LottePlanCalcViewProps {
@@ -958,29 +956,6 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     }));
   };
 
-  const handleAddCategoryPreset = (presetCategory: string) => {
-    updateActiveDraft((prev) => {
-      const emptyIdx = prev.items.findIndex(
-        (it) => !it.category.trim() && (!it.unitPrice || it.unitPrice === 0)
-      );
-      if (emptyIdx !== -1) {
-        return {
-          ...prev,
-          items: prev.items.map((it, idx) =>
-            idx === emptyIdx ? { ...it, category: presetCategory } : it
-          ),
-        };
-      }
-      return {
-        ...prev,
-        items: [
-          ...prev.items,
-          { ...createEmptyLotteItem(), category: presetCategory },
-        ],
-      };
-    });
-  };
-
   const handleRemoveItem = (id: string) => {
     updateActiveDraft((prev) => {
       if (prev.items.length <= 1) return prev;
@@ -1102,8 +1077,6 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
       : `${validItemNames[0]} 외 ${validItemNames.length - 1}건 롯데 플랜 제안서`;
 
   const todayText = new Date().toISOString().slice(0, 10).replace(/-/g, '.');
-
-
 
   // 다중 안 비교 요약
   const validPricedPlans = allEvaluatedPlans
@@ -1418,7 +1391,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                 <span>롯데 플랜 견적 설계</span>
               </span>
               <span className="px-2 py-0.5 rounded-md bg-[#F2F4F6] dark:bg-slate-800 border border-[#E5E8EB] dark:border-slate-700 text-[#4E5968] dark:text-slate-300 text-[11px] font-bold">
-                선할인 · 캐시백 · Hi웅진플랜 상조결합
+                선할인 · 캐시백 · Hi웅진플랜
               </span>
               {activeCustomer && (
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EFF6FF] dark:bg-blue-500/15 text-[#1B64DA] dark:text-blue-300 border border-[#BFDBFE] dark:border-blue-500/30 text-xs font-bold">
@@ -1627,20 +1600,6 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                 ⚠️ {parseImageError}
               </p>
             )}
-
-            {/* 빠른 품목 프리셋 칩 */}
-            <div className="flex flex-wrap gap-1">
-              {GENERAL_CATEGORY_PRESETS.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => handleAddCategoryPreset(cat)}
-                  className="px-2.5 py-1 rounded-md bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#EFF6FF] dark:hover:bg-blue-500/15 text-[#4E5968] dark:text-slate-300 hover:text-[#1B64DA] dark:hover:text-blue-300 font-bold text-[11.5px] border border-[#E5E8EB] dark:border-slate-700 hover:border-[#BFDBFE] transition cursor-pointer"
-                >
-                  +{cat}
-                </button>
-              ))}
-            </div>
 
             {/* 2줄 품목 카드 */}
             <div className="space-y-2">
@@ -2221,7 +2180,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
             )}
           </div>
 
-          {/* STEP 4. Hi웅진플랜 (웅진프리드 상조·라이프케어 결합 · 36개월 청구할인 전용) */}
+          {/* STEP 4. Hi웅진플랜 (간소화) */}
           <div className="space-y-3 pt-4 border-t border-[#E5E8EB] dark:border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -2230,7 +2189,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                 </span>
                 <h3 className="text-sm font-extrabold text-[#191F28] dark:text-slate-100 tracking-tight flex items-center gap-1.5 break-keep">
                   <ShieldCheck className="w-3.5 h-3.5 text-[#374151] dark:text-slate-300 shrink-0" />
-                  <span>Hi웅진플랜 (웅진프리드 상조·라이프케어 결합 · 36M 청구할인)</span>
+                  <span>Hi웅진플랜</span>
                 </h3>
               </div>
 
@@ -2252,7 +2211,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     }
                     className="text-[11.5px] font-bold text-[#8B95A1] hover:text-[#111827] dark:hover:text-white px-2 py-0.5 rounded-md bg-[#F8FAFC] dark:bg-slate-800 border border-[#E5E8EB] dark:border-slate-700 cursor-pointer"
                   >
-                    0구좌 해제
+                    초기화
                   </button>
                 )}
                 <button
@@ -2272,14 +2231,14 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                   ) : (
                     <>
                       <Eye className="w-3 h-3" />
-                      <span>프리드 숨기기</span>
+                      <span>숨기기</span>
                     </>
                   )}
                 </button>
               </div>
             </div>
 
-            {/* 카드 사용하는 경우 vs 카드 사용 안 하는 경우 (프리드 숨김 상태에서도 전환 가능) */}
+            {/* 카드 사용하는 경우 vs 카드 사용 안 하는 경우 */}
             <div className="grid grid-cols-1 @sm:grid-cols-2 gap-2">
               <button
                 type="button"
@@ -2303,7 +2262,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                   월 {activeDraft.selectedSpend}만원 사용으로{' '}
                   <strong className="font-bold text-[#111827] dark:text-white">
                     {woongjinTotalAccounts > 0
-                      ? '플랜 선할인 유지 + 매월 프리드 추가 청구할인'
+                      ? '플랜 선할인 유지 + 매월 추가 할인'
                       : '플랜 선할인 전액 유지 (미사용 청구 0원)'}
                   </strong>
                 </p>
@@ -2332,7 +2291,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     <>
                       실적 미사용 월 청구금을{' '}
                       <strong className="font-bold text-[#111827] dark:text-white">
-                        프리드 월 청구할인으로 0원 상쇄
+                        월 할인으로 0원 상쇄
                       </strong>
                     </>
                   ) : (
@@ -2351,7 +2310,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
               <div className="space-y-2.5">
                 <div className="rounded-xl bg-[#F8FAFC] dark:bg-slate-900/60 border border-[#E5E8EB] dark:border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-[#4E5968] dark:text-slate-300">
                   <span>
-                    현재 안({safeActiveIdx + 1}안)에서 Hi웅진플랜 상조결합 영역이 숨김 처리되어 있습니다.
+                    현재 안({safeActiveIdx + 1}안)에서 Hi웅진플랜 영역이 숨김 처리되어 있습니다.
                   </span>
                   <button
                     type="button"
@@ -2370,7 +2329,6 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
               </div>
             ) : (
               <div className="space-y-2.5">
-
                 {/* 원탭 추천 프리셋 */}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {activeDraft.isPlanServiceApplied && (
@@ -2379,7 +2337,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                       onClick={handleApplyOneToOneMatchPreset}
                       className="px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#EFF6FF] border border-[#D1D5DB] dark:border-slate-700 text-[#111827] dark:text-slate-200 text-[11.5px] font-bold cursor-pointer transition"
                     >
-                      ⚡ 현재 플랜({activeDraft.selectedSpend}만) 1:1 구좌 맞춤
+                      ⚡ 플랜({activeDraft.selectedSpend}만) 1:1 맞춤
                     </button>
                   )}
                   <button
@@ -2387,11 +2345,11 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     onClick={handleApplyNoCardMax108Preset}
                     className="px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 hover:bg-[#EFF6FF] border border-[#D1D5DB] dark:border-slate-700 text-[#111827] dark:text-slate-200 text-[11.5px] font-bold cursor-pointer transition"
                   >
-                    카드 미사용 최대혜택 (200만 · 108만 상쇄)
+                    카드 미사용 최대 (200만 · 108 상쇄)
                   </button>
                 </div>
 
-                {/* Hi웅진플랜 72 / 90 / 108 구좌 조절 */}
+                {/* Hi웅진플랜 72 / 90 / 108 간소화 카드 (상조납입금 얼마 · 월 할인 얼마) */}
                 <div className="grid grid-cols-1 @sm:grid-cols-3 gap-2">
                   {WOONGJIN_PLAN_FREED_PLANS.map((plan) => {
                     const count = activeDraft.woongjinCounts[plan.id] || 0;
@@ -2405,20 +2363,15 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                             : 'bg-[#F8FAFC] dark:bg-slate-900/60 border-[#E5E8EB] dark:border-slate-800'
                         }`}
                       >
-                        <div className="text-left @sm:mb-1 min-w-0">
-                          <div className="flex items-center justify-between gap-1 flex-wrap">
-                            <span className="text-xs font-extrabold text-[#191F28] dark:text-slate-100 whitespace-nowrap">
-                              {plan.buttonLabel}
-                            </span>
-                            <span className="text-[10.5px] font-bold font-mono tabular-nums text-[#374151] dark:text-slate-300">
-                              총 {plan.totalSupport / 10000}만
-                            </span>
+                        <div className="text-left @sm:mb-1 min-w-0 space-y-0.5">
+                          <div className="text-xs font-extrabold text-[#191F28] dark:text-slate-100 whitespace-nowrap">
+                            {plan.buttonLabel}
                           </div>
-                          <div className="text-[11.5px] font-bold text-[#111827] dark:text-slate-200 font-mono tabular-nums mt-0.5 whitespace-nowrap">
-                            월 -{plan.monthlySupport36.toLocaleString()}원 청구할인
+                          <div className="text-[11.5px] font-semibold text-[#4B5563] dark:text-slate-300 font-mono tabular-nums whitespace-nowrap">
+                            상조납입금 월 {plan.monthlyDeposit1to90.toLocaleString()}원
                           </div>
-                          <div className="text-[10.5px] font-medium text-[#6B7280] dark:text-slate-400 font-mono tabular-nums whitespace-nowrap">
-                            별도 납입 월 {(plan.monthlyDeposit1to90 / 10000).toLocaleString()}만 · 만기 {(plan.maturityRefund / 10000).toLocaleString()}만 환급
+                          <div className="text-xs font-extrabold text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap">
+                            월 할인 -{plan.monthlySupport36.toLocaleString()}원
                           </div>
                         </div>
 
