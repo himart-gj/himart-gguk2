@@ -111,8 +111,8 @@ export const MAX_LIFECARE_TOTAL_ACCOUNTS = MAX_FREED_ACCOUNTS;
 export const GENERAL_HIPREED_PLANS: GeneralHiPreedPlanSpec[] = [
   {
     id: 'hf75',
-    name: '하이프리드 75',
-    buttonLabel: '하이프리드 75',
+    name: 'Hi프리드 75',
+    buttonLabel: 'Hi프리드 75',
     planCode: '75',
     supportAmount: 750000,
     monthlyInstallment35: 23473,
@@ -123,8 +123,8 @@ export const GENERAL_HIPREED_PLANS: GeneralHiPreedPlanSpec[] = [
   },
   {
     id: 'hf150',
-    name: '하이프리드 150',
-    buttonLabel: '하이프리드 150',
+    name: 'Hi프리드 150',
+    buttonLabel: 'Hi프리드 150',
     planCode: '150',
     supportAmount: 1500000,
     monthlyInstallment35: 46946,
@@ -135,8 +135,8 @@ export const GENERAL_HIPREED_PLANS: GeneralHiPreedPlanSpec[] = [
   },
   {
     id: 'hf225',
-    name: '하이프리드 225',
-    buttonLabel: '하이프리드 225',
+    name: 'Hi프리드 225',
+    buttonLabel: 'Hi프리드 225',
     planCode: '225',
     supportAmount: 2250000,
     monthlyInstallment35: 70419,
@@ -147,8 +147,8 @@ export const GENERAL_HIPREED_PLANS: GeneralHiPreedPlanSpec[] = [
   },
   {
     id: 'hf300',
-    name: '하이프리드 300',
-    buttonLabel: '하이프리드 300',
+    name: 'Hi프리드 300',
+    buttonLabel: 'Hi프리드 300',
     planCode: '300',
     supportAmount: 3000000,
     monthlyInstallment35: 93892,
@@ -1994,7 +1994,7 @@ export const HI_PLUS_PAYOUT_OPTIONS: HiPlusPayoutOptionSpec[] = [
     id: 'card_bank',
     title: '카드납 + 통장 입금',
     shortTitle: '카드납 · 통장입금',
-    desc: '제휴카드로 상조회비 자동이체(카드 사용실적 자동 포함) · 월 지원금은 고객 계좌로 입금',
+    desc: '제휴카드로 월 납입금 자동이체(카드 사용실적 자동 포함) · 월 지원금은 고객 계좌로 입금',
   },
 ];
 
@@ -2132,8 +2132,8 @@ export const AFFILIATE_CARDS: AffiliateCardSpec[] = [
 export const HI_PLUS_PLANS: HiPlusPlanSpec[] = [
   {
     id: 'hi72',
-    name: 'Hi구독 플러스 72',
-    buttonLabel: '플러스 72',
+    name: 'Hi구독플러스 72',
+    buttonLabel: 'Hi구독플러스 72',
     planCode: '72',
     totalSupport: 720000,
     monthlySupport36: 20000,
@@ -2146,8 +2146,8 @@ export const HI_PLUS_PLANS: HiPlusPlanSpec[] = [
   },
   {
     id: 'hi90',
-    name: 'Hi구독 플러스 90',
-    buttonLabel: '플러스 90',
+    name: 'Hi구독플러스 90',
+    buttonLabel: 'Hi구독플러스 90',
     planCode: '90',
     totalSupport: 900000,
     monthlySupport36: 25000,
@@ -2160,8 +2160,8 @@ export const HI_PLUS_PLANS: HiPlusPlanSpec[] = [
   },
   {
     id: 'hi108',
-    name: 'Hi구독 플러스 108',
-    buttonLabel: '플러스 108',
+    name: 'Hi구독플러스 108',
+    buttonLabel: 'Hi구독플러스 108',
     planCode: '108',
     totalSupport: 1080000,
     monthlySupport36: 30000,
@@ -2248,7 +2248,7 @@ export function calculateHiPlusSummary(
     const count = safeCounts[plan.id] || 0;
     if (count > 0) {
       const unitMonthly = getHiPlusUnitMonthlySupport(plan, period);
-      comboParts.push(`웅진프리드라이프 ${plan.name} × ${count}구좌`);
+      comboParts.push(`${plan.name} × ${count}구좌`);
       activePlans.push({
         plan,
         count,
