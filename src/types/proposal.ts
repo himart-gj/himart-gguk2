@@ -418,12 +418,14 @@ export function normalizeSelectedCardTierId(
 }
 
 export function calculateAutoSubscriptionTierCashback(
-  prepayAmount: number,
+  actualPrepayPaidAmount: number,
   cardId?: AffiliateCardId | string,
   prepayCardType?: SubPrepayCardType | string
 ): number {
   if (!isAnySubTierCashbackEligible(cardId, prepayCardType)) return 0;
-  return calculateTierCashbackByAmount(Math.max(0, Number(prepayAmount) || 0));
+  return calculateTierCashbackByAmount(
+    Math.max(0, Number(actualPrepayPaidAmount) || 0)
+  );
 }
 
 export function calculateSubLotteBilling5pDiscount(
@@ -1824,7 +1826,7 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   const subPrepayDiscount = prepayMeta.subPrepayDiscount;
   const subActualPrepayPaid = prepayMeta.subActualPrepayPaid;
 
-  // 300만원 이상 금액대 캐시백: 선납 결제카드(멤버스·삼성·신한·국민) 또는 STEP 3(멤버스·삼성·신한) 선택 시 선납 신청금액 기준 1회 자동 산출
+  // 300만원 이상 금액대 캐시백: 선납 결제카드(멤버스·삼성·신한·국민) 또는 STEP 3(멤버스·삼성·신한) 선택 시 7% 즉시할인 차감 후 고객 실제 선납 납부금액(subActualPrepayPaid) 300만원 이상 기준 1회 자동 산출
   const isPrepayTierCashbackCard =
     isPrepayTierCashbackEligibleCard(subPrepayCardType);
   const isStep3TierCashbackCard = isSubTierCashbackEligibleCard(
@@ -1833,7 +1835,7 @@ export function calculateSubscriptionSummary(planData: GeneralPlanData) {
   const isTierCashbackCard =
     isPrepayTierCashbackCard || isStep3TierCashbackCard;
   const autoSubTierCashback = calculateAutoSubscriptionTierCashback(
-    subPrepayAmount,
+    subActualPrepayPaid,
     normalizedSelectedCardId,
     subPrepayCardType
   );
