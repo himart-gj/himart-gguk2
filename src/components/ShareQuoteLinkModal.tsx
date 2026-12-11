@@ -293,8 +293,8 @@ function describePlanBenefitShort(plan: GeneralPlanData, mode: QuoteMode): strin
       plan.selectedCardId && plan.selectedCardId !== 'none'
         ? AFFILIATE_CARDS.find((c) => c.id === plan.selectedCardId) || null
         : null;
-    if (sCnt > 0 && cardObj) return `구독프리드 ${sCnt}구좌 + ${cardObj.shortName}`;
-    if (sCnt > 0) return `구독프리드 ${sCnt}구좌`;
+    if (sCnt > 0 && cardObj) return `Hi구독플러스 ${sCnt}구좌 + ${cardObj.shortName}`;
+    if (sCnt > 0) return `Hi구독플러스 ${sCnt}구좌`;
     if (cardObj) return `${cardObj.shortName} 단독`;
     return '기본 구독';
   }
@@ -306,8 +306,8 @@ function describePlanBenefitShort(plan: GeneralPlanData, mode: QuoteMode): strin
         (plan.generalHiPreedCounts?.hf300 || 0)
       : 0;
     const hasCard = isAffiliateGeneralCardType(plan.generalCardType);
-    if (gCnt > 0 && hasCard) return `하이프리드 ${gCnt}건 + ${plan.generalCardType}`;
-    if (gCnt > 0) return `하이프리드 ${gCnt}건`;
+    if (gCnt > 0 && hasCard) return `Hi프리드 ${gCnt}건 + ${plan.generalCardType}`;
+    if (gCnt > 0) return `Hi프리드 ${gCnt}건`;
     if (hasCard) return plan.generalCardType;
   }
   return '';
@@ -380,11 +380,11 @@ export function detectSharedQuotePreedMeta(
   const guideLabel = hasWoongjinPlanPreed
     ? 'Hi웅진플랜 안내서'
     : hasGenPreed && hasSubPreed
-    ? '하이프리드 · Hi구독 플러스 안내서'
+    ? 'Hi프리드 · Hi구독플러스 안내서'
     : hasSubPreed
-    ? 'Hi구독 플러스 안내서'
+    ? 'Hi구독플러스 안내서'
     : hasGenPreed
-    ? '하이프리드 안내서'
+    ? 'Hi프리드 안내서'
     : '';
 
   return {
@@ -395,10 +395,10 @@ export function detectSharedQuotePreedMeta(
     subAccounts,
     guideLabel,
     smsGuideLine: hasAnyPreed
-      ? `📘 링크 내 [웅진프리드라이프 ${guideLabel}(만기 100% 환급·멤버십 혜택)] 함께 동봉`
+      ? `📘 링크 내 [${guideLabel}(만기 100% 환급·멤버십 혜택)] 함께 동봉`
       : '',
     kakaoGuideLine: hasAnyPreed
-      ? `📘 전용 링크에 [웅진프리드라이프 ${guideLabel}(지원·납입·만기 100% 환급·멤버십 우대)]가 함께 동봉되어 있습니다.`
+      ? `📘 전용 링크에 [${guideLabel}(지원·납입·만기 100% 환급·멤버십 우대)]가 함께 동봉되어 있습니다.`
       : '',
   };
 }
