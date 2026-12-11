@@ -223,7 +223,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
     ? subCalc.totalHiPlusAccounts > 0
       ? `Hi구독플러스 ${subCalc.totalHiPlusAccounts}구좌 혜택`
       : '구독 결합 혜택'
-226:     : '세트 특별 혜택';
+    : '세트 특별 혜택';
   const finalPriceLabel = isSub
     ? subCalc.isMixedPeriod
       ? '구간별 맞춤 월 체감가 (36·60개월)'
