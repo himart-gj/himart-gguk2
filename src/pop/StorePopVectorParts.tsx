@@ -5,6 +5,14 @@ import {
   StorePopSpec,
 } from './storePopStudioConfig';
 
+export type EditableSpecSection =
+  | 'store'
+  | 'single'
+  | 'display'
+  | 'pkg'
+  | 'dockHand'
+  | 'solution';
+
 export interface ArtboardSharedCtx {
   spec: StorePopSpec;
   theme: MonthlyThemeToken;
@@ -15,7 +23,13 @@ export interface ArtboardSharedCtx {
   surfaceBg: string;
   inkColor: string;
   subColor: string;
+  titleColor: string;
+  priceColor: string;
   lineColor: string;
+  headlineFontFamily: string;
+  numberFontFamily: string;
+  titleScale: number;
+  priceScale: number;
   baseBoardStyle: React.CSSProperties;
   ornamentLayer: React.ReactNode;
   interactive: boolean;
@@ -24,7 +38,7 @@ export interface ArtboardSharedCtx {
   stageRef: React.RefObject<HTMLDivElement | null>;
   onSelectPkgItem?: (id: string | null) => void;
   makeEdProps: (
-    section: 'store' | 'single' | 'display' | 'pkg',
+    section: EditableSpecSection,
     field: string
   ) => React.HTMLAttributes<HTMLElement>;
   handleItemPointerDown: (
