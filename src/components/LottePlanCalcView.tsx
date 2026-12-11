@@ -1249,12 +1249,12 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
 
     if (bd.woongjinSummary.totalAccounts > 0) {
       lines.push('');
-      lines.push('[📘 웅진프리드라이프(상조·라이프케어) 결합 안내]');
+      lines.push('[📘 Hi웅진플랜 혜택 및 만기 환급 안내]');
       lines.push(
         `• 가입 구성: ${bd.woongjinSummary.shortComboLabel} (36개월 청구할인 전용 · 현금 캐시백 불가)`
       );
       lines.push(
-        `• 별도 납입 및 환급: 1~90회 월 ${bd.woongjinSummary.totalMonthlyDeposit.toLocaleString()}원 납입 + 91~120회(30개월) 0원 거치 후 120개월 만기 시 원금 ${bd.woongjinSummary.totalMaturityRefund.toLocaleString()}원 100% 환급 (상조 미이용 시)`
+        `• 별도 납입 및 환급: 1~90회 월 ${bd.woongjinSummary.totalMonthlyDeposit.toLocaleString()}원 납입 + 91~120회(30개월) 0원 거치 후 120개월 만기 시 원금 ${bd.woongjinSummary.totalMaturityRefund.toLocaleString()}원 100% 환급 (전환 서비스 미이용 시)`
       );
     }
 
@@ -2681,7 +2681,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                   }`}
                 >
                   <BookOpen className="w-3 h-3" />
-                  <span>Hi웅진플랜 안내</span>
+                  <span>Hi웅진플랜</span>
                   {woongjinTotalAccounts > 0 && (
                     <span className="px-1.5 py-0.2 rounded-full bg-black/15 text-[11px]">
                       {woongjinTotalAccounts}
