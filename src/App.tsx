@@ -8,6 +8,7 @@ import { decodeSharedQuoteFromHash, SharedQuotePayload } from './utils/shareQuot
 import { flushPendingOutbox, useOfflineSyncStatus } from './utils/offlineDbQueue';
 import { installLifecycleResumeAndUpdateGuard, scrollToTopInstant } from './utils/mobileQaRuntime';
 import { PopPrinterApp } from './pop/PopPrinterApp';
+import { saveLiveQuoteBridgeSnapshot } from './pop/storePopSalesCalcEngine';
 import { CrmApp } from './crm/CrmApp';
 import { HiMobileView } from './components/HiMobileView';
 import { InsuranceGuideView } from './components/InsuranceGuideView';
@@ -964,6 +965,16 @@ export function App() {
       },
     };
   }, [rawCurrentState, generalState, subscriptionState, hybridState]);
+
+  useEffect(() => {
+    saveLiveQuoteBridgeSnapshot({
+      activeMode,
+      general: extractGeneralPlanData(generalState),
+      subscription: extractGeneralPlanData(subscriptionState),
+      hybrid: extractGeneralPlanData(hybridState),
+      updatedAt: Date.now(),
+    });
+  }, [activeMode, generalState, subscriptionState, hybridState]);
 
   const setCurrentState: React.Dispatch<React.SetStateAction<ProposalState>> =
     useCallback(

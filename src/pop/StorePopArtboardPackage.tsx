@@ -1,4 +1,5 @@
 import React from 'react';
+import { ensureReadableTextOnBg } from './storePopPaletteAndTypo';
 import {
   calcHeadlineFontPx,
   calcHeroPriceFontPx,
@@ -315,6 +316,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
       : [];
 
   const hasBridge = pk.showCardBenefit || pk.showPreedBenefit;
+  const cleanCondNote = (pk.condNote || '').replace(/^[※*\s]+/, '').trim();
 
   /** 하단 가운데 혜택 금액 박스 (세트 할인액 또는 제휴카드 혜택 / 프리드지원금 혜택 2단 대형 표기) */
   const renderCenterBenefitBox = (opts?: { compact?: boolean; lightCard?: boolean }) => {
@@ -1267,7 +1269,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               maxHeroPx: isWide ? 98 : 116,
             })}
 
-            {pk.condNote && (
+            {cleanCondNote && (
               <div
                 {...makeEdProps('pkg', 'condNote')}
                 style={{
@@ -1279,7 +1281,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   fontWeight: 700,
                 }}
               >
-                ※ {pk.condNote}
+                ※ {cleanCondNote}
               </div>
             )}
           </div>
@@ -1439,9 +1441,9 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 </div>
               )}
               {renderContractPrincipalLine(false)}
-              {pk.condNote && (
+              {cleanCondNote && (
                 <div {...makeEdProps('pkg', 'condNote')} style={{ fontSize: '11.5px', fontWeight: 600, color: subColor, marginTop: '2px' }}>
-                  ※ {pk.condNote}
+                  ※ {cleanCondNote}
                 </div>
               )}
             </div>
@@ -1450,15 +1452,15 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
 
             {renderHeroNetPriceZone({
               darkBgDeck: isDark,
-              heroColor: theme.accent,
+              heroColor: ensureReadableTextOnBg(theme.accent, theme.bg, 3.6),
               unitColor: inkColor,
-              labelColor: theme.primary,
+              labelColor: ensureReadableTextOnBg(isDark ? theme.gold : theme.primary, theme.bg, 4.2),
               maxHeroPx: isWide ? 104 : 124,
             })}
           </div>
         </div>
 
-        {renderFooter(footerPrefix, false)}
+        {renderFooter(footerPrefix)}
       </article>
     );
   }
@@ -1557,7 +1559,100 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             gap: '10px',
           }}
         >
-          {splitStage}
+          {pk.zeroAddonEnabled !== false ? (
+            <div
+              style={{
+                flex: 1,
+                minHeight: isWide ? '215px' : '245px',
+                display: 'grid',
+                gridTemplateColumns: '1.34fr 0.66fr',
+                gap: '14px',
+              }}
+            >
+              {splitStage}
+              <div
+                style={{
+                  borderRadius: '22px',
+                  background: `linear-gradient(155deg, ${theme.primary} 0%, #0B1120 100%)`,
+                  color: '#FFFFFF',
+                  border: `2.5px solid ${theme.gold}`,
+                  padding: isWide ? '14px 16px' : '20px 18px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  textAlign: 'center',
+                  position: 'relative',
+                  boxShadow: '0 14px 28px rgba(15,23,42,0.18)',
+                }}
+              >
+                <span
+                  style={{
+                    padding: '5px 13px',
+                    borderRadius: '99px',
+                    background: '#FACC15',
+                    color: '#0F172A',
+                    fontSize: '12.5px',
+                    fontWeight: 900,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  + 동시 결합 스포트라이트
+                </span>
+
+                <div
+                  style={{
+                    width: isWide ? '112px' : '156px',
+                    height: isWide ? '112px' : '156px',
+                    borderRadius: '50%',
+                    background: 'radial-gradient(circle, rgba(250,204,21,0.22) 0%, rgba(255,255,255,0.04) 75%)',
+                    border: '2px dashed rgba(250,204,21,0.72)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '12px',
+                    gap: '6px',
+                  }}
+                >
+                  {pk.zeroAddonImg ? (
+                    <img
+                      src={pk.zeroAddonImg}
+                      alt={pk.zeroAddonModel || '결합 소형가전'}
+                      style={{ maxWidth: '88%', maxHeight: '88%', objectFit: 'contain' }}
+                    />
+                  ) : (
+                    <>
+                      <svg aria-hidden="true" viewBox="0 0 64 52" style={{ width: isWide ? '40px' : '54px', height: isWide ? '34px' : '44px' }}>
+                        <rect x="10" y="16" width="44" height="28" rx="10" fill="rgba(255,255,255,0.14)" stroke="#FDE047" strokeWidth="2.5" />
+                        <path d="M 18 16 Q 32 6 46 16" fill="none" stroke="#FDE047" strokeWidth="2.5" />
+                        <rect x="25" y="25" width="14" height="8" rx="3" fill="#FDE047" />
+                      </svg>
+                      <span style={{ fontSize: '11.5px', fontWeight: 800, color: '#FDE68A' }}>
+                        {pk.zeroAddonCat || '인기 소형가전 결합'}
+                      </span>
+                      <span style={{ fontSize: '14px', fontWeight: 900, lineHeight: 1.22, wordBreak: 'keep-all' }}>
+                        {pk.zeroAddonModel || '필립스 면도기 / 플럭스 IH밥솥'}
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                <div>
+                  {pk.zeroAddonOrigFee && (
+                    <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#CBD5E1', textDecoration: 'line-through', marginBottom: '2px' }}>
+                      단독 구독 {pk.zeroAddonOrigFee}
+                    </div>
+                  )}
+                  <div style={{ fontSize: isWide ? '25px' : '30px', fontWeight: 900, color: '#FACC15', letterSpacing: '-0.03em' }}>
+                    체감 월 0원
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            splitStage
+          )}
 
           {/* 하단 비대칭 히어로 티켓 보드 (좌측 컴팩트 구성 · 우측 초대형 가격 볼트) */}
           <div
@@ -1616,9 +1711,9 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                     계약금 {dispPrincipalWon.toLocaleString('ko-KR')}원
                   </div>
                 )}
-                {pk.condNote && (
+                {cleanCondNote && (
                   <div {...makeEdProps('pkg', 'condNote')} style={{ fontSize: '11px', fontWeight: 700, color: '#64748B' }}>
-                    ※ {pk.condNote}
+                    ※ {cleanCondNote}
                   </div>
                 )}
               </div>
@@ -1844,7 +1939,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             maxHeroPx: isWide ? 96 : 114,
           })}
 
-          {pk.condNote && (
+          {cleanCondNote && (
             <div
               {...makeEdProps('pkg', 'condNote')}
               style={{
@@ -1856,13 +1951,13 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 fontWeight: 600,
               }}
             >
-              ※ {pk.condNote}
+              ※ {cleanCondNote}
             </div>
           )}
         </div>
       </div>
 
-      {renderFooter(footerPrefix, false)}
+      {renderFooter(footerPrefix)}
     </article>
   );
 };

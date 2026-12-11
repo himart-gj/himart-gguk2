@@ -5,6 +5,7 @@ import {
   getStoredPopPrinterKind,
   OPEN_POP_TYPE_SELECT_MODAL_EVENT,
   PopPrinterKind,
+  requestOpenStorePopHub,
   setStoredPopPrinterKind,
 } from './popModeSelector';
 
@@ -33,6 +34,9 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
   }, [onOpenModal]);
 
   const handleChoose = (kind: PopPrinterKind) => {
+    if (kind === 'store') {
+      requestOpenStorePopHub();
+    }
     setStoredPopPrinterKind(kind);
     onSelectKind?.(kind);
     onSelectPopKind?.(kind);
@@ -46,11 +50,11 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
       title="POP 출력 선택"
       subtitle="용도에 맞는 POP 스튜디오를 선택해 주세요."
       icon={<Printer className="w-5 h-5 text-[#E60012]" />}
-      maxWidthClass="max-w-lg"
+      maxWidthClass="max-w-xl"
       zIndexClass="z-50 no-print"
     >
       <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        {/* 1. 구독 POP */}
+        {/* 1. 기존 구독 POP (100% 원형 보존) */}
         <button
           type="button"
           onClick={() => handleChoose('subscription')}
@@ -86,7 +90,7 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
           </div>
         </button>
 
-        {/* 2. 매장 POP (4대 테마 × 4종 시안 × 12개월 시즌 컬러) */}
+        {/* 2. 매장 시그니처 POP (점주도 5대 대표 메뉴 · 21종 시안 허브로 전환) */}
         <button
           type="button"
           onClick={() => handleChoose('store')}
@@ -102,22 +106,22 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
                 <Palette className="w-5 h-5" />
               </span>
               <span className="px-2 py-0.5 rounded-full bg-[#FFF1F2] dark:bg-rose-500/20 text-[#E60012] dark:text-rose-300 text-[11px] font-extrabold">
-                4테마 × 4시안 · 12월 컬러
+                5대 메뉴 · 21종 시안
               </span>
             </div>
 
             <div>
               <div className="text-base font-black text-[#191F28] dark:text-white">
-                매장 POP
+                매장 시그니처 POP
               </div>
               <p className="text-xs font-medium text-[#4E5968] dark:text-slate-400 mt-1 leading-relaxed break-keep">
-                상시사용 · 한정특가 · 세트판매(일반/구독) · 전시상품 테마별 4종 디자이너 시안 & 12개월 컬러 스튜디오
+                단품·세트 쇼카드 · 가격표 도크/손글씨 · BEST 3 비교 · 엣지 컷팅 · 설치/체험 5대 점주도 스튜디오
               </p>
             </div>
           </div>
 
           <div className="pt-2 border-t border-[#E5E8EB] dark:border-slate-800 flex items-center justify-between text-xs font-extrabold text-[#E60012] dark:text-rose-300">
-            <span>매장 POP 스튜디오 열기</span>
+            <span>5대 대표 메뉴 선택하기</span>
             <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </div>
         </button>

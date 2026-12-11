@@ -1,4 +1,5 @@
 import React from 'react';
+import { ensureReadableTextOnBg } from './storePopPaletteAndTypo';
 import {
   calcHeadlineFontPx,
   calcHeroPriceFontPx,
@@ -278,7 +279,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
             {spec.signature.editorialSeal && (
               <div style={{ position: 'absolute', right: '6px', top: '6px', zIndex: 3 }}>
                 <SignatureEditorialSeal
-                  color={theme.primary}
+                  color={ensureReadableTextOnBg(isDark ? theme.gold : theme.primary, theme.bg, 3.8)}
                   sub={theme.sealSub}
                   badgeText={diffAmt > 0 ? `-${diffAmt}만` : 'BEST'}
                 />
@@ -300,7 +301,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           >
             <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '20px', fontWeight: 900, color: theme.primary, letterSpacing: '-0.02em' }}>
+                <span style={{ fontSize: '20px', fontWeight: 900, color: ensureReadableTextOnBg(isDark ? theme.gold : theme.primary, theme.bg, 4.2), letterSpacing: '-0.02em' }}>
                   최대 혜택 행사가
                 </span>
                 {autoSave && (
@@ -384,7 +385,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           </div>
         </div>
 
-        {renderFooter('주력상품 상담', false)}
+        {renderFooter('주력상품 상담')}
       </article>
     );
   }
@@ -1108,7 +1109,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                   gridColumn: 2,
                   gridRow: '1 / 3',
                   borderRadius: '180px 180px 26px 26px',
-                  background: `linear-gradient(180deg, ${theme.surfaceTint} 0%, #FFFFFF 100%)`,
+                  background: isDark ? `linear-gradient(180deg, ${theme.surfaceTint} 0%, rgba(15,23,42,0.88) 100%)` : `linear-gradient(180deg, ${theme.surfaceTint} 0%, #FFFFFF 100%)`,
                   border: `2px solid ${lineColor}`,
                   position: 'relative',
                   display: 'flex',
@@ -1121,7 +1122,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                   minHeight: 0,
                   margin: '12px 18px',
                   borderRadius: '210px 210px 26px 26px',
-                  background: `linear-gradient(180deg, ${theme.surfaceTint} 0%, #FFFFFF 92%)`,
+                  background: isDark ? `linear-gradient(180deg, ${theme.surfaceTint} 0%, rgba(15,23,42,0.88) 92%)` : `linear-gradient(180deg, ${theme.surfaceTint} 0%, #FFFFFF 92%)`,
                   border: `2px solid ${lineColor}`,
                   position: 'relative',
                   display: 'flex',
@@ -1215,7 +1216,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           </div>
 
           <div style={{ textAlign: 'right', flexShrink: 0 }}>
-            <span style={{ display: 'block', fontSize: '16.5px', fontWeight: 900, color: theme.primary }}>
+            <span style={{ display: 'block', fontSize: '16.5px', fontWeight: 900, color: ensureReadableTextOnBg(isDark ? theme.gold : theme.primary, surfaceBg, 4.2) }}>
               최종 혜택 행사가
             </span>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '5px', color: theme.accent }}>
@@ -1245,7 +1246,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
         </div>
       </div>
 
-      {renderFooter('프리미엄 상담', false)}
+      {renderFooter('프리미엄 상담')}
     </article>
   );
 };

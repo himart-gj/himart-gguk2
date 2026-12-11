@@ -20,6 +20,8 @@ import {
   Wand2,
 } from 'lucide-react';
 import { DisplayCatalogEntry } from './displayTypes';
+import StorePopIspMenuForms from './StorePopIspMenuForms';
+import StorePopStyleAndCalcDeck from './StorePopStyleAndCalcDeck';
 import {
   adjustPackageHiPlusCount,
   applyThemeVariantMonthPreset,
@@ -76,6 +78,8 @@ export interface StorePopLeftSidebarProps {
   setIsExcelModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   onOpenDesignWizard: (kind: StorePopMasterKind) => void;
   onOpenFormatModal: () => void;
+  onOpenHubLauncher: () => void;
+  onAddSpecToQueue?: (customSpec: StorePopSpec, msg?: string) => void;
   notify: (msg: string) => void;
 }
 
@@ -104,6 +108,8 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
   setIsExcelModalOpen,
   onOpenDesignWizard,
   onOpenFormatModal,
+  onOpenHubLauncher,
+  onAddSpecToQueue,
   notify,
 }) => {
   const activeVar = getActiveVariantForSpec(spec);
@@ -343,6 +349,14 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
           </div>
         )}
       </div>
+
+      {/* 5대 대표 메뉴 · 시안 칩 · AI/수동 색감 · 디자인 글자체 · 4대 계산기 덱 */}
+      <StorePopStyleAndCalcDeck
+        spec={spec}
+        setSpec={setSpec}
+        onOpenHubLauncher={onOpenHubLauncher}
+        notify={notify}
+      />
 
       {/* 2순위: [테마 선택] 과 [출력 규격] 가로 나란히 배치 (클릭 시 팝업 오픈) */}
       <div className="grid grid-cols-2 gap-1.5">
@@ -1779,6 +1793,13 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
           </div>
         </div>
       )}
+      {/* 신규 ISP 3.0 4대 메뉴(도크·손글씨 / BEST 3 비교 / 엣지 컷팅 / 설치·체험) 및 0원 결합 전용 폼 */}
+      <StorePopIspMenuForms
+        spec={spec}
+        setSpec={setSpec}
+        onAddSpecToQueue={onAddSpecToQueue}
+        notify={notify}
+      />
     </aside>
   );
 };

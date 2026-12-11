@@ -1,26 +1,57 @@
 import React, { useRef } from 'react';
 import {
+  ensureReadableTextOnBg,
+  getTypoFontMeta,
+  isDarkHexColor,
+  mixHexColors,
+} from './storePopPaletteAndTypo';
+import {
   CustomFieldRole,
   CustomPopFieldZone,
   CustomPopTemplateDef,
   getActiveVariantForSpec,
   isBuiltinVariant,
   MONTHLY_THEMES_12,
+  MonthlyThemeToken,
   PackageStageItem,
   StorePopMasterKind,
   StorePopSpec,
 } from './storePopStudioConfig';
+import { StorePopArtboardCompare } from './StorePopArtboardCompare';
 import StorePopArtboardCustom from './StorePopArtboardCustom';
+import { StorePopArtboardCutting } from './StorePopArtboardCutting';
 import { StorePopArtboardDisplay } from './StorePopArtboardDisplay';
+import { StorePopArtboardDockHand } from './StorePopArtboardDockHand';
 import { StorePopArtboardEveryday } from './StorePopArtboardEveryday';
 import { StorePopArtboardLimited } from './StorePopArtboardLimited';
 import { StorePopArtboardPackage } from './StorePopArtboardPackage';
+import { StorePopArtboardSolution } from './StorePopArtboardSolution';
 import { getCachedCustomTemplates } from './storePopCustomTemplateEngine';
 import {
   ArtboardSharedCtx,
+  EditableSpecSection,
   HimartOfficialCiSvg,
   MonthlyMotifSvg,
 } from './StorePopVectorParts';
+
+export function getArtboardNaturalDimensions(
+  spec: StorePopSpec,
+  forceWide?: boolean
+): { boardW: number; boardH: number; isWide: boolean; isA3Landscape: boolean } {
+  if (forceWide === true || spec.fmt === 'TV_16_9') {
+    return { boardW: 1280, boardH: 720, isWide: true, isA3Landscape: false };
+  }
+  const wantsLandscapeA3 =
+    forceWide !== false &&
+    (spec.fmt === 'A3_LANDSCAPE' ||
+      spec.fmt === 'A3_SPLIT_A4_2UP' ||
+      (spec.tpl === 'compare_best3' && (spec.compareVariant || 'A') === 'A'));
+
+  if (wantsLandscapeA3) {
+    return { boardW: 1188, boardH: 840, isWide: true, isA3Landscape: true };
+  }
+  return { boardW: 840, boardH: 1188, isWide: false, isA3Landscape: false };
+}
 
 export interface StorePopArtboardProps {
   spec: StorePopSpec;
@@ -37,7 +68,7 @@ export interface StorePopArtboardProps {
     patch: Partial<CustomPopFieldZone>
   ) => void;
   onInlineEdit?: (
-    section: 'store' | 'single' | 'display' | 'pkg',
+    section: EditableSpecSection,
     field: string,
     value: string
   ) => void;
@@ -68,22 +99,62 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
 
   const effectiveInteractive = interactive && !thumbnailMode;
 
-  const theme =
+  const baseMonthTheme =
     MONTHLY_THEMES_12.find((m) => m.m === Number(spec.month)) || MONTHLY_THEMES_12[0];
-  const isWide = forceWide != null ? forceWide : spec.fmt === 'TV_16_9';
-  const isDark = Boolean(theme.dark);
 
-  const boardW = isWide ? 1280 : 840;
-  const boardH = isWide ? 720 : 1188;
+  const cc = spec.colorConfig;
+  const hasColorOverride = Boolean(cc?.overrideEnabled);
+  const resolvedDark = hasColorOverride
+    ? isDarkHexColor(cc.bgColor)
+    : Boolean(baseMonthTheme.dark);
 
-  const surfaceBg = isDark ? '#1A1D27' : '#FFFFFF';
+  const resolvedBg = hasColorOverride ? cc.bgColor : baseMonthTheme.bg;
+  const resolvedPrimary = hasColorOverride ? cc.headerColor : baseMonthTheme.primary;
+  const resolvedPriceCol = hasColorOverride ? cc.priceColor : baseMonthTheme.accent;
+  const resolvedGold = hasColorOverride ? cc.accentColor : baseMonthTheme.gold;
+  const resolvedSurfaceTint = hasColorOverride
+    ? resolvedDark
+      ? mixHexColors(resolvedBg, '#FFFFFF', 0.08)
+      : mixHexColors(resolvedBg, resolvedPrimary, 0.08)
+    : baseMonthTheme.surfaceTint;
+
+  const theme: MonthlyThemeToken = hasColorOverride
+    ? {
+        ...baseMonthTheme,
+        bg: resolvedBg,
+        surfaceTint: resolvedSurfaceTint,
+        primary: resolvedPrimary,
+        accent: resolvedPriceCol,
+        gold: resolvedGold,
+        dark: resolvedDark,
+      }
+    : baseMonthTheme;
+
+  const { boardW, boardH, isWide } = getArtboardNaturalDimensions(spec, forceWide);
+  const isDark = resolvedDark;
+
+  const surfaceBg = isDark ? mixHexColors(theme.bg, '#FFFFFF', 0.06) : '#FFFFFF';
   const inkColor = isDark ? '#F8FAFC' : '#16181D';
   const subColor = isDark ? '#94A3B8' : '#525866';
   const lineColor = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(22,24,29,0.12)';
   const notchBg = theme.bg;
 
+  const rawTitleCol = hasColorOverride ? cc.titleColor : inkColor;
+  const titleColor =
+    !hasColorOverride || cc.autoContrast
+      ? ensureReadableTextOnBg(rawTitleCol, theme.bg, 4.2)
+      : rawTitleCol;
+
+  const rawPriceCol = hasColorOverride ? cc.priceColor : theme.accent;
+  const priceColor =
+    !hasColorOverride || cc.autoContrast
+      ? ensureReadableTextOnBg(rawPriceCol, surfaceBg, 3.4)
+      : rawPriceCol;
+
+  const typoMeta = getTypoFontMeta(spec.typoConfig);
+
   const makeEdProps = (
-    section: 'store' | 'single' | 'display' | 'pkg',
+    section: EditableSpecSection,
     field: string
   ): React.HTMLAttributes<HTMLElement> => {
     if (!effectiveInteractive || !onInlineEdit) return {};
@@ -169,7 +240,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
         style={{
           position: 'relative',
           zIndex: 3,
-          padding: isWide ? '22px 48px 14px' : '28px 48px 18px',
+          padding: isWide ? '20px 46px 14px' : '26px 46px 18px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -196,7 +267,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
         </div>
         <span
           style={{
-            fontFamily: 'Inter, Pretendard, sans-serif',
+            fontFamily: typoMeta.numberFamily,
             fontSize: '12.5px',
             fontWeight: 900,
             letterSpacing: '0.16em',
@@ -214,9 +285,9 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
 
   const renderFooter = (rightPrefix = '상담 문의', darkOverride?: boolean) => {
     const useDark = darkOverride != null ? darkOverride : isDark;
-    const fInk = useDark ? '#F8FAFC' : inkColor;
-    const fSub = useDark ? 'rgba(255,255,255,0.72)' : subColor;
-    const fLine = useDark ? 'rgba(255,255,255,0.14)' : lineColor;
+    const fInk = useDark ? '#F8FAFC' : '#0F172A';
+    const fSub = useDark ? 'rgba(255,255,255,0.74)' : '#525866';
+    const fLine = useDark ? 'rgba(255,255,255,0.14)' : 'rgba(22,24,29,0.12)';
 
     if (!spec.store.showFooter) {
       return (
@@ -224,7 +295,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
           style={{
             position: 'relative',
             zIndex: 3,
-            padding: '13px 48px 18px',
+            padding: '13px 46px 18px',
             borderTop: `1px solid ${fLine}`,
             fontSize: '13px',
             color: fSub,
@@ -241,7 +312,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
         style={{
           position: 'relative',
           zIndex: 3,
-          padding: isWide ? '12px 48px 16px' : '16px 48px 22px',
+          padding: isWide ? '12px 46px 16px' : '16px 46px 22px',
           borderTop: `1.5px solid ${fLine}`,
           display: 'flex',
           justifyContent: 'space-between',
@@ -309,7 +380,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     height: `${boardH}px`,
     background: theme.bg,
     color: inkColor,
-    fontFamily: "'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif",
+    fontFamily: "'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif",
     position: 'relative',
     overflow: 'hidden',
     display: 'flex',
@@ -359,7 +430,13 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     surfaceBg,
     inkColor,
     subColor,
+    titleColor,
+    priceColor,
     lineColor,
+    headlineFontFamily: typoMeta.headlineFamily,
+    numberFontFamily: typoMeta.numberFamily,
+    titleScale: typoMeta.titleScale,
+    priceScale: typoMeta.priceScale,
     baseBoardStyle,
     ornamentLayer,
     interactive: effectiveInteractive,
@@ -376,31 +453,64 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     renderTicketNotches,
   };
 
-  const activeVariant = getActiveVariantForSpec(normalizedSpec);
-  if (!isBuiltinVariant(activeVariant)) {
-    const pool = customTemplates || getCachedCustomTemplates();
-    const matchedCustom = pool.find((c) => c.id === activeVariant);
-    if (matchedCustom) {
-      return (
-        <StorePopArtboardCustom
-          ctx={sharedCtx}
-          template={matchedCustom}
-          onUpdateZoneRect={onUpdateCustomZoneRect}
-        />
-      );
+  const renderInnerArtboard = () => {
+    const activeVariant = getActiveVariantForSpec(normalizedSpec);
+    if (!isBuiltinVariant(activeVariant)) {
+      const pool = customTemplates || getCachedCustomTemplates();
+      const matchedCustom = pool.find((c) => c.id === activeVariant);
+      if (matchedCustom) {
+        return (
+          <StorePopArtboardCustom
+            ctx={sharedCtx}
+            template={matchedCustom}
+            onUpdateZoneRect={onUpdateCustomZoneRect}
+          />
+        );
+      }
     }
-  }
 
-  if (normalizedTpl === 'everyday') {
-    return <StorePopArtboardEveryday ctx={sharedCtx} />;
-  }
-  if (normalizedTpl === 'limited') {
-    return <StorePopArtboardLimited ctx={sharedCtx} />;
-  }
-  if (normalizedTpl === 'package') {
-    return <StorePopArtboardPackage ctx={sharedCtx} />;
-  }
-  return <StorePopArtboardDisplay ctx={sharedCtx} />;
+    if (normalizedTpl === 'dock_hand') {
+      return <StorePopArtboardDockHand ctx={sharedCtx} />;
+    }
+    if (normalizedTpl === 'compare_best3') {
+      return <StorePopArtboardCompare ctx={sharedCtx} />;
+    }
+    if (normalizedTpl === 'edge_cutting') {
+      return <StorePopArtboardCutting ctx={sharedCtx} />;
+    }
+    if (normalizedTpl === 'solution_exp') {
+      return <StorePopArtboardSolution ctx={sharedCtx} />;
+    }
+    if (normalizedTpl === 'everyday') {
+      return <StorePopArtboardEveryday ctx={sharedCtx} />;
+    }
+    if (normalizedTpl === 'limited') {
+      return <StorePopArtboardLimited ctx={sharedCtx} />;
+    }
+    if (normalizedTpl === 'package') {
+      return <StorePopArtboardPackage ctx={sharedCtx} />;
+    }
+    return <StorePopArtboardDisplay ctx={sharedCtx} />;
+  };
+
+  const needsHeadlineTypoSync =
+    typoMeta.style !== 'modern' || Math.abs(typoMeta.titleScale - 1) > 0.02;
+
+  return (
+    <div
+      data-pop-typo-scope={typoMeta.style}
+      style={{ display: 'contents' }}
+    >
+      {needsHeadlineTypoSync && (
+        <style>{`
+          [data-pop-typo-scope="${typoMeta.style}"] [data-pop-role="headline"] {
+            font-family: ${typoMeta.headlineFamily} !important;
+          }
+        `}</style>
+      )}
+      {renderInnerArtboard()}
+    </div>
+  );
 };
 
 export default StorePopArtboard;

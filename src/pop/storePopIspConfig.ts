@@ -1,0 +1,983 @@
+import { PopInteriorMood } from './storePopPaletteAndTypo';
+
+export type StorePopHubMenuId =
+  | 'showcase'
+  | 'dock_hand'
+  | 'compare_best3'
+  | 'edge_cutting'
+  | 'solution_exp';
+
+export interface StorePopHubMenuMeta {
+  id: StorePopHubMenuId;
+  num: string;
+  badge: string;
+  variantCountLabel: string;
+  title: string;
+  subtitle: string;
+  desc: string;
+  defaultMood: PopInteriorMood;
+  defaultFormat: string;
+  highlights: string[];
+}
+
+export const STORE_POP_HUB_MENUS: readonly StorePopHubMenuMeta[] = [
+  {
+    id: 'showcase',
+    num: '01',
+    badge: '메인 히어로 · 계산기 4모드 직결',
+    variantCountLabel: '8종 시안',
+    title: '단품 · 세트 메인 쇼카드',
+    subtitle: '주력 단품 · 한정특가 · 진열보증(4종) & 다품목 세트 · 혼합구독 · 0원 결합(4종)',
+    desc: '일반 단품·세트·구독·다품목구독 계산기와 직결되어 매장 주력 가전과 패키지를 백화점 키아트 수준으로 연출합니다.',
+    defaultMood: 'stone',
+    defaultFormat: 'A4 세로 · A3 · 매장 TV 4K',
+    highlights: [
+      '스위스 무박스 · 아치 쇼윈도 · VIP 타공티켓 · 진열보증서',
+      '파노라마 쇼룸 · 빅카피 매거진 · 혼합구독 · 소형 0원 스포트라이트',
+    ],
+  },
+  {
+    id: 'dock_hand',
+    num: '02',
+    badge: '벽면 조각종이 완전 대체 · ISP 가격표',
+    variantCountLabel: '3종 시안',
+    title: '가격표 도크 & 손글씨 특가',
+    subtitle: 'ESL 가격표 옆 올인원 혜택·올케어 도크 & 입체 타일·빛살 손글씨 단독특가',
+    desc: '벽면과 도어 유리에 덕지덕지 붙던 조각 종이 5장을 단 1장의 정돈된 도크 카드로 압축하고, 리얼 마카 손글씨 인쇄와 빈칸 수기를 동시 지원합니다.',
+    defaultMood: 'impact',
+    defaultFormat: '가격표 도크 4분할 · A4 · A3',
+    highlights: [
+      'ESL 밀착 올인원 도크 (행사가 + 구독체감가 + 올케어 5만원 통합)',
+      '입체 낱글자 타일 자동 분할 & 리얼 유성매직 마카체 / 빈칸 수기 전환',
+    ],
+  },
+  {
+    id: 'compare_best3',
+    num: '03',
+    badge: '비교표 단일 그리드 통일 · 순위 동기화',
+    variantCountLabel: '3종 시안',
+    title: 'BEST 3 · VS 스펙 비교 보드',
+    subtitle: 'A3 가로 상단 홀더형 · A3 세로 철제 스탠드형 · 1:1 라이벌 VS 맞대결 보드',
+    desc: '코너마다 중구난방이던 스펙 비교표를 하나의 시그니처 그리드로 통일하고, 1·2·3위 짝꿍 컷팅 POP까지 원클릭으로 세트를 맞춥니다.',
+    defaultMood: 'objet',
+    defaultFormat: 'A3 가로 · A3→A4 2장분할 · A3 세로',
+    highlights: [
+      '우위 스펙 포인트 하이라이트 & 하단 타깃별 한 줄 추천 결론',
+      '비교표 작성 즉시 1·2·3위 짝꿍 컷팅 POP 시트 원클릭 동시 생성',
+    ],
+  },
+  {
+    id: 'edge_cutting',
+    num: '04',
+    badge: '순정 엠블럼 퀄리티 · 모서리 입체 돌출',
+    variantCountLabel: '4종 시안',
+    title: '엣지 컷팅 POP 멀티시트',
+    subtitle: '메탈릭 크라운 1·2·3위 · 큐레이션 실드 · 모던 말풍선 · 치수·효율 테크 배지',
+    desc: '만화풍 스티커 대신 프리미엄 가전 모서리에 어울리는 메탈릭 엠블럼과 말풍선을 외곽 재단선·하단 1/3 입체 부착 가이드와 함께 다중 배치합니다.',
+    defaultMood: 'stone',
+    defaultFormat: '컷팅 A3 6분할(130mm) · A4 4분할',
+    highlights: [
+      'A3 1장 6개(130×130mm) · A4 1장 4개 외곽 오릴 선 자동 생성',
+      '본사 기준 준수용 하단 1/3 모서리 입체 부착 가이드 탭(ON/OFF)',
+    ],
+  },
+  {
+    id: 'solution_exp',
+    num: '05',
+    badge: '설치고민 해결 · 상시 체험 · 층별 동선',
+    variantCountLabel: '3종 시안',
+    title: '설치솔루션 · 체험 · 동선 안내',
+    subtitle: '슬림수전(9.9만)·무타공 TV(29.9만) 도해 · LIVE 체험존 카드 · 1F/2F 동선 보드',
+    desc: '좁은 세탁실 슬림수전과 무타공 벽걸이 TV 설치 고민을 비포·애프터 도해로 풀어주고, 스탠바이미·미라이 스피커 체험과 층별 동선을 안내합니다.',
+    defaultMood: 'objet',
+    defaultFormat: 'A4 · A5 2분할 · A3 배너',
+    highlights: [
+      '슬림수전 9.9만 · 무타공 직공TV 29.9만 BEFORE → AFTER 벡터 도해',
+      'LIVE 상시 작동 체험존 액션 카드 & 1F 모토피아/2F 대형가전 동선 보드',
+    ],
+  },
+];
+
+// ==================== 메뉴 2: 가격표 도크 & 손글씨 특가 ====================
+export type HandWriteRenderMode = 'marker_print' | 'blank_sheet';
+
+export interface DockHandPopFields {
+  topTargetKicker: string;
+  tileKeyword: string; // 예: '단독특가' -> [단][독][특][가] 자동 타일화
+  twoLineSubHeadline: string;
+  handWriteMode: HandWriteRenderMode;
+  brandCat: string;
+  modelCode: string;
+  featureOneLine: string;
+  specPills: string;
+  listPrice: string;
+  salePrice: string;
+  subMonthlyText: string;
+  subPeriodNote: string;
+  cardBenefitNote: string;
+  showAllCareBar: boolean;
+  allCarePrice: string;
+  allCareTitle: string;
+  allCareDesc: string;
+  customImg: string;
+}
+
+export function createDefaultDockHandFields(): DockHandPopFields {
+  return {
+    topTargetKicker: '경기광주 입주민 · 경기광주점만의',
+    tileKeyword: '단독특가',
+    twoLineSubHeadline: '매니저 특별배정 한정 혜택',
+    handWriteMode: 'marker_print',
+    brandCat: 'SAMSUNG · 85형 Micro RGB 4K TV',
+    modelCode: 'KQ85F8500AFXKR',
+    featureOneLine: '낮에도 빛 반사 없는 무반사 패널 · AI 화질 업스케일링 프로',
+    specPills: '무반사 매트 디스플레이, 5년 무상보증 적용, 전문기사 무료배송',
+    listPrice: '540',
+    salePrice: '429',
+    subMonthlyText: '월 49,900원',
+    subPeriodNote: '60개월 구독 · 제휴카드+프리드 결합 기준',
+    cardBenefitNote: '제휴카드 최대 35만 캐시백 · 전월 실적 조건 충족 시',
+    showAllCareBar: true,
+    allCarePrice: '50,000원',
+    allCareTitle: '가전수리 올케어 안심보장',
+    allCareDesc: '어디서 샀든 우리집 가전 최대 34개 · 2년간 수리비 걱정 끝',
+    customImg: '',
+  };
+}
+
+// ==================== 메뉴 3: BEST 3 · VS 스펙 비교 보드 ====================
+export interface CompareModelColumn {
+  id: string;
+  rankNum: 1 | 2 | 3;
+  rankBadge: string;
+  brand: string;
+  modelName: string;
+  modelCode: string;
+  customImg: string;
+  summaryChips: string;
+  specValues: [string, string, string, string, string];
+  winnerRows: number[]; // 0~4 강조할 우위 스펙 행 인덱스
+  salePriceText: string;
+  subMonthlyText: string;
+  recommendTarget: string;
+  recommendReason: string;
+}
+
+export interface CompareBest3PopFields {
+  categoryTag: string;
+  boardTitle: string;
+  boardSubtitle: string;
+  specRowLabels: [string, string, string, string, string];
+  models: [CompareModelColumn, CompareModelColumn, CompareModelColumn];
+  vsHighlightLabel: string;
+  bottomNotice: string;
+}
+
+export function createDefaultCompareBest3Fields(): CompareBest3PopFields {
+  return {
+    categoryTag: 'LOTTE HIMART GYEONGGI-GWANGJU · CURATION',
+    boardTitle: '올인원 세탁건조기 BEST 3 한눈에 비교',
+    boardSubtitle: '세탁·건조 용량부터 열교환 건조 기술, 분리세탁 여부까지 매대에서 바로 비교하세요',
+    specRowLabels: [
+      '세탁 / 건조 용량',
+      '핵심 건조 방식',
+      '디스플레이 · 조작',
+      '설치 외형 치수',
+      '차별화 핵심 강점',
+    ],
+    models: [
+      {
+        id: 'cmp_1',
+        rankNum: 1,
+        rankBadge: '판매 1위',
+        brand: 'SAMSUNG',
+        modelName: '비스포크 AI 콤보',
+        modelCode: 'WD25DB8995BZ',
+        customImg: '',
+        summaryChips: '국내최대 20kg 이불건조, 7형 와이드 터치',
+        specValues: [
+          '세탁 25kg / 건조 20kg',
+          '대용량 부스터 열교환기',
+          '7형 풀터치 AI 홈 스크린',
+          '686 × 1,110 × 875 mm',
+          '세탁 후 세제함 자동개폐 · 69분 쾌속',
+        ],
+        winnerRows: [0, 2],
+        salePriceText: '374만원',
+        subMonthlyText: '구독 월 42,900원',
+        recommendTarget: '킹사이즈 겨울 이불까지 한 번에 끝내고 싶은 분',
+        recommendReason: '20kg 최대 건조용량과 직관적인 대형 스크린 조작',
+      },
+      {
+        id: 'cmp_2',
+        rankNum: 2,
+        rankBadge: '판매 2위',
+        brand: 'LG전자',
+        modelName: '트롬 오브제 AI 워시콤보',
+        modelCode: 'FH25EAE',
+        customImg: '',
+        summaryChips: '+4kg 미니워시 분리세탁, 딥러닝 AI DD',
+        specValues: [
+          '세탁 25kg / 건조 21kg',
+          '인버터 히트펌프 저온제습',
+          '다이얼 + LCD 스마트 패널',
+          '700 × 1,355 × 830 mm (미니워시 포함)',
+          '하단 +4kg 미니워시 동시 분리세탁',
+        ],
+        winnerRows: [1, 4],
+        salePriceText: '434만원',
+        subMonthlyText: '구독 월 51,900원',
+        recommendTarget: '아기 옷·속옷·수건을 동시 분리세탁하고 싶은 분',
+        recommendReason: '올인원 편의성에 하단 4kg 미니워시 위생 분리 결합',
+      },
+      {
+        id: 'cmp_3',
+        rankNum: 3,
+        rankBadge: '판매 3위',
+        brand: 'LG전자',
+        modelName: '트롬 오브제 워시타워',
+        modelCode: 'WL22GEHU',
+        customImg: '',
+        summaryChips: '세탁·건조 동시 가동, 트루스팀 살균',
+        specValues: [
+          '세탁 25kg / 건조 22kg',
+          '듀얼 인버터 히트펌프 + 스팀',
+          '중앙 원바디 퀵 컨트롤',
+          '700 × 1,890 × 830 mm',
+          '세탁과 건조 동시 가동 · 트루스팀 탈취',
+        ],
+        winnerRows: [0, 4],
+        salePriceText: '341만원',
+        subMonthlyText: '구독 월 38,900원',
+        recommendTarget: '빨래량이 많아 세탁·건조를 동시에 돌려야 하는 다인 가족',
+        recommendReason: '대기 시간 없는 상·하단 동시 운전과 스팀 위생 케어',
+      },
+    ],
+    vsHighlightLabel: '경기광주점 고객 최다 고민 양대 플래그십 맞대결',
+    bottomNotice:
+      '※ 진열된 실물 상품 상단의 1·2·3위 엠블럼 태그로 위치를 바로 확인하실 수 있습니다. (슬림수전 맞춤시공 상담 가능)',
+  };
+}
+
+export interface CompareCategoryPreset {
+  id: string;
+  label: string;
+  mood: PopInteriorMood;
+  fields: CompareBest3PopFields;
+}
+
+export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
+  {
+    id: 'washer_combo_best3',
+    label: '올인원 세탁건조기 BEST 3',
+    mood: 'objet',
+    fields: createDefaultCompareBest3Fields(),
+  },
+  {
+    id: 'tv_flagship_best3',
+    label: '프리미엄 대형 TV BEST 3',
+    mood: 'stone',
+    fields: {
+      categoryTag: 'LOTTE HIMART GYEONGGI-GWANGJU · TV GALLERY',
+      boardTitle: '프리미엄 대형 TV 패널별 BEST 3 비교',
+      boardSubtitle: '거실 채광과 시청 환경에 꼭 맞는 최적의 화질 기술을 한눈에 비교해 보세요',
+      specRowLabels: [
+        '디스플레이 패널 기술',
+        '낮 시간 빛 반사 제어',
+        'AI 화질 · 사운드 엔진',
+        '게이밍 · 주사율 지원',
+        '핵심 체감 강점',
+      ],
+      models: [
+        {
+          id: 'tv_1',
+          rankNum: 1,
+          rankBadge: '판매 1위',
+          brand: 'LG전자',
+          modelName: '올레드 evo 4K TV',
+          modelCode: 'OLED77C5KNA',
+          customImg: '',
+          summaryChips: '자발광 퍼펙트 블랙, 시력보호 무깜빡임',
+          specValues: [
+            '4K 자발광 OLED evo 패널',
+            '저반사 코팅 · 완벽한 암부 표현',
+            '알파9 AI 프로세서 · 버추얼 9.1.2',
+            '4K 144Hz · G-SYNC / FreeSync',
+            '픽셀 단위 자발광으로 영화관급 명암비',
+          ],
+          winnerRows: [0, 3],
+          salePriceText: '404만원',
+          subMonthlyText: '구독 월 48,900원',
+          recommendTarget: '영화·OTT·콘솔 게임을 최고의 몰입감으로 즐기시는 분',
+          recommendReason: '백라이트 번짐 없는 압도적 블랙과 초슬림 밀착 디자인',
+        },
+        {
+          id: 'tv_2',
+          rankNum: 2,
+          rankBadge: '판매 2위',
+          brand: 'SAMSUNG',
+          modelName: 'Micro RGB · Neo QLED',
+          modelCode: 'KQ75RH85AFXKR',
+          customImg: '',
+          summaryChips: '무반사 매트 패널, 초고휘도 컬러볼륨',
+          specValues: [
+            'Micro RGB · 퀀텀 Mini LED',
+            '글레어프리 무반사 기술 (형광등 비침 0%)',
+            '3세대 AI 4K 프로세서 · 무빙사운드',
+            '4K 144Hz · AI 오토 게임모드',
+            '햇빛 드는 밝은 거실에서도 선명한 고휘도',
+          ],
+          winnerRows: [1, 2],
+          salePriceText: '359만원',
+          subMonthlyText: '구독 월 41,900원',
+          recommendTarget: '남향 밝은 거실에서 낮 시간 TV 시청이 많으신 가족',
+          recommendReason: '창문·조명 비침을 잡아주는 무반사 패널과 압도적 밝기',
+        },
+        {
+          id: 'tv_3',
+          rankNum: 3,
+          rankBadge: '판매 3위',
+          brand: 'TCL',
+          modelName: 'SQD-Mini LED 초대형 TV',
+          modelCode: '85C7L',
+          customImg: '',
+          summaryChips: '초대형 가성비 끝판왕, B&O 사운드',
+          specValues: [
+            'SQD-Mini LED · HVA 2.0 패널',
+            '광시야각 저반사 코팅',
+            'BT.2020 100% 색역 · Bang & Olufsen 음향',
+            '4K 144Hz VRR 게이밍 최적화',
+            '합리적 예산으로 거실을 채우는 85~98형 대화면',
+          ],
+          winnerRows: [4],
+          salePriceText: '249만원',
+          subMonthlyText: '무상 A/S 연장 가능',
+          recommendTarget: '합리적인 가격에 85인치 이상 초대형 화면을 원하시는 분',
+          recommendReason: '동급 인치 대비 뛰어난 가격 경쟁력과 B&O 사운드 탑재',
+        },
+      ],
+      vsHighlightLabel: '자발광 OLED 블랙 vs 무반사 Micro RGB 고휘도 맞대결',
+      bottomNotice:
+        '※ 벽 타공 없는 무타공 TV 시공(일반벽 29.9만) 및 가전수리 올케어(5만원) 동시 신청 가능합니다.',
+    },
+  },
+  {
+    id: 'kitchen_disposer_best3',
+    label: '음식물처리기 · 주방가전 BEST 3',
+    mood: 'objet',
+    fields: {
+      categoryTag: 'LOTTE HIMART GYEONGGI-GWANGJU · KITCHEN BEST',
+      boardTitle: '음식물처리기 인기 BEST 3 정밀 비교',
+      boardSubtitle: '처리 용량부터 소음, 탈취 필터 구조까지 우리 집 주방에 맞는 모델을 골라보세요',
+      specRowLabels: [
+        '처리 방식 · 감량률',
+        '1회 처리 용량',
+        '탈취 · 필터 시스템',
+        '작동 소음 · 소비전력',
+        '핵심 편의 포인트',
+      ],
+      models: [
+        {
+          id: 'kit_1',
+          rankNum: 1,
+          rankBadge: '판매 1위',
+          brand: 'CUCKOO',
+          modelName: '쿠쿠 에코웨일 MEGA',
+          modelCode: 'CFD-D301DCNW',
+          customImg: '',
+          summaryChips: '3L 대용량 건조분쇄, 초고온 살균',
+          specValues: [
+            '고온 건조 분쇄식 (최대 95% 감량)',
+            '3.0L 넉넉한 대용량',
+            '복합 활성탄 대용량 탈취 필터',
+            '저소음 야간모드 · 고효율 히팅',
+            '중간 투입 가능 · 자동 세척 모드 지원',
+          ],
+          winnerRows: [1, 4],
+          salePriceText: '54.9만원',
+          subMonthlyText: '구독 월 15,900원',
+          recommendTarget: '3~4인 가족이라 하루 음식물 배출량이 넉넉한 가정',
+          recommendReason: '3L 대용량 건조분쇄와 구독 필터 정기 케어 지원',
+        },
+        {
+          id: 'kit_2',
+          rankNum: 2,
+          rankBadge: '판매 2위',
+          brand: 'MINIX',
+          modelName: '미닉스 더 플렌더 PRO',
+          modelCode: 'MNFD-120G',
+          customImg: '',
+          summaryChips: '한 뼘 슬림 디자인, 자동 보관모드',
+          specValues: [
+            '고온 건조 분쇄 + 미생물 하이브리드',
+            '2.0L 실속 용량',
+            '3중 스마트 활성탄 탈취',
+            '도서관급 19.8dB 초저소음',
+            '가로 19.5cm 슬림핏으로 싱크대 틈새 쏙',
+          ],
+          winnerRows: [3, 4],
+          salePriceText: '46.9만원',
+          subMonthlyText: '제휴카드 즉시할인',
+          recommendTarget: '조리대 공간이 좁은 신혼부부 · 1~2인 가구',
+          recommendReason: '한 뼘 폭의 슬림한 미니멀 디자인과 도서관급 저소음',
+        },
+        {
+          id: 'kit_3',
+          rankNum: 3,
+          rankBadge: '판매 3위',
+          brand: 'CUCHEN',
+          modelName: '쿠첸 제로핏 3L',
+          modelCode: 'CFD-C300W',
+          customImg: '',
+          summaryChips: '96% 강력 감량, 3중 탈취 케어',
+          specValues: [
+            '고온 히팅 맷돌 분쇄식 (96% 감량)',
+            '3.0L 패밀리 용량',
+            '3중 스마트 탈취 + 배기 케어',
+            '저진동 브러시리스 모터',
+            '직관적인 원터치 작동과 분리 세척 내솥',
+          ],
+          winnerRows: [0],
+          salePriceText: '49.9만원',
+          subMonthlyText: '올케어 보증 가능',
+          recommendTarget: '단단한 음식물까지 부피를 확실히 줄이고 싶은 분',
+          recommendReason: '최대 96% 감량률의 강력한 분쇄력과 간편한 내솥 관리',
+        },
+      ],
+      vsHighlightLabel: '3L 패밀리 대용량 vs 19.5cm 초슬림 저소음 맞대결',
+      bottomNotice: '※ 진열 상품 상단 1·2·3위 태그와 실제 내솥 크기를 직접 열어 확인해 보세요.',
+    },
+  },
+];
+
+// ==================== 메뉴 4: 엣지 컷팅 POP 멀티시트 ====================
+export interface CuttingBadgeItem {
+  id: string;
+  rankNum: 0 | 1 | 2 | 3; // 1=골드1위, 2=실버2위, 3=브론즈3위, 0=일반강조
+  topKicker: string; // 예: '롯데하이마트 경기광주점'
+  categoryLabel: string; // 예: '프리미엄 TV'
+  mainTitle: string; // 예: '판매 1위'
+  subCopy: string; // 예: 'OLED77C5 · 압도적 화질'
+  metricBig: string; // 치수/등급형 시안 D용 (예: '58cm', '1등급')
+}
+
+export interface EdgeCuttingPopFields {
+  sheetGrid: '6up' | '4up';
+  showCutLine: boolean;
+  showFoldGuide: boolean; // 하단 1/3 모서리 입체 돌출 테이프 가이드 탭
+  badges: [
+    CuttingBadgeItem,
+    CuttingBadgeItem,
+    CuttingBadgeItem,
+    CuttingBadgeItem,
+    CuttingBadgeItem,
+    CuttingBadgeItem,
+  ];
+}
+
+export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
+  return {
+    sheetGrid: '6up',
+    showCutLine: true,
+    showFoldGuide: true,
+    badges: [
+      {
+        id: 'cut_1',
+        rankNum: 1,
+        topKicker: '롯데하이마트 경기광주점',
+        categoryLabel: '프리미엄 TV',
+        mainTitle: '판매 1위',
+        subCopy: '고객 최다 선택 베스트셀러',
+        metricBig: 'NO.1',
+      },
+      {
+        id: 'cut_2',
+        rankNum: 2,
+        topKicker: '롯데하이마트 경기광주점',
+        categoryLabel: '프리미엄 TV',
+        mainTitle: '판매 2위',
+        subCopy: '밝은 거실 무반사 추천모델',
+        metricBig: 'NO.2',
+      },
+      {
+        id: 'cut_3',
+        rankNum: 3,
+        topKicker: '롯데하이마트 경기광주점',
+        categoryLabel: '프리미엄 TV',
+        mainTitle: '판매 3위',
+        subCopy: '초대형 대화면 가성비 히트',
+        metricBig: 'NO.3',
+      },
+      {
+        id: 'cut_4',
+        rankNum: 0,
+        topKicker: 'MANAGER CURATION',
+        categoryLabel: '점장 특별배정',
+        mainTitle: '강력 추천',
+        subCopy: '후회 없는 실사용 만족도 1등',
+        metricBig: 'PICK',
+      },
+      {
+        id: 'cut_5',
+        rankNum: 0,
+        topKicker: 'SPACE SOLUTION',
+        categoryLabel: '좁은 다용도실 OK',
+        mainTitle: '슬림핏 설치',
+        subCopy: '슬림수전 시공으로 깔끔 해결',
+        metricBig: '58cm',
+      },
+      {
+        id: 'cut_6',
+        rankNum: 0,
+        topKicker: 'SMART LIVING',
+        categoryLabel: '원룸 · 오피스텔',
+        mainTitle: '1인가구 추천',
+        subCopy: '공간 차지 없는 실속 인기템',
+        metricBig: '1등급',
+      },
+    ],
+  };
+}
+
+/**
+ * BEST 3 비교표의 1·2·3위 모델을 1초 만에 엣지 컷팅 POP 6종 시트로 동기화 (본사 검수 순위 불일치 0% 보장)
+ */
+export function buildCompanionCuttingFromCompare(
+  cmp: CompareBest3PopFields,
+  branchName = '경기광주점',
+  prevCutting?: EdgeCuttingPopFields
+): EdgeCuttingPopFields {
+  const base = prevCutting || createDefaultEdgeCuttingFields();
+  const shortCat =
+    cmp.boardTitle
+      .replace(/BEST\s*3.*/i, '')
+      .replace(/인기|정밀|패널별|한눈에|비교/g, '')
+      .trim() || '주력가전';
+  const [m1, m2, m3] = cmp.models;
+
+  return {
+    ...base,
+    badges: [
+      {
+        id: 'cut_1',
+        rankNum: 1,
+        topKicker: `롯데하이마트 ${branchName}`,
+        categoryLabel: shortCat,
+        mainTitle: '판매 1위',
+        subCopy: `${m1.brand} ${m1.modelName}`,
+        metricBig: '1위',
+      },
+      {
+        id: 'cut_2',
+        rankNum: 2,
+        topKicker: `롯데하이마트 ${branchName}`,
+        categoryLabel: shortCat,
+        mainTitle: '판매 2위',
+        subCopy: `${m2.brand} ${m2.modelName}`,
+        metricBig: '2위',
+      },
+      {
+        id: 'cut_3',
+        rankNum: 3,
+        topKicker: `롯데하이마트 ${branchName}`,
+        categoryLabel: shortCat,
+        mainTitle: '판매 3위',
+        subCopy: `${m3.brand} ${m3.modelName}`,
+        metricBig: '3위',
+      },
+      {
+        id: 'cut_4',
+        rankNum: 0,
+        topKicker: `${branchName} 핵심 포인트`,
+        categoryLabel: m1.modelName,
+        mainTitle: (m1.summaryChips.split(',')[0] || '베스트 추천').trim(),
+        subCopy: m1.salePriceText ? `특별혜택가 ${m1.salePriceText}` : m1.recommendReason,
+        metricBig: 'BEST',
+      },
+      {
+        id: 'cut_5',
+        rankNum: 0,
+        topKicker: `${branchName} 핵심 포인트`,
+        categoryLabel: m2.modelName,
+        mainTitle: (m2.summaryChips.split(',')[0] || '인기 추천').trim(),
+        subCopy: m2.salePriceText ? `특별혜택가 ${m2.salePriceText}` : m2.recommendReason,
+        metricBig: 'HOT',
+      },
+      {
+        id: 'cut_6',
+        rankNum: 0,
+        topKicker: `${branchName} 안심 혜택`,
+        categoryLabel: '가전수리 올케어',
+        mainTitle: '34개 품목 보장',
+        subCopy: '어디서 산 가전이든 수리비 걱정 끝',
+        metricBig: '5만원',
+      },
+    ],
+  };
+}
+
+// ==================== 메뉴 5: 설치솔루션 · 체험 · 동선 안내 ====================
+export type SolutionDiagramKind =
+  | 'slim_faucet'
+  | 'no_drill_tv'
+  | 'live_stanbyme'
+  | 'live_mirai'
+  | 'floor_wayfinding'
+  | 'mobile_saving';
+
+export type WayfindingArrowDir = 'up' | 'down' | 'right' | 'left';
+
+export interface SolutionExpPopFields {
+  diagramKind: SolutionDiagramKind;
+  topKicker: string;
+  painQuestion: string;
+  mainHeadline: string;
+  subLead: string;
+  beforeTitle: string;
+  beforeDesc: string;
+  afterTitle: string;
+  afterDesc: string;
+  priceLabel1: string;
+  priceValue1: string;
+  priceLabel2: string;
+  priceValue2: string;
+  trustChecklist: string;
+  actionCallout: string;
+  arrowDir: WayfindingArrowDir;
+  zone1Badge: string;
+  zone1Title: string;
+  zone1Desc: string;
+  zone2Badge: string;
+  zone2Title: string;
+  zone2Desc: string;
+}
+
+export function createDefaultSolutionExpFields(): SolutionExpPopFields {
+  return {
+    diagramKind: 'slim_faucet',
+    topKicker: 'SPACE & INSTALL SOLUTION · 설치 고민 완벽 해결',
+    painQuestion: '좁은 다용도실 · 툭 튀어나온 수도꼭지 때문에 대용량 세탁건조기 포기하셨나요?',
+    mainHeadline: '슬림수전 맞춤 시공으로 직렬 · 콤보 깔끔 설치!',
+    subLead: '벽면 돌출 폭을 확 줄여 문 걸림·앞 튀어나옴 없이 빌트인처럼 반듯하게 맞춰 드립니다',
+    beforeTitle: '시공 전 · 일반 돌출 수전',
+    beforeDesc: '수도꼭지와 호스가 앞으로 12~15cm 튀어나와 세탁기가 앞으로 밀리고 도어 간섭 발생',
+    afterTitle: '시공 후 · 경기광주점 슬림수전',
+    afterDesc: '벽면 초밀착 슬림수전 교체로 공간 최대 10cm 확보 · 워시타워·AI 콤보 완벽 수납',
+    priceLabel1: '슬림수전 맞춤제작 · 전문시공',
+    priceValue1: '99,000원',
+    priceLabel2: '사전 방문 공간 실측 상담',
+    priceValue2: '무료 지원',
+    trustChecklist: '국내 정품 황동·스테인리스 자재, 누수 방지 안심 시공, 매대 위 실물 수전 샘플 비치',
+    actionCallout: '지금 매대 위의 실물 슬림수전 샘플을 직접 확인하시고 매니저에게 우리 집 설치 가능 여부를 문의하세요!',
+    arrowDir: 'up',
+    zone1Badge: '2F · 현재 층 프리미엄 대형가전관',
+    zone1Title: '빌트인 · 냉장고 · 김치냉장고 · 세탁건조기 · 주방소형',
+    zone1Desc: '웨딩·입주 다품목 패키지 및 가전 구독 · 올케어 전문 설계 상담',
+    zone2Badge: '1F · 모토피아 & IT 체험관',
+    zone2Title: '모바일 휴대폰 상담존 · PC · 음향기기 · 타건샵',
+    zone2Desc: '통신 3사 즉시개통 · 자급제 · 중고폰 최대 보상 & 인터넷·TV 통신비 절약 꿀팁',
+  };
+}
+
+export interface SolutionPresetOption {
+  id: SolutionDiagramKind;
+  label: string;
+  recommendedVariant: 'A' | 'B' | 'C';
+  mood: PopInteriorMood;
+  patch: Partial<SolutionExpPopFields>;
+}
+
+export const SOLUTION_EXP_PRESETS: readonly SolutionPresetOption[] = [
+  {
+    id: 'slim_faucet',
+    label: '슬림수전 맞춤시공 (9.9만)',
+    recommendedVariant: 'A',
+    mood: 'objet',
+    patch: createDefaultSolutionExpFields(),
+  },
+  {
+    id: 'no_drill_tv',
+    label: '무타공 직공TV 설치 (29.9만)',
+    recommendedVariant: 'A',
+    mood: 'stone',
+    patch: {
+      diagramKind: 'no_drill_tv',
+      topKicker: 'NO-DRILL WALL MOUNT · 전세 · 신축 타일벽 손상 0%',
+      painQuestion: '벽에 구멍 뚫기 부담스러운 아트월 · 전셋집, 벽걸이 TV 망설이셨나요?',
+      mainHeadline: '구멍 ZERO! 롯데하이마트 무타공 벽걸이 TV 시공',
+      subLead: '기존 콘센트 단자함 내부 골조를 활용해 타일 파손 없이 완벽 밀착하고 이사 시 100% 원상복구됩니다',
+      beforeTitle: '일반 타공 벽걸이 설치',
+      beforeDesc: '대리석·포세린 타일 4~8곳 드릴 타공으로 균열 위험 및 퇴거 시 원상복구 비용 발생',
+      afterTitle: '하이마트 직공 무타공 설치',
+      afterDesc: '벽면 타공 0개 · 선 숨김 매립 마감 · 특허 국내산 고강도 브라켓으로 흔들림 없이 고정',
+      priceLabel1: '일반벽 (89형 이하 기준)',
+      priceValue1: '299,000원',
+      priceLabel2: '가벽 보강 시공 (89형 이하)',
+      priceValue2: '379,000원',
+      trustChecklist: '특허 등록 100% 국내산 자재, 전기공사업 면허 전문가 시공, 브라켓 5년·시공 A/S 3년 보장',
+      actionCallout: '부스 상단에 설치된 실제 무타공 브라켓 구조를 직접 눈으로 확인해 보세요!',
+    },
+  },
+  {
+    id: 'live_stanbyme',
+    label: '스탠바이미 화면회전 LIVE 체험',
+    recommendedVariant: 'B',
+    mood: 'objet',
+    patch: {
+      diagramKind: 'live_stanbyme',
+      topKicker: 'LIVE EXPERIENCE ZONE · 상시 작동 체험존',
+      painQuestion: '침대 옆·식탁·아이 방 어디든 굴러가는 나만의 무빙 스크린',
+      mainHeadline: '화면을 직접 돌리고 터치해 보세요!',
+      subLead: '세로 직캠부터 OTT·지상파 안테나 연결까지, 지금 켜져 있는 화면을 자유롭게 조작해 보실 수 있습니다',
+      priceLabel1: '제휴카드 + 구독 결합 월 체감가',
+      priceValue1: '월 22,600원대~',
+      priceLabel2: '안테나 연결 시 지상파 시청',
+      priceValue2: '즉시 가능',
+      trustChecklist: '가로·세로 회전 스와이프 테스트, 후면 버튼 원터치 화면 분리 체험, 무상보증 5년 구독 설계',
+      actionCallout: '마음껏 만져보신 뒤 궁금한 점이나 우리 집 구독 체감가는 옆 매니저에게 바로 물어보세요!',
+    },
+  },
+  {
+    id: 'live_mirai',
+    label: '미라이 스피커 음성명료도 LIVE 체험',
+    recommendedVariant: 'B',
+    mood: 'stone',
+    patch: {
+      diagramKind: 'live_mirai',
+      topKicker: 'CLEAR VOICE EXPERIENCE · 부모님 효도 선물 1순위',
+      painQuestion: 'TV 볼륨을 크게 키워도 뉴스·드라마 대사가 웅얼거려 잘 안 들리셨나요?',
+      mainHeadline: '볼륨은 그대로, 또렷해진 말소리를 직접 들어보세요!',
+      subLead: '특허 곡면 사운드 기술이 배경 소음은 줄이고 아나운서·배우의 음성만 또렷하게 방 안 전체로 전달합니다',
+      priceLabel1: '청음 테스트 상태',
+      priceValue1: '상시 ON 작동중',
+      priceLabel2: '가전수리 올케어 동시 가입',
+      priceValue2: '즉시 지원',
+      trustChecklist: '일본 병원·은행·공항 5만 곳 이상 도입 검증, 복잡한 설정 없이 케이블 1개로 연결 끝, 시니어 맞춤 선물 추천',
+      actionCallout: '지금 바로 앞에 서서 일반 TV 스피커와 말소리 선명도 차이를 직접 귀로 비교해 보세요!',
+    },
+  },
+  {
+    id: 'floor_wayfinding',
+    label: '1F 모토피아 ↔ 2F 대형가전 층별 동선',
+    recommendedVariant: 'C',
+    mood: 'impact',
+    patch: {
+      diagramKind: 'floor_wayfinding',
+      topKicker: 'LOTTE HIMART GYEONGGI-GWANGJU · FLOOR GUIDE',
+      painQuestion: '찾으시는 가전과 전문 상담 코너 위치를 한눈에 확인하세요',
+      mainHeadline: '경기광주점 층별 안내 & 이번 주 집중 혜택',
+      subLead: '1층 IT·모바일 체험관부터 2층 프리미엄 혼수·입주 대형가전관까지 원스톱으로 비교하세요',
+      arrowDir: 'up',
+      zone1Badge: '2F · 프리미엄 대형·주방가전관',
+      zone1Title: '빌트인 · 냉장고 · 김치냉장고 · 세탁건조기 · 주방소형',
+      zone1Desc: '웨딩·이사 다품목 최대 혜택 & 가전 구독 · 슬림수전 전문 상담',
+      zone2Badge: '1F · 모토피아 & 모바일 전문관',
+      zone2Title: '휴대폰 상담존 · PC · 노트북 · 음향기기 · 타건샵',
+      zone2Desc: '통신 3사 · 자급제 즉시개통 & 중고폰 최대 80만원 현금 보상',
+      actionCallout: '안내된 각 코너 상담석에서 기다림 없이 바로 맞춤 견적과 체험을 도와드립니다!',
+    },
+  },
+  {
+    id: 'mobile_saving',
+    label: '1F 모바일 · 통신비 절약 상담존 유도',
+    recommendedVariant: 'C',
+    mood: 'impact',
+    patch: {
+      diagramKind: 'mobile_saving',
+      topKicker: 'MOBILE & TELECOM SAVING DESK · 공식 인증 판매점',
+      painQuestion: '매달 나가는 휴대폰 · 인터넷 · TV 요금, 혹시 더 내고 계시진 않나요?',
+      mainHeadline: '1층 모바일 상담존에서 통신비 절약 꿀팁 받아가세요!',
+      subLead: 'SKT · KT · LG U+ 통신 3사 비교부터 알뜰 요금제·자급제·중고폰 즉시 보상까지 투명하게 설계해 드립니다',
+      arrowDir: 'right',
+      zone1Badge: '혜택 01 · 휴대폰 교체 시',
+      zone1Title: '쓰던 중고폰 반납 최대 80만원 즉시 보상',
+      zone1Desc: '아이폰 · 갤럭시 최신 플래그십 즉시 개통 및 데이터 완벽 이전',
+      zone2Badge: '혜택 02 · 인터넷 + TV 결합 시',
+      zone2Title: '우리 가족 통신비 진단 & 대형가전 동시구매 추가 혜택',
+      zone2Desc: '약정 만료 확인부터 최대 사은 혜택까지 3분 무료 진단',
+      actionCallout: '지금 바로 1층 모바일 상담존에 앉아 부담 없이 요금 진단만 받아보셔도 좋습니다!',
+    },
+  },
+];
+
+// ==================== 본사 ISP 3.0 필수 제출 사진 12컷 원클릭 프리셋 ====================
+export interface Isp30CornerPreset {
+  no: number;
+  circleNum: string;
+  cornerName: string;
+  shotTitle: string;
+  hubMenu: StorePopHubMenuId;
+  tpl:
+    | 'everyday'
+    | 'limited'
+    | 'package'
+    | 'display'
+    | 'dock_hand'
+    | 'compare_best3'
+    | 'edge_cutting'
+    | 'solution_exp';
+  variant: 'A' | 'B' | 'C' | 'D';
+  fmt: string;
+  mood: PopInteriorMood;
+  vmdRule: string;
+  applyHint: string;
+}
+
+export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
+  {
+    no: 1,
+    circleNum: '①',
+    cornerName: '입구',
+    shotTitle: '매장 입구 · 외부 A보드 안내',
+    hubMenu: 'solution_exp',
+    tpl: 'solution_exp',
+    variant: 'C',
+    fmt: 'A3',
+    mood: 'impact',
+    vmdRule: '지나가는 고객에게 핵심 혜택(중고폰 보상·혼수세일)과 매장 층별 위치가 동시에 보일 것',
+    applyHint: '입구 양면 A보드용 1F·2F 층별 & 핵심 혜택 강조 시안 자동 세팅',
+  },
+  {
+    no: 2,
+    circleNum: '②',
+    cornerName: '동선',
+    shotTitle: '고객 주동선 · 층별 안내',
+    hubMenu: 'solution_exp',
+    tpl: 'solution_exp',
+    variant: 'C',
+    fmt: 'A3',
+    mood: 'impact',
+    vmdRule: '1F·2F 층별 행사·위치 안내 명확 / 바닥 부착 시 고객 정방향 가독 및 들뜸 없음',
+    applyHint: '계단·엘리베이터 주동선 층별 안내 보드 자동 세팅',
+  },
+  {
+    no: 3,
+    circleNum: '③',
+    cornerName: '가격표',
+    shotTitle: '단독특가 손글씨 가격표',
+    hubMenu: 'dock_hand',
+    tpl: 'dock_hand',
+    variant: 'B',
+    fmt: 'A4',
+    mood: 'impact',
+    vmdRule: '코팅 후 매직 작성(또는 리얼 마카 인쇄) / 지점명과 적힌 가격이 실제 판매가와 100% 일치',
+    applyHint: '경기광주점 단독특가 입체 낱글자 타일 + 마카 특가 시안 자동 세팅',
+  },
+  {
+    no: 4,
+    circleNum: '④',
+    cornerName: '밥솥',
+    shotTitle: '밥솥 코너 판매 1·2·3위',
+    hubMenu: 'edge_cutting',
+    tpl: 'edge_cutting',
+    variant: 'A',
+    fmt: 'CUTTING_A3_6UP',
+    mood: 'objet',
+    vmdRule: '판매 1·2·3위 밥솥 상단 모서리 / 아래 1/3만 테이프를 붙여 상품 밖으로 튀어나오게 입체 부착',
+    applyHint: '전기압력밥솥 판매 1·2·3위 크라운 엠블럼 컷팅 시트 자동 세팅',
+  },
+  {
+    no: 5,
+    circleNum: '⑤',
+    cornerName: '생활',
+    shotTitle: '생활 소형가전 BEST 3 비교',
+    hubMenu: 'compare_best3',
+    tpl: 'compare_best3',
+    variant: 'A',
+    fmt: 'A3_LANDSCAPE',
+    mood: 'objet',
+    vmdRule: '비교 POP 속 3개 모델이 주변에 모두 실물 진열 / 컷팅 POP 순위와 TOP 3 순위 일치',
+    applyHint: '선반 상단 가로형 BEST 3 비교 매트릭스 자동 세팅',
+  },
+  {
+    no: 6,
+    circleNum: '⑥',
+    cornerName: '주방',
+    shotTitle: '주방(음식물처리기) BEST 3 비교',
+    hubMenu: 'compare_best3',
+    tpl: 'compare_best3',
+    variant: 'A',
+    fmt: 'A3_LANDSCAPE',
+    mood: 'objet',
+    vmdRule: '품목별 차이 비교 POP를 비교 상품 옆 눈높이에 연출 / 비교 POP 바닥 연출 절대 금지',
+    applyHint: '음식물처리기 BEST 3 스펙·추천대상 비교표 자동 세팅',
+  },
+  {
+    no: 7,
+    circleNum: '⑦',
+    cornerName: 'TV',
+    shotTitle: 'TV 스톤월 판매 1·2·3위 컷팅',
+    hubMenu: 'edge_cutting',
+    tpl: 'edge_cutting',
+    variant: 'A',
+    fmt: 'CUTTING_A3_6UP',
+    mood: 'stone',
+    vmdRule: 'TV 판매 1·2·3위 상단 모서리 입체 강조 / 순위 변동 시 즉시 교체',
+    applyHint: '다크 스톤월 전용 메탈릭 골드·실버·브론즈 TV 1~3위 컷팅 자동 세팅',
+  },
+  {
+    no: 8,
+    circleNum: '⑧',
+    cornerName: '냉장고',
+    shotTitle: '냉장고 혼수 패키지 · 혜택',
+    hubMenu: 'showcase',
+    tpl: 'package',
+    variant: 'A',
+    fmt: 'A3',
+    mood: 'objet',
+    vmdRule: '판매 순위 컷팅 + 상단/옆 혜택 POP 동시 연출 / 상품과 가격표를 가리지 않을 것',
+    applyHint: '웨딩·이사 냉장고 다품목 쇼룸 패키지 보드 자동 세팅',
+  },
+  {
+    no: 9,
+    circleNum: '⑨',
+    cornerName: '김치냉장고',
+    shotTitle: '김치냉장고 가격표 옆 혜택·올케어',
+    hubMenu: 'dock_hand',
+    tpl: 'dock_hand',
+    variant: 'A',
+    fmt: 'ESL_DOCK_4UP',
+    mood: 'objet',
+    vmdRule: '전자가격표 바로 옆·아래에 구독 혜택과 가전수리 올케어(34개 보장) 명확 안내',
+    applyHint: 'ESL 가격표 밀착형 올인원 혜택+올케어 통합 도크 4분할 세팅',
+  },
+  {
+    no: 10,
+    circleNum: '⑩',
+    cornerName: '세탁기',
+    shotTitle: '세탁건조기 슬림수전 · 설치 장점',
+    hubMenu: 'solution_exp',
+    tpl: 'solution_exp',
+    variant: 'A',
+    fmt: 'A4',
+    mood: 'objet',
+    vmdRule: '설치 공간·슬림수전 등 실용 장점 안내 / 상판·바닥 부착 시 코팅 후 고객 정방향 밀착',
+    applyHint: '경기광주점 실물 슬림수전(9.9만) BEFORE→AFTER 솔루션 보드 세팅',
+  },
+  {
+    no: 11,
+    circleNum: '⑪',
+    cornerName: '모바일',
+    shotTitle: '1F 모바일 상담존 안내',
+    hubMenu: 'solution_exp',
+    tpl: 'solution_exp',
+    variant: 'C',
+    fmt: 'A3',
+    mood: 'impact',
+    vmdRule: '휴대폰 매장 위치·통신비 절약 상담 안내 / 안내한 자리에서 즉시 상담 가능',
+    applyHint: '1층 모바일 통신비 절약 & 중고폰 보상 안내 보드 세팅',
+  },
+  {
+    no: 12,
+    circleNum: '⑫',
+    cornerName: '체험',
+    shotTitle: '스탠바이미 · 미라이 LIVE 체험존',
+    hubMenu: 'solution_exp',
+    tpl: 'solution_exp',
+    variant: 'B',
+    fmt: 'A5_2UP',
+    mood: 'stone',
+    vmdRule: '체험 상품은 항상 전원이 켜지고 작동될 것 / 체험에서 즉시 상담으로 연결',
+    applyHint: '상시 전원 ON LIVE 체험존 액션 카드(A5 2분할) 자동 세팅',
+  },
+];
