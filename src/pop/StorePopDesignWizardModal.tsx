@@ -67,9 +67,14 @@ export const StorePopDesignWizardModal: React.FC<StorePopDesignWizardModalProps>
 
   const getSavedVariantForKind = (k: StorePopMasterKind): SubVariantKind => {
     if (k === 'everyday') return currentSpec.everydayVariant || 'A';
-    if (k === 'limited') return currentSpec.limitedVariant || 'A';
+    if (k === 'limited') return currentSpec.limitedVariant || 'B';
     if (k === 'package') return currentSpec.packageVariant || 'A';
-    return currentSpec.displayVariant || 'A';
+    if (k === 'display') return currentSpec.displayVariant || 'C';
+    if (k === 'dock_hand') return currentSpec.dockHandVariant || 'A';
+    if (k === 'compare_best3') return currentSpec.compareVariant || 'A';
+    if (k === 'edge_cutting') return currentSpec.cuttingVariant || 'A';
+    if (k === 'solution_exp') return currentSpec.solutionVariant || 'A';
+    return 'A';
   };
 
   const [step, setStep] = useState<1 | 2>(1);
