@@ -1503,7 +1503,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                   onClick={() => handleShortcutClick('guide-sub')}
                   className="py-2.5 px-3 rounded-xl bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#111827] border border-[#D1D5DB] text-xs font-extrabold cursor-pointer whitespace-nowrap"
                 >
-                  프리드 안내서 →
+                  Hi구독플러스 →
                 </button>
               )}
             </div>
