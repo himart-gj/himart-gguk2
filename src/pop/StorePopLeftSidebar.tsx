@@ -11,7 +11,6 @@ import {
   Unlock,
 } from 'lucide-react';
 import { DisplayCatalogEntry } from './displayTypes';
-import { FreePopTextBox } from './storePopPaletteAndTypo';
 import {
   CustomPopTemplateDef,
   resolvePrimaryCategoryForSpec,
@@ -80,6 +79,12 @@ export interface StorePopLeftSidebarProps {
   onDownloadPng: () => void;
   onOpenTvFullscreen: () => void;
   onDownloadTvMp4: () => void;
+  workingDeletedDesignIds?: string[];
+  savedDeletedDesignIds?: string[];
+  onDeleteDesignOption?: (designId: string) => void;
+  onSaveDesignListAsDefault?: () => void;
+  onRevertUnsavedDesignList?: () => void;
+  onFactoryRestoreDesigns?: (onlyCurrentCategory?: boolean) => void;
   notify: (msg: string) => void;
 }
 
@@ -119,6 +124,12 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
   onDownloadPng,
   onOpenTvFullscreen,
   onDownloadTvMp4,
+  workingDeletedDesignIds,
+  savedDeletedDesignIds,
+  onDeleteDesignOption,
+  onSaveDesignListAsDefault,
+  onRevertUnsavedDesignList,
+  onFactoryRestoreDesigns,
   notify,
 }) => {
   const activeCat = resolvePrimaryCategoryForSpec(spec);
@@ -147,7 +158,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
           </span>
           <span className="inline-flex items-center gap-1 shrink-0">
             <span className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[10px] font-extrabold text-[#191F28] dark:text-slate-200 max-w-[90px] truncate">
-              {spec.store.branchName}
+              {spec.store.branchName || '비움'}
             </span>
             {showStoreCfg ? (
               <ChevronUp className="w-3.5 h-3.5 text-[#6B7684]" />
@@ -161,7 +172,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
           <div className="px-3 pb-3 pt-1 border-t border-[#E5E8EB] dark:border-slate-800 space-y-2">
             <div className="grid grid-cols-2 gap-1.5">
               <div>
-                <label className={labelCls}>지점명</label>
+                <label className={labelCls}>지점명 (비우면 숨김)</label>
                 <input
                   type="text"
                   value={spec.store.branchName}
@@ -175,7 +186,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                 />
               </div>
               <div>
-                <label className={labelCls}>매장 전화번호</label>
+                <label className={labelCls}>매장 전화번호 (비우면 숨김)</label>
                 <input
                   type="text"
                   value={spec.store.tel}
@@ -189,19 +200,36 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
                 />
               </div>
             </div>
-            <div>
-              <label className={labelCls}>주소 · 주차 안내</label>
-              <input
-                type="text"
-                value={spec.store.addr}
-                onChange={(e) =>
-                  setSpec((p) => ({
-                    ...p,
-                    store: { ...p.store, addr: e.target.value },
-                  }))
-                }
-                className={inputCls}
-              />
+            <div className="grid grid-cols-2 gap-1.5">
+              <div>
+                <label className={labelCls}>주소 · 주차 안내 (비우면 숨김)</label>
+                <input
+                  type="text"
+                  value={spec.store.addr}
+                  onChange={(e) =>
+                    setSpec((p) => ({
+                      ...p,
+                      store: { ...p.store, addr: e.target.value },
+                    }))
+                  }
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>전화번호 앞 문구 (비우면 번호만)</label>
+                <input
+                  type="text"
+                  value={spec.store.footerPrefix ?? ''}
+                  onChange={(e) =>
+                    setSpec((p) => ({
+                      ...p,
+                      store: { ...p.store, footerPrefix: e.target.value },
+                    }))
+                  }
+                  placeholder="예: 상담 문의"
+                  className={inputCls}
+                />
+              </div>
             </div>
             <div className="flex items-center gap-2 pt-0.5 flex-wrap">
               <button
@@ -335,7 +363,17 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
       {/* 4. 현재 단계 본문 */}
       <div className="min-h-[320px]">
         {currentStep.key === 'type_design_color' && (
-          <StorePopWizardStep1 spec={spec} setSpec={setSpec} notify={notify} />
+          <StorePopWizardStep1
+            spec={spec}
+            setSpec={setSpec}
+            workingDeletedDesignIds={workingDeletedDesignIds}
+            savedDeletedDesignIds={savedDeletedDesignIds}
+            onDeleteDesignOption={onDeleteDesignOption}
+            onSaveDesignListAsDefault={onSaveDesignListAsDefault}
+            onRevertUnsavedDesignList={onRevertUnsavedDesignList}
+            onFactoryRestoreDesigns={onFactoryRestoreDesigns}
+            notify={notify}
+          />
         )}
 
         {currentStep.key === 'model_spec_price' && (
@@ -415,14 +453,6 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
               다음 ({steps[curIdx + 1].shortTitle})
             </span>
             <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setActiveStepKey(steps[0].key)}
-            className="flex-1 h-10 px-4 rounded-xl bg-[#191F28] dark:bg-blue-600 text-white text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <span>처음 1단계(유형·색상)로 이동</span>
           </button>
         )}
       </div>
