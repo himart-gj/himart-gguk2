@@ -33,7 +33,17 @@ export type StorePopMasterKind =
   | 'compare_best3'
   | 'edge_cutting'
   | 'solution_exp';
-export type BuiltinVariantKind = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+export type BuiltinVariantKind =
+  | 'A'
+  | 'B'
+  | 'C'
+  | 'D'
+  | 'E'
+  | 'F'
+  | 'G'
+  | 'H'
+  | 'I'
+  | 'J';
 export type SubVariantKind = BuiltinVariantKind | `custom_${string}`;
 export type StorePopFormat =
   | 'A4'
@@ -156,6 +166,7 @@ export interface StoreBranchInfo {
   branchName: string;
   tel: string;
   addr: string;
+  footerPrefix?: string;
   showFooter: boolean;
 }
 
@@ -174,6 +185,7 @@ export interface SinglePopFields {
   brandCat: string;
   modelCode: string;
   specs: string;
+  priceLabel?: string;
   basePrice: string;
   finalPrice: string;
   saveOverride: string;
@@ -189,6 +201,7 @@ export interface DisplayPopFields {
   modelCode: string;
   headline: string;
   specs: string;
+  priceLabel?: string;
   listPrice: string;
   displayPrice: string;
   showExtraCard: boolean;
@@ -218,6 +231,7 @@ export interface PackagePopFields {
   title: string;
   saleMode: PackageSaleMode;
   subMonths: string;
+  priceLabel?: string;
   baseTotal: string;
   finalTotal: string;
   saveOverride: string;
@@ -406,7 +420,7 @@ export const STORE_POP_MASTER_THEMES: MasterThemeMeta[] = [
     tag: '대표메뉴 1 · 단품 주력',
     title: '상시 · 갤러리 단품형',
     shortTitle: '주력단품',
-    desc: '매장 주력·신모델 키아트 쇼카드',
+    desc: '매장 주력·신모델 키아트 & 매거진/브루탈 파격 쇼카드',
   },
   {
     id: 'limited',
@@ -414,7 +428,7 @@ export const STORE_POP_MASTER_THEMES: MasterThemeMeta[] = [
     tag: '대표메뉴 1 · 집중 특가',
     title: '한정특가 · 바우처형',
     shortTitle: '한정특가',
-    desc: '선착순 특가·타공 VIP 바우처 티켓',
+    desc: '선착순 특가·바우처·경매 핀조명·팝아트 붐 쇼카드',
   },
   {
     id: 'display',
@@ -430,7 +444,7 @@ export const STORE_POP_MASTER_THEMES: MasterThemeMeta[] = [
     tag: '대표메뉴 1 · 다품목 세트',
     title: '세트 · 구독 · 0원결합형',
     shortTitle: '세트·패키지',
-    desc: '다품목 쇼룸 · 혼합구독 · 소형 0원 스포트라이트',
+    desc: '다품목 쇼룸 · 혼합구독 · 벤토 룩북 · 시어터 갈라',
   },
   {
     id: 'dock_hand',
@@ -438,31 +452,31 @@ export const STORE_POP_MASTER_THEMES: MasterThemeMeta[] = [
     tag: '대표메뉴 2 · 가격표·손글씨',
     title: '가격표 도크 & 손글씨 특가',
     shortTitle: '도크·손글씨',
-    desc: 'ESL 옆 올인원 도크 · 입체 타일 마카/수기 특가',
+    desc: 'ESL 도크 · 행택 리본 · 타일 · 빛살 · 네온초크 · 스플래시',
   },
   {
     id: 'compare_best3',
     hubMenu: 'compare_best3',
     tag: '대표메뉴 3 · 스펙 비교',
-    title: 'BEST 3 · VS 비교 보드',
+    title: 'BEST 3 · VS · 아레나 비교',
     shortTitle: 'BEST3 비교',
-    desc: 'A3 가로/세로 3열 비교표 · 1:1 VS 맞대결',
+    desc: '포디움 · 1:1 VS · 3단 라인업 · 매트릭스 · 게이지 · 네온아레나',
   },
   {
     id: 'edge_cutting',
     hubMenu: 'edge_cutting',
     tag: '대표메뉴 4 · 입체 컷팅',
-    title: '엣지 컷팅 멀티시트',
+    title: '팝아트 다이컷 멀티시트 (10종)',
     shortTitle: '엣지 컷팅',
-    desc: '메탈릭 1~3위 · 실드 · 말풍선 · 치수 배지 시트',
+    desc: '크라운 · 폭발 · 월계수 · 말풍선 · 테크 · 실사 · 마키 · 그래피티 · 윙 · 웨이브',
   },
   {
     id: 'solution_exp',
     hubMenu: 'solution_exp',
     tag: '대표메뉴 5 · 설치·체험·동선',
-    title: '설치솔루션 · 체험 · 동선',
+    title: '설치솔루션 · 체험 · 동선 · Q&A',
     shortTitle: '설치·체험',
-    desc: '슬림수전·무타공 도해 · LIVE 체험 · 층별 동선',
+    desc: '슬림수전·무타공 도해 · LIVE 체험 · 층별 동선 · 1분 Q&A',
   },
 ];
 
@@ -470,71 +484,95 @@ export const THEME_VARIANT_OPTIONS: Record<StorePopMasterKind, VariantDesignMeta
   everyday: [
     {
       v: 'A',
-      badge: '시안 1-A · 무박스 키아트',
+      badge: '무박스 키아트',
       title: '스위스 갤러리 무박스 포스터',
-      desc: '군더더기 사각 박스를 걷어내고 초대형 타이틀·실사 누끼·146px 오픈 행사가로 압도하는 갤러리 포스터',
+      desc: '사각 박스를 걷어내고 초대형 타이틀·실사 누끼·146px 오픈 행사가로 압도하는 포스터',
     },
     {
       v: 'D',
-      badge: '시안 1-B · 곡선 아치 무대',
+      badge: '곡선 아치 무대',
       title: '투톤 아틀리에 아치 쇼윈도',
       desc: '상단 컬러 벽면 위로 부드러운 아치형 무대가 올라오고 절취선 티켓에 혜택가를 담은 쇼윈도형',
     },
     {
       v: 'B',
-      badge: '딥 컬러벽면 · 오버랩 데크',
+      badge: '딥 컬러블록',
       title: '투톤 컬러블록 쇼카드',
       desc: '진한 컬러 상단 벽면에 큼직한 화이트 타이틀을 얹고 하단 화이트 데크에 행사가를 극대화한 쇼카드',
     },
     {
       v: 'C',
-      badge: '중앙 대칭 타이틀 · 다크골드 독',
+      badge: '중앙 대칭 배너',
       title: '센터 포커스 시그니처 배너',
       desc: '정중앙 초대형 타이틀과 하단 다크·골드 프라이스 독으로 행사가를 각인하는 배너형',
+    },
+    {
+      v: 'E',
+      badge: 'NEW · 보그 화보 표지',
+      title: '보그 매거진 에디토리얼 커버',
+      desc: '초대형 매거진 마스트헤드 위로 제품 실사가 입체 오버랩되고 비대칭 코너 프라이스 스탬프가 꽂히는 파격 화보형',
+    },
+    {
+      v: 'F',
+      badge: 'NEW · 네오 브루탈리즘',
+      title: '사선 스플릿 네오 브루탈 그리드',
+      desc: '굵은 블랙 키라인과 45도 사선 컬러 분할 무대, 하이패션 티켓 스탬프로 시선을 단번에 빼앗는 파격 그리드형',
     },
   ],
   limited: [
     {
       v: 'B',
-      badge: '시안 1-C · 절취선 VIP 티켓',
+      badge: '절취선 VIP 티켓',
       title: '타공 프라이빗 VIP 바우처',
       desc: '좌측 수직 블랙·골드 스파인과 바코드 타공 바우처에 특별 배정 행사가를 새긴 VIP 티켓형',
     },
     {
       v: 'A',
-      badge: '긴급 헤더 · 네온골드 볼트',
+      badge: '긴급 도어버스터',
       title: '메가 도어버스터 볼트',
       desc: '상단 한정수량 긴급 바와 하단 풀블리드 다크·네온골드 가격 볼트로 8m 밖 시선을 사로잡는 특가형',
     },
     {
       v: 'C',
-      badge: '사선 컬러슬래시 · 150px 가격',
+      badge: '사선 컬러슬래시',
       title: '자이언트 사선 슬래시',
       desc: '역동적인 대각선 컬러 슬래시와 원형 혜택 스탬프, 초대형 행사가로 주목도를 높인 슬래시형',
     },
     {
       v: 'D',
-      badge: '풀컬러 그라데이션 · 화이트 무대',
+      badge: '풀컬러 페스타',
       title: '하이볼티지 풀컬러 페스타',
       desc: '비비드 컬러 배경 위 순백색 쇼케이스 카드와 네온 행사가 바로 대비를 극대화한 페스타형',
+    },
+    {
+      v: 'E',
+      badge: 'NEW · 핀조명 옥션',
+      title: '더블 스포트라이트 VIP 옥션 무대',
+      desc: '어두운 극장 무대 위 양쪽 핀조명 광선이 제품을 비추고 골드 경매 패들 가격표가 빛나는 초프리미엄 특가형',
+    },
+    {
+      v: 'F',
+      badge: 'NEW · 팝아트 코믹 붐',
+      title: '팝아트 하프톤 코믹 붐(BOOM) 포스터',
+      desc: '하프톤 망점 패턴과 기울어진 만화 액션 프레임, 폭발 스타버스트 가격표가 결합된 파격 팝아트 특가형',
     },
   ],
   display: [
     {
       v: 'C',
-      badge: '시안 1-D · 골드 이중 보증프레임',
+      badge: '골드 이중 보증프레임',
       title: '진열정품 골드 보증서 프레임',
       desc: '이중 골드 보증 프레임과 딥 네이비·골드 명판으로 전시 정품의 신뢰감과 가격 메리트를 동시에 살린 보증서형',
     },
     {
       v: 'D',
-      badge: '계단식 3단 인하 쇼카드',
+      badge: '계단식 3단 인하',
       title: '프라이스 드롭 스텝 쇼카드',
       desc: '출고가 → 즉시인하 → 최종 진열특가 3단 계단식 보드로 할인 폭을 직관적으로 보여주는 매대형',
     },
     {
       v: 'A',
-      badge: '해저드 스트라이프 · 다크볼트',
+      badge: '해저드 다크볼트',
       title: '클리어런스 다크볼트',
       desc: '상단 사선 해저드 바와 다크·골드 클리어런스 볼트로 현품 단 1대 파격가를 알리는 보드형',
     },
@@ -548,137 +586,220 @@ export const THEME_VARIANT_OPTIONS: Record<StorePopMasterKind, VariantDesignMeta
   package: [
     {
       v: 'A',
-      badge: '시안 2-A · 파노라마 쇼룸',
+      badge: '파노라마 쇼룸',
       title: '플래그십 파노라마 쇼룸',
       desc: '실제 가전 폭 비율대로 정렬된 다품목 쇼룸 무대와 하단 딥 프라이머리·골드 합산 체감가 볼트',
     },
     {
       v: 'C',
-      badge: '시안 2-B · 대화형 빅카피 매거진',
+      badge: '대화형 빅카피',
       title: '노박스 빅카피 매거진',
       desc: '"세탁기+건조기 다 해도 요 금액"처럼 한 줄 대화형 빅카피와 최종 금액 숫자가 시원하게 터지는 잡지 표지형',
     },
     {
       v: 'B',
-      badge: '시안 2-C · 다품목 혼합구독 특화',
+      badge: '혼합구독 · 컬러월',
       title: '컬러월 & 구간별 구독 패키지',
-      desc: '36·60개월 혼합 다품목 구독의 구간별 월 체감가와 Hi구독플러스 만기 100% 환급 혜택을 명쾌히 정리한 쇼룸형',
+      desc: '36·60개월 혼합 다품목 구독의 구간별 월 체감가와 결합 혜택을 명쾌히 정리한 쇼룸형',
     },
     {
       v: 'D',
-      badge: '시안 2-D · 본품 + 소형 체감 0원',
-      title: '본품 + 소형가전 0원 스포트라이트',
-      desc: '주력 가전 옆 원형 스포트라이트 무대에 "+ 결합 시 월 체감 0원" 소형 품목을 부각하는 고전환 티켓형',
+      badge: '본품 + 추가결합 강조',
+      title: '본품 + 추가 결합 스포트라이트',
+      desc: '주력 가전 옆 원형 스포트라이트 무대에 동시 결합 품목 혜택을 부각하는 고전환 티켓형',
+    },
+    {
+      v: 'E',
+      badge: 'NEW · 벤토 룩북 그리드',
+      title: '건축 벤토 그리드 & 영수증 티켓 룩북',
+      desc: '모던 건축 잡지풍 벤토 그리드 무대와 깔끔한 인보이스 영수증 스타일 합산 혜택 티켓을 결합한 파격 세트형',
+    },
+    {
+      v: 'F',
+      badge: 'NEW · 그랜드 시어터 갈라',
+      title: '로얄 더블아치 커튼콜 갈라 세트',
+      desc: '웅장한 골드 더블 아치 쇼룸과 중앙 리본 메달리온 가격 볼트로 혼수·입주 패키지의 격을 높인 갈라 포스터',
     },
   ],
   dock_hand: [
     {
       v: 'A',
-      badge: '시안 3-A · 조각 종이 5장 → 1장 통합',
+      badge: 'ESL 가격표 밀착 도크',
       title: 'ESL 전자가격표 밀착 올인원 도크',
-      desc: '가격표 옆에 딱 붙어 ① 핵심 장점 1줄 + ② 일반가·구독 월체감가 비교 + ③ 가전수리 올케어 5만원 바를 한 장에 통합',
+      desc: '가격표 옆에 딱 붙어 핵심 장점 + 일시불/구독 체감가 + 안심케어를 한 장에 깔끔히 통합',
+    },
+    {
+      v: 'F',
+      badge: 'NEW · 자이언트 행택 리본',
+      title: '백화점 자이언트 행택(Hang-Tag) 프라이스 태그',
+      desc: '상단 금속 아일렛 홀과 사선 코너 리본이 달린 초대형 명품 의류 행택 조형의 파격 일시불·구독 가격표',
     },
     {
       v: 'B',
-      badge: '시안 3-B · 본사 ISP 타일형 진화',
-      title: '입체 낱글자 타일 손글씨 특가',
-      desc: '입력한 키워드가 [단][독][특][가] 입체 정사각 타일로 자동 쪼개지며, 리얼 유성매직 인쇄와 수기용 빈칸을 1초 전환',
+      badge: '입체 낱글자 타일 손글씨',
+      title: '입체 낱글자 타일 마카 손글씨',
+      desc: '입력한 키워드가 [단][독][특][가] 입체 정사각 타일로 자동 쪼개지며 리얼 유성매직/수기 빈칸을 1초 전환',
     },
     {
       v: 'C',
-      badge: '시안 3-C · 본사 ISP 빛살형 진화',
-      title: '톤온톤 선버스트 두 줄 단독특가',
-      desc: '세련된 마이크로 방사형 선버스트 헤더 위에 2줄 임팩트 타이틀과 대형 마카/수기 특가 보드를 배치한 고주목 대지',
+      badge: '빛살 선버스트 손글씨',
+      title: '톤온톤 선버스트 두 줄 마카 특가',
+      desc: '마이크로 방사형 선버스트 헤더 위에 2줄 임팩트 타이틀과 대형 마카/수기 특가 보드를 배치한 고주목 대지',
+    },
+    {
+      v: 'D',
+      badge: 'NEW · 칠판 네온초크 손글씨',
+      title: '카페 칠판 초크아트 & 형광 네온마카 보드',
+      desc: '매트 다크 칠판 보드 위에 형광 옐로·시안·핑크 네온 마카 필기체와 별 스탬프가 발광하는 파격 손글씨',
+    },
+    {
+      v: 'E',
+      badge: 'NEW · 팝아트 스플래시 손글씨',
+      title: '코믹 지그재그 스플래시 & 찢어진 노트 마카 보드',
+      desc: '강렬한 지그재그 폭발 헤더와 살짝 기울어진 스프링 노트 대지 위에 형광 브러시 특가가 꽂히는 팝업 마카형',
     },
   ],
   compare_best3: [
     {
       v: 'A',
-      badge: '비교 스타일 1 · TOP 3 골든 포디움',
+      badge: '스타일 1 · 골든 포디움',
       title: '인기 BEST 3 포디움 & 추천타깃 매트릭스',
-      desc: '1·2·3위 크라운 메달 + 대형 제품 실사 + "이런 분께 딱!" 타깃 태그 + 우위 스펙 자동 하이라이트 표',
+      desc: '1·2·3위 크라운 메달 + 대형 제품 실사 + 추천 타깃 태그 + 우위 스펙 자동 하이라이트 표',
     },
     {
       v: 'B',
-      badge: '비교 스타일 2 · 1:1 양대 라이벌 승부',
+      badge: '스타일 2 · 1:1 라이벌 VS',
       title: '1 : 1 라이벌 VS 스펙 맞대결 아레나',
-      desc: '삼성 vs LG 등 매장 최다 고민 2개 모델을 좌우 대칭 히어로 무대에 올리고 중앙 VS 항목으로 정면 비교',
+      desc: '매장 최다 고민 2개 모델을 좌우 대칭 히어로 무대에 올리고 중앙 VS 항목으로 정면 비교',
     },
     {
       v: 'C',
-      badge: '비교 스타일 3 · 등급별 업셀링 가이드',
+      badge: '스타일 3 · 3단계 라인업',
       title: '실속 · 주력 BEST · 최고급 3단계 라인업',
-      desc: '예산·기능별 [실속 입문 → 매장 최다판매 주력(중앙 스포트라이트) → 최고급 플래그십] 3단 카드 비교표',
+      desc: '예산·기능별 [실속 입문 → 매장 최다판매 주력 → 최고급 플래그십] 3단 카드 비교표',
     },
     {
       v: 'D',
-      badge: '비교 스타일 4 · 백화점 에디토리얼 표',
-      title: '백화점 바잉 가이드 체크리스트 매트릭스',
-      desc: '3~4개 모델의 핵심 스펙·우위 배지·가격·매니저 한줄 총평이 매거진 표처럼 정돈된 고밀도 비교 보드',
+      badge: '스타일 4 · 백화점 매트릭스',
+      title: '백화점 바잉 가이드 체크리스트 (3~4모델)',
+      desc: '3~4개 모델의 핵심 스펙·우위 배지·가격·추천 대상이 백화점 표처럼 정돈된 고밀도 비교 보드',
+    },
+    {
+      v: 'E',
+      badge: 'NEW · 스타일 5 · 퍼포먼스 게이지',
+      title: '비주얼 스탯 게이지 & 핵심 강점 스코어보드',
+      desc: '글자만 빽빽한 표 대신 시각적 퍼포먼스 게이지 바와 우위 트로피 칩으로 3초 만에 차이를 보여주는 파격 비교표',
+    },
+    {
+      v: 'F',
+      badge: 'NEW · 스타일 6 · 다크 네온 아레나',
+      title: '다크 스톤월 네온 링 플래그십 쇼다운',
+      desc: '어두운 TV·세탁가전 스톤월 위에서 순위별 네온 글로우 테두리와 스포트라이트 실사가 압도하는 하이테크 비교 보드',
     },
   ],
   edge_cutting: [
     {
       v: 'A',
-      badge: '커팅 스타일 1 · 크라운 3D 팝아트 순위',
+      badge: '스타일 1 · 크라운 3D 순위',
       title: '크라운 3D 입체 타이포 순위형 (BEST 1·2·3)',
-      desc: '기울어진 3D 입체 글씨 위에 메탈 왕관과 별 리본이 얹히고 글자 모양을 따라 화이트 칼선이 살아 움직이는 순위 엠블럼',
+      desc: '기울어진 3D 입체 글씨 위에 메탈 왕관과 별 리본이 얹히고 글자 모양을 따라 칼선이 움직이는 순위 엠블럼',
     },
     {
       v: 'B',
-      badge: '커팅 스타일 2 · 선버스트 폭발 팝아트',
+      badge: '스타일 2 · 선버스트 폭발',
       title: '팝아트 액션 선버스트 특가형 (단독특가!)',
-      desc: '방사형 폭발 광선·번개·하프톤 도트가 글자 길이에 맞춰 터져 나오는 시선 강탈 팝아트 다이컷 스티커',
+      desc: '방사형 폭발 광선과 번개가 글자 길이에 맞춰 터져 나오는 시선 강탈 팝아트 다이컷 스티커',
     },
     {
       v: 'C',
-      badge: '커팅 스타일 3 · 로얄 골드 월계수 기품',
+      badge: '스타일 3 · 로얄 월계수 기품',
       title: '로얄 월계수 & 리본 보증형 (점장추천)',
       desc: '화려하면서도 기품 있는 백화점 월계수 크레스트와 입체 타이포 윤곽선이 어우러진 VIP 추천 엠블럼',
     },
     {
       v: 'D',
-      badge: '커팅 스타일 4 · 샤우팅 입체 말풍선',
+      badge: '스타일 4 · 샤우팅 말풍선',
       title: '샤우팅 콜아웃 말풍선형 (핵심 장점 어필)',
       desc: '"말만하면 온도조절!", "전기세 걱정 끝!"처럼 제품이 직접 말을 거는 역동적 입체 포인터 타이포 스티커',
     },
     {
       v: 'E',
-      badge: '커팅 스타일 5 · 하이테크 스펙 빅넘버',
+      badge: '스타일 5 · 네온 테크 빅넘버',
       title: '네온 아케이드 스펙 빅넘버형 (Mini LED / 1등급)',
-      desc: '별빛 스파클과 굵은 다중 아웃라인 타이포로 핵심 기술명·용량·등급을 강렬하게 각인하는 테크 스티커',
+      desc: '테크 오빗 링과 별빛 스파클, 다중 아웃라인 타이포로 핵심 기술명·용량·등급을 각인하는 테크 스티커',
     },
     {
       v: 'F',
-      badge: '커팅 스타일 6 · 실사 제품 + 타이포 일체형',
-      title: '제품 미니 누끼 + 입체 타이포 결합형',
-      desc: 'AI 제품 투명 누끼가 입체 타이포 위로 올라오고 제품+글자 전체 실루엣을 하나의 다이컷 칼선이 감싸는 프리미엄 커팅',
+      badge: '스타일 6 · 실사 제품+타이포',
+      title: '제품 미니 누끼 + 입체 타이포 일체형',
+      desc: 'AI 제품 투명 누끼 메달리온과 입체 타이포 전체 실루엣을 하나의 다이컷 칼선이 일체형으로 감싸는 프리미엄 커팅',
+    },
+    {
+      v: 'G',
+      badge: 'NEW · 스타일 7 · 브로드웨이 마키',
+      title: '브로드웨이 아치 전구 마키 & 페넌트 쇼타임형',
+      desc: '레트로 극장 아치 간판과 반짝이는 마키 전구 도트, 제비꼬리 페넌트가 글자 폭에 맞춰 늘어나는 화려한 쇼타임 커팅',
+    },
+    {
+      v: 'H',
+      badge: 'NEW · 스타일 8 · 스트리트 그래피티',
+      title: '스트리트 대각 슬래시 & 썬더 윙 팝아트형',
+      desc: '역동적인 좌우 번개 날개와 아티스트 마스킹 테이프 슬래시, 페인트 스플래시 별이 터지는 Z세대 감성 파격 커팅',
+    },
+    {
+      v: 'I',
+      badge: 'NEW · 스타일 9 · 로얄 윙 왁스실링',
+      title: '로얄 골드 윙(Wing) & 왁스 실링 인장형',
+      desc: '16각 로얄 왁스 실링 로제트와 좌우 황금 트로피 날개가 글자 길이에 따라 활짝 펼쳐지는 백화점 최상위 품격 커팅',
+    },
+    {
+      v: 'J',
+      badge: 'NEW · 스타일 10 · 3D 무지개 아치웨이브',
+      title: '3D 곡선 아치 웨이브 & 메가폰 붐 타이포형',
+      desc: '글자 자체가 둥근 무지개 아치 곡선을 타고 휘어지며 입체 메가폰과 하트·스타 버스트가 함께 춤추는 곡선 타이포 커팅',
     },
   ],
   solution_exp: [
     {
       v: 'A',
-      badge: '시안 6-A · BEFORE → AFTER 도해',
+      badge: '스타일 1 · BEFORE → AFTER 도해',
       title: '설치 고민 해결 솔루션 보드 (슬림수전·무타공)',
-      desc: '좁은 세탁실 슬림수전(9.9만)과 벽 타공 0% 무타공 TV(29.9만)의 시공 전·후 구조 도해와 확정 시공가를 명쾌히 안내',
+      desc: '슬림수전(9.9만)과 무타공 TV(29.9만)의 시공 전·후 구조 도해와 확정 시공가를 명쾌히 안내',
     },
     {
       v: 'B',
-      badge: '시안 6-B · 액정 가림 없는 스탠드형',
+      badge: '스타일 2 · LIVE 체험 유도',
       title: 'LIVE 상시 작동 체험존 액션 카드',
-      desc: '상시 전원 ON 인디케이터와 "화면을 직접 돌려보세요 / 말소리를 직접 들어보세요" 행동 유도 카피로 체험→상담을 연결',
+      desc: '상시 전원 ON 인디케이터와 직접 조작·청음 유도 카피로 고객 체험을 상담으로 즉시 연결',
     },
     {
       v: 'C',
-      badge: '시안 6-C · 입구·계단·모니터 후면 겸용',
+      badge: '스타일 3 · 층별 동선 안내',
       title: '1F·2F 층별 동선 & 모바일 상담존 안내 보드',
-      desc: '1F 모토피아·통신비 절약 상담존과 2F 대형가전관 동선을 큼직한 방향 화살표로 안내하며 모니터 뒷면 가림판으로도 활용',
+      desc: '1F 모토피아·통신비 절약 상담존과 2F 대형가전관 동선을 큼직한 방향 화살표로 안내',
+    },
+    {
+      v: 'D',
+      badge: 'NEW · 스타일 4 · 1분 핵심 Q&A',
+      title: '매니저 1분 핵심 Q&A 체크카드 (3문 3답)',
+      desc: '고객이 구매 전 가장 망설이는 설치·구독·수거 3대 질문을 말풍선 Q&A 카드로 시원하게 해결하는 파격 인포그래픽',
     },
   ],
 };
 
 export function isBuiltinVariant(v: string): v is BuiltinVariantKind {
-  return v === 'A' || v === 'B' || v === 'C' || v === 'D' || v === 'E' || v === 'F';
+  return (
+    v === 'A' ||
+    v === 'B' ||
+    v === 'C' ||
+    v === 'D' ||
+    v === 'E' ||
+    v === 'F' ||
+    v === 'G' ||
+    v === 'H' ||
+    v === 'I' ||
+    v === 'J'
+  );
 }
 
 export function getHubMenuForTpl(tpl: StorePopMasterKind): StorePopHubMenuId {
@@ -761,8 +882,8 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
     gold: '#C6922C',
     aura: 'rgba(198,146,44,0.22)',
     dark: false,
-    kicker: '1월 새해 첫 혜택',
-    period: '01.01 — 01.31',
+    kicker: '새해 첫 특별혜택',
+    period: '',
     lead: '새해의 시작을 여는 프리미엄 가전 큐레이션',
     headline: '신년 · 설맞이 베스트 가전 특별전',
   },
@@ -779,8 +900,8 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
     gold: '#0EA5E9',
     aura: 'rgba(37,99,235,0.18)',
     dark: false,
-    kicker: '2월 신학기 · 새출발',
-    period: '02.01 — 02.28',
+    kicker: '신학기 · 새출발 특별혜택',
+    period: '',
     lead: '새로운 출발을 응원하는 스마트 리빙 & IT 제안',
     headline: '신학기 · 새출발 인기 가전 추천전',
   },
@@ -797,8 +918,8 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
     gold: '#EC4899',
     aura: 'rgba(225,29,72,0.16)',
     dark: false,
-    kicker: '3월 봄 웨딩 · 입주',
-    period: '03.01 — 03.31',
+    kicker: '봄 웨딩 · 입주 추천',
+    period: '',
     lead: '설레는 첫 공간을 채우는 오브제 · 비스포크 라인업',
     headline: '봄 웨딩 · 이사 주력 가전 특별전',
   },
@@ -815,8 +936,8 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
     gold: '#14B8A6',
     aura: 'rgba(5,150,105,0.18)',
     dark: false,
-    kicker: '4월 클린 홈 케어',
-    period: '04.01 — 04.30',
+    kicker: '클린 홈 케어 추천',
+    period: '',
     lead: '미세먼지 걱정 없는 쾌적한 사계절 실내 공기 설계',
     headline: '클린 · 에어 · 의류케어 추천 대전',
   },
@@ -833,8 +954,8 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
     gold: '#D97706',
     aura: 'rgba(220,38,38,0.16)',
     dark: false,
-    kicker: '5월 가정의 달 스페셜',
-    period: '05.01 — 05.31',
+    kicker: '가정의 달 스페셜',
+    period: '',
     lead: '소중한 가족에게 전하는 가장 실속 있고 품격 있는 선물',
     headline: '가정의 달 감사 선물 · 건강가전 대전',
   },
@@ -851,8 +972,8 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
     gold: '#06B6D4',
     aura: 'rgba(2,132,199,0.19)',
     dark: false,
-    kicker: '6월 냉방가전 집중혜택',
-    period: '06.01 — 06.30',
+    kicker: '냉방가전 집중혜택',
+    period: '',
     lead: '본격 무더위 전 빠른 설치와 시원한 혜택으로 미리 준비하세요',
     headline: '여름 대비 에어컨 · 냉방가전 특별전',
   },
@@ -869,8 +990,8 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
     gold: '#FF5A36',
     aura: 'rgba(0,85,255,0.18)',
     dark: false,
-    kicker: '7월 쿨 썸머 페스타',
-    period: '07.01 — 07.31',
+    kicker: '쿨 썸머 페스타',
+    period: '',
     lead: '한여름 무더위를 시원하게 식혀줄 냉방 · 주방 베스트셀러',
     headline: '쿨 썸머 냉방 · 냉장가전 총결산',
   },
@@ -887,8 +1008,8 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
     gold: '#10B981',
     aura: 'rgba(230,0,18,0.15)',
     dark: false,
-    kicker: '8월 고효율 1등급 추천',
-    period: '08.01 — 08.31',
+    kicker: '고효율 1등급 추천',
+    period: '',
     lead: '전기요금 부담은 낮추고 성능은 높인 에너지 1등급 주력 모델',
     headline: '으뜸 고효율 1등급 가전 특별전',
   },
@@ -905,8 +1026,8 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
     gold: '#B47B28',
     aura: 'rgba(180,123,40,0.20)',
     dark: false,
-    kicker: '9월 한가위 · 가을입주',
-    period: '09.01 — 09.30',
+    kicker: '한가위 · 가을입주',
+    period: '',
     lead: '풍요로운 명절 효도 선물과 가을 이사 필수 가전을 한자리에',
     headline: '한가위 감사 · 가을 입주 특별 기획전',
   },
@@ -923,8 +1044,8 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
     gold: '#A16207',
     aura: 'rgba(234,88,12,0.17)',
     dark: false,
-    kicker: '10월 가을 리빙 · 웨딩',
-    period: '10.01 — 10.31',
+    kicker: '가을 리빙 · 웨딩',
+    period: '',
     lead: '가구장처럼 깔끔하게 들어맞는 빌트인 · 키친핏 인테리어 가전',
     headline: '가을 웨딩 · 키친핏 인테리어 특별전',
   },
@@ -941,8 +1062,8 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
     gold: '#EAB308',
     aura: 'rgba(234,179,8,0.22)',
     dark: false,
-    kicker: '11월 블랙 메가 페스타',
-    period: '11.01 — 11.30',
+    kicker: '블랙 메가 페스타',
+    period: '',
     lead: '일 년 중 가장 강력한 혜택 · 김치냉장고 & 대형가전 총집결',
     headline: '블랙프라이데이 · 김장가전 메가세일',
   },
@@ -959,18 +1080,16 @@ export const MONTHLY_THEMES_12: MonthlyThemeToken[] = [
     gold: '#C89B3C',
     aura: 'rgba(200,155,60,0.22)',
     dark: false,
-    kicker: '12월 연말 총결산 혜택',
-    period: '12.01 — 12.31',
+    kicker: '연말 총결산 특별혜택',
+    period: '',
     lead: '올 한 해 가장 사랑받은 히트 가전 마지막 결산 베스트 혜택',
     headline: '연말 총결산 베스트 가전 그랜드 세일',
   },
 ];
 
 /**
- * 테마 + 디자인 시안 + 월별 컬러 기준 기본 문구 생성기 (미리보기 및 신규 주제 전환용)
- */
-/**
- * 테마 + 디자인 시안 + 월별 컬러 기준 기본 문구 생성기 (미리보기 및 신규 주제 전환용)
+ * 테마 + 디자인 시안 + 판매 유형(일반/구독) 기준 기본 문구 생성기
+ * - 임의 고정 날짜('08.01 — 08.31' 등)나 입력하지 않은 카드/프리드 문구를 절대 강제 주입하지 않음
  */
 export function applyThemeVariantMonthPreset(
   prev: StorePopSpec,
@@ -978,8 +1097,9 @@ export function applyThemeVariantMonthPreset(
   variant: SubVariantKind,
   month: number
 ): StorePopSpec {
-  const th = MONTHLY_THEMES_12.find((t) => t.m === month) || MONTHLY_THEMES_12[0];
-  const bv: 'A' | 'B' | 'C' | 'D' = (variant === 'A' || variant === 'B' || variant === 'C' || variant === 'D') ? variant : 'A';
+  const th = MONTHLY_THEMES_12.find((t) => t.m === month) || MONTHLY_THEMES_12[11];
+  const bv = isBuiltinVariant(variant) ? variant : 'A';
+  const isSubSingle = prev.singleSaleKind === 'sub' || prev.primaryCategory === 'sub_single';
 
   const next: StorePopSpec = {
     ...prev,
@@ -997,104 +1117,98 @@ export function applyThemeVariantMonthPreset(
   };
 
   if (tpl === 'everyday') {
-    const headlineByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
-      A: `${th.shortSeason} 베스트 추천 가전`,
-      B: `매장 강력추천 · ${th.shortSeason} 주력가전`,
-      C: `이 스펙에 이 금액 · ${th.m}월 추천특가`,
-      D: th.headline,
-    };
-    const kickerByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
-      A: `BEST PICK · ${th.m}월 주력`,
-      B: `STORE CHOICE · ${th.kicker}`,
-      C: `추천 주력 모델 특별혜택`,
-      D: th.kicker,
-    };
     next.single = {
       ...prev.single,
-      kicker: kickerByVar[bv],
-      period: th.period,
-      lead: th.lead,
-      headline: headlineByVar[bv],
-      benefit:
-        prev.single.benefit ||
-        '제휴카드 캐시백 및 매장 특별 혜택 적용 기준 (전월 실적 조건 충족 시)',
+      kicker: isSubSingle
+        ? `${prev.salesCalc.subPeriod}개월 무상케어 가전구독`
+        : `BEST PICK · 매장 주력 추천`,
+      period: prev.single.period,
+      lead: isSubSingle
+        ? '초기 목돈 부담 없이 무상 A/S 연장과 정기 케어를 한 번에 누리세요'
+        : th.lead,
+      headline: isSubSingle
+        ? bv === 'E' || bv === 'F'
+          ? '부담 없는 월 구독으로 프리미엄 가전 완성'
+          : `${th.shortSeason} 인기 가전 구독 특별전`
+        : bv === 'B'
+        ? `매장 강력추천 · ${th.shortSeason} 주력가전`
+        : bv === 'C'
+        ? `이 스펙에 이 혜택 · 주력 추천특가`
+        : bv === 'E'
+        ? `${th.shortSeason} 플래그십 에디토리얼 픽`
+        : bv === 'F'
+        ? `지금 주목할 하이엔드 베스트 가전`
+        : `${th.shortSeason} 베스트 추천 가전`,
+      priceLabel: isSubSingle ? '월 체감 구독료' : '최대 혜택 행사가',
     };
   } else if (tpl === 'limited') {
-    const headlineByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
-      A: `${th.shortSeason} 선착순 도어버스터 특가`,
-      B: `${th.shortSeason} VIP 바우처 특별행사가`,
-      C: `망설이면 품절! ${th.m}월 단독 집중특가`,
-      D: `오늘만 이 혜택가! ${th.m}월 페스타 특가`,
-    };
-    const kickerByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
-      A: `${th.m}월 긴급 도어버스터`,
-      B: 'VIP SPECIAL VOUCHER',
-      C: 'HOT DEAL · 집중특가',
-      D: 'FESTA SPECIAL · 파격혜택',
-    };
-    const stockByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
-      A: '선착순 5대 한정',
-      B: '특별배정 한정수량',
-      C: '선착순 긴급물량',
-      D: '페스타 단독 한정수량',
-    };
     next.single = {
       ...prev.single,
-      kicker: kickerByVar[bv],
-      stockBadge: stockByVar[bv],
-      period: `${th.period} (소진 시 조기마감)`,
-      lead: `${th.shortSeason} 시즌 가장 강력한 체감 행사가로 준비했습니다`,
-      headline: headlineByVar[bv],
-      benefit:
-        prev.single.benefit ||
-        '한정수량 특별가 · 제휴카드 캐시백 반영 기준 (전월 실적 조건 충족 시)',
+      kicker: isSubSingle
+        ? 'VIP SUBSCRIPTION SPECIAL'
+        : bv === 'B'
+        ? 'VIP SPECIAL VOUCHER'
+        : bv === 'E'
+        ? 'SPOTLIGHT VIP SPECIAL'
+        : bv === 'F'
+        ? 'POP-ART SUPER DEAL'
+        : 'HOT DEAL · 집중특가',
+      stockBadge: isSubSingle ? '구독 특별배정 혜택' : '특별배정 한정수량',
+      period: prev.single.period,
+      lead: isSubSingle
+        ? '제휴카드 · Hi구독플러스 결합으로 매월 부담을 확 낮췄습니다'
+        : `${th.shortSeason} 시즌 가장 강력한 체감 행사가로 준비했습니다`,
+      headline: isSubSingle
+        ? '가전 구독 월 체감가 집중 혜택전'
+        : bv === 'B'
+        ? `${th.shortSeason} VIP 바우처 특별행사가`
+        : bv === 'C'
+        ? `망설이면 품절! 매장 단독 집중특가`
+        : bv === 'E'
+        ? `핀조명 집중! 오늘의 스페셜 배정 특가`
+        : bv === 'F'
+        ? `초특가 폭발! 매니저 특별할인 찬스`
+        : `${th.shortSeason} 선착순 도어버스터 특가`,
+      priceLabel: isSubSingle ? '월 체감 구독료' : '선착순 특별 행사가',
     };
   } else if (tpl === 'package') {
-    const isSubMode = prev.pkg.saleMode === 'sub';
+    const isSubMode = prev.pkg.saleMode === 'sub' || prev.primaryCategory === 'sub_set';
     const itemCnt = prev.pkg.items.length;
     const cntLabel = itemCnt >= 2 ? `${itemCnt}품목 ` : '다품목 ';
-    const titleByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
-      A: isSubMode
-        ? `${cntLabel}구독 다 해도 매월 이 금액`
-        : `${th.shortSeason} ${cntLabel}스페셜 세트`,
-      B: isSubMode
-        ? `${th.shortSeason} ${cntLabel}통합 구독 패키지`
-        : `${th.shortSeason} 공간맞춤 쇼룸 세트`,
-      C: `이 모든 걸 다 해도 요 금액`,
-      D: prev.pkg.zeroAddonEnabled
-        ? `주력가전 구독하면 인기 소형가전 월 체감 0원`
-        : `${cntLabel}동시 혜택으로 이 금액에`,
-    };
     next.pkg = {
       ...prev.pkg,
-      period: th.period,
-      subKicker: `${th.shortSeason} 고객 최다 선택 다품목 구성`,
-      title: titleByVar[bv],
+      period: prev.pkg.period,
+      subKicker: isSubMode
+        ? '36·60개월 맞춤 설계 · 무상케어 다품목 구독'
+        : `${th.shortSeason} 고객 최다 선택 다품목 구성`,
+      title: isSubMode
+        ? bv === 'D'
+          ? '주력가전 구독 시 추가 결합 특별혜택'
+          : `${cntLabel}구독 다 해도 매월 이 금액`
+        : bv === 'C'
+        ? '이 모든 걸 다 해도 요 금액'
+        : `${th.shortSeason} ${cntLabel}스페셜 세트`,
+      priceLabel: isSubMode ? '월 통합 체감 구독료' : '세트 최종 혜택 행사가',
     };
   } else if (tpl === 'display') {
-    const headlineByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
-      A: `${th.m}월 진열 현품 메가 클리어런스`,
-      B: `진열 정품 단 1대, 파격 인하 특가`,
-      C: `매장 보증 전시정품 스페셜 행사가`,
-      D: `출고가 대비 확 낮춘 진열 1대 특가`,
-    };
-    const badgeByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
-      A: '진열현품 마지막 1대',
-      B: '현품 파격 인하',
-      C: '매장보증 전시정품',
-      D: '선착순 1대 즉시할인',
-    };
-    const gradeByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
-      A: 'DISPLAY LAST 01',
-      B: 'S급 컨디션 정품',
-      C: '전문 매니저 검수보증',
-      D: '정품 동일 무상보증',
-    };
     next.display = {
       ...prev.display,
-      badgeText: badgeByVar[bv],
-      conditionGrade: gradeByVar[bv],
-      headline: headlineByVar[bv],
+      badgeText: bv === 'C' ? '매장보증 전시정품' : '진열현품 마지막 1대',
+      conditionGrade: bv === 'C' ? '전문 매니저 검수보증' : 'S급 컨디션 정품',
+      headline:
+        bv === 'C'
+          ? '매장 보증 전시정품 스페셜 행사가'
+          : '진열 정품 단 1대, 파격 인하 특가',
+      priceLabel: '전시정품 최종 행사가',
+    };
+  } else if (tpl === 'dock_hand') {
+    next.dockHand = {
+      ...prev.dockHand,
+      tileKeyword: isSubSingle ? '구독특가' : prev.dockHand.tileKeyword || '단독특가',
+      priceLabel: isSubSingle ? '월 체감 구독료' : '최대 혜택 구매 체감가',
+      priceTopBadge: isSubSingle
+        ? `${prev.salesCalc.subPeriod}개월 무상케어 구독`
+        : '일시불 · 카드 · 결합 최대혜택',
     };
   }
 
@@ -1110,7 +1224,7 @@ export function applySmartThemeVariantTransition(
   nextVariant: SubVariantKind,
   nextMonth: number
 ): StorePopSpec {
-  const th = MONTHLY_THEMES_12.find((t) => t.m === nextMonth) || MONTHLY_THEMES_12[0];
+  const th = MONTHLY_THEMES_12.find((t) => t.m === nextMonth) || MONTHLY_THEMES_12[11];
 
   if (prev.tpl === nextTpl) {
     let nextSolution = prev.solution;
@@ -1149,22 +1263,30 @@ export function applySmartThemeVariantTransition(
   let carriedBrandCat = '';
   let carriedSpecs = '';
   let carriedImg = '';
+  let carriedBasePrice = '';
+  let carriedFinalPrice = '';
 
   if (prev.tpl === 'everyday' || prev.tpl === 'limited') {
     carriedModel = prev.single.modelCode;
     carriedBrandCat = prev.single.brandCat;
     carriedSpecs = prev.single.specs;
     carriedImg = prev.single.customImg;
+    carriedBasePrice = prev.single.basePrice;
+    carriedFinalPrice = prev.single.finalPrice;
   } else if (prev.tpl === 'display') {
     carriedModel = prev.display.modelCode;
     carriedBrandCat = prev.display.brandCat;
     carriedSpecs = prev.display.specs;
     carriedImg = prev.display.customImg;
+    carriedBasePrice = prev.display.listPrice;
+    carriedFinalPrice = prev.display.displayPrice;
   } else if (prev.tpl === 'dock_hand') {
     carriedModel = prev.dockHand.modelCode;
     carriedBrandCat = prev.dockHand.brandCat;
-    carriedSpecs = prev.dockHand.featureOneLine;
+    carriedSpecs = prev.dockHand.specPills || prev.dockHand.featureOneLine;
     carriedImg = prev.dockHand.customImg;
+    carriedBasePrice = prev.dockHand.listPrice;
+    carriedFinalPrice = prev.dockHand.salePrice;
   } else if (prev.tpl === 'package' && prev.pkg.items.length > 0) {
     const first = prev.pkg.items[0];
     carriedModel = first.model || '';
@@ -1180,6 +1302,8 @@ export function applySmartThemeVariantTransition(
     brandCat: carriedBrandCat || prev.single.brandCat,
     specs: carriedSpecs || prev.single.specs,
     customImg: carriedImg || prev.single.customImg,
+    basePrice: carriedBasePrice || prev.single.basePrice,
+    finalPrice: carriedFinalPrice || prev.single.finalPrice,
   };
 
   baseTransition.display = {
@@ -1188,16 +1312,18 @@ export function applySmartThemeVariantTransition(
     brandCat: carriedBrandCat || prev.display.brandCat,
     specs: carriedSpecs || prev.display.specs,
     customImg: carriedImg || prev.display.customImg,
+    listPrice: carriedBasePrice || prev.display.listPrice,
+    displayPrice: carriedFinalPrice || prev.display.displayPrice,
   };
 
-  if (carriedModel || carriedBrandCat) {
-    baseTransition.dockHand = {
-      ...baseTransition.dockHand,
-      modelCode: carriedModel || prev.dockHand.modelCode,
-      brandCat: carriedBrandCat || prev.dockHand.brandCat,
-      customImg: carriedImg || prev.dockHand.customImg,
-    };
-  }
+  baseTransition.dockHand = {
+    ...baseTransition.dockHand,
+    modelCode: carriedModel || prev.dockHand.modelCode,
+    brandCat: carriedBrandCat || prev.dockHand.brandCat,
+    customImg: carriedImg || prev.dockHand.customImg,
+    listPrice: carriedBasePrice || prev.dockHand.listPrice,
+    salePrice: carriedFinalPrice || prev.dockHand.salePrice,
+  };
 
   if (nextTpl === 'package') {
     if (prev.pkg.items.length > 0) {
@@ -1211,7 +1337,7 @@ export function applySmartThemeVariantTransition(
         items: [
           {
             id: 'pk_carried_' + Date.now().toString(36),
-            cat: carriedBrandCat || '세트 주력 품목',
+            cat: carriedBrandCat,
             model: carriedModel,
             customImg: carriedImg,
             cx: 0.5,
@@ -1226,7 +1352,6 @@ export function applySmartThemeVariantTransition(
     }
   }
 
-  // 메뉴별 최적 기본 출력 규격 자동 추천 전환
   if (nextTpl === 'compare_best3' && nextVariant === 'A' && prev.fmt === 'A4') {
     baseTransition.fmt = 'A3_LANDSCAPE';
   } else if (nextTpl === 'edge_cutting' && (prev.fmt === 'A4' || prev.fmt === 'A3_LANDSCAPE')) {
@@ -1237,6 +1362,7 @@ export function applySmartThemeVariantTransition(
 }
 
 export const HIDDEN_BUILTIN_VARIANTS_KEY = 'himart_store_pop_hidden_variants_v1';
+export const SAVED_DELETED_DESIGN_IDS_KEY = 'himart_store_pop_saved_deleted_designs_v1';
 
 export type HiddenVariantsMap = Record<StorePopMasterKind, BuiltinVariantKind[]>;
 
@@ -1288,6 +1414,50 @@ export function saveHiddenBuiltinVariants(map: HiddenVariantsMap): void {
   } catch {
     // ignore
   }
+}
+
+/**
+ * 1단계 시안 목록에서 사용자가 개별 삭제 후 [기본으로 저장]한 시안 ID 목록 로드
+ * - 저장을 누르지 않고 나갔다 들어오거나 [복원]을 누르면 마지막 저장 상태(또는 초기 전체)로 돌아감
+ */
+export function loadSavedDeletedDesignIds(): string[] {
+  if (typeof localStorage === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(SAVED_DELETED_DESIGN_IDS_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    if (Array.isArray(arr)) {
+      return Array.from(new Set(arr.filter((x): x is string => typeof x === 'string' && x.length > 0)));
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+export function saveDeletedDesignIdsAsDefault(ids: string[]): string[] {
+  const unique = Array.from(new Set(ids.filter((x) => typeof x === 'string' && x.length > 0)));
+  if (typeof localStorage !== 'undefined') {
+    try {
+      if (unique.length === 0) {
+        localStorage.removeItem(SAVED_DELETED_DESIGN_IDS_KEY);
+      } else {
+        localStorage.setItem(SAVED_DELETED_DESIGN_IDS_KEY, JSON.stringify(unique));
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return unique;
+}
+
+export function areDeletedDesignListsEqual(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const setB = new Set(b);
+  for (const x of a) {
+    if (!setB.has(x)) return false;
+  }
+  return true;
 }
 
 export function parseManwonNumber(raw: string | number | null | undefined): number {
@@ -1370,6 +1540,7 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       branchName: '경기광주점',
       tel: '031-767-1044',
       addr: '경기도 광주시 이배재로 8 (탄벌동) · 전용 무료주차 완비',
+      footerPrefix: '상담 문의',
       showFooter: true,
     },
     signature: {
@@ -1378,14 +1549,15 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       editorialSeal: true,
     },
     single: {
-      kicker: `BEST PICK · ${th.m}월 주력`,
+      kicker: 'BEST PICK · 매장 주력 추천',
       stockBadge: '선착순 한정수량',
-      period: th.period,
+      period: '',
       lead: th.lead,
       headline: `${th.shortSeason} 베스트 추천 가전`,
       brandCat: '',
       modelCode: '',
       specs: '',
+      priceLabel: '최대 혜택 행사가',
       basePrice: '',
       finalPrice: '',
       saveOverride: '',
@@ -1393,44 +1565,46 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       customImg: '',
     },
     display: {
-      badgeText: '진열현품 마지막 1대',
-      conditionGrade: 'DISPLAY LAST 01',
+      badgeText: '매장보증 전시정품',
+      conditionGrade: '전문 매니저 검수보증',
       trustPills: '정품 무상 A/S 동일 보증, 전문 매니저 작동 검수 완료, 외관 컨디션 점검 완료',
       brandCat: '',
       modelCode: '',
-      headline: `${th.m}월 진열 현품 메가 클리어런스`,
+      headline: '매장 보증 전시정품 스페셜 행사가',
       specs: '',
+      priceLabel: '전시정품 최종 행사가',
       listPrice: '',
       displayPrice: '',
       showExtraCard: false,
       extraCardPrice: '',
-      benefit: '매장 진열 현품 한정 특가 · 재고 소진 시 조기 마감',
+      benefit: '',
       customImg: '',
     },
     pkg: {
       subKicker: `${th.shortSeason} 고객 최다 선택 다품목 구성`,
-      period: th.period,
+      period: '',
       title: `${th.shortSeason} 다품목 스페셜 세트`,
       saleMode: 'sale',
       subMonths: '60개월',
+      priceLabel: '세트 최종 혜택 행사가',
       baseTotal: '',
       finalTotal: '',
       saveOverride: '',
-      showCardBenefit: true,
-      cardBenefitTitle: '제휴카드 혜택',
-      cardBenefitDesc: '제휴카드 결제 · 캐시백 혜택 반영 (전월 실적 조건 충족 시)',
-      showPreedBenefit: true,
-      preedBenefitTitle: '프리드 결합 혜택',
-      preedBenefitDesc: '하이프리드 결합 가전지원금 반영 (만기 100% 환급 약정 기준)',
-      condNote: '다품목 동시 구매 및 매장 상담 기준 혜택 안내',
+      showCardBenefit: false,
+      cardBenefitTitle: '적용 혜택 요약',
+      cardBenefitDesc: '',
+      showPreedBenefit: false,
+      preedBenefitTitle: 'Hi구독플러스 결합 혜택',
+      preedBenefitDesc: '',
+      condNote: '',
       freePlaced: false,
       subHiPlusCounts: { hi72: 0, hi90: 0, hi108: 0 },
       subCardMonthlyDiscount: 0,
       subCardMinSpendWon: 300000,
       zeroAddonEnabled: false,
-      zeroAddonCat: '인기 소형가전 결합 혜택',
-      zeroAddonModel: '필립스 면도기 / 플럭스 IH밥솥',
-      zeroAddonOrigFee: '월 1.8만원 상당',
+      zeroAddonCat: '',
+      zeroAddonModel: '',
+      zeroAddonOrigFee: '',
       zeroAddonImg: '',
       items: [],
     },
@@ -1458,7 +1632,6 @@ export interface CutoutResultMeta {
 }
 
 export function cutoutImageWithAspect(img: HTMLImageElement): CutoutResultMeta {
-  // 85인치 4K UHD TV 및 A3 350+ DPI 대형 인쇄에서도 제품 실사가 깨지지 않도록 2048px 초고해상도 유지
   const maxDim = 2048;
   const rawW = img.naturalWidth || img.width || 1;
   const rawH = img.naturalHeight || img.height || 1;
@@ -1934,7 +2107,7 @@ export function computePackageSubCalculation(
       ? `${hiPlusSummaryText} · 120개월 만기 시 ${formatWonToManwonCommaStr(
           hiPlusMaturityRefundWon
         )}만원 100% 전액 환급`
-      : 'Hi구독플러스(4만·5만·6만) 결합 시 120개월 만기 납입원금 100% 전액 환급 (도합 최대 12구좌)';
+      : '';
 
   const autoCardTitle = '제휴카드 혜택 · 실적 안내';
   const autoCardDesc =
@@ -1942,7 +2115,7 @@ export function computePackageSubCalculation(
       ? `월 -${formatWonToManwonStr(rawCardMonthlyDiscountWon)}만원 캐시백${
           cardSpendStatusText ? ` · ${cardSpendStatusText}` : ''
         }`
-      : '제휴카드 전월 실적 조건 충족 시 매월 캐시백 혜택';
+      : '';
 
   return {
     defaultPeriod,
@@ -2020,20 +2193,11 @@ export function syncPackageSubAutoFields(pkg: PackagePopFields): PackagePopField
   const updated: PackagePopFields = {
     ...nextBase,
     subMonths: `${calc.representativePeriod}개월`,
+    showPreedBenefit: calc.totalHiPlusAccounts > 0 ? nextBase.showPreedBenefit : false,
     preedBenefitTitle:
-      calc.totalHiPlusAccounts > 0 ||
-      !nextBase.preedBenefitTitle ||
-      nextBase.preedBenefitTitle === '프리드 결합 혜택' ||
-      nextBase.preedBenefitTitle.startsWith('Hi구독플러스')
-        ? calc.autoPreedTitle
-        : nextBase.preedBenefitTitle,
+      calc.totalHiPlusAccounts > 0 ? calc.autoPreedTitle : nextBase.preedBenefitTitle,
     preedBenefitDesc:
-      calc.totalHiPlusAccounts > 0 ||
-      !nextBase.preedBenefitDesc ||
-      nextBase.preedBenefitDesc.includes('하이프리드') ||
-      nextBase.preedBenefitDesc.includes('Hi구독플러스')
-        ? calc.autoPreedDesc
-        : nextBase.preedBenefitDesc,
+      calc.totalHiPlusAccounts > 0 ? calc.autoPreedDesc : '',
   };
 
   if (calc.hasItemMonthlyFees) {
@@ -2049,11 +2213,13 @@ export function syncPackageSubAutoFields(pkg: PackagePopFields): PackagePopField
   if (nextBase.showCardBenefit && calc.rawCardMonthlyDiscountWon > 0) {
     updated.cardBenefitTitle = calc.autoCardTitle;
     updated.cardBenefitDesc = calc.autoCardDesc;
+  } else if (calc.rawCardMonthlyDiscountWon === 0) {
+    updated.showCardBenefit = false;
+    updated.cardBenefitDesc = '';
   }
 
   return updated;
 }
-
 
 export function resolvePrimaryCategoryForSpec(spec: StorePopSpec): PopPrimaryCategory {
   if (spec.primaryCategory) return spec.primaryCategory;
