@@ -39,19 +39,19 @@ import {
 
 const ROOT = process.cwd();
 
-test('1. 5대 대표 메뉴 및 총 21종 디자이너 시안 매핑·출력 규격·12코너 프리셋 무결성 검증', () => {
+test('1. 5대 대표 메뉴 및 디자이너 시안 매핑·출력 규격·12코너 프리셋 무결성 검증', () => {
   assert.equal(STORE_POP_HUB_MENUS.length, 5, '5대 대표 메뉴가 정확히 정의되어야 함');
   const totalBadgeCount = STORE_POP_HUB_MENUS.reduce(
     (acc, m) => acc + Number(m.variantCountLabel.replace(/[^\d]/g, '')),
     0
   );
-  assert.equal(totalBadgeCount, 24, '5대 대표 메뉴의 총 시안 합계가 24종(8+4+3+6+3)이어야 함');
+  assert.equal(totalBadgeCount, 42, '5대 대표 메뉴의 총 시안 합계가 42종(16+6+6+10+4) 짝수여야 함');
 
-  assert.equal(THEME_VARIANT_OPTIONS.dock_hand.length, 3);
-  assert.equal(THEME_VARIANT_OPTIONS.compare_best3.length, 4);
-  assert.equal(THEME_VARIANT_OPTIONS.edge_cutting.length, 6);
-  assert.equal(THEME_VARIANT_OPTIONS.solution_exp.length, 3);
-  assert.equal(THEME_VARIANT_OPTIONS.package.length, 4);
+  assert.equal(THEME_VARIANT_OPTIONS.dock_hand.length, 6);
+  assert.equal(THEME_VARIANT_OPTIONS.compare_best3.length, 6);
+  assert.equal(THEME_VARIANT_OPTIONS.edge_cutting.length, 10);
+  assert.equal(THEME_VARIANT_OPTIONS.solution_exp.length, 4);
+  assert.equal(THEME_VARIANT_OPTIONS.package.length, 6);
 
   const fmtIds = STORE_POP_FORMAT_OPTIONS.map((f) => f.id);
   for (const reqFmt of [
@@ -176,14 +176,14 @@ test('4. BEST 3 비교 보드 -> 1·2·3위 짝꿍 엣지 컷팅 POP 시트 순�
 
 test('5. 5대 대표 메뉴 전 시안(Light / Stone Dark) SSR 정적 렌더링 · 치수 · 금지 문구 0건 통합 검증', () => {
   const renderMatrix: Array<{ tpl: StorePopMasterKind; variants: SubVariantKind[] }> = [
-    { tpl: 'everyday', variants: ['A', 'B', 'C', 'D'] },
-    { tpl: 'limited', variants: ['A', 'B', 'C', 'D'] },
+    { tpl: 'everyday', variants: ['A', 'B', 'C', 'D', 'E', 'F'] },
+    { tpl: 'limited', variants: ['A', 'B', 'C', 'D', 'E', 'F'] },
     { tpl: 'display', variants: ['A', 'B', 'C', 'D'] },
-    { tpl: 'package', variants: ['A', 'B', 'C', 'D'] },
-    { tpl: 'dock_hand', variants: ['A', 'B', 'C'] },
-    { tpl: 'compare_best3', variants: ['A', 'B', 'C'] },
-    { tpl: 'edge_cutting', variants: ['A', 'B', 'C', 'D'] },
-    { tpl: 'solution_exp', variants: ['A', 'B', 'C'] },
+    { tpl: 'package', variants: ['A', 'B', 'C', 'D', 'E', 'F'] },
+    { tpl: 'dock_hand', variants: ['A', 'B', 'C', 'D', 'E', 'F'] },
+    { tpl: 'compare_best3', variants: ['A', 'B', 'C', 'D', 'E', 'F'] },
+    { tpl: 'edge_cutting', variants: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] },
+    { tpl: 'solution_exp', variants: ['A', 'B', 'C', 'D'] },
   ];
 
   const cmpSpec = applySmartThemeVariantTransition(

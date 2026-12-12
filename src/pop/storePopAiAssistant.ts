@@ -48,7 +48,6 @@ export async function generateAiColorPaletteForSpec(params: {
   const { spec, mood, customPrompt } = params;
   const trimmedPrompt = String(customPrompt || '').trim();
 
-  // 한 줄 프롬프트가 없으면 큐레이션 34종 고대비 팔레트에서 즉시 무지연 전환 (클릭마다 확연한 변화 보장)
   if (!trimmedPrompt) {
     return {
       colorConfig: pickAiShuffledPalette(spec.colorConfig, mood || spec.colorConfig.mood),
@@ -411,7 +410,7 @@ export interface AiCompareAutoFillResult {
 
 export async function fetchCompareModelsSpecsWithAi(params: {
   compare: CompareBest3PopFields;
-  targetCount: number; // 2, 3, or 4
+  targetCount: number;
 }): Promise<AiCompareAutoFillResult> {
   const { compare, targetCount } = params;
   const activeModels = compare.models.slice(0, Math.max(2, Math.min(4, targetCount)));
@@ -519,11 +518,11 @@ ${modelListPrompt}
                 modelCode: pm.modelCode || nextModels[i].modelCode,
                 summaryChips: pm.summaryChips || nextModels[i].summaryChips,
                 specValues: [
-                  sv[0] || nextModels[i].specValues[0] || '-',
-                  sv[1] || nextModels[i].specValues[1] || '-',
-                  sv[2] || nextModels[i].specValues[2] || '-',
-                  sv[3] || nextModels[i].specValues[3] || '-',
-                  sv[4] || nextModels[i].specValues[4] || '-',
+                  sv[0] || nextModels[i].specValues[0] || '',
+                  sv[1] || nextModels[i].specValues[1] || '',
+                  sv[2] || nextModels[i].specValues[2] || '',
+                  sv[3] || nextModels[i].specValues[3] || '',
+                  sv[4] || nextModels[i].specValues[4] || '',
                 ],
                 winnerRows: Array.isArray(pm.winnerRows)
                   ? pm.winnerRows.filter((n) => n >= 0 && n <= 4)
@@ -543,7 +542,6 @@ ${modelListPrompt}
     }
   }
 
-  // API 키가 없거나 오프라인일 때도 품목 맞춤 비교항목표 + 스펙 셀 자동 완성 보장
   if (!usedGemini && matchedBlueprint) {
     nextTitle = matchedBlueprint.boardTitle;
     nextSubtitle = matchedBlueprint.boardSubtitle;
@@ -563,7 +561,6 @@ ${modelListPrompt}
     }
   }
 
-  // 각 모델의 실사 투명 누끼 병렬 검색
   let cutoutLoadedCount = 0;
   await Promise.all(
     activeModels.map(async (_, idx) => {
@@ -605,8 +602,19 @@ ${modelListPrompt}
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   3. 4단계 상단 [✨ AI 맞춤 문구 자동 완성] 카피라이팅 엔진
+   3. 4단계 상단 [✨ AI 맞춤 문구 자동 완성] 카피라이팅 엔진 (전 POP·전 칸 100% 커버)
    ═══════════════════════════════════════════════════════════════════════════ */
+interface GeneratedPopCopyBundle {
+  kicker?: string;
+  stockBadge?: string;
+  headline?: string;
+  subhead?: string;
+  priceLabel?: string;
+  tileKeyword?: string;
+  footerNote?: string;
+  specChips?: string;
+}
+
 export async function generateAiCopyForActivePop(
   spec: StorePopSpec
 ): Promise<{ nextSpec: StorePopSpec; usedGemini: boolean; summary: string }> {
@@ -624,13 +632,13 @@ export async function generateAiCopyForActivePop(
               .map((m) => `${m.brand} ${m.modelName}(${m.salePriceText})`)
               .join(', ')}`
           : cat === 'cutting'
-          ? `커팅 POP 대표 품목: ${spec.cutting.badges[0]?.categoryLabel || '인기가전'}, 문구: ${spec.cutting.badges[0]?.mainTitle || '판매 1위'}`
+          ? `커팅 POP 품목: ${spec.cutting.badges[0]?.categoryLabel || '인기가전'}, 문구: ${spec.cutting.badges[0]?.mainTitle || '판매 1위'}`
           : cat === 'general_set' || cat === 'sub_set'
-          ? `세트 구성(${spec.pkg.saleMode === 'sub' ? `${spec.pkg.subMonths} 구독` : '일시불 세트'}): ${spec.pkg.items
+          ? `세트 구성(${cat === 'sub_set' ? `${spec.pkg.subMonths} 구독` : '일시불 세트'}): ${spec.pkg.items
               .map((it) => `${it.cat} ${it.model}`)
               .join(' + ')}, 최종가: ${spec.pkg.finalTotal}`
           : spec.tpl === 'dock_hand'
-          ? `품목/모델: ${spec.dockHand.brandCat} (${spec.dockHand.modelCode}), 행사가: ${spec.dockHand.salePrice}, 구독가: ${spec.dockHand.subMonthlyText}`
+          ? `품목/모델: ${spec.dockHand.brandCat || spec.single.brandCat} (${spec.dockHand.modelCode || spec.single.modelCode}), 행사가: ${spec.dockHand.salePrice || spec.single.finalPrice}, 구독가: ${spec.dockHand.subMonthlyText}`
           : `품목/모델: ${spec.single.brandCat || spec.display.brandCat} (${spec.single.modelCode || spec.display.modelCode}), 스펙: ${spec.single.specs || spec.display.specs}, 최종가: ${spec.single.finalPrice || spec.display.displayPrice}`;
 
       const prompt = `당신은 롯데하이마트 ${branch}의 백화점급 세일즈 POP 카피라이터입니다.
@@ -639,13 +647,17 @@ export async function generateAiCopyForActivePop(
 
 주의사항:
 - "청구할인", "특당", "A동/B동" 같은 내부/금지 표현 절대 사용 금지
+- 일반 판매("general_single", "general_set")일 때는 구독 문구를 섞지 말고, 구독 판매("sub_single", "sub_set")일 때는 36·60개월 구독·무상케어 장점에 집중할 것
 - 고객이 3m 밖에서 보자마자 끌리고 이해되는 간결하고 임팩트 있는 한국어 카피 작성
 아래 JSON 스키마만 출력하세요:
 {
   "kicker": "상단 짧은 배지 문구 (16자 이내)",
+  "stockBadge": "한정수량/특별배정 짧은 배지 (12자 이내)",
   "headline": "메인 대제목 (20자 이내)",
   "subhead": "보조 리드/핵심 장점 한 줄 (34자 이내)",
+  "priceLabel": "가격 상단 라벨 (12자 이내, 예: 최대 혜택 행사가 / 월 체감 구독료)",
   "tileKeyword": "손글씨 타일용 4글자 키워드 (예: 단독특가, 긴급할인, 구독특가)",
+  "specChips": "핵심 장점 키워드 3개 쉼표 구분 (예: 고효율 1등급, AI 맞춤케어, 정품 무상보증)",
   "footerNote": "하단 안내 멘트 (38자 이내)"
 }`;
 
@@ -655,22 +667,18 @@ export async function generateAiCopyForActivePop(
           const resp = await ai.models.generateContent({
             model: mName,
             contents: prompt,
-            config: buildGeminiFastConfig(mName, { maxOutputTokens: 600 }),
+            config: buildGeminiFastConfig(mName, { maxOutputTokens: 650 }),
           });
-          const parsed = extractJsonFromText<{
-            kicker?: string;
-            headline?: string;
-            subhead?: string;
-            tileKeyword?: string;
-            footerNote?: string;
-          }>(String((resp as any)?.text || ''));
+          const parsed = extractJsonFromText<GeneratedPopCopyBundle>(
+            String((resp as any)?.text || '')
+          );
 
           if (parsed && parsed.headline) {
             const next = applyGeneratedCopyPatch(spec, cat, parsed);
             return {
               nextSpec: next,
               usedGemini: true,
-              summary: `AI가 입력된 모델·혜택에 어울리는 맞춤 카피를 작성했습니다!`,
+              summary: 'AI가 현재 POP의 모든 문구 칸을 상품·유형에 딱 맞게 채웠습니다! 불필요한 칸은 지우시면 사라집니다.',
             };
           }
         } catch {
@@ -682,161 +690,248 @@ export async function generateAiCopyForActivePop(
     }
   }
 
-  // 무지연 로컬 스마트 카피라이터 폴백 (API 키 미설정 기기에서도 100% 작동)
+  // 무지연 로컬 스마트 카피라이터 폴백 (전 유형·전 시안 모든 칸 100% 맞춤 완성)
   const productTitle =
     (cat === 'general_set' || cat === 'sub_set'
-      ? spec.pkg.items.map((i) => i.cat).filter(Boolean).slice(0, 2).join('+')
+      ? spec.pkg.items.map((i) => i.cat).filter(Boolean).slice(0, 2).join(' + ')
       : spec.tpl === 'dock_hand'
-      ? spec.dockHand.brandCat
+      ? spec.dockHand.brandCat || spec.single.brandCat
       : spec.single.brandCat || spec.display.brandCat) || '인기 주력 가전';
 
-  const fallbackPatch =
+  const fallbackPatch: GeneratedPopCopyBundle =
     cat === 'sub_single'
       ? {
-          kicker: `${branch} 가전구독 BEST`,
-          headline: `초기 목돈 부담 없이 무상케어까지 한 번에!`,
-          subhead: `${productTitle} · ${spec.salesCalc.subPeriod}개월 구독 맞춤 혜택 설계`,
+          kicker: `${branch} ${spec.salesCalc.subPeriod}개월 가전구독`,
+          stockBadge: '무상 A/S · 정기케어 포함',
+          headline: `${productTitle} 부담 없는 월 구독!`,
+          subhead: `초기 목돈 부담 없이 ${spec.salesCalc.subPeriod}개월 무상케어까지 한 번에 누리세요`,
+          priceLabel: '월 체감 구독료',
           tileKeyword: '구독특가',
-          footerNote: '제휴카드 전월 실적 및 구독 약정 기준 안내',
+          specChips: `${spec.salesCalc.subPeriod}개월 약정, 무상 A/S 연장, 전문 케어 포함`,
+          footerNote: '제휴카드 전월 실적 및 구독 약정 조건 충족 기준 안내',
         }
       : cat === 'sub_set'
       ? {
           kicker: `${branch} 다품목 구독 스페셜`,
+          stockBadge: '36·60개월 맞춤 설계',
           headline: `${productTitle} 구독 다 해도 매월 이 금액!`,
-          subhead: '무상 A/S 연장 · 전문 케어 · 제휴 혜택 올인원 패키지',
+          subhead: '무상 A/S 연장 · 정기 케어 · 제휴 혜택 올인원 패키지',
+          priceLabel: '월 통합 체감 구독료',
           tileKeyword: '구독세트',
+          specChips: '초기 목돈 ZERO, 품목별 맞춤 약정, 무상케어 포함',
           footerNote: '다품목 동시 구독 및 매장 맞춤 설계 기준 안내',
         }
       : cat === 'general_set'
       ? {
           kicker: `${branch} 혼수 · 입주 특별배정`,
+          stockBadge: '다품목 동시구매 우대',
           headline: `${productTitle} 세트로 맞추면 혜택이 커집니다`,
           subhead: '다품목 동시구매 특별 할인과 캐시백을 한 번에 챙기세요',
+          priceLabel: '세트 최종 혜택 행사가',
           tileKeyword: '세트특가',
+          specChips: '혼수·입주 추천, 지정일 안심배송, 다품목 추가우대',
           footerNote: '다품목 동시 구매 및 매장 상담 기준 혜택 안내',
         }
       : cat === 'compare'
       ? {
           kicker: `LOTTE HIMART ${branch} · BEST CURATION`,
-          headline: `${spec.compare.models[0]?.modelName ? '우리 매장 최다 판매 인기 모델 한눈 비교' : spec.compare.boardTitle}`,
+          stockBadge: '우리 매장 실제 판매 BEST 비교',
+          headline: spec.compare.models[0]?.modelName
+            ? '우리 매장 최다 판매 인기 모델 한눈 비교'
+            : spec.compare.boardTitle || '인기 주력 라인업 핵심 스펙 한눈 비교',
           subhead: '용량·핵심 기술·체감 혜택가를 매대에서 3초 만에 비교해 보세요',
+          priceLabel: '최종 혜택가',
           tileKeyword: '인기비교',
           footerNote: '※ 진열 실물 상단의 1·2·3위 태그로 위치를 바로 확인하실 수 있습니다.',
         }
       : cat === 'cutting'
       ? {
           kicker: `${branch} 공식 추천`,
-          headline: '점장강추!',
-          subhead: '고민 없이 고르는 만족도 1등 베스트셀러',
+          headline: '판매 1위',
+          subhead: '후회 없는 매장 최다 선택!',
           tileKeyword: '판매1위',
           footerNote: '',
         }
+      : cat === 'explain'
+      ? {
+          kicker: `LOTTE HIMART ${branch} · SOLUTION GUIDE`,
+          headline:
+            spec.solutionVariant === 'D'
+              ? '구매 · 설치 전 가장 궁금한 핵심 Q&A'
+              : spec.solutionVariant === 'C'
+              ? '1F · 2F 층별 코너 & 전문 상담존 안내'
+              : spec.solutionVariant === 'B'
+              ? '전원 ON! 지금 바로 직접 체험해 보세요'
+              : '좁은 공간 · 타일벽 설치 고민 완벽 해결!',
+          subhead:
+            spec.solutionVariant === 'D'
+              ? '설치 실측부터 36·60개월 구독 비교, 폐가전 무상 수거까지 1분 만에 확인하세요'
+              : '사전 무료 방문 실측과 전문 시공으로 우리 집 공간에 딱 맞게 설치해 드립니다',
+          footerNote: '지금 바로 옆 전문 매니저에게 우리 집 맞춤 상담을 편하게 문의해 주세요!',
+        }
       : {
           kicker: `${branch} 매니저 추천 특가`,
+          stockBadge: '특별배정 한정수량',
           headline: `${productTitle} 특별 기획전`,
           subhead: '오직 우리 매장에서만 만나는 집중 할인 혜택을 확인하세요',
+          priceLabel: spec.tpl === 'display' ? '전시정품 최종 행사가' : '최대 혜택 행사가',
           tileKeyword: '단독특가',
+          specChips: '정품 무상 A/S 보증, 스마트 고효율 설계, 희망일 안심배송',
           footerNote: '매장 한정 수량 소진 시 조기 마감될 수 있습니다',
         };
 
   return {
     nextSpec: applyGeneratedCopyPatch(spec, cat, fallbackPatch),
     usedGemini: false,
-    summary: '입력된 모델과 판매 유형에 맞춰 추천 세일즈 문구를 자동 세팅했습니다!',
+    summary: '모든 문구 칸에 상품·유형 맞춤 카피를 채웠습니다! 필요 없는 칸은 지우시면 바로 숨겨집니다.',
   };
 }
 
 function applyGeneratedCopyPatch(
   spec: StorePopSpec,
   cat: PopPrimaryCategory,
-  patch: {
-    kicker?: string;
-    headline?: string;
-    subhead?: string;
-    tileKeyword?: string;
-    footerNote?: string;
-  }
+  patch: GeneratedPopCopyBundle
 ): StorePopSpec {
+  const branch = spec.store.branchName || '경기광주점';
+
   if (cat === 'compare') {
     return {
       ...spec,
       compare: {
         ...spec.compare,
-        categoryTag: patch.kicker || spec.compare.categoryTag,
+        categoryTag: patch.kicker || spec.compare.categoryTag || `LOTTE HIMART ${branch} · CURATION`,
+        vsHighlightLabel: patch.stockBadge || spec.compare.vsHighlightLabel || `${branch} 최다 판매 핵심 비교`,
         boardTitle: patch.headline || spec.compare.boardTitle,
         boardSubtitle: patch.subhead || spec.compare.boardSubtitle,
-        bottomNotice: patch.footerNote || spec.compare.bottomNotice,
+        bottomNotice: patch.footerNote ?? spec.compare.bottomNotice,
       },
     };
   }
+
   if (cat === 'cutting') {
-    const nextBadges = [...spec.cutting.badges] as typeof spec.cutting.badges;
-    nextBadges[0] = {
-      ...nextBadges[0],
-      topKicker: patch.kicker || nextBadges[0].topKicker,
-      mainTitle: patch.headline || nextBadges[0].mainTitle,
-      subCopy: patch.subhead || nextBadges[0].subCopy,
-    };
+    const baseCatLabel =
+      spec.cutting.badges[0]?.categoryLabel ||
+      spec.single.brandCat ||
+      '인기 주력가전';
+    const curBadges = [...spec.cutting.badges] as typeof spec.cutting.badges;
+    const preset6 = [
+      { rankNum: 1 as const, categoryLabel: baseCatLabel, mainTitle: patch.headline || '판매 1위', subCopy: patch.subhead || '후회 없는 최다 선택!' },
+      { rankNum: 2 as const, categoryLabel: baseCatLabel, mainTitle: '판매 2위', subCopy: '만족도 검증 베스트셀러' },
+      { rankNum: 3 as const, categoryLabel: baseCatLabel, mainTitle: '판매 3위', subCopy: '가성비 · 실속 강력 추천' },
+      { rankNum: 0 as const, categoryLabel: `${branch} 공식 보증`, mainTitle: '점장추천!', subCopy: '매니저 엄선 1등 모델' },
+      { rankNum: 0 as const, categoryLabel: '오늘만 집중 혜택', mainTitle: '단독특가!', subCopy: '최대 할인 혜택 적용 모델' },
+      { rankNum: 0 as const, categoryLabel: '전기료 부담 절감', mainTitle: '초고효율!', subCopy: '365일 안심 절전 설계' },
+    ];
+    for (let i = 0; i < 6; i++) {
+      curBadges[i] = {
+        ...curBadges[i],
+        rankNum: curBadges[i].rankNum ?? preset6[i].rankNum,
+        topKicker: patch.kicker || `${branch} BEST`,
+        categoryLabel: curBadges[i].categoryLabel || preset6[i].categoryLabel,
+        mainTitle: i === 0 ? patch.headline || preset6[0].mainTitle : curBadges[i].mainTitle || preset6[i].mainTitle,
+        subCopy: i === 0 ? patch.subhead || preset6[0].subCopy : curBadges[i].subCopy || preset6[i].subCopy,
+      };
+    }
     return {
       ...spec,
       cutting: {
         ...spec.cutting,
-        badges: nextBadges,
+        badges: curBadges,
       },
     };
   }
+
   if (cat === 'explain') {
     return {
       ...spec,
       solution: {
         ...spec.solution,
-        topKicker: patch.kicker || spec.solution.topKicker,
+        topKicker: patch.kicker || spec.solution.topKicker || `LOTTE HIMART ${branch} · GUIDE`,
+        liveStatusBadge: spec.solution.liveStatusBadge || 'LIVE ON · 지금 바로 직접 체험 가능',
+        painQuestion: spec.solution.painQuestion || '가전 구매·설치 전 가장 궁금하셨던 핵심 포인트!',
         mainHeadline: patch.headline || spec.solution.mainHeadline,
         subLead: patch.subhead || spec.solution.subLead,
-        actionCallout: patch.footerNote || spec.solution.actionCallout,
+        faq1Q: spec.solution.faq1Q || '우리 집 설치 공간에 딱 맞게 들어갈까요?',
+        faq1A: spec.solution.faq1A || '구매 전 전문 기사 사전 무료 방문 실측으로 배관·문폭·타일벽까지 정확히 점검해 드립니다.',
+        faq2Q: spec.solution.faq2Q || '일시불 구매와 36·60개월 구독 중 무엇이 유리한가요?',
+        faq2A: spec.solution.faq2A || '제휴카드 실적과 무상 A/S·정기 케어 혜택을 비교해 고객님께 더 유리한 쪽으로 투명하게 설계합니다.',
+        faq3Q: spec.solution.faq3Q || '쓰던 가전 수거와 희망일 배송도 한 번에 되나요?',
+        faq3A: spec.solution.faq3A || '이사·입주 지정일 맞춤 배송은 물론, 기존 폐가전 무상 방문 수거까지 원스톱으로 지원합니다.',
+        actionCallout: patch.footerNote || spec.solution.actionCallout || '지금 바로 옆 전문 매니저에게 편하게 문의해 주세요!',
       },
     };
   }
+
   if (cat === 'general_set' || cat === 'sub_set') {
+    const isSub = cat === 'sub_set';
     return {
       ...spec,
       pkg: {
         ...spec.pkg,
         subKicker: patch.kicker || spec.pkg.subKicker,
         title: patch.headline || spec.pkg.title,
+        priceLabel: patch.priceLabel || (isSub ? '월 통합 체감 구독료' : '세트 최종 혜택 행사가'),
         condNote: patch.footerNote || spec.pkg.condNote,
+        ...(spec.packageVariant === 'D'
+          ? {
+              zeroAddonEnabled: true,
+              zeroAddonCat: spec.pkg.zeroAddonCat || '인기 소형가전 동시 결합',
+              zeroAddonModel: spec.pkg.zeroAddonModel || '주방·생활 인기 소형가전',
+              zeroAddonOrigFee: spec.pkg.zeroAddonOrigFee || (isSub ? '결합 체감 월 0원 설계' : '동시구매 특별 우대'),
+            }
+          : {}),
       },
     };
   }
-  if (spec.tpl === 'dock_hand') {
-    return {
-      ...spec,
-      dockHand: {
-        ...spec.dockHand,
-        topTargetKicker: patch.kicker || spec.dockHand.topTargetKicker,
-        twoLineSubHeadline: patch.headline || spec.dockHand.twoLineSubHeadline,
-        featureOneLine: patch.subhead || spec.dockHand.featureOneLine,
-        tileKeyword: (patch.tileKeyword || spec.dockHand.tileKeyword).slice(0, 6),
-      },
-    };
-  }
-  if (spec.tpl === 'display') {
-    return {
-      ...spec,
-      display: {
-        ...spec.display,
-        badgeText: patch.kicker || spec.display.badgeText,
-        headline: patch.headline || spec.display.headline,
-      },
-    };
-  }
+
+  const isSubSingle = cat === 'sub_single';
   return {
     ...spec,
     single: {
       ...spec.single,
       kicker: patch.kicker || spec.single.kicker,
+      stockBadge: patch.stockBadge || spec.single.stockBadge || (isSubSingle ? '구독 특별배정' : '특별배정 한정수량'),
       headline: patch.headline || spec.single.headline,
       lead: patch.subhead || spec.single.lead,
+      specs: spec.single.specs || patch.specChips || '',
+      priceLabel: patch.priceLabel || (isSubSingle ? '월 체감 구독료' : '최대 혜택 행사가'),
+      benefit: spec.single.benefit || patch.footerNote || '',
+    },
+    display: {
+      ...spec.display,
+      badgeText: patch.kicker || spec.display.badgeText || '매장보증 전시정품',
+      conditionGrade: patch.stockBadge || spec.display.conditionGrade || '전문 매니저 검수보증',
+      headline: patch.headline || spec.display.headline,
+      specs: spec.display.specs || patch.specChips || '',
+      trustPills:
+        spec.display.trustPills ||
+        '정품 무상 A/S 동일 보증, 전문 매니저 작동 검수 완료, 외관 컨디션 점검 완료',
+      priceLabel: patch.priceLabel || '전시정품 최종 행사가',
+      benefit: spec.display.benefit || patch.footerNote || '',
+    },
+    dockHand: {
+      ...spec.dockHand,
+      topTargetKicker: patch.kicker || spec.dockHand.topTargetKicker,
+      tileKeyword:
+        patch.tileKeyword ||
+        spec.dockHand.tileKeyword ||
+        (isSubSingle ? '구독특가' : '단독특가'),
+      twoLineSubHeadline: patch.subhead || spec.dockHand.twoLineSubHeadline,
+      featureOneLine: patch.headline || spec.dockHand.featureOneLine,
+      specPills: spec.dockHand.specPills || patch.specChips || '',
+      priceTopBadge: isSubSingle
+        ? `${spec.salesCalc.subPeriod}개월 무상케어 구독`
+        : '일시불 · 카드 · 결합 최대혜택',
+      priceLabel: patch.priceLabel || (isSubSingle ? '월 체감 구독료' : '최대 혜택 구매 체감가'),
+      cardBenefitNote: spec.dockHand.cardBenefitNote || patch.footerNote || '',
+      handStampBadge: `롯데하이마트 ${branch} 단독 보증`,
+      ...(isSubSingle
+        ? {
+            subPeriodNote:
+              spec.dockHand.subPeriodNote ||
+              `${spec.salesCalc.subPeriod}개월 가전구독 · 무상 A/S 케어 포함`,
+          }
+        : {}),
     },
   };
 }

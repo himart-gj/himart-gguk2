@@ -1,5 +1,5 @@
 import React from 'react';
-import { ensureReadableTextOnBg, isMeaningfulPopValue } from './storePopPaletteAndTypo';
+import { ensureReadableTextOnBg, isDarkHexColor, isMeaningfulPopValue } from './storePopPaletteAndTypo';
 import {
   calcHeadlineFontPx,
   calcHeroPriceFontPx,
@@ -43,6 +43,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
     surfaceBg,
     inkColor,
     subColor,
+    priceColor,
     lineColor,
     baseBoardStyle,
     ornamentLayer,
@@ -57,10 +58,10 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
   const variant = spec.everydayVariant || 'A';
   const s = spec.single;
 
-
   const isSubSingle = spec.singleSaleKind === 'sub';
   const headSectorScale = ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100) * ctx.titleScale;
   const priceSectorScale = ((spec.sectorStyles?.finalPrice?.sizePct ?? 100) / 100) * ctx.priceScale;
+
   const formatSingleHeroPrice = (raw: string): { prefix: string; num: string; unit: string } => {
     const clean = String(raw || '').trim();
     if (!clean || !isMeaningfulPopValue(clean)) {
@@ -83,6 +84,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
     }
     return { prefix: '', num: formatManwonDisplay(clean), unit: '만원' };
   };
+
   const heroParts = formatSingleHeroPrice(s.finalPrice);
   const baseParts = isMeaningfulPopValue(s.basePrice) ? formatSingleHeroPrice(s.basePrice) : { prefix: '', num: '', unit: '' };
 
@@ -102,9 +104,20 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
       ? 40
       : 0;
 
-  const autoSave =
-    (isMeaningfulPopValue(s.saveOverride) ? s.saveOverride : '') ||
-    (diffAmt > 0 ? `-${diffAmt}만원 특별혜택` : isSubSingle && isMeaningfulPopValue(s.finalPrice) ? `${spec.salesCalc.subPeriod}개월 가전구독` : '');
+  const autoSave = isMeaningfulPopValue(s.saveOverride)
+    ? s.saveOverride
+    : diffAmt > 0
+    ? `-${diffAmt}만원 특별혜택`
+    : isSubSingle && isMeaningfulPopValue(s.finalPrice) && s.saveOverride === undefined
+    ? `${spec.salesCalc.subPeriod}개월 가전구독`
+    : '';
+
+  const resolvedPriceLabel =
+    s.priceLabel !== undefined
+      ? s.priceLabel
+      : isSubSingle
+      ? '월 체감 구독료'
+      : '최대 혜택 행사가';
 
   const specList = String(s.specs || '')
     .split(',')
@@ -113,16 +126,605 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
     .slice(0, 3);
 
   /* ═══════════════════════════════════════════════════════════════════
+     [시안 E (NEW)] 보그 매거진 에디토리얼 커버 (Vogue Editorial Magazine Cover)
+     - 초대형 워터마크 마스트헤드 뒤로 겹쳐 올라오는 실사 누끼 & 코너 플로팅 프라이스 스탬프
+     ═══════════════════════════════════════════════════════════════════ */
+  if (variant === 'E') {
+    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum || '249', isWide ? 104 : 128, 14) * priceSectorScale));
+    const headFontPx = Math.max(14, Math.round(calcHeadlineFontPx(s.headline || 'EDITION', isWide ? 60 : 76, 12) * headSectorScale));
+    const coverBg = isDark ? theme.bg : `linear-gradient(170deg, ${theme.bg} 0%, ${theme.surfaceTint} 100%)`;
+
+    return (
+      <article
+        className="store-pop-artboard"
+        style={{
+          ...baseBoardStyle,
+          background: coverBg,
+        }}
+      >
+        {/* 잡지 표지 테두리 헤어라인 */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: '18px',
+            border: `1.5px solid ${lineColor}`,
+            pointerEvents: 'none',
+            zIndex: 1,
+          }}
+        />
+
+        {renderMasthead('', { noBorder: true })}
+
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            flex: 1,
+            minHeight: 0,
+            padding: isWide ? '6px 52px 14px' : '8px 50px 20px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
+        >
+          {/* 매거진 커버 거대 타이틀 존 */}
+          <div style={{ position: 'relative', zIndex: 2 }}>
+            {(isMeaningfulPopValue(s.kicker) || isMeaningfulPopValue(s.period)) && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '8px' }}>
+                {isMeaningfulPopValue(s.kicker) ? (
+                  <span
+                    {...makeEdProps('single', 'kicker')}
+                    style={{
+                      padding: '4px 14px',
+                      background: theme.primary,
+                      color: ensureReadableTextOnBg('#FFFFFF', theme.primary, 4.2),
+                      fontSize: '13.5px',
+                      fontWeight: 900,
+                      letterSpacing: '0.1em',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {s.kicker}
+                  </span>
+                ) : (
+                  <span />
+                )}
+                {isMeaningfulPopValue(s.period) && (
+                  <span {...makeEdProps('single', 'period')} style={{ fontSize: '13.5px', fontWeight: 800, color: subColor }}>
+                    {s.period}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {(isMeaningfulPopValue(s.headline) || thumbnailMode) && (
+              <h1
+                data-pop-role="headline"
+                data-pop-sized="1"
+                {...makeEdProps('single', 'headline')}
+                style={{
+                  fontSize: `${headFontPx}px`,
+                  fontWeight: 900,
+                  lineHeight: 0.98,
+                  letterSpacing: '-0.052em',
+                  color: ctx.titleColor,
+                  margin: 0,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {s.headline || (thumbnailMode ? 'HIGH-END LIVING EDITION' : '')}
+              </h1>
+            )}
+
+            {isMeaningfulPopValue(s.lead) && (
+              <div
+                {...makeEdProps('single', 'lead')}
+                style={{
+                  marginTop: '10px',
+                  fontSize: '16px',
+                  fontWeight: 700,
+                  color: subColor,
+                  maxWidth: isWide ? '56%' : '88%',
+                  lineHeight: 1.38,
+                }}
+              >
+                {s.lead}
+              </div>
+            )}
+          </div>
+
+          {/* 중앙 화보 아레나: 좌측 잡지 칼럼 스펙 + 중앙 대형 실사 + 우하단 플로팅 프라이스 커버 스탬프 */}
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              position: 'relative',
+              display: 'grid',
+              gridTemplateColumns: isWide ? '34% 66%' : '1fr',
+              alignItems: 'center',
+              margin: '8px 0',
+            }}
+          >
+            {/* 좌측 에디토리얼 인덱스 칼럼 */}
+            {(hasModelInfo || specList.length > 0) && (
+              <div
+                style={{
+                  position: isWide ? 'relative' : 'absolute',
+                  left: 0,
+                  top: isWide ? undefined : '10px',
+                  zIndex: 4,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                  maxWidth: isWide ? '100%' : '46%',
+                }}
+              >
+                {hasModelInfo && (
+                  <div style={{ borderLeft: `4px solid ${theme.accent}`, paddingLeft: '12px' }}>
+                    {(isMeaningfulPopValue(s.brandCat) || thumbnailMode) && (
+                      <div {...makeEdProps('single', 'brandCat')} style={{ fontSize: '15px', fontWeight: 900, color: inkColor }}>
+                        {s.brandCat || (thumbnailMode ? 'EDITORIAL PICK' : '')}
+                      </div>
+                    )}
+                    {(isMeaningfulPopValue(s.modelCode) || thumbnailMode) && (
+                      <code
+                        {...makeEdProps('single', 'modelCode')}
+                        style={{ fontFamily: 'Inter, sans-serif', fontSize: '17px', fontWeight: 900, color: theme.accent }}
+                      >
+                        {s.modelCode || (thumbnailMode ? 'VOGUE-01' : '')}
+                      </code>
+                    )}
+                  </div>
+                )}
+                {specList.length > 0 && (
+                  <div data-pop-sector="body" style={{ display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '4px' }}>
+                    {specList.map((sp, idx) => (
+                      <span
+                        key={idx}
+                        style={{
+                          alignSelf: 'flex-start',
+                          padding: '4px 11px',
+                          background: surfaceBg,
+                          border: `1px solid ${lineColor}`,
+                          borderRadius: '6px',
+                          fontSize: '12.5px',
+                          fontWeight: 800,
+                          color: inkColor,
+                          boxShadow: '0 6px 14px rgba(15,23,42,0.06)',
+                        }}
+                      >
+                        0{idx + 1} · {sp}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 메인 제품 화보 무대 */}
+            <div
+              style={{
+                height: '100%',
+                minHeight: isWide ? '260px' : '340px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                position: 'relative',
+              }}
+            >
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  width: isWide ? '340px' : '430px',
+                  height: isWide ? '340px' : '430px',
+                  borderRadius: '50%',
+                  background: `radial-gradient(circle, ${theme.aura} 0%, rgba(255,255,255,0) 70%)`,
+                }}
+              />
+              {s.customImg ? (
+                <img
+                  data-pop-role="product-img"
+                  src={s.customImg}
+                  alt={s.modelCode || '제품 실사'}
+                  style={{
+                    maxHeight: isWide ? '370px' : '430px',
+                    maxWidth: '92%',
+                    objectFit: 'contain',
+                    position: 'relative',
+                    zIndex: 3,
+                    filter: 'drop-shadow(0 28px 40px rgba(15,23,42,0.28))',
+                  }}
+                />
+              ) : (
+                <EmptyProductStagePrompt
+                  interactive={interactive}
+                  thumbnailMode={thumbnailMode}
+                  dark={isDark}
+                  accentColor={theme.accent}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* 하단 보그 에디토리얼 프라이스 바 */}
+          <div
+            style={{
+              background: surfaceBg,
+              border: `2px solid ${inkColor}`,
+              padding: isWide ? '14px 26px' : '18px 28px',
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'space-between',
+              gap: '16px',
+              boxShadow: '10px 10px 0 rgba(15,23,42,0.12)',
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                {isMeaningfulPopValue(resolvedPriceLabel) && (
+                  <span
+                    {...makeEdProps('single', 'priceLabel')}
+                    style={{ fontSize: '18.5px', fontWeight: 900, color: inkColor, letterSpacing: '-0.02em' }}
+                  >
+                    {resolvedPriceLabel}
+                  </span>
+                )}
+                {isMeaningfulPopValue(autoSave) && (
+                  <span
+                    {...makeEdProps('single', 'saveOverride')}
+                    style={{
+                      padding: '4px 13px',
+                      background: theme.accent,
+                      color: ensureReadableTextOnBg('#FFFFFF', theme.accent, 4.2),
+                      fontSize: '16.5px',
+                      fontWeight: 900,
+                    }}
+                  >
+                    {autoSave}
+                  </span>
+                )}
+              </div>
+              {dispBaseNum && (
+                <div style={{ fontSize: '17px', fontWeight: 800, color: subColor, textDecoration: 'line-through', marginTop: '4px' }}>
+                  {isSubSingle ? '월 기본료 ' : '기준가 '}
+                  <span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
+                </div>
+              )}
+              {isMeaningfulPopValue(s.benefit) && (
+                <div {...makeEdProps('single', 'benefit')} style={{ fontSize: '12.5px', fontWeight: 700, color: subColor, marginTop: '4px' }}>
+                  {s.benefit}
+                </div>
+              )}
+            </div>
+
+            {hasPriceText && (
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', color: priceColor, flexShrink: 0 }}>
+                <span
+                  data-pop-role="hero-price"
+                  data-pop-sized="1"
+                  {...makeEdProps('single', 'finalPrice')}
+                  style={{
+                    fontFamily: 'Inter, Pretendard, sans-serif',
+                    fontSize: `${heroFontPx}px`,
+                    fontWeight: 900,
+                    lineHeight: 0.85,
+                    letterSpacing: '-0.055em',
+                    fontVariantNumeric: 'tabular-nums',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {dispFinalNum}
+                </span>
+                {showPriceUnit && (
+                  <span style={{ fontSize: isWide ? '32px' : '38px', fontWeight: 900, color: inkColor }}>
+                    {dispPriceUnit}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {renderFooter('')}
+      </article>
+    );
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════
+     [시안 F (NEW)] 사선 스플릿 네오 브루탈 그리드 (Neo-Brutalist 45° Diagonal Grid)
+     - 굵은 블랙 키라인(3.5px) + 대각선 컬러 슬래시 무대 + 하드 섀도우 가격 블록
+     ═══════════════════════════════════════════════════════════════════ */
+  if (variant === 'F') {
+    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum || '249', isWide ? 108 : 132, 14) * priceSectorScale));
+    const headFontPx = Math.max(14, Math.round(calcHeadlineFontPx(s.headline || 'NEO GRID', isWide ? 56 : 70, 12) * headSectorScale));
+    const brutalBorder = isDark ? '#F8FAFC' : '#0F172A';
+
+    return (
+      <article
+        className="store-pop-artboard"
+        style={{
+          ...baseBoardStyle,
+          background: theme.bg,
+        }}
+      >
+        {/* 45도 사선 컬러 블록 배경 */}
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background: `linear-gradient(132deg, transparent 52%, ${theme.primary} 52.2%, ${theme.primary} 84%, ${theme.accent} 84.2%)`,
+            pointerEvents: 'none',
+            zIndex: 0,
+          }}
+        />
+
+        {renderMasthead('', { noBorder: false })}
+
+        <div
+          style={{
+            position: 'relative',
+            zIndex: 2,
+            flex: 1,
+            minHeight: 0,
+            padding: isWide ? '14px 44px 14px' : '20px 44px 18px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: '14px',
+          }}
+        >
+          {/* 상단 브루탈리즘 타이틀 박스 */}
+          <div
+            style={{
+              background: surfaceBg,
+              border: `3.5px solid ${brutalBorder}`,
+              borderRadius: '18px',
+              padding: isWide ? '16px 24px' : '22px 26px',
+              boxShadow: `8px 8px 0 ${brutalBorder}`,
+            }}
+          >
+            {(isMeaningfulPopValue(s.kicker) || isMeaningfulPopValue(s.period)) && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                {isMeaningfulPopValue(s.kicker) ? (
+                  <span
+                    {...makeEdProps('single', 'kicker')}
+                    style={{
+                      padding: '4px 14px',
+                      background: theme.gold,
+                      color: '#0F172A',
+                      border: '2px solid #0F172A',
+                      borderRadius: '8px',
+                      fontSize: '14px',
+                      fontWeight: 900,
+                    }}
+                  >
+                    {s.kicker}
+                  </span>
+                ) : (
+                  <span />
+                )}
+                {isMeaningfulPopValue(s.period) && (
+                  <span {...makeEdProps('single', 'period')} style={{ fontSize: '13.5px', fontWeight: 900, color: subColor }}>
+                    {s.period}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {(isMeaningfulPopValue(s.headline) || thumbnailMode) && (
+              <h1
+                data-pop-role="headline"
+                data-pop-sized="1"
+                {...makeEdProps('single', 'headline')}
+                style={{
+                  fontSize: `${headFontPx}px`,
+                  fontWeight: 900,
+                  lineHeight: 1.02,
+                  letterSpacing: '-0.048em',
+                  color: inkColor,
+                  margin: 0,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {s.headline || (thumbnailMode ? '사선 스플릿 브루탈 쇼카드' : '')}
+              </h1>
+            )}
+
+            {isMeaningfulPopValue(s.lead) && (
+              <div {...makeEdProps('single', 'lead')} style={{ fontSize: '15.5px', fontWeight: 800, color: subColor, marginTop: '8px' }}>
+                {s.lead}
+              </div>
+            )}
+          </div>
+
+          {/* 중단: 좌측 스펙 스티커 칩 + 우측 사선 위 플로팅 실사 */}
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              display: isWide ? 'grid' : 'flex',
+              flexDirection: 'column',
+              gridTemplateColumns: isWide ? '40% 60%' : undefined,
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '14px',
+            }}
+          >
+            {(hasModelInfo || specList.length > 0) && (
+              <div style={{ alignSelf: isWide ? 'center' : 'flex-start', display: 'flex', flexDirection: 'column', gap: '8px', zIndex: 3 }}>
+                {hasModelInfo && (
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      padding: '8px 16px',
+                      background: '#FFE600',
+                      color: '#0F172A',
+                      border: '2.5px solid #0F172A',
+                      borderRadius: '12px',
+                      boxShadow: '5px 5px 0 #0F172A',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    {(isMeaningfulPopValue(s.brandCat) || thumbnailMode) && (
+                      <span {...makeEdProps('single', 'brandCat')} style={{ fontSize: '15px', fontWeight: 900 }}>
+                        {s.brandCat || (thumbnailMode ? 'SIGNATURE' : '')}
+                      </span>
+                    )}
+                    {(isMeaningfulPopValue(s.modelCode) || thumbnailMode) && (
+                      <code {...makeEdProps('single', 'modelCode')} style={{ fontFamily: 'Inter, sans-serif', fontSize: '16.5px', fontWeight: 900 }}>
+                        {s.modelCode || (thumbnailMode ? 'BRUTAL-06' : '')}
+                      </code>
+                    )}
+                  </div>
+                )}
+                {specList.length > 0 && (
+                  <div data-pop-sector="body" style={{ display: 'flex', flexWrap: 'wrap', gap: '7px' }}>
+                    {specList.map((sp, i) => (
+                      <span
+                        key={i}
+                        style={{
+                          padding: '6px 13px',
+                          background: surfaceBg,
+                          color: inkColor,
+                          border: `2.5px solid ${brutalBorder}`,
+                          borderRadius: '99px',
+                          fontSize: '13.5px',
+                          fontWeight: 900,
+                          boxShadow: `3px 3px 0 ${brutalBorder}`,
+                        }}
+                      >
+                        ✓ {sp}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div style={{ flex: 1, width: '100%', minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+              {s.customImg ? (
+                <img
+                  data-pop-role="product-img"
+                  src={s.customImg}
+                  alt={s.modelCode || '제품 실사'}
+                  style={{
+                    maxHeight: isWide ? '320px' : '360px',
+                    maxWidth: '92%',
+                    objectFit: 'contain',
+                    filter: 'drop-shadow(0 24px 32px rgba(0,0,0,0.38))',
+                  }}
+                />
+              ) : (
+                <EmptyProductStagePrompt
+                  interactive={interactive}
+                  thumbnailMode={thumbnailMode}
+                  dark
+                  accentColor="#FFE600"
+                />
+              )}
+            </div>
+          </div>
+
+          {/* 하단 브루탈 가격 티켓 */}
+          <div
+            style={{
+              background: surfaceBg,
+              border: `3.5px solid ${brutalBorder}`,
+              borderRadius: '20px',
+              padding: isWide ? '14px 26px' : '18px 28px',
+              boxShadow: `9px 9px 0 ${brutalBorder}`,
+              display: 'flex',
+              alignItems: 'flex-end',
+              justifyContent: 'space-between',
+              gap: '16px',
+            }}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                {isMeaningfulPopValue(resolvedPriceLabel) && (
+                  <span {...makeEdProps('single', 'priceLabel')} style={{ fontSize: '19px', fontWeight: 900, color: inkColor }}>
+                    {resolvedPriceLabel}
+                  </span>
+                )}
+                {isMeaningfulPopValue(autoSave) && (
+                  <span
+                    {...makeEdProps('single', 'saveOverride')}
+                    style={{
+                      padding: '4px 13px',
+                      background: theme.accent,
+                      color: '#FFFFFF',
+                      border: '2px solid #0F172A',
+                      borderRadius: '8px',
+                      fontSize: '17px',
+                      fontWeight: 900,
+                    }}
+                  >
+                    {autoSave}
+                  </span>
+                )}
+              </div>
+              {dispBaseNum && (
+                <div style={{ fontSize: '17.5px', fontWeight: 800, color: subColor, textDecoration: 'line-through', marginTop: '4px' }}>
+                  {isSubSingle ? '월 기본료 ' : '기준가 '}
+                  <span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
+                </div>
+              )}
+              {isMeaningfulPopValue(s.benefit) && (
+                <div {...makeEdProps('single', 'benefit')} style={{ fontSize: '12.5px', fontWeight: 800, color: subColor, marginTop: '4px' }}>
+                  {s.benefit}
+                </div>
+              )}
+            </div>
+
+            {hasPriceText && (
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', color: priceColor, flexShrink: 0 }}>
+                <span
+                  data-pop-role="hero-price"
+                  data-pop-sized="1"
+                  {...makeEdProps('single', 'finalPrice')}
+                  style={{
+                    fontFamily: 'Inter, Pretendard, sans-serif',
+                    fontSize: `${heroFontPx}px`,
+                    fontWeight: 900,
+                    lineHeight: 0.85,
+                    letterSpacing: '-0.055em',
+                    fontVariantNumeric: 'tabular-nums',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {dispFinalNum}
+                </span>
+                {showPriceUnit && (
+                  <span style={{ fontSize: isWide ? '32px' : '38px', fontWeight: 900, color: inkColor }}>
+                    {dispPriceUnit}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {renderFooter('', true)}
+      </article>
+    );
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════
      [시안 A] 스위스 자이언트 포스터 (무박스 · 초극태 메인 타이틀 + 146px 오픈 행사가)
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'A') {
-    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum, isWide ? 120 : 146, 14) * priceSectorScale));
-    const headFontPx = Math.max(12, Math.round(calcHeadlineFontPx(s.headline, isWide ? 64 : 78, 12) * headSectorScale));
+    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum || '249', isWide ? 120 : 146, 14) * priceSectorScale));
+    const headFontPx = Math.max(12, Math.round(calcHeadlineFontPx(s.headline || '타이틀', isWide ? 64 : 78, 12) * headSectorScale));
 
     return (
       <article className="store-pop-artboard" style={baseBoardStyle}>
         {ornamentLayer}
-        {renderMasthead(`${theme.en} · SWISS HERO EDITION`)}
+        {renderMasthead('')}
 
         <div
           style={{
@@ -138,65 +740,77 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
             gap: isWide ? '12px 34px' : undefined,
           }}
         >
-          {/* 상단: 초대형 메인 타이틀 중심 ("이게 뭐야" 직관 전달) */}
           <div style={isWide ? { gridColumn: 1, gridRow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' } : undefined}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-              <span
-                {...makeEdProps('single', 'kicker')}
+            {(isMeaningfulPopValue(s.kicker) || isMeaningfulPopValue(s.period)) && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                {isMeaningfulPopValue(s.kicker) ? (
+                  <span
+                    {...makeEdProps('single', 'kicker')}
+                    style={{
+                      fontFamily: 'Inter, Pretendard, sans-serif',
+                      fontSize: '15.5px',
+                      fontWeight: 900,
+                      letterSpacing: '0.06em',
+                      color: theme.accent,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    ● {s.kicker}
+                  </span>
+                ) : (
+                  <span />
+                )}
+                {isMeaningfulPopValue(s.period) && (
+                  <span
+                    {...makeEdProps('single', 'period')}
+                    style={{
+                      fontFamily: 'Inter, sans-serif',
+                      fontSize: '13.5px',
+                      fontWeight: 800,
+                      color: subColor,
+                    }}
+                  >
+                    {s.period}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {(isMeaningfulPopValue(s.headline) || thumbnailMode) && (
+              <h1
+                data-pop-role="headline"
+                data-pop-sized="1"
+                {...makeEdProps('single', 'headline')}
                 style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
-                  fontSize: '15.5px',
+                  fontSize: `${headFontPx}px`,
                   fontWeight: 900,
-                  letterSpacing: '0.06em',
-                  color: theme.accent,
-                  textTransform: 'uppercase',
+                  lineHeight: 1.03,
+                  letterSpacing: '-0.048em',
+                  color: ctx.titleColor,
+                  marginTop: '10px',
+                  wordBreak: 'keep-all',
                 }}
               >
-                ● {s.kicker}
-              </span>
-              <span
-                {...makeEdProps('single', 'period')}
+                {s.headline || (thumbnailMode ? '베스트 주력 추천 가전' : '')}
+              </h1>
+            )}
+
+            {isMeaningfulPopValue(s.lead) && (
+              <div
+                {...makeEdProps('single', 'lead')}
                 style={{
-                  fontFamily: 'Inter, sans-serif',
-                  fontSize: '13.5px',
-                  fontWeight: 800,
+                  fontSize: '16px',
+                  fontWeight: 700,
                   color: subColor,
+                  marginTop: '8px',
+                  lineHeight: 1.35,
                 }}
               >
-                {s.period}
-              </span>
-            </div>
+                {s.lead}
+              </div>
+            )}
 
-            <h1
-              data-pop-role="headline"
-              {...makeEdProps('single', 'headline')}
-              style={{
-                fontSize: `${headFontPx}px`,
-                fontWeight: 900,
-                lineHeight: 1.03,
-                letterSpacing: '-0.048em',
-                color: ctx.titleColor,
-                marginTop: '10px',
-                wordBreak: 'keep-all',
-              }}
-            >
-              {s.headline}
-            </h1>
-
-            <div
-              {...makeEdProps('single', 'lead')}
-              style={{
-                fontSize: '16px',
-                fontWeight: 700,
-                color: subColor,
-                marginTop: '8px',
-                lineHeight: 1.35,
-              }}
-            >
-              {s.lead}
-            </div>
-
-            {hasModelInfo && (
+            {(hasModelInfo || specList.length > 0) && (
               <div
                 style={{
                   marginTop: '12px',
@@ -210,38 +824,42 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                  <span
-                    {...makeEdProps('single', 'brandCat')}
-                    style={{
-                      fontSize: '15.5px',
-                      fontWeight: 800,
-                      color: s.brandCat ? inkColor : subColor,
-                    }}
-                  >
-                    {s.brandCat || (thumbnailMode ? '삼성 · LG 주력 모델' : interactive ? '브랜드 · 품목명' : '')}
-                  </span>
+                  {(isMeaningfulPopValue(s.brandCat) || thumbnailMode) && (
+                    <span
+                      {...makeEdProps('single', 'brandCat')}
+                      style={{
+                        fontSize: '15.5px',
+                        fontWeight: 800,
+                        color: inkColor,
+                      }}
+                    >
+                      {s.brandCat || (thumbnailMode ? '삼성 · LG 주력 모델' : '')}
+                    </span>
+                  )}
                   {specList.length > 0 && (
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: subColor }}>
-                      | {specList.join(' · ')}
+                    <span data-pop-sector="body" style={{ fontSize: '13px', fontWeight: 700, color: subColor }}>
+                      {isMeaningfulPopValue(s.brandCat) ? '| ' : ''}
+                      {specList.join(' · ')}
                     </span>
                   )}
                 </div>
-                <code
-                  {...makeEdProps('single', 'modelCode')}
-                  style={{
-                    fontFamily: 'Inter, sans-serif',
-                    fontSize: '17px',
-                    fontWeight: 900,
-                    color: s.modelCode ? theme.accent : subColor,
-                  }}
-                >
-                  {s.modelCode || (thumbnailMode ? 'MODEL-01' : interactive ? '모델코드' : '')}
-                </code>
+                {(isMeaningfulPopValue(s.modelCode) || thumbnailMode) && (
+                  <code
+                    {...makeEdProps('single', 'modelCode')}
+                    style={{
+                      fontFamily: 'Inter, sans-serif',
+                      fontSize: '17px',
+                      fontWeight: 900,
+                      color: theme.accent,
+                    }}
+                  >
+                    {s.modelCode || (thumbnailMode ? 'MODEL-01' : '')}
+                  </code>
+                )}
               </div>
             )}
           </div>
 
-          {/* 중단 / 우측: 오픈 갤러리 실사 스테이지 */}
           <div
             style={
               isWide
@@ -296,7 +914,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
               />
             )}
 
-            {spec.signature.editorialSeal && (
+            {spec.signature.editorialSeal && (diffAmt > 0 || thumbnailMode) && (
               <div style={{ position: 'absolute', right: '6px', top: '6px', zIndex: 3 }}>
                 <SignatureEditorialSeal
                   color={ensureReadableTextOnBg(isDark ? theme.gold : theme.primary, theme.bg, 3.8)}
@@ -307,7 +925,6 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
             )}
           </div>
 
-          {/* 하단: 무박스 초극태 행사가 + 혜택금액 ("얼마야" 직관 집중) */}
           <div
             style={{
               ...(isWide ? { gridColumn: 1, gridRow: 2 } : {}),
@@ -321,11 +938,22 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           >
             <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '20px', fontWeight: 900, color: ensureReadableTextOnBg(isDark ? theme.gold : theme.primary, theme.bg, 4.2), letterSpacing: '-0.02em' }}>
-                  최대 혜택 행사가
-                </span>
-                {autoSave && (
+                {isMeaningfulPopValue(resolvedPriceLabel) && (
                   <span
+                    {...makeEdProps('single', 'priceLabel')}
+                    style={{
+                      fontSize: '20px',
+                      fontWeight: 900,
+                      color: ensureReadableTextOnBg(isDark ? theme.gold : theme.primary, theme.bg, 4.2),
+                      letterSpacing: '-0.02em',
+                    }}
+                  >
+                    {resolvedPriceLabel}
+                  </span>
+                )}
+                {isMeaningfulPopValue(autoSave) && (
+                  <span
+                    {...makeEdProps('single', 'saveOverride')}
                     style={{
                       background: theme.accent,
                       color: '#FFFFFF',
@@ -352,7 +980,8 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                     marginTop: '5px',
                   }}
                 >
-                  {isSubSingle ? '월 기본료 ' : '기준가 '}<span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
+                  {isSubSingle ? '월 기본료 ' : '기준가 '}
+                  <span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
                 </div>
               )}
               {isMeaningfulPopValue(s.benefit) && (
@@ -371,41 +1000,43 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
               )}
             </div>
 
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'baseline',
-                gap: '6px',
-                color: theme.accent,
-                flexShrink: 0,
-              }}
-            >
-              <span
-                data-pop-role="hero-price"
-                {...makeEdProps('single', 'finalPrice')}
+            {hasPriceText && (
+              <div
                 style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
-                  fontSize: hasPriceText || thumbnailMode ? `${heroFontPx}px` : '56px',
-                  whiteSpace: 'nowrap',
-                  fontWeight: 900,
-                  lineHeight: 0.84,
-                  letterSpacing: '-0.055em',
-                  fontVariantNumeric: 'tabular-nums',
-                  opacity: hasPriceText || thumbnailMode ? 1 : interactive ? 0.28 : 0,
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  gap: '6px',
+                  color: priceColor,
+                  flexShrink: 0,
                 }}
               >
-                {dispFinalNum}
-              </span>
-              {showPriceUnit && (
-                <span style={{ fontSize: isWide ? '36px' : '42px', fontWeight: 900, color: ctx.titleColor }}>
-                  {dispPriceUnit}
+                <span
+                  data-pop-role="hero-price"
+                  data-pop-sized="1"
+                  {...makeEdProps('single', 'finalPrice')}
+                  style={{
+                    fontFamily: 'Inter, Pretendard, sans-serif',
+                    fontSize: `${heroFontPx}px`,
+                    whiteSpace: 'nowrap',
+                    fontWeight: 900,
+                    lineHeight: 0.84,
+                    letterSpacing: '-0.055em',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {dispFinalNum}
                 </span>
-              )}
-            </div>
+                {showPriceUnit && (
+                  <span style={{ fontSize: isWide ? '36px' : '42px', fontWeight: 900, color: ctx.titleColor }}>
+                    {dispPriceUnit}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {renderFooter('주력상품 상담')}
+        {renderFooter('')}
       </article>
     );
   }
@@ -414,14 +1045,11 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
      [시안 B] 투톤 컬러블록 쇼윈도 (상단 진한 시즌 컬러 벽면 + 하단 화이트 빅프라이스 데크)
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'B') {
-    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum, isWide ? 114 : 138, 14) * priceSectorScale));
-    const headFontPx = Math.max(12, Math.round(calcHeadlineFontPx(s.headline, isWide ? 60 : 72, 12) * headSectorScale));
+    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum || '249', isWide ? 114 : 138, 14) * priceSectorScale));
+    const headFontPx = Math.max(12, Math.round(calcHeadlineFontPx(s.headline || '타이틀', isWide ? 60 : 72, 12) * headSectorScale));
 
     return (
-      <article
-        className="store-pop-artboard"
-        style={baseBoardStyle}
-      >
+      <article className="store-pop-artboard" style={baseBoardStyle}>
         <div
           aria-hidden="true"
           style={
@@ -455,7 +1083,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           />
         </div>
 
-        {renderMasthead(`${theme.en} · COLORBLOCK SHOWCASE`, {
+        {renderMasthead('', {
           darkBg: true,
           rightColor: '#FDE68A',
           noBorder: true,
@@ -476,59 +1104,70 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           }}
         >
           <div style={isWide ? { gridColumn: 1, gridRow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' } : undefined}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
-              <span
-                {...makeEdProps('single', 'kicker')}
+            {(isMeaningfulPopValue(s.kicker) || isMeaningfulPopValue(s.period)) && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                {isMeaningfulPopValue(s.kicker) && (
+                  <span
+                    {...makeEdProps('single', 'kicker')}
+                    style={{
+                      background: theme.gold,
+                      color: '#0F172A',
+                      fontSize: '14.5px',
+                      fontWeight: 900,
+                      padding: '5px 15px',
+                      borderRadius: '99px',
+                    }}
+                  >
+                    {s.kicker}
+                  </span>
+                )}
+                {isMeaningfulPopValue(s.period) && (
+                  <span
+                    {...makeEdProps('single', 'period')}
+                    style={{
+                      fontFamily: 'Inter, sans-serif',
+                      fontSize: '13.5px',
+                      fontWeight: 800,
+                      color: 'rgba(255,255,255,0.8)',
+                    }}
+                  >
+                    {s.period}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {(isMeaningfulPopValue(s.headline) || thumbnailMode) && (
+              <h1
+                data-pop-role="headline"
+                data-pop-sized="1"
+                {...makeEdProps('single', 'headline')}
                 style={{
-                  background: theme.gold,
-                  color: '#0F172A',
-                  fontSize: '14.5px',
+                  fontSize: `${headFontPx}px`,
                   fontWeight: 900,
-                  padding: '5px 15px',
-                  borderRadius: '99px',
+                  lineHeight: 1.04,
+                  letterSpacing: '-0.046em',
+                  color: '#FFFFFF',
+                  wordBreak: 'keep-all',
                 }}
               >
-                {s.kicker}
-              </span>
-              <span
-                {...makeEdProps('single', 'period')}
+                {s.headline || (thumbnailMode ? '투톤 컬러블록 쇼카드' : '')}
+              </h1>
+            )}
+
+            {isMeaningfulPopValue(s.lead) && (
+              <div
+                {...makeEdProps('single', 'lead')}
                 style={{
-                  fontFamily: 'Inter, sans-serif',
-                  fontSize: '13.5px',
-                  fontWeight: 800,
-                  color: 'rgba(255,255,255,0.8)',
+                  fontSize: '15.5px',
+                  fontWeight: 700,
+                  color: 'rgba(255,255,255,0.82)',
+                  marginTop: '8px',
                 }}
               >
-                {s.period}
-              </span>
-            </div>
-
-            <h1
-              data-pop-role="headline"
-              {...makeEdProps('single', 'headline')}
-              style={{
-                fontSize: `${headFontPx}px`,
-                fontWeight: 900,
-                lineHeight: 1.04,
-                letterSpacing: '-0.046em',
-                color: '#FFFFFF',
-                wordBreak: 'keep-all',
-              }}
-            >
-              {s.headline}
-            </h1>
-
-            <div
-              {...makeEdProps('single', 'lead')}
-              style={{
-                fontSize: '15.5px',
-                fontWeight: 700,
-                color: 'rgba(255,255,255,0.82)',
-                marginTop: '8px',
-              }}
-            >
-              {s.lead}
-            </div>
+                {s.lead}
+              </div>
+            )}
 
             {hasModelInfo && (
               <div
@@ -545,20 +1184,23 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                   flexWrap: 'wrap',
                 }}
               >
-                <span {...makeEdProps('single', 'brandCat')} style={{ fontSize: '14.5px', fontWeight: 800, color: '#F8FAFC' }}>
-                  {s.brandCat || (thumbnailMode ? '프리미엄 추천 모델' : interactive ? '브랜드 · 품목' : '')}
-                </span>
-                <code
-                  {...makeEdProps('single', 'modelCode')}
-                  style={{ fontFamily: 'Inter, sans-serif', fontSize: '16px', fontWeight: 900, color: '#FDE68A' }}
-                >
-                  {s.modelCode || (thumbnailMode ? 'SHOW-02' : interactive ? '모델코드' : '')}
-                </code>
+                {(isMeaningfulPopValue(s.brandCat) || thumbnailMode) && (
+                  <span {...makeEdProps('single', 'brandCat')} style={{ fontSize: '14.5px', fontWeight: 800, color: '#F8FAFC' }}>
+                    {s.brandCat || (thumbnailMode ? '프리미엄 추천 모델' : '')}
+                  </span>
+                )}
+                {(isMeaningfulPopValue(s.modelCode) || thumbnailMode) && (
+                  <code
+                    {...makeEdProps('single', 'modelCode')}
+                    style={{ fontFamily: 'Inter, sans-serif', fontSize: '16px', fontWeight: 900, color: '#FDE68A' }}
+                  >
+                    {s.modelCode || (thumbnailMode ? 'SHOW-02' : '')}
+                  </code>
+                )}
               </div>
             )}
           </div>
 
-          {/* 컬러블록 경계를 가로지르는 오버랩 실사 무대 */}
           <div
             style={
               isWide
@@ -618,7 +1260,6 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
             )}
           </div>
 
-          {/* 하단 순백색 고대비 빅프라이스 데크 */}
           <div
             style={{
               ...(isWide ? { gridColumn: 1, gridRow: 2 } : {}),
@@ -636,11 +1277,14 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           >
             <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '19px', fontWeight: 900, color: theme.primary }}>
-                  특별 혜택 행사가
-                </span>
-                {autoSave && (
+                {isMeaningfulPopValue(resolvedPriceLabel) && (
+                  <span {...makeEdProps('single', 'priceLabel')} style={{ fontSize: '19px', fontWeight: 900, color: inkColor }}>
+                    {resolvedPriceLabel}
+                  </span>
+                )}
+                {isMeaningfulPopValue(autoSave) && (
                   <span
+                    {...makeEdProps('single', 'saveOverride')}
                     style={{
                       background: theme.accent,
                       color: '#FFFFFF',
@@ -660,70 +1304,68 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                   style={{
                     fontSize: '17.5px',
                     fontWeight: 800,
-                    color: '#64748B',
+                    color: subColor,
                     textDecoration: 'line-through',
                     whiteSpace: 'nowrap',
                     marginTop: '4px',
                   }}
                 >
-                  {isSubSingle ? '월 기본료 ' : '기준가 '}<span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
+                  {isSubSingle ? '월 기본료 ' : '기준가 '}
+                  <span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
                 </div>
               )}
               {isMeaningfulPopValue(s.benefit) && (
                 <div
                   {...makeEdProps('single', 'benefit')}
-                  style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', marginTop: '4px', lineHeight: 1.3 }}
+                  style={{ fontSize: '12px', fontWeight: 700, color: subColor, marginTop: '4px', lineHeight: 1.3 }}
                 >
                   {s.benefit}
                 </div>
               )}
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px', color: theme.accent, flexShrink: 0 }}>
-              <span
-                data-pop-role="hero-price"
-                {...makeEdProps('single', 'finalPrice')}
-                style={{
-                  fontFamily: 'Inter, sans-serif',
-                  fontSize: hasPriceText || thumbnailMode ? `${heroFontPx}px` : '52px',
-                  whiteSpace: 'nowrap',
-                  fontWeight: 900,
-                  lineHeight: 0.85,
-                  letterSpacing: '-0.054em',
-                  fontVariantNumeric: 'tabular-nums',
-                  opacity: hasPriceText || thumbnailMode ? 1 : interactive ? 0.28 : 0,
-                }}
-              >
-                {dispFinalNum}
-              </span>
-              {showPriceUnit && (
-                <span style={{ fontSize: isWide ? '34px' : '40px', fontWeight: 900, color: '#0F172A' }}>
-                  {dispPriceUnit}
+            {hasPriceText && (
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px', color: priceColor, flexShrink: 0 }}>
+                <span
+                  data-pop-role="hero-price"
+                  data-pop-sized="1"
+                  {...makeEdProps('single', 'finalPrice')}
+                  style={{
+                    fontFamily: 'Inter, sans-serif',
+                    fontSize: `${heroFontPx}px`,
+                    whiteSpace: 'nowrap',
+                    fontWeight: 900,
+                    lineHeight: 0.85,
+                    letterSpacing: '-0.054em',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {dispFinalNum}
                 </span>
-              )}
-            </div>
+                {showPriceUnit && (
+                  <span style={{ fontSize: isWide ? '34px' : '40px', fontWeight: 900, color: inkColor }}>
+                    {dispPriceUnit}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {renderFooter('추천모델 상담', isWide)}
+        {renderFooter('', isWide)}
       </article>
     );
   }
 
   /* ═══════════════════════════════════════════════════════════════════
      [시안 C] 센터 포커스 시그니처 배너 (중앙 대칭 초대형 타이틀 + 풀폭 다크·네온골드 프라이스 독)
-     - 기존 작은 2열 스펙 박스 구도를 폐기하고 멀리서도 타이틀과 행사가가 정면으로 꽂히는 백화점 히어로 배너형
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'C') {
-    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum, isWide ? 116 : 142, 14) * priceSectorScale));
-    const headFontPx = Math.max(12, Math.round(calcHeadlineFontPx(s.headline, isWide ? 62 : 74, 12) * headSectorScale));
+    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum || '249', isWide ? 116 : 142, 14) * priceSectorScale));
+    const headFontPx = Math.max(12, Math.round(calcHeadlineFontPx(s.headline || '타이틀', isWide ? 62 : 74, 12) * headSectorScale));
 
     return (
-      <article
-        className="store-pop-artboard"
-        style={baseBoardStyle}
-      >
-        {/* 상단 시그니처 액센트 스트립 */}
+      <article className="store-pop-artboard" style={baseBoardStyle}>
         <header
           style={{
             background: theme.accent,
@@ -737,38 +1379,44 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <HimartOfficialCiSvg white heightPx={25} />
-            <span
-              {...makeEdProps('store', 'branchName')}
-              style={{
-                fontSize: '17.5px',
-                fontWeight: 900,
-                paddingLeft: '12px',
-                borderLeft: '1.5px solid rgba(255,255,255,0.45)',
-              }}
-            >
-              {spec.store.branchName}
-            </span>
+            {isMeaningfulPopValue(spec.store.branchName) && (
+              <span
+                {...makeEdProps('store', 'branchName')}
+                style={{
+                  fontSize: '17.5px',
+                  fontWeight: 900,
+                  paddingLeft: '12px',
+                  borderLeft: '1.5px solid rgba(255,255,255,0.45)',
+                }}
+              >
+                {spec.store.branchName}
+              </span>
+            )}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <span
-              {...makeEdProps('single', 'kicker')}
-              style={{
-                background: theme.gold,
-                color: '#0F172A',
-                fontSize: '14px',
-                fontWeight: 900,
-                padding: '5px 14px',
-                borderRadius: '99px',
-              }}
-            >
-              {s.kicker}
-            </span>
-            <span
-              {...makeEdProps('single', 'period')}
-              style={{ fontFamily: 'Inter, sans-serif', fontSize: '13.5px', fontWeight: 800, color: '#FFFFFF' }}
-            >
-              {s.period}
-            </span>
+            {isMeaningfulPopValue(s.kicker) && (
+              <span
+                {...makeEdProps('single', 'kicker')}
+                style={{
+                  background: theme.gold,
+                  color: '#0F172A',
+                  fontSize: '14px',
+                  fontWeight: 900,
+                  padding: '5px 14px',
+                  borderRadius: '99px',
+                }}
+              >
+                {s.kicker}
+              </span>
+            )}
+            {isMeaningfulPopValue(s.period) && (
+              <span
+                {...makeEdProps('single', 'period')}
+                style={{ fontFamily: 'Inter, sans-serif', fontSize: '13.5px', fontWeight: 800, color: '#FFFFFF' }}
+              >
+                {s.period}
+              </span>
+            )}
           </div>
         </header>
 
@@ -786,7 +1434,6 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
             gap: isWide ? '14px 32px' : undefined,
           }}
         >
-          {/* 중앙 대칭 초대형 타이틀 블록 */}
           <div
             style={
               isWide
@@ -794,32 +1441,37 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                 : { textAlign: 'center' }
             }
           >
-            <div
-              {...makeEdProps('single', 'lead')}
-              style={{
-                fontSize: '16px',
-                fontWeight: 800,
-                color: theme.accent,
-                marginBottom: '6px',
-              }}
-            >
-              {s.lead}
-            </div>
+            {isMeaningfulPopValue(s.lead) && (
+              <div
+                {...makeEdProps('single', 'lead')}
+                style={{
+                  fontSize: '16px',
+                  fontWeight: 800,
+                  color: theme.accent,
+                  marginBottom: '6px',
+                }}
+              >
+                {s.lead}
+              </div>
+            )}
 
-            <h1
-              data-pop-role="headline"
-              {...makeEdProps('single', 'headline')}
-              style={{
-                fontSize: `${headFontPx}px`,
-                fontWeight: 900,
-                lineHeight: 1.04,
-                letterSpacing: '-0.048em',
-                color: '#0F172A',
-                wordBreak: 'keep-all',
-              }}
-            >
-              {s.headline}
-            </h1>
+            {(isMeaningfulPopValue(s.headline) || thumbnailMode) && (
+              <h1
+                data-pop-role="headline"
+                data-pop-sized="1"
+                {...makeEdProps('single', 'headline')}
+                style={{
+                  fontSize: `${headFontPx}px`,
+                  fontWeight: 900,
+                  lineHeight: 1.04,
+                  letterSpacing: '-0.048em',
+                  color: ctx.titleColor,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {s.headline || (thumbnailMode ? '센터 포커스 시그니처' : '')}
+              </h1>
+            )}
 
             {(hasModelInfo || specList.length > 0) && (
               <div
@@ -837,26 +1489,27 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                   alignSelf: isWide ? 'flex-start' : 'center',
                 }}
               >
-                {hasModelInfo && (
-                  <>
-                    <span {...makeEdProps('single', 'brandCat')} style={{ fontSize: '14px', fontWeight: 800, color: '#334155' }}>
-                      {s.brandCat || (thumbnailMode ? '주력 인기 가전' : interactive ? '브랜드 · 품목' : '')}
-                    </span>
-                    <code
-                      {...makeEdProps('single', 'modelCode')}
-                      style={{ fontFamily: 'Inter, sans-serif', fontSize: '15.5px', fontWeight: 900, color: theme.accent }}
-                    >
-                      {s.modelCode || (thumbnailMode ? 'BEST-03' : interactive ? '모델코드' : '')}
-                    </code>
-                  </>
+                {(isMeaningfulPopValue(s.brandCat) || thumbnailMode) && (
+                  <span {...makeEdProps('single', 'brandCat')} style={{ fontSize: '14px', fontWeight: 800, color: inkColor }}>
+                    {s.brandCat || (thumbnailMode ? '주력 인기 가전' : '')}
+                  </span>
+                )}
+                {(isMeaningfulPopValue(s.modelCode) || thumbnailMode) && (
+                  <code
+                    {...makeEdProps('single', 'modelCode')}
+                    style={{ fontFamily: 'Inter, sans-serif', fontSize: '15.5px', fontWeight: 900, color: theme.accent }}
+                  >
+                    {s.modelCode || (thumbnailMode ? 'BEST-03' : '')}
+                  </code>
                 )}
                 {specList.map((sp, i) => (
                   <span
                     key={i}
+                    data-pop-sector="body"
                     style={{
                       fontSize: '12.5px',
                       fontWeight: 800,
-                      color: theme.primary,
+                      color: inkColor,
                       background: theme.surfaceTint,
                       padding: '2px 9px',
                       borderRadius: '99px',
@@ -869,7 +1522,6 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
             )}
           </div>
 
-          {/* 와이드 오픈 스포트라이트 스테이지 */}
           <div
             style={
               isWide
@@ -928,12 +1580,12 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
               <EmptyProductStagePrompt
                 interactive={interactive}
                 thumbnailMode={thumbnailMode}
+                dark={isDarkHexColor(surfaceBg)}
                 accentColor={theme.accent}
               />
             )}
           </div>
 
-          {/* 하단 다크·네온골드 시어터 프라이스 독 */}
           <div
             style={{
               ...(isWide ? { gridColumn: 1, gridRow: 2 } : {}),
@@ -950,8 +1602,9 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
             }}
           >
             <div style={{ minWidth: 0 }}>
-              {autoSave && (
+              {isMeaningfulPopValue(autoSave) && (
                 <span
+                  {...makeEdProps('single', 'saveOverride')}
                   style={{
                     display: 'inline-block',
                     background: theme.gold,
@@ -977,49 +1630,59 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {isSubSingle ? '월 기본료 ' : '기준가 '}<span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
+                  {isSubSingle ? '월 기본료 ' : '기준가 '}
+                  <span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
                 </div>
               )}
-              <div
-                {...makeEdProps('single', 'benefit')}
-                style={{ fontSize: '12px', fontWeight: 600, color: 'rgba(255,255,255,0.8)', marginTop: '4px', lineHeight: 1.3 }}
-              >
-                {s.benefit}
-              </div>
+              {isMeaningfulPopValue(s.benefit) && (
+                <div
+                  {...makeEdProps('single', 'benefit')}
+                  style={{ fontSize: '12px', fontWeight: 600, color: 'rgba(255,255,255,0.8)', marginTop: '4px', lineHeight: 1.3 }}
+                >
+                  {s.benefit}
+                </div>
+              )}
             </div>
 
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
-              <span style={{ display: 'block', fontSize: '16.5px', fontWeight: 900, color: '#FDE68A' }}>
-                매장 특별 행사가
-              </span>
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '5px', color: '#FFE600' }}>
+              {isMeaningfulPopValue(resolvedPriceLabel) && (
                 <span
-                  data-pop-role="hero-price"
-                  {...makeEdProps('single', 'finalPrice')}
-                  style={{
-                    fontFamily: 'Inter, sans-serif',
-                    fontSize: hasPriceText || thumbnailMode ? `${heroFontPx}px` : '52px',
-                    whiteSpace: 'nowrap',
-                    fontWeight: 900,
-                    lineHeight: 0.85,
-                    letterSpacing: '-0.054em',
-                    fontVariantNumeric: 'tabular-nums',
-                    opacity: hasPriceText || thumbnailMode ? 1 : interactive ? 0.3 : 0,
-                  }}
+                  {...makeEdProps('single', 'priceLabel')}
+                  style={{ display: 'block', fontSize: '16.5px', fontWeight: 900, color: '#FDE68A' }}
                 >
-                  {dispFinalNum}
+                  {resolvedPriceLabel}
                 </span>
-                {showPriceUnit && (
-                  <span style={{ fontSize: isWide ? '34px' : '40px', fontWeight: 900, color: '#FFFFFF' }}>
-                    {dispPriceUnit}
+              )}
+              {hasPriceText && (
+                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '5px', color: '#FFE600' }}>
+                  <span
+                    data-pop-role="hero-price"
+                    data-pop-sized="1"
+                    {...makeEdProps('single', 'finalPrice')}
+                    style={{
+                      fontFamily: 'Inter, sans-serif',
+                      fontSize: `${heroFontPx}px`,
+                      whiteSpace: 'nowrap',
+                      fontWeight: 900,
+                      lineHeight: 0.85,
+                      letterSpacing: '-0.054em',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {dispFinalNum}
                   </span>
-                )}
-              </div>
+                  {showPriceUnit && (
+                    <span style={{ fontSize: isWide ? '34px' : '40px', fontWeight: 900, color: '#FFFFFF' }}>
+                      {dispPriceUnit}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
 
-        {renderFooter('주력상품 문의', false)}
+        {renderFooter('', false)}
       </article>
     );
   }
@@ -1027,8 +1690,8 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
   /* ═══════════════════════════════════════════════════════════════════
      [시안 D] 아틀리에 아치 & 프라이스 티켓 (곡선 아치 쇼룸 + 타공 절취 티켓)
      ═══════════════════════════════════════════════════════════════════ */
-  const dHeroPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum, isWide ? 112 : 136, 14) * priceSectorScale));
-  const dHeadPx = Math.max(12, Math.round(calcHeadlineFontPx(s.headline, isWide ? 58 : 70, 12) * headSectorScale));
+  const dHeroPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum || '249', isWide ? 112 : 136, 14) * priceSectorScale));
+  const dHeadPx = Math.max(12, Math.round(calcHeadlineFontPx(s.headline || '타이틀', isWide ? 58 : 70, 12) * headSectorScale));
 
   return (
     <article className="store-pop-artboard" style={baseBoardStyle}>
@@ -1036,7 +1699,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
         <AtelierFrameOverlay lineColor={lineColor} markColor={theme.gold} />
       )}
       {ornamentLayer}
-      {renderMasthead(`${theme.en} · ATELIER ARCH EDITION`)}
+      {renderMasthead('')}
 
       <div
         style={{
@@ -1053,75 +1716,89 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
         }}
       >
         <div style={isWide ? { gridColumn: 1, gridRow: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' } : undefined}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
-            <span
-              {...makeEdProps('single', 'kicker')}
+          {(isMeaningfulPopValue(s.kicker) || isMeaningfulPopValue(s.period)) && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
+              {isMeaningfulPopValue(s.kicker) && (
+                <span
+                  {...makeEdProps('single', 'kicker')}
+                  style={{
+                    background: theme.primary,
+                    color: '#FFFFFF',
+                    fontSize: '14px',
+                    fontWeight: 900,
+                    padding: '5px 15px',
+                    borderRadius: '99px',
+                  }}
+                >
+                  {s.kicker}
+                </span>
+              )}
+              {isMeaningfulPopValue(s.period) && (
+                <span
+                  {...makeEdProps('single', 'period')}
+                  style={{ fontFamily: 'Inter, sans-serif', fontSize: '13.5px', fontWeight: 800, color: subColor }}
+                >
+                  {s.period}
+                </span>
+              )}
+            </div>
+          )}
+
+          {(isMeaningfulPopValue(s.headline) || thumbnailMode) && (
+            <h1
+              data-pop-role="headline"
+              data-pop-sized="1"
+              {...makeEdProps('single', 'headline')}
               style={{
-                background: theme.primary,
-                color: '#FFFFFF',
-                fontSize: '14px',
+                fontSize: `${dHeadPx}px`,
                 fontWeight: 900,
-                padding: '5px 15px',
-                borderRadius: '99px',
+                lineHeight: 1.05,
+                letterSpacing: '-0.046em',
+                color: ctx.titleColor,
+                wordBreak: 'keep-all',
               }}
             >
-              {s.kicker}
-            </span>
-            <span
-              {...makeEdProps('single', 'period')}
-              style={{ fontFamily: 'Inter, sans-serif', fontSize: '13.5px', fontWeight: 800, color: subColor }}
+              {s.headline || (thumbnailMode ? '아틀리에 아치 쇼윈도' : '')}
+            </h1>
+          )}
+
+          {isMeaningfulPopValue(s.lead) && (
+            <div
+              {...makeEdProps('single', 'lead')}
+              style={{ fontSize: '15.5px', fontWeight: 700, color: subColor, marginTop: '8px' }}
             >
-              {s.period}
-            </span>
-          </div>
-
-          <h1
-            data-pop-role="headline"
-            {...makeEdProps('single', 'headline')}
-            style={{
-              fontSize: `${dHeadPx}px`,
-              fontWeight: 900,
-              lineHeight: 1.05,
-              letterSpacing: '-0.046em',
-              color: ctx.titleColor,
-              wordBreak: 'keep-all',
-            }}
-          >
-            {s.headline}
-          </h1>
-
-          <div
-            {...makeEdProps('single', 'lead')}
-            style={{ fontSize: '15.5px', fontWeight: 700, color: subColor, marginTop: '8px' }}
-          >
-            {s.lead}
-          </div>
+              {s.lead}
+            </div>
+          )}
 
           {hasModelInfo && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '10px', flexWrap: 'wrap' }}>
-              <span {...makeEdProps('single', 'brandCat')} style={{ fontSize: '15px', fontWeight: 800, color: ctx.titleColor }}>
-                {s.brandCat || (thumbnailMode ? '아틀리에 추천 가전' : interactive ? '브랜드 · 품목' : '')}
-              </span>
-              <code
-                {...makeEdProps('single', 'modelCode')}
-                style={{
-                  fontFamily: 'Inter, sans-serif',
-                  fontSize: '16px',
-                  fontWeight: 900,
-                  color: theme.accent,
-                  background: surfaceBg,
-                  padding: '2px 10px',
-                  borderRadius: '6px',
-                  border: `1px solid ${lineColor}`,
-                }}
-              >
-                {s.modelCode || (thumbnailMode ? 'ARCH-04' : interactive ? '모델코드' : '')}
-              </code>
+              {(isMeaningfulPopValue(s.brandCat) || thumbnailMode) && (
+                <span {...makeEdProps('single', 'brandCat')} style={{ fontSize: '15px', fontWeight: 800, color: ctx.titleColor }}>
+                  {s.brandCat || (thumbnailMode ? '아틀리에 추천 가전' : '')}
+                </span>
+              )}
+              {(isMeaningfulPopValue(s.modelCode) || thumbnailMode) && (
+                <code
+                  {...makeEdProps('single', 'modelCode')}
+                  style={{
+                    fontFamily: 'Inter, sans-serif',
+                    fontSize: '16px',
+                    fontWeight: 900,
+                    color: theme.accent,
+                    background: surfaceBg,
+                    padding: '2px 10px',
+                    borderRadius: '6px',
+                    border: `1px solid ${lineColor}`,
+                  }}
+                >
+                  {s.modelCode || (thumbnailMode ? 'ARCH-04' : '')}
+                </code>
+              )}
             </div>
           )}
         </div>
 
-        {/* 아틀리에 곡선 아치 무대 */}
         <div
           style={
             isWide
@@ -1176,7 +1853,6 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           )}
         </div>
 
-        {/* 절취선 타공 빅프라이스 티켓 */}
         <div
           style={{
             ...(isWide ? { gridColumn: 1, gridRow: 2 } : {}),
@@ -1195,8 +1871,9 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           {renderTicketNotches(theme.primary)}
 
           <div style={{ paddingRight: '14px', borderRight: `1.5px dashed ${lineColor}`, minWidth: 0 }}>
-            {autoSave && (
+            {isMeaningfulPopValue(autoSave) && (
               <span
+                {...makeEdProps('single', 'saveOverride')}
                 style={{
                   display: 'inline-block',
                   background: theme.accent,
@@ -1222,7 +1899,8 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {isSubSingle ? '월 기본료 ' : '기준가 '}<span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
+                {isSubSingle ? '월 기본료 ' : '기준가 '}
+                <span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
               </div>
             )}
             {isMeaningfulPopValue(s.benefit) && (
@@ -1236,37 +1914,44 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           </div>
 
           <div style={{ textAlign: 'right', flexShrink: 0 }}>
-            <span style={{ display: 'block', fontSize: '16.5px', fontWeight: 900, color: ensureReadableTextOnBg(isDark ? theme.gold : theme.primary, surfaceBg, 4.2) }}>
-              최종 혜택 행사가
-            </span>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '5px', color: theme.accent }}>
+            {isMeaningfulPopValue(resolvedPriceLabel) && (
               <span
-                data-pop-role="hero-price"
-                {...makeEdProps('single', 'finalPrice')}
-                style={{
-                  fontFamily: 'Inter, Pretendard, sans-serif',
-                  fontSize: hasPriceText || thumbnailMode ? `${dHeroPx}px` : '50px',
-                  whiteSpace: 'nowrap',
-                  fontWeight: 900,
-                  lineHeight: 0.86,
-                  letterSpacing: '-0.052em',
-                  fontVariantNumeric: 'tabular-nums',
-                  opacity: hasPriceText || thumbnailMode ? 1 : interactive ? 0.28 : 0,
-                }}
+                {...makeEdProps('single', 'priceLabel')}
+                style={{ display: 'block', fontSize: '16.5px', fontWeight: 900, color: ensureReadableTextOnBg(isDark ? theme.gold : theme.primary, surfaceBg, 4.2) }}
               >
-                {dispFinalNum}
+                {resolvedPriceLabel}
               </span>
-              {showPriceUnit && (
-                <span style={{ fontSize: isWide ? '34px' : '38px', fontWeight: 900, color: ctx.titleColor }}>
-                  {dispPriceUnit}
+            )}
+            {hasPriceText && (
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '5px', color: priceColor }}>
+                <span
+                  data-pop-role="hero-price"
+                  data-pop-sized="1"
+                  {...makeEdProps('single', 'finalPrice')}
+                  style={{
+                    fontFamily: 'Inter, Pretendard, sans-serif',
+                    fontSize: `${dHeroPx}px`,
+                    whiteSpace: 'nowrap',
+                    fontWeight: 900,
+                    lineHeight: 0.86,
+                    letterSpacing: '-0.052em',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {dispFinalNum}
                 </span>
-              )}
-            </div>
+                {showPriceUnit && (
+                  <span style={{ fontSize: isWide ? '34px' : '38px', fontWeight: 900, color: ctx.titleColor }}>
+                    {dispPriceUnit}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {renderFooter('프리미엄 상담')}
+      {renderFooter('')}
     </article>
   );
 };

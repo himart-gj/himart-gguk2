@@ -12,6 +12,7 @@ export type EditableSpecSection =
   | 'display'
   | 'pkg'
   | 'dockHand'
+  | 'compare'
   | 'solution';
 
 export interface ArtboardSharedCtx {

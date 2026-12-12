@@ -1095,6 +1095,10 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                       <option value="D">스타일 4 · 샤우팅 말풍선</option>
                       <option value="E">스타일 5 · 네온 테크 스펙</option>
                       <option value="F">스타일 6 · 실사 제품+타이포</option>
+                      <option value="G">스타일 7 · 브로드웨이 전구 마키</option>
+                      <option value="H">스타일 8 · 스트리트 테이프 & 썬더윙</option>
+                      <option value="I">스타일 9 · 로얄 골드윙 & 왁스실링</option>
+                      <option value="J">스타일 10 · 3D 무지개 아치 웨이브</option>
                     </select>
                   </div>
                   <div>
@@ -1283,15 +1287,26 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                 key={fld.id}
                 className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-2.5"
               >
-                <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex items-center justify-between gap-1.5 mb-1.5">
                   <span className="text-[11.5px] font-black text-[#191F28] dark:text-white truncate">
                     {fld.label}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setOpenSectorMap((prev) => ({ ...prev, [fld.id]: !prev[fld.id] }))
-                    }
+                  <div className="inline-flex items-center gap-1 shrink-0">
+                    {Boolean(fld.getValue(spec)) && (
+                      <button
+                        type="button"
+                        title="이 문구 칸을 비워 POP 화면에서 완전히 숨깁니다"
+                        onClick={() => setSpec((prev) => fld.setValue(prev, ''))}
+                        className="px-1.5 py-0.5 rounded-md bg-[#FFF1F2] dark:bg-rose-500/15 border border-[#FECDD3] text-[#E60012] dark:text-rose-300 text-[10px] font-black cursor-pointer"
+                      >
+                        비우기
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenSectorMap((prev) => ({ ...prev, [fld.id]: !prev[fld.id] }))
+                      }
                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-extrabold border shrink-0 cursor-pointer ${
                       hasCustom
                         ? 'bg-[#EFF6FF] border-[#93C5FD] text-[#1B64DA]'
@@ -1305,7 +1320,8 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                     ) : (
                       <ChevronDown className="w-3 h-3" />
                     )}
-                  </button>
+                    </button>
+                  </div>
                 </div>
 
                 {fld.multiline ? (

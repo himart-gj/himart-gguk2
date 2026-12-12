@@ -6,6 +6,7 @@ import {
   getPopFontMetaById,
   getTypoFontMeta,
   isDarkHexColor,
+  isMeaningfulPopValue,
   mixHexColors,
   PopSectorKey,
 } from './storePopPaletteAndTypo';
@@ -122,7 +123,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
   const effectiveInteractive = interactive && !thumbnailMode;
 
   const baseMonthTheme =
-    MONTHLY_THEMES_12.find((m) => m.m === Number(spec.month)) || MONTHLY_THEMES_12[0];
+    MONTHLY_THEMES_12.find((m) => m.m === Number(spec.month)) || MONTHLY_THEMES_12[11];
 
   const cc = spec.colorConfig;
   const hasColorOverride = cc ? cc.overrideEnabled !== false : false;
@@ -165,7 +166,6 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
   const lineColor = cardDark ? 'rgba(255,255,255,0.16)' : 'rgba(22,24,29,0.12)';
   const notchBg = theme.bg;
 
-  // 수동 피커로 찍은 슬롯은 자동 명도보정이 덮어쓰지 않고 100% 선택한 색 그대로 반영
   const manualSlots = cc?.manualSlots || {};
   const rawTitleCol = hasColorOverride ? cc.titleColor : isDark ? '#F8FAFC' : '#16181D';
   const titleColor =
@@ -189,29 +189,105 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     return applySectorStyleOverride(base, ov);
   };
 
-  const resolveSectorForField = (section: EditableSpecSection, field: string): PopSectorKey => {
-    if (field === 'kicker' || field === 'stockBadge' || field === 'badgeText' || field === 'conditionGrade' || field === 'subKicker' || field === 'topTargetKicker' || field === 'topKicker' || field === 'period') {
+  const resolveSectorForField = (_section: EditableSpecSection, field: string): PopSectorKey => {
+    if (
+      field === 'kicker' ||
+      field === 'stockBadge' ||
+      field === 'badgeText' ||
+      field === 'conditionGrade' ||
+      field === 'subKicker' ||
+      field === 'topTargetKicker' ||
+      field === 'topKicker' ||
+      field === 'period' ||
+      field === 'categoryTag' ||
+      field === 'vsHighlightLabel' ||
+      field === 'priceTopBadge' ||
+      field === 'subTopBadge' ||
+      field === 'liveStatusBadge' ||
+      field === 'zone1Badge' ||
+      field === 'zone2Badge' ||
+      field === 'zeroAddonCat'
+    ) {
       return 'kicker';
     }
-    if (field === 'headline' || field === 'title' || field === 'tileKeyword' || field === 'twoLineSubHeadline' || field === 'mainHeadline') {
+    if (
+      field === 'headline' ||
+      field === 'title' ||
+      field === 'tileKeyword' ||
+      field === 'featureOneLine' ||
+      field === 'mainHeadline' ||
+      field === 'boardTitle'
+    ) {
       return 'headline';
     }
-    if (field === 'lead' || field === 'featureOneLine' || field === 'painQuestion' || field === 'subLead') {
+    if (
+      field === 'lead' ||
+      field === 'twoLineSubHeadline' ||
+      field === 'painQuestion' ||
+      field === 'boardSubtitle' ||
+      field === 'faq1Q' ||
+      field === 'faq2Q' ||
+      field === 'faq3Q'
+    ) {
       return 'subhead';
     }
-    if (field === 'brandCat' || field === 'modelCode') {
+    if (field === 'brandCat' || field === 'modelCode' || field === 'zeroAddonModel') {
       return 'model';
     }
-    if (field === 'specs' || field === 'trustPills' || field === 'specPills' || field === 'beforeTitle' || field === 'beforeDesc' || field === 'afterTitle' || field === 'afterDesc' || field === 'trustChecklist' || field === 'zone1Title' || field === 'zone1Desc' || field === 'zone2Title' || field === 'zone2Desc') {
+    if (
+      field === 'specs' ||
+      field === 'trustPills' ||
+      field === 'specPills' ||
+      field === 'subLead' ||
+      field === 'beforeTitle' ||
+      field === 'beforeDesc' ||
+      field === 'afterTitle' ||
+      field === 'afterDesc' ||
+      field === 'trustChecklist' ||
+      field === 'zone1Title' ||
+      field === 'zone1Desc' ||
+      field === 'zone2Title' ||
+      field === 'zone2Desc' ||
+      field === 'faq1A' ||
+      field === 'faq2A' ||
+      field === 'faq3A'
+    ) {
       return 'body';
     }
-    if (field === 'basePrice' || field === 'listPrice' || field === 'baseTotal' || field === 'priceLabel1' || field === 'priceLabel2') {
+    if (
+      field === 'basePrice' ||
+      field === 'listPrice' ||
+      field === 'baseTotal' ||
+      field === 'priceLabel' ||
+      field === 'subPriceLabel' ||
+      field === 'priceLabel1' ||
+      field === 'priceLabel2'
+    ) {
       return 'priceLabel';
     }
-    if (field === 'finalPrice' || field === 'displayPrice' || field === 'extraCardPrice' || field === 'finalTotal' || field === 'salePrice' || field === 'subMonthlyText' || field === 'priceValue1' || field === 'priceValue2') {
+    if (
+      field === 'finalPrice' ||
+      field === 'displayPrice' ||
+      field === 'extraCardPrice' ||
+      field === 'finalTotal' ||
+      field === 'salePrice' ||
+      field === 'subMonthlyText' ||
+      field === 'priceValue1' ||
+      field === 'priceValue2'
+    ) {
       return 'finalPrice';
     }
-    if (field === 'benefit' || field === 'saveOverride' || field === 'cardBenefitTitle' || field === 'cardBenefitDesc' || field === 'preedBenefitTitle' || field === 'preedBenefitDesc' || field === 'cardBenefitNote' || field === 'subPeriodNote' || field === 'allCareTitle' || field === 'allCareDesc' || field === 'allCarePrice') {
+    if (
+      field === 'benefit' ||
+      field === 'saveOverride' ||
+      field === 'cardBenefitTitle' ||
+      field === 'cardBenefitDesc' ||
+      field === 'preedBenefitTitle' ||
+      field === 'preedBenefitDesc' ||
+      field === 'cardBenefitNote' ||
+      field === 'subPeriodNote' ||
+      field === 'zeroAddonOrigFee'
+    ) {
       return 'benefit';
     }
     return 'footer';
@@ -296,7 +372,6 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     dragStateRef.current = null;
   };
 
-  // 자유 텍스트 박스 드래그 이동 & 우측하단 모서리 크기 조절
   const handleFreeTextPointerDown = (
     e: React.PointerEvent<HTMLElement>,
     box: FreePopTextBox,
@@ -382,35 +457,41 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
           <HimartOfficialCiSvg white={useDark} heightPx={26} />
-          <span
-            {...makeEdProps('store', 'branchName')}
-            style={{
-              fontSize: '18px',
-              fontWeight: 800,
-              letterSpacing: '-0.02em',
-              color: useDark ? '#FFFFFF' : titleColor,
-              paddingLeft: '12px',
-              borderLeft: `1.5px solid ${borderCol}`,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {spec.store.branchName}
-          </span>
+          {isMeaningfulPopValue(spec.store.branchName) && (
+            <span
+              {...makeEdProps('store', 'branchName')}
+              style={{
+                fontSize: '18px',
+                fontWeight: 800,
+                letterSpacing: '-0.02em',
+                color: useDark ? '#FFFFFF' : titleColor,
+                paddingLeft: '12px',
+                borderLeft: `1.5px solid ${borderCol}`,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {spec.store.branchName}
+            </span>
+          )}
         </div>
-        <span
-          style={secStyle('kicker', {
-            fontFamily: typoMeta.numberFamily,
-            fontSize: '12.5px',
-            fontWeight: 900,
-            letterSpacing: '0.16em',
-            color: rightCol,
-            textTransform: 'uppercase',
-            whiteSpace: 'nowrap',
-            flexShrink: 0,
-          })}
-        >
-          {rightEditionLabel}
-        </span>
+        {isMeaningfulPopValue(rightEditionLabel) && (
+          <span
+            data-pop-sector="kicker"
+            data-pop-sized="1"
+            style={secStyle('kicker', {
+              fontFamily: typoMeta.numberFamily,
+              fontSize: '12.5px',
+              fontWeight: 900,
+              letterSpacing: '0.16em',
+              color: rightCol,
+              textTransform: 'uppercase',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+            })}
+          >
+            {rightEditionLabel}
+          </span>
+        )}
       </header>
     );
   };
@@ -425,8 +506,20 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
       return null;
     }
 
+    const hasBranch = isMeaningfulPopValue(spec.store.branchName);
+    const hasAddr = isMeaningfulPopValue(spec.store.addr);
+    const hasTel = isMeaningfulPopValue(spec.store.tel);
+    if (!hasBranch && !hasAddr && !hasTel) {
+      return null;
+    }
+
+    const effPrefix =
+      spec.store.footerPrefix !== undefined ? spec.store.footerPrefix : rightPrefix;
+
     return (
       <footer
+        data-pop-sector="footer"
+        data-pop-sized="1"
         style={secStyle('footer', {
           position: 'relative',
           zIndex: 3,
@@ -443,17 +536,22 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
         })}
       >
         <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          <b style={{ color: fInk, fontWeight: 800 }}>
-            롯데하이마트 <span {...makeEdProps('store', 'branchName')}>{spec.store.branchName}</span>
-          </b>{' '}
-          · <span {...makeEdProps('store', 'addr')}>{spec.store.addr}</span>
+          {hasBranch && (
+            <b style={{ color: fInk, fontWeight: 800 }}>
+              롯데하이마트 <span {...makeEdProps('store', 'branchName')}>{spec.store.branchName}</span>
+            </b>
+          )}
+          {hasBranch && hasAddr ? ' · ' : ''}
+          {hasAddr && <span {...makeEdProps('store', 'addr')}>{spec.store.addr}</span>}
         </span>
-        <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
-          {rightPrefix}{' '}
-          <b {...makeEdProps('store', 'tel')} style={{ color: fInk, fontWeight: 900 }}>
-            {spec.store.tel}
-          </b>
-        </span>
+        {hasTel && (
+          <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+            {effPrefix ? `${effPrefix} ` : ''}
+            <b {...makeEdProps('store', 'tel')} style={{ color: fInk, fontWeight: 900 }}>
+              {spec.store.tel}
+            </b>
+          </span>
+        )}
       </footer>
     );
   };
@@ -633,8 +731,8 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     >
       <style>{`
         [data-pop-typo-scope="${typoMeta.fontId}"] [data-pop-role="headline"] {
-          font-family: ${typoMeta.headlineFamily} !important;
-          font-weight: ${typoMeta.headlineWeight} !important;
+          font-family: ${typoMeta.headlineFamily};
+          font-weight: ${typoMeta.headlineWeight};
         }
         ${(['kicker','headline','subhead','model','body','priceLabel','finalPrice','benefit','footer'] as PopSectorKey[])
           .map((sk) => {
@@ -654,18 +752,21 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
             if (ov.color) {
               rules.push(`color: ${ov.color} !important;`);
             }
-            if (ov.sizePct && ov.sizePct !== 100 && sk !== 'headline' && sk !== 'finalPrice') {
-              rules.push(`zoom: ${Math.max(0.15, Math.min(6.0, ov.sizePct / 100)).toFixed(3)};`);
-            }
-            if (rules.length === 0) return '';
-            return `[data-pop-typo-scope="${typoMeta.fontId}"] [data-pop-sector="${sk}"] { ${rules.join(' ')} }`;
+            const zoomRule =
+              ov.sizePct && ov.sizePct !== 100
+                ? `[data-pop-typo-scope="${typoMeta.fontId}"] [data-pop-sector="${sk}"]:not([data-pop-sized="1"]) { zoom: ${Math.max(0.15, Math.min(6.0, ov.sizePct / 100)).toFixed(3)}; }`
+                : '';
+            const baseRule =
+              rules.length > 0
+                ? `[data-pop-typo-scope="${typoMeta.fontId}"] [data-pop-sector="${sk}"] { ${rules.join(' ')} }`
+                : '';
+            return [baseRule, zoomRule].filter(Boolean).join('\n');
           })
           .filter(Boolean)
           .join('\n')}
       `}</style>
       {renderInnerArtboard()}
 
-      {/* 모든 POP 시안 위 어디든 자유롭게 추가·이동·크기조절 가능한 자유 텍스트 박스 레이어 */}
       {freeBoxes.map((box) => {
         if (!box.text && !effectiveInteractive) return null;
         const fm = getPopFontMetaById(box.fontId);
@@ -697,7 +798,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
                 ? '2.5px dashed #2563EB'
                 : 'none',
               boxShadow: isSel
-                ? '0 0 0 4px rgba(37,99,235,0.22), 0 10px 25px rgba(0,0,0,0.18)'
+                ? '0 0 0 4px rgba(37,99,255,0.22), 0 10px 25px rgba(0,0,0,0.18)'
                 : box.bgColor
                 ? '0 8px 20px rgba(0,0,0,0.14)'
                 : 'none',
@@ -718,7 +819,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
               zIndex: 45,
             }}
           >
-            {box.text || '텍스트 입력'}
+            {box.text}
             {isSel && onUpdateFreeTextBox && (
               <span
                 className="no-print"

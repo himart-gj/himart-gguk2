@@ -64,24 +64,24 @@ export const POP_PRIMARY_CATEGORIES: readonly PopPrimaryCategoryMeta[] = [
   {
     id: 'compare',
     shortLabel: '비교표',
-    title: '인기 모델 · 스펙 비교표 (4대 스타일)',
-    desc: 'AI가 품목에 맞는 비교항목과 모델별 스펙·누끼까지 자동 채워주는 4종 비교 매트릭스',
+    title: '인기 모델 · 스펙 비교표 (6대 스타일)',
+    desc: 'AI가 품목에 맞는 비교항목과 모델별 스펙·누끼까지 자동 채워주는 6종 비교 매트릭스',
     hasBenefitCalcStep: false,
     allowsTvVideoOutput: true,
   },
   {
     id: 'cutting',
     shortLabel: '커팅',
-    title: '팝아트 · 기품 타이포 커팅 POP (글자 연동 외곽선)',
-    desc: '네모 박스 없이 글자 모양을 따라 입체 외곽선과 오릴 칼선이 살아 움직이는 6종 다이컷 스티커',
+    title: '팝아트 · 기품 타이포 커팅 POP (10대 다이컷 스타일)',
+    desc: '네모 박스 없이 글자 모양을 따라 입체 외곽선과 오릴 칼선이 살아 움직이는 10종 다이컷 스티커',
     hasBenefitCalcStep: false,
     allowsTvVideoOutput: false,
   },
   {
     id: 'explain',
     shortLabel: '설명형',
-    title: '설치솔루션 · LIVE 체험 · 매장 동선 안내',
-    desc: '슬림수전·무타공 TV 단면 도해, 상시 작동 체험존 유도, 층별 매장 동선 안내 보드',
+    title: '설치솔루션 · LIVE 체험 · 동선 · Q&A (4대 스타일)',
+    desc: '슬림수전·무타공 TV 단면 도해, 상시 작동 체험존 유도, 층별 동선, 1분 Q&A 체크카드',
     hasBenefitCalcStep: false,
     allowsTvVideoOutput: false,
   },
@@ -105,39 +105,39 @@ export const STORE_POP_HUB_MENUS: readonly StorePopHubMenuMeta[] = [
     id: 'showcase',
     num: '01',
     badge: '메인 히어로 · 계산기 4모드 직결',
-    variantCountLabel: '8종 시안',
+    variantCountLabel: '16종 시안',
     title: '단품 · 세트 메인 쇼카드',
-    subtitle: '주력 단품 · 한정특가 · 진열보증(4종) & 다품목 세트 · 혼합구독 · 0원 결합(4종)',
+    subtitle: '주력 단품 · 한정특가 · 진열보증 & 다품목 세트 · 혼합구독 · 매거진/브루탈 파격 시안',
     desc: '일반 단품·세트·구독·다품목구독 계산기와 직결되어 매장 주력 가전과 패키지를 백화점 키아트 수준으로 연출합니다.',
     defaultMood: 'stone',
     defaultFormat: 'A4 세로 · A3 · 매장 TV 4K',
     highlights: [
-      '스위스 무박스 · 아치 쇼윈도 · VIP 타공티켓 · 진열보증서',
-      '파노라마 쇼룸 · 빅카피 매거진 · 혼합구독 · 소형 0원 스포트라이트',
+      '스위스 무박스 · 매거진 커버 · 브루탈 스플릿 · 스포트라이트 옥션 · 코믹 붐',
+      '파노라마 쇼룸 · 빅카피 매거진 · 벤토 룩북 · 그랜드 시어터 갈라',
     ],
   },
   {
     id: 'dock_hand',
     num: '02',
-    badge: '벽면 조각종이 완전 대체 · ISP 가격표',
-    variantCountLabel: '3종 시안',
+    badge: '벽면 조각종이 완전 대체 · 파격 손글씨 6종',
+    variantCountLabel: '6종 시안',
     title: '가격표 도크 & 손글씨 특가',
-    subtitle: 'ESL 가격표 옆 올인원 혜택·올케어 도크 & 입체 타일·빛살 손글씨 단독특가',
-    desc: '벽면과 도어 유리에 덕지덕지 붙던 조각 종이 5장을 단 1장의 정돈된 도크 카드로 압축하고, 리얼 마카 손글씨 인쇄와 빈칸 수기를 동시 지원합니다.',
+    subtitle: 'ESL 올인원 도크 · 자이언트 행택 태그 · 입체 타일 · 빛살 · 네온 칠판 초크 · 팝아트 스플래시',
+    desc: '벽면 조각 종이들을 정돈된 도크·행택 카드로 압축하고, 리얼 마카·칠판 네온초크 손글씨 인쇄와 빈칸 수기를 동시 지원합니다.',
     defaultMood: 'impact',
     defaultFormat: '가격표 도크 4분할 · A4 · A3',
     highlights: [
-      'ESL 밀착 올인원 도크 (행사가 + 구독체감가 + 올케어 5만원 통합)',
-      '입체 낱글자 타일 자동 분할 & 리얼 유성매직 마카체 / 빈칸 수기 전환',
+      'ESL 밀착 올인원 도크 & 백화점 쇼퍼백 감성 자이언트 행택 프라이스 태그',
+      '입체 낱글자 타일 · 네온 초크아트 칠판 · 팝아트 스플래시 마카 / 빈칸 수기 전환',
     ],
   },
   {
     id: 'compare_best3',
     num: '03',
-    badge: '4대 스타일 · AI 스펙표 자동 채움',
-    variantCountLabel: '4종 시안',
-    title: 'BEST 3 · VS · 라인업 비교 보드',
-    subtitle: 'TOP 3 포디움 · 1:1 라이벌 VS · 3단계 등급 가이드 · 백화점 체크리스트 매트릭스',
+    badge: '6대 스타일 · AI 스펙표 자동 채움',
+    variantCountLabel: '6종 시안',
+    title: 'BEST 3 · VS · 게이지 · 아레나 비교 보드',
+    subtitle: 'TOP 3 포디움 · 1:1 VS · 3단 라인업 · 백화점 매트릭스 · 퍼포먼스 게이지 · 다크 네온 아레나',
     desc: 'AI가 품목에 맞는 비교항목과 모델별 스펙을 자동 완성하고, 1·2·3위 팝아트 커팅 POP까지 원클릭으로 세트를 맞춥니다.',
     defaultMood: 'objet',
     defaultFormat: 'A3 가로 · A3→A4 2장분할 · A3 세로',
@@ -149,36 +149,36 @@ export const STORE_POP_HUB_MENUS: readonly StorePopHubMenuMeta[] = [
   {
     id: 'edge_cutting',
     num: '04',
-    badge: '네모박스 ZERO · 글자 연동 팝아트 다이컷',
-    variantCountLabel: '6종 시안',
+    badge: '네모박스 ZERO · 글자 연동 팝아트 다이컷 10종',
+    variantCountLabel: '10종 시안',
     title: '팝아트 · 기품 타이포 커팅 POP',
-    subtitle: '크라운 3D 순위 · 선버스트 폭발 · 로얄 월계수 · 샤우팅 말풍선 · 테크 빅넘버 · 실사결합',
-    desc: '글자가 바뀌면 입체 외곽선과 화이트 칼선 자체가 글자 모양을 따라 움직이는 6종 다이컷 팝아트 엠블럼입니다.',
+    subtitle: '크라운 · 선버스트 · 월계수 · 말풍선 · 테크 · 실사결합 · 마키 전구 · 그래피티 · 윙 실링 · 3D 아치웨이브',
+    desc: '글자가 바뀌면 입체 외곽선과 화이트 칼선 자체가 글자 모양과 곡선을 따라 움직이는 10종 다이컷 팝아트 엠블럼입니다.',
     defaultMood: 'pop_trend',
     defaultFormat: 'A4 4·6분할 · A3 4·6분할',
     highlights: [
       'A4 4분할/6분할 · A3 4분할/6분할 세분화 및 칸별 개별/동일 복사 전환',
-      '글자 윤곽선 추종 다이컷 칼선 + 하단 1/3 모서리 입체 부착 가이드',
+      '글자 윤곽선·곡선 아치 추종 다이컷 칼선 + 하단 1/3 모서리 입체 부착 가이드',
     ],
   },
   {
     id: 'solution_exp',
     num: '05',
-    badge: '설치고민 해결 · 상시 체험 · 층별 동선',
-    variantCountLabel: '3종 시안',
-    title: '설치솔루션 · 체험 · 동선 안내',
-    subtitle: '슬림수전(9.9만)·무타공 TV(29.9만) 도해 · LIVE 체험존 카드 · 1F/2F 동선 보드',
-    desc: '좁은 세탁실 슬림수전과 무타공 벽걸이 TV 설치 고민을 비포·애프터 도해로 풀어주고, 스탠바이미·미라이 스피커 체험과 층별 동선을 안내합니다.',
+    badge: '설치고민 해결 · 상시 체험 · 동선 · Q&A 4종',
+    variantCountLabel: '4종 시안',
+    title: '설치솔루션 · 체험 · 동선 · Q&A 안내',
+    subtitle: '슬림수전·무타공 TV 도해 · LIVE 체험존 카드 · 1F/2F 동선 보드 · 매니저 1분 핵심 Q&A',
+    desc: '설치 고민 비포·애프터 도해, 상시 작동 체험 유도, 층별 동선 안내, 고객 최다 질문 3문 3답 카드를 제공합니다.',
     defaultMood: 'objet',
     defaultFormat: 'A4 · A5 2분할 · A3 배너',
     highlights: [
       '슬림수전 9.9만 · 무타공 직공TV 29.9만 BEFORE → AFTER 벡터 도해',
-      'LIVE 상시 작동 체험존 액션 카드 & 1F 모토피아/2F 대형가전 동선 보드',
+      'LIVE 상시 작동 체험존 카드 · 1F/2F 동선 보드 · 매니저 1분 Q&A 체크카드',
     ],
   },
 ];
 
-// ==================== 메뉴 2: 가격표 도크 & 손글씨 특가 ====================
+// ==================== 메뉴 2: 가격표 도크 & 손글씨 특가 (6대 스타일) ====================
 export type HandWriteRenderMode = 'marker_print' | 'blank_sheet';
 
 export interface DockHandPopFields {
@@ -192,9 +192,15 @@ export interface DockHandPopFields {
   specPills: string;
   listPrice: string;
   salePrice: string;
+  priceTopBadge?: string;
+  priceLabel?: string;
   subMonthlyText: string;
   subPeriodNote: string;
+  subTopBadge?: string;
+  subPriceLabel?: string;
   cardBenefitNote: string;
+  handStampBadge?: string;
+  handSubNotice?: string;
   showAllCareBar: boolean;
   allCarePrice: string;
   allCareTitle: string;
@@ -204,33 +210,39 @@ export interface DockHandPopFields {
 
 export function createDefaultDockHandFields(): DockHandPopFields {
   return {
-    topTargetKicker: '경기광주 입주민 · 경기광주점만의',
+    topTargetKicker: '경기광주점 단독 특별배정',
     tileKeyword: '단독특가',
-    twoLineSubHeadline: '매니저 특별배정 한정 혜택',
+    twoLineSubHeadline: '매니저 추천 집중 혜택',
     handWriteMode: 'marker_print',
-    brandCat: '삼성 Micro RGB 75형 4K AI TV',
-    modelCode: 'KQ75RH85AFXKR',
-    featureOneLine: '낮에도 형광등 비침 없는 압도적 컬러볼륨 · 무타공 시공 가능',
-    specPills: '2026 NEW, Tizen OS 7년 업그레이드, 무반사 글레어프리',
-    listPrice: '540만원',
-    salePrice: '429만원',
-    subMonthlyText: '월 49,900원',
-    subPeriodNote: '60개월 가전구독 · 무상케어 포함',
-    cardBenefitNote: '제휴카드 전월 실적 충족 기준',
-    showAllCareBar: true,
-    allCarePrice: '50,000원',
-    allCareTitle: '가전수리 올케어 동시 가입 가능',
-    allCareDesc: '집에 쓰던 가전 포함 34개 품목 고장 수리비 안심 보장',
+    brandCat: '',
+    modelCode: '',
+    featureOneLine: '',
+    specPills: '',
+    listPrice: '',
+    salePrice: '',
+    priceTopBadge: '일시불 · 카드 · 결합 최대혜택',
+    priceLabel: '최대 혜택 구매 체감가',
+    subMonthlyText: '',
+    subPeriodNote: '',
+    subTopBadge: '초기 목돈 부담 ZERO · 무상케어 구독',
+    subPriceLabel: '제휴·결합 월 체감 구독료',
+    cardBenefitNote: '',
+    handStampBadge: '',
+    handSubNotice: '',
+    showAllCareBar: false,
+    allCarePrice: '',
+    allCareTitle: '',
+    allCareDesc: '',
     customImg: '',
   };
 }
 
-// ==================== 메뉴 3: BEST 3 · VS · 라인업 비교 보드 (4대 스타일) ====================
+// ==================== 메뉴 3: BEST 3 · VS · 라인업 비교 보드 (6대 스타일) ====================
 export interface CompareModelColumn {
   id: string;
   rankNum: 1 | 2 | 3 | 4;
   rankBadge: string;
-  tierTag?: string; // 스타일 C: '실속 입문형' | '매장 최다판매 BEST' | '최고급 플래그십'
+  tierTag?: string;
   brand: string;
   modelName: string;
   modelCode: string;
@@ -377,7 +389,7 @@ export function createDefaultCompareBest3Fields(): CompareBest3PopFields {
       },
       createDefaultFourthCompareModel(),
     ],
-    vsHighlightLabel: '경기광주점 고객 최다 고민 양대 플래그십 맞대결',
+    vsHighlightLabel: '우리 매장 실제 판매 BEST 추천 비교',
     bottomNotice:
       '※ 진열된 실물 상품 상단의 1·2·3위 엠블럼 태그로 위치를 바로 확인하실 수 있습니다.',
   };
@@ -590,8 +602,18 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
   },
 ];
 
-// ==================== 메뉴 4: 팝아트 · 기품 타이포 커팅 POP 멀티시트 ====================
-export type CuttingPopStyleCode = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+// ==================== 메뉴 4: 팝아트 · 기품 타이포 커팅 POP 멀티시트 (10대 스타일 A~J) ====================
+export type CuttingPopStyleCode =
+  | 'A'
+  | 'B'
+  | 'C'
+  | 'D'
+  | 'E'
+  | 'F'
+  | 'G'
+  | 'H'
+  | 'I'
+  | 'J';
 
 export interface CuttingBadgeItem {
   id: string;
@@ -636,7 +658,7 @@ export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
       {
         id: 'cut_1',
         rankNum: 1,
-        topKicker: '경기광주점 BEST',
+        topKicker: '',
         categoryLabel: '올인원 세탁건조기',
         mainTitle: '판매 1위',
         subCopy: '후회 없는 최다 선택!',
@@ -646,7 +668,7 @@ export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
       {
         id: 'cut_2',
         rankNum: 2,
-        topKicker: '경기광주점 BEST',
+        topKicker: '',
         categoryLabel: '올인원 세탁건조기',
         mainTitle: '판매 2위',
         subCopy: '미니워시 분리세탁 인기!',
@@ -656,7 +678,7 @@ export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
       {
         id: 'cut_3',
         rankNum: 3,
-        topKicker: '경기광주점 BEST',
+        topKicker: '',
         categoryLabel: '올인원 세탁건조기',
         mainTitle: '판매 3위',
         subCopy: '동시가동 실속 베스트!',
@@ -666,35 +688,35 @@ export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
       {
         id: 'cut_4',
         rankNum: 0,
-        topKicker: 'MANAGER PICK',
+        topKicker: '',
         categoryLabel: '매니저 특별배정',
         mainTitle: '점장추천!',
         subCopy: '실사용 만족도 압도적 1등',
         metricBig: 'PICK!',
-        styleOverride: 'C',
+        styleOverride: 'I',
         tiltDeg: -3,
       },
       {
         id: 'cut_5',
         rankNum: 0,
-        topKicker: 'SPECIAL HOT DEAL',
+        topKicker: '',
         categoryLabel: '오늘만 추가혜택',
         mainTitle: '단독특가!',
         subCopy: '제휴카드 + 캐시백 총동원',
         metricBig: 'SALE!',
-        styleOverride: 'B',
-        tiltDeg: -6,
+        styleOverride: 'G',
+        tiltDeg: -5,
       },
       {
         id: 'cut_6',
         rankNum: 0,
-        topKicker: 'ENERGY SAVING',
+        topKicker: '',
         categoryLabel: '전기세 걱정 끝!',
         mainTitle: '초고효율 1등급',
         subCopy: '365일 안심 절전 설계',
         metricBig: '1등급',
-        styleOverride: 'E',
-        tiltDeg: -4,
+        styleOverride: 'J',
+        tiltDeg: -3,
       },
     ],
   };
@@ -769,7 +791,7 @@ export function buildCompanionCuttingFromCompare(
         mainTitle: (m1.summaryChips.split(',')[0] || '점장 강력추천!').trim(),
         subCopy: m1.salePriceText ? `특별혜택가 ${m1.salePriceText}` : m1.recommendReason,
         metricBig: 'PICK!',
-        styleOverride: 'D',
+        styleOverride: 'G',
         tiltDeg: -4,
       },
       {
@@ -780,7 +802,7 @@ export function buildCompanionCuttingFromCompare(
         mainTitle: (m2.summaryChips.split(',')[0] || '인기 급상승!').trim(),
         subCopy: m2.salePriceText ? `특별혜택가 ${m2.salePriceText}` : m2.recommendReason,
         metricBig: 'HOT!',
-        styleOverride: 'B',
+        styleOverride: 'H',
         tiltDeg: -5,
       },
       {
@@ -791,21 +813,22 @@ export function buildCompanionCuttingFromCompare(
         mainTitle: '점장추천!',
         subCopy: '실물 비교 후 맞춤 혜택 상담',
         metricBig: 'VIP',
-        styleOverride: 'C',
+        styleOverride: 'I',
         tiltDeg: -3,
       },
     ],
   };
 }
 
-// ==================== 메뉴 5: 설치솔루션 · 체험 · 동선 안내 ====================
+// ==================== 메뉴 5: 설치솔루션 · 체험 · 동선 · Q&A 안내 (4대 스타일) ====================
 export type SolutionDiagramKind =
   | 'slim_faucet'
   | 'no_drill_tv'
   | 'live_stanbyme'
   | 'live_mirai'
   | 'floor_wayfinding'
-  | 'mobile_saving';
+  | 'mobile_saving'
+  | 'faq_checkcard';
 
 export type WayfindingArrowDir = 'up' | 'down' | 'right' | 'left';
 
@@ -815,6 +838,7 @@ export interface SolutionExpPopFields {
   painQuestion: string;
   mainHeadline: string;
   subLead: string;
+  liveStatusBadge?: string;
   beforeTitle: string;
   beforeDesc: string;
   afterTitle: string;
@@ -832,6 +856,12 @@ export interface SolutionExpPopFields {
   zone2Badge: string;
   zone2Title: string;
   zone2Desc: string;
+  faq1Q?: string;
+  faq1A?: string;
+  faq2Q?: string;
+  faq2A?: string;
+  faq3Q?: string;
+  faq3A?: string;
 }
 
 export function createDefaultSolutionExpFields(): SolutionExpPopFields {
@@ -841,6 +871,7 @@ export function createDefaultSolutionExpFields(): SolutionExpPopFields {
     painQuestion: '좁은 다용도실 · 툭 튀어나온 수도꼭지 때문에 대용량 세탁건조기 포기하셨나요?',
     mainHeadline: '슬림수전 맞춤 시공으로 직렬 · 콤보 깔끔 설치!',
     subLead: '벽면 돌출 폭을 확 줄여 문 걸림·앞 튀어나옴 없이 빌트인처럼 반듯하게 맞춰 드립니다',
+    liveStatusBadge: 'LIVE ON · 지금 바로 손으로 체험 가능',
     beforeTitle: '시공 전 · 일반 돌출 수전',
     beforeDesc: '수도꼭지와 호스가 앞으로 12~15cm 튀어나와 세탁기가 앞으로 밀리고 도어 간섭 발생',
     afterTitle: '시공 후 · 경기광주점 슬림수전',
@@ -858,13 +889,19 @@ export function createDefaultSolutionExpFields(): SolutionExpPopFields {
     zone2Badge: '1F · 모토피아 & IT 체험관',
     zone2Title: '모바일 휴대폰 상담존 · PC · 음향기기 · 타건샵',
     zone2Desc: '통신 3사 즉시개통 · 자급제 · 중고폰 최대 보상 & 인터넷·TV 통신비 절약 꿀팁',
+    faq1Q: '우리 집 다용도실·거실에 딱 맞게 들어갈까요?',
+    faq1A: '구매 전 전문 기사 사전 무료 방문 실측으로 배관·문폭·타일벽까지 정확히 점검해 드립니다.',
+    faq2Q: '일시불 구매와 36·60개월 구독 중 무엇이 유리한가요?',
+    faq2A: '제휴카드 실적과 무상 A/S·정기 케어 주기를 비교해 고객님께 더 유리한 쪽만 투명하게 설계합니다.',
+    faq3Q: '쓰던 가전 수거와 희망일 배송도 한 번에 되나요?',
+    faq3A: '이사·입주 지정일 맞춤 배송은 물론, 기존 폐가전 무상 방문 수거까지 원스톱으로 진행됩니다.',
   };
 }
 
 export interface SolutionPresetOption {
   id: SolutionDiagramKind;
   label: string;
-  recommendedVariant: 'A' | 'B' | 'C';
+  recommendedVariant: 'A' | 'B' | 'C' | 'D';
   mood: PopInteriorMood;
   patch: Partial<SolutionExpPopFields>;
 }
@@ -908,6 +945,7 @@ export const SOLUTION_EXP_PRESETS: readonly SolutionPresetOption[] = [
     patch: {
       diagramKind: 'live_stanbyme',
       topKicker: 'LIVE EXPERIENCE ZONE · 상시 작동 체험존',
+      liveStatusBadge: 'LIVE ON · 지금 바로 손으로 체험 가능',
       painQuestion: '침대 옆·식탁·아이 방 어디든 굴러가는 나만의 무빙 스크린',
       mainHeadline: '화면을 직접 돌리고 터치해 보세요!',
       subLead: '세로 직캠부터 OTT·지상파 안테나 연결까지, 지금 켜져 있는 화면을 자유롭게 조작해 보실 수 있습니다',
@@ -927,6 +965,7 @@ export const SOLUTION_EXP_PRESETS: readonly SolutionPresetOption[] = [
     patch: {
       diagramKind: 'live_mirai',
       topKicker: 'CLEAR VOICE EXPERIENCE · 부모님 효도 선물 1순위',
+      liveStatusBadge: 'LIVE ON · 지금 바로 청음 비교 가능',
       painQuestion: 'TV 볼륨을 크게 키워도 뉴스·드라마 대사가 웅얼거려 잘 안 들리셨나요?',
       mainHeadline: '볼륨은 그대로, 또렷해진 말소리를 직접 들어보세요!',
       subLead: '특허 곡면 사운드 기술이 배경 소음은 줄이고 아나운서·배우의 음성만 또렷하게 방 안 전체로 전달합니다',
@@ -960,24 +999,23 @@ export const SOLUTION_EXP_PRESETS: readonly SolutionPresetOption[] = [
     },
   },
   {
-    id: 'mobile_saving',
-    label: '1F 모바일 · 통신비 절약 상담존 유도',
-    recommendedVariant: 'C',
-    mood: 'impact',
+    id: 'faq_checkcard',
+    label: '구매 전 필수 Q&A 1분 체크카드',
+    recommendedVariant: 'D',
+    mood: 'pop_trend',
     patch: {
-      diagramKind: 'mobile_saving',
-      topKicker: 'MOBILE & TELECOM SAVING DESK · 공식 인증 판매점',
-      painQuestion: '매달 나가는 휴대폰 · 인터넷 · TV 요금, 혹시 더 내고 계시진 않나요?',
-      mainHeadline: '1층 모바일 상담존에서 통신비 절약 꿀팁 받아가세요!',
-      subLead: 'SKT · KT · LG U+ 통신 3사 비교부터 알뜰 요금제·자급제·중고폰 즉시 보상까지 투명하게 설계해 드립니다',
-      arrowDir: 'right',
-      zone1Badge: '혜택 01 · 휴대폰 교체 시',
-      zone1Title: '쓰던 중고폰 반납 최대 80만원 즉시 보상',
-      zone1Desc: '아이폰 · 갤럭시 최신 플래그십 즉시 개통 및 데이터 완벽 이전',
-      zone2Badge: '혜택 02 · 인터넷 + TV 결합 시',
-      zone2Title: '우리 가족 통신비 진단 & 대형가전 동시구매 추가 혜택',
-      zone2Desc: '약정 만료 확인부터 최대 사은 혜택까지 3분 무료 진단',
-      actionCallout: '지금 바로 1층 모바일 상담존에 앉아 부담 없이 요금 진단만 받아보셔도 좋습니다!',
+      diagramKind: 'faq_checkcard',
+      topKicker: 'SMART BUYING Q&A · 구매 전 1분 핵심 체크',
+      painQuestion: '가전 바꾸실 때 고객님들이 매장에서 가장 많이 물어보시는 3가지!',
+      mainHeadline: '설치 · 구독 · 배송 궁금증 한 번에 해결!',
+      subLead: '복잡한 조건 비교는 매니저에게 맡기시고 우리 집에 딱 맞는 혜택만 깔끔하게 챙기세요',
+      faq1Q: '우리 집 다용도실·거실에 딱 맞게 들어갈까요?',
+      faq1A: '구매 전 전문 기사 사전 무료 방문 실측으로 배관·문폭·타일벽까지 정확히 점검해 드립니다.',
+      faq2Q: '일시불 구매와 36·60개월 구독 중 무엇이 유리한가요?',
+      faq2A: '제휴카드 실적과 무상 A/S·정기 케어 주기를 비교해 고객님께 더 유리한 쪽만 투명하게 설계합니다.',
+      faq3Q: '쓰던 가전 수거와 희망일 배송도 한 번에 되나요?',
+      faq3A: '이사·입주 지정일 맞춤 배송은 물론, 기존 폐가전 무상 방문 수거까지 원스톱으로 진행됩니다.',
+      actionCallout: '더 궁금하신 점은 지금 바로 옆 전문 매니저에게 편하게 말씀해 주세요!',
     },
   },
 ];
@@ -999,7 +1037,7 @@ export interface Isp30CornerPreset {
     | 'compare_best3'
     | 'edge_cutting'
     | 'solution_exp';
-  variant: 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+  variant: 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J';
   fmt: string;
   mood: PopInteriorMood;
   vmdRule: string;
