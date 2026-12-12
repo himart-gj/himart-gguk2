@@ -1,4 +1,5 @@
 import React from 'react';
+import { ensureReadableTextOnBg, isMeaningfulPopValue } from './storePopPaletteAndTypo';
 import {
   calcHeadlineFontPx,
   calcHeroPriceFontPx,
@@ -32,41 +33,61 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
   const variant = spec.limitedVariant || 'A';
   const s = spec.single;
 
+
+  const isSubSingle = spec.singleSaleKind === 'sub';
+  const headSectorScale = ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100) * ctx.titleScale;
+  const priceSectorScale = ((spec.sectorStyles?.finalPrice?.sizePct ?? 100) / 100) * ctx.priceScale;
+  const formatSingleHeroPrice = (raw: string): { prefix: string; num: string; unit: string } => {
+    const clean = String(raw || '').trim();
+    if (!clean || !isMeaningfulPopValue(clean)) {
+      return thumbnailMode
+        ? isSubSingle
+          ? { prefix: '월 ', num: '42,900', unit: '원' }
+          : { prefix: '', num: '249', unit: '만원' }
+        : { prefix: '', num: '', unit: '' };
+    }
+    if (isSubSingle) {
+      const stripped = clean.replace(/월|\s|원|만/g, '').replace(/,/g, '');
+      const n = parseFloat(stripped);
+      if (Number.isFinite(n) && n >= 500) {
+        return { prefix: '월 ', num: Math.round(n).toLocaleString('ko-KR'), unit: '원' };
+      }
+      if (Number.isFinite(n) && n > 0) {
+        return { prefix: '월 ', num: String(n), unit: '만원' };
+      }
+      return { prefix: clean.startsWith('월') ? '' : '월 ', num: clean.replace(/^월\s*/, ''), unit: '' };
+    }
+    return { prefix: '', num: formatManwonDisplay(clean), unit: '만원' };
+  };
+  const heroParts = formatSingleHeroPrice(s.finalPrice);
+  const baseParts = isMeaningfulPopValue(s.basePrice) ? formatSingleHeroPrice(s.basePrice) : { prefix: '', num: '', unit: '' };
+
   const nBase = parseManwonNumber(s.basePrice);
   const nFin = parseManwonNumber(s.finalPrice);
-  const hasPriceText = Boolean(s.finalPrice);
-  const dispFinalNum = hasPriceText
-    ? formatManwonDisplay(s.finalPrice)
-    : thumbnailMode
-    ? '199'
-    : interactive
-    ? '000'
-    : '';
-  const dispBaseNum = s.basePrice
-    ? formatManwonDisplay(s.basePrice)
-    : thumbnailMode
-    ? '249'
-    : '';
-  const showPriceUnit = hasPriceText || interactive || thumbnailMode;
-  const hasModelInfo = Boolean(s.brandCat || s.modelCode || interactive || thumbnailMode);
+  const dispFinalNum = heroParts.num ? `${heroParts.prefix}${heroParts.num}` : '';
+  const hasPriceText = Boolean(dispFinalNum);
+  const dispPriceUnit = heroParts.unit;
+  const dispBaseNum = baseParts.num ? `${baseParts.prefix}${baseParts.num}${baseParts.unit}` : '';
+  const showPriceUnit = Boolean(dispFinalNum && dispPriceUnit);
+  const hasModelInfo = Boolean(isMeaningfulPopValue(s.brandCat) || isMeaningfulPopValue(s.modelCode) || thumbnailMode);
 
   const diffAmt =
-    Number.isFinite(nBase) && Number.isFinite(nFin) && nBase > nFin
+    !isSubSingle && Number.isFinite(nBase) && Number.isFinite(nFin) && nBase > nFin && nFin > 0
       ? Math.round((nBase - nFin) * 10) / 10
-      : thumbnailMode
+      : thumbnailMode && !isSubSingle
       ? 50
       : 0;
 
   const discPct =
-    Number.isFinite(nBase) && Number.isFinite(nFin) && nBase > nFin && nBase > 0
+    !isSubSingle && Number.isFinite(nBase) && Number.isFinite(nFin) && nBase > nFin && nBase > 0 && nFin > 0
       ? Math.round(((nBase - nFin) / nBase) * 100)
-      : thumbnailMode
+      : thumbnailMode && !isSubSingle
       ? 20
       : 0;
 
   const saveLabel =
-    s.saveOverride ||
-    (diffAmt > 0 ? `-${diffAmt}만원 파격혜택` : '선착순 특별혜택');
+    (isMeaningfulPopValue(s.saveOverride) ? s.saveOverride : '') ||
+    (diffAmt > 0 ? `-${diffAmt}만원 파격혜택` : isSubSingle ? `${spec.salesCalc.subPeriod}개월 가전구독` : '');
 
   const specList = String(s.specs || '')
     .split(',')
@@ -78,16 +99,16 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
      [시안 B] 프라이빗 VIP 바우처 (좌측 수직 블랙·골드 스파인 + 바코드 타공 특가권)
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'B') {
-    const heroFontPx = calcHeroPriceFontPx(dispFinalNum, isWide ? 110 : 134, 46);
-    const headFontPx = calcHeadlineFontPx(s.headline, isWide ? 58 : 70, 34);
+    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum, isWide ? 110 : 134, 14) * priceSectorScale));
+    const headFontPx = Math.max(12, Math.round(calcHeadlineFontPx(s.headline, isWide ? 58 : 70, 12) * headSectorScale));
 
     return (
       <article
         className="store-pop-artboard"
         style={{
           ...baseBoardStyle,
-          background: '#FAF8F4',
-          color: '#111827',
+          background: theme.bg,
+          color: inkColor,
           flexDirection: 'row',
         }}
       >
@@ -95,7 +116,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         <aside
           style={{
             width: isWide ? '52px' : '58px',
-            background: '#111318',
+            background: theme.primary,
             color: '#FDE68A',
             borderRight: `3px solid ${theme.gold}`,
             display: 'flex',
@@ -145,7 +166,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 <span
                   {...makeEdProps('single', 'stockBadge')}
                   style={{
-                    background: '#111318',
+                    background: theme.primary,
                     color: '#FFE600',
                     fontSize: '14.5px',
                     fontWeight: 900,
@@ -252,7 +273,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               style={{
                 ...(isWide ? { gridColumn: 1, gridRow: 2 } : {}),
                 position: 'relative',
-                background: '#FFFFFF',
+                background: ctx.surfaceBg,
                 borderRadius: '20px',
                 border: '2.5px solid #111318',
                 padding: isWide ? '16px 26px' : '20px 28px',
@@ -295,7 +316,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      기준가 <span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>만원
+                      {isSubSingle ? '월 기본료 ' : '기준가 '}<span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
                     </span>
                   )}
                 </div>
@@ -344,7 +365,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   </span>
                   {showPriceUnit && (
                     <span style={{ fontSize: isWide ? '33px' : '38px', fontWeight: 900, color: '#111318' }}>
-                      만원
+                      {dispPriceUnit}
                     </span>
                   )}
                 </div>
@@ -362,13 +383,13 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
      [시안 C] 자이언트 사선 슬래시 (대각선 컬러 슬래시 + 82px 타이틀 + 150px 행사가)
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'C') {
-    const heroFontPx = calcHeroPriceFontPx(dispFinalNum, isWide ? 124 : 150, 48);
-    const headFontPx = calcHeadlineFontPx(s.headline, isWide ? 66 : 82, 36);
+    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum, isWide ? 124 : 150, 14) * priceSectorScale));
+    const headFontPx = Math.max(12, Math.round(calcHeadlineFontPx(s.headline, isWide ? 66 : 82, 12) * headSectorScale));
 
     return (
       <article
         className="store-pop-artboard"
-        style={{ ...baseBoardStyle, background: '#FFFFFF', color: '#0F172A' }}
+        style={baseBoardStyle}
       >
         {/* 대각선 컬러 슬래시 기하학 배경 */}
         <div
@@ -516,7 +537,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   width: '124px',
                   height: '124px',
                   borderRadius: '50%',
-                  background: '#111827',
+                  background: theme.primary,
                   color: '#FFE600',
                   border: `4px solid ${theme.accent}`,
                   boxShadow: '0 16px 30px rgba(15,23,42,0.28)',
@@ -579,7 +600,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                     marginTop: '4px',
                   }}
                 >
-                  기준가 <span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>만원
+                  {isSubSingle ? '월 기본료 ' : '기준가 '}<span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
                 </div>
               )}
               <div
@@ -609,7 +630,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               </span>
               {showPriceUnit && (
                 <span style={{ fontSize: isWide ? '36px' : '42px', fontWeight: 900, color: '#0F172A' }}>
-                  만원
+                  {dispPriceUnit}
                 </span>
               )}
             </div>
@@ -626,8 +647,8 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
      - 기존 중복 올다크 시안을 완전 폐기하고 매장 멀리서도 단번에 눈에 띄는 풀컬러 페스타 포스터로 재탄생
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'D') {
-    const heroFontPx = calcHeroPriceFontPx(dispFinalNum, isWide ? 116 : 140, 46);
-    const headFontPx = calcHeadlineFontPx(s.headline, isWide ? 62 : 74, 34);
+    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum, isWide ? 116 : 140, 14) * priceSectorScale));
+    const headFontPx = Math.max(12, Math.round(calcHeadlineFontPx(s.headline, isWide ? 62 : 74, 12) * headSectorScale));
 
     return (
       <article
@@ -673,7 +694,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               <span
                 {...makeEdProps('single', 'stockBadge')}
                 style={{
-                  background: '#FFE600',
+                  background: theme.gold,
                   color: '#0F172A',
                   fontSize: '15px',
                   fontWeight: 900,
@@ -736,7 +757,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 ? {
                     gridColumn: 2,
                     gridRow: '1 / 3',
-                    background: '#FFFFFF',
+                    background: ctx.surfaceBg,
                     color: '#0F172A',
                     borderRadius: '28px',
                     padding: '18px',
@@ -751,7 +772,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                     flex: 1,
                     minHeight: 0,
                     margin: '12px 0',
-                    background: '#FFFFFF',
+                    background: ctx.surfaceBg,
                     color: '#0F172A',
                     borderRadius: '28px',
                     padding: '16px 20px',
@@ -816,7 +837,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           <div
             style={{
               ...(isWide ? { gridColumn: 1, gridRow: 2 } : {}),
-              background: '#0B0F19',
+              background: theme.primary,
               color: '#FFFFFF',
               borderRadius: '22px',
               border: '2px solid rgba(255,230,0,0.55)',
@@ -832,7 +853,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               <span
                 style={{
                   display: 'inline-block',
-                  background: '#FFE600',
+                  background: theme.gold,
                   color: '#0B0F19',
                   fontSize: '18.5px',
                   fontWeight: 900,
@@ -854,7 +875,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  기준가 <span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>만원
+                  {isSubSingle ? '월 기본료 ' : '기준가 '}<span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
                 </div>
               )}
               <div
@@ -888,7 +909,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 </span>
                 {showPriceUnit && (
                   <span style={{ fontSize: isWide ? '34px' : '40px', fontWeight: 900, color: '#FFFFFF' }}>
-                    만원
+                    {dispPriceUnit}
                   </span>
                 )}
               </div>
@@ -904,18 +925,18 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
   /* ═══════════════════════════════════════════════════════════════════
      [시안 A] 메가 도어버스터 볼트 (긴급 도어버스터 헤더 + 듀얼 헤일로 + 풀블리드 네온골드 볼트)
      ═══════════════════════════════════════════════════════════════════ */
-  const aHeroPx = calcHeroPriceFontPx(dispFinalNum, isWide ? 118 : 144, 46);
-  const aHeadPx = calcHeadlineFontPx(s.headline, isWide ? 62 : 76, 34);
+  const aHeroPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum, isWide ? 118 : 144, 14) * priceSectorScale));
+  const aHeadPx = Math.max(12, Math.round(calcHeadlineFontPx(s.headline, isWide ? 62 : 76, 12) * headSectorScale));
 
   return (
     <article
       className="store-pop-artboard"
-      style={{ ...baseBoardStyle, background: '#F8FAFC', color: '#0F172A' }}
+      style={baseBoardStyle}
     >
       {/* 상단 도어버스터 긴급 바 */}
       <header
         style={{
-          background: '#111827',
+          background: theme.primary,
           color: '#FFFFFF',
           borderBottom: `4px solid ${theme.accent}`,
           padding: isWide ? '16px 48px' : '20px 48px',
@@ -1008,7 +1029,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 gap: '10px',
                 padding: '6px 16px',
                 borderRadius: '10px',
-                background: '#FFFFFF',
+                background: ctx.surfaceBg,
                 border: '1.5px solid #CBD5E1',
                 flexWrap: 'wrap',
               }}
@@ -1083,7 +1104,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         style={{
           position: 'relative',
           zIndex: 3,
-          background: '#111827',
+          background: theme.primary,
           color: '#FFFFFF',
           borderTop: `6px solid ${theme.accent}`,
           padding: isWide ? '16px 48px' : '22px 48px',
@@ -1118,7 +1139,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   whiteSpace: 'nowrap',
                 }}
               >
-                기준가 <span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>만원
+                {isSubSingle ? '월 기본료 ' : '기준가 '}<span {...makeEdProps('single', 'basePrice')}>{dispBaseNum}</span>
               </span>
             )}
           </div>
@@ -1153,7 +1174,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             </span>
             {showPriceUnit && (
               <span style={{ fontSize: isWide ? '36px' : '42px', fontWeight: 900, color: '#FFFFFF' }}>
-                만원
+                {dispPriceUnit}
               </span>
             )}
           </div>
