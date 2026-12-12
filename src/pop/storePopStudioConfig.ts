@@ -7,13 +7,16 @@ import {
   SOLUTION_EXP_PRESETS,
   DockHandPopFields,
   EdgeCuttingPopFields,
+  PopPrimaryCategory,
   SolutionExpPopFields,
   StorePopHubMenuId,
 } from './storePopIspConfig';
 import {
   createDefaultPopColorConfig,
   createDefaultPopTypoConfig,
+  FreePopTextBox,
   PopColorConfig,
+  PopSectorStylesMap,
   PopTypoConfig,
 } from './storePopPaletteAndTypo';
 import {
@@ -30,17 +33,20 @@ export type StorePopMasterKind =
   | 'compare_best3'
   | 'edge_cutting'
   | 'solution_exp';
-export type BuiltinVariantKind = 'A' | 'B' | 'C' | 'D';
+export type BuiltinVariantKind = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
 export type SubVariantKind = BuiltinVariantKind | `custom_${string}`;
 export type StorePopFormat =
   | 'A4'
+  | 'A4_LANDSCAPE'
   | 'A5_2UP'
   | 'ESL_DOCK_4UP'
   | 'A3'
   | 'A3_LANDSCAPE'
   | 'A3_SPLIT_A4_2UP'
-  | 'CUTTING_A3_6UP'
   | 'CUTTING_A4_4UP'
+  | 'CUTTING_A4_6UP'
+  | 'CUTTING_A3_4UP'
+  | 'CUTTING_A3_6UP'
   | 'TV_16_9';
 export type PackageSaleMode = 'sale' | 'sub';
 export type PackageSubPeriod = 36 | 60;
@@ -236,6 +242,12 @@ export interface PackagePopFields {
 
 export interface StorePopSpec {
   id: string;
+  primaryCategory?: PopPrimaryCategory;
+  singleSaleKind?: 'sale' | 'sub';
+  styleLocked?: boolean;
+  a5PairMode?: 'duplicate' | 'pair_queue';
+  sectorStyles?: PopSectorStylesMap;
+  freeTextBoxes?: FreePopTextBox[];
   hubMenu: StorePopHubMenuId;
   tpl: StorePopMasterKind;
   everydayVariant: SubVariantKind;
@@ -291,11 +303,19 @@ export interface FormatOptionMeta {
 export const STORE_POP_FORMAT_OPTIONS: FormatOptionMeta[] = [
   {
     id: 'A4',
-    title: 'A4 세로 (기본 쇼카드 · 손글씨 · 솔루션)',
+    title: 'A4 세로 (기본 쇼카드 · 손글씨 · 안내)',
     shortLabel: 'A4 세로',
     dimLabel: '210 × 297mm',
     sub: '아크릴 스탠드 · 제품 상단 기본 비치용',
     detail: '매장 아크릴 스탠드 및 제품 위 기본 비치에 가장 많이 쓰는 표준 세로 규격입니다.',
+  },
+  {
+    id: 'A4_LANDSCAPE',
+    title: 'A4 가로 와이드 (중형 비교표 · 카운터 보드)',
+    shortLabel: 'A4 가로',
+    dimLabel: '297 × 210mm',
+    sub: '상담석 · 소형가전 선반 가로 아크릴용',
+    detail: '일반 A4 프린터 한 장으로 가로 와이드 비교표나 쇼룸 보드를 깔끔하게 출력합니다.',
   },
   {
     id: 'A5_2UP',
@@ -338,20 +358,36 @@ export const STORE_POP_FORMAT_OPTIONS: FormatOptionMeta[] = [
     detail: 'A3 프린터가 없어도 A4 용지 2장에 좌·우 절반을 정밀 분할 인쇄해 A3 투명 코팅지·홀더에 딱 맞게 합칠 수 있습니다.',
   },
   {
-    id: 'CUTTING_A3_6UP',
-    title: '엣지 컷팅 멀티시트 (A3 6분할 · 130mm 표준)',
-    shortLabel: '컷팅 A3 6개',
-    dimLabel: 'A3 1장 · 130×130mm 6개',
-    sub: '본사 ISP 17p 표준 컷팅 규격 · 재단선+1/3 접이선',
-    detail: 'A3 한 장에 130×130mm급 엣지 컷팅 POP 6개를 오릴 선과 하단 1/3 입체 부착 가이드와 함께 출력합니다.',
+    id: 'CUTTING_A4_4UP',
+    title: '커팅 POP · A4 4분할 (큼직한 중대형 4개)',
+    shortLabel: '커팅 A4 4분할',
+    dimLabel: 'A4 1장 · 2×2 대형 4개',
+    sub: '일반 A4 프린터로 뽑는 큼직한 주력 가전 커팅',
+    detail: 'A4 한 장에 큼직한 팝아트 다이컷 커팅 POP 4개를 오릴 점선과 함께 출력합니다.',
   },
   {
-    id: 'CUTTING_A4_4UP',
-    title: '엣지 컷팅 멀티시트 (A4 4분할 · 일반 프린터용)',
-    shortLabel: '컷팅 A4 4개',
-    dimLabel: 'A4 1장 · 115×115mm 4개',
-    sub: '매장 A4 컬러 프린터 전용 컷팅 POP 시트',
-    detail: '일반 A4 컬러 프린터로 즉시 뽑아 코팅 후 오려 붙일 수 있는 4분할 엣지 컷팅 시트입니다.',
+    id: 'CUTTING_A4_6UP',
+    title: '커팅 POP · A4 6분할 (소형·다품목 알뜰 6개)',
+    shortLabel: '커팅 A4 6분할',
+    dimLabel: 'A4 1장 · 2×3 실속 6개',
+    sub: '밥솥·주방·생활소형 코너에 딱 맞는 A4 6분할',
+    detail: 'A4 한 장에 소형·주방가전 모서리용 팝아트 다이컷 커팅 POP 6개를 알차게 모아 출력합니다.',
+  },
+  {
+    id: 'CUTTING_A3_4UP',
+    title: '커팅 POP · A3 4분할 (특대형 대형가전 4개)',
+    shortLabel: '커팅 A3 4분할',
+    dimLabel: 'A3 1장 · 2×2 특대형 4개',
+    sub: '85인치 TV · 4도어 냉장고 · 워시타워 원거리 강조용',
+    detail: 'A3 한 장에 멀리서도 한눈에 튀는 특대형 팝아트 커팅 POP 4개를 큼직하게 출력합니다.',
+  },
+  {
+    id: 'CUTTING_A3_6UP',
+    title: '커팅 POP · A3 6분할 (본사 ISP 130mm 표준 6개)',
+    shortLabel: '커팅 A3 6분할',
+    dimLabel: 'A3 1장 · 130×130mm 6개',
+    sub: '본사 ISP 17p 공식 표준 규격 · 오릴선+1/3 부착가이드',
+    detail: '본사 가이드 표준인 A3 6분할(130×130mm급) 팝아트 다이컷 커팅 POP 6개를 한 장에 출력합니다.',
   },
   {
     id: 'TV_16_9',
@@ -558,47 +594,65 @@ export const THEME_VARIANT_OPTIONS: Record<StorePopMasterKind, VariantDesignMeta
   compare_best3: [
     {
       v: 'A',
-      badge: '시안 4-A · 선반 상단 와이드 표준',
-      title: 'A3 가로 BEST 3 스펙 비교 매트릭스',
-      desc: '금·은·동 메달 헤더 + 5행 핵심 스펙 비교표(우위 항목 하이라이트) + 하단 3열 "이런 분께 딱!" 추천 결론',
+      badge: '비교 스타일 1 · TOP 3 골든 포디움',
+      title: '인기 BEST 3 포디움 & 추천타깃 매트릭스',
+      desc: '1·2·3위 크라운 메달 + 대형 제품 실사 + "이런 분께 딱!" 타깃 태그 + 우위 스펙 자동 하이라이트 표',
     },
     {
       v: 'B',
-      badge: '시안 4-B · 철제 스탠드 눈높이 거치',
-      title: 'A3 세로 철제 스탠드 BEST 3 보드',
-      desc: '통로 철제 스탠드에 세웠을 때 멀리서도 1·2·3위 스펙 차이와 행사가·월구독료가 한눈에 읽히는 세로 압축 보드',
+      badge: '비교 스타일 2 · 1:1 양대 라이벌 승부',
+      title: '1 : 1 라이벌 VS 스펙 맞대결 아레나',
+      desc: '삼성 vs LG 등 매장 최다 고민 2개 모델을 좌우 대칭 히어로 무대에 올리고 중앙 VS 항목으로 정면 비교',
     },
     {
       v: 'C',
-      badge: '시안 4-C · 골든존 투톱 비교',
-      title: '1 : 1 라이벌 VS 맞대결 보드',
-      desc: 'AI 콤보 vs 워시콤보, Micro RGB vs OLED처럼 고객이 가장 고민하는 양대 모델을 좌우 대칭으로 정면 비교',
+      badge: '비교 스타일 3 · 등급별 업셀링 가이드',
+      title: '실속 · 주력 BEST · 최고급 3단계 라인업',
+      desc: '예산·기능별 [실속 입문 → 매장 최다판매 주력(중앙 스포트라이트) → 최고급 플래그십] 3단 카드 비교표',
+    },
+    {
+      v: 'D',
+      badge: '비교 스타일 4 · 백화점 에디토리얼 표',
+      title: '백화점 바잉 가이드 체크리스트 매트릭스',
+      desc: '3~4개 모델의 핵심 스펙·우위 배지·가격·매니저 한줄 총평이 매거진 표처럼 정돈된 고밀도 비교 보드',
     },
   ],
   edge_cutting: [
     {
       v: 'A',
-      badge: '시안 5-A · 스톤월·오브제 순정 퀄리티',
-      title: '메탈릭 크라운 엠블럼 판매 1·2·3위',
-      desc: '골드(1위)·실버(2위)·브론즈(3위) 메탈 프레임과 지점명이 각인된 프리미엄 순위 배지 (외곽 오릴 선 + 1/3 접이선)',
+      badge: '커팅 스타일 1 · 크라운 3D 팝아트 순위',
+      title: '크라운 3D 입체 타이포 순위형 (BEST 1·2·3)',
+      desc: '기울어진 3D 입체 글씨 위에 메탈 왕관과 별 리본이 얹히고 글자 모양을 따라 화이트 칼선이 살아 움직이는 순위 엠블럼',
     },
     {
       v: 'B',
-      badge: '시안 5-B · 타깃 맞춤 큐레이션',
-      title: '시그니처 실드 추천 엠블럼',
-      desc: '점장 강력추천, 1인 가구 추천, 웨딩·입주 베스트 등 핵심 키워드를 정품 보증 실드 조형으로 보여주는 배지',
+      badge: '커팅 스타일 2 · 선버스트 폭발 팝아트',
+      title: '팝아트 액션 선버스트 특가형 (단독특가!)',
+      desc: '방사형 폭발 광선·번개·하프톤 도트가 글자 길이에 맞춰 터져 나오는 시선 강탈 팝아트 다이컷 스티커',
     },
     {
       v: 'C',
-      badge: '시안 5-C · 모서리 토킹 버블',
-      title: '비대칭 모던 말풍선 특징 태그',
-      desc: '제품 상단 모서리 밖으로 튀어나와 "무반사 패널로 낮에도 선명!" 같은 결정적 한 줄 장점을 건네는 모던 말풍선',
+      badge: '커팅 스타일 3 · 로얄 골드 월계수 기품',
+      title: '로얄 월계수 & 리본 보증형 (점장추천)',
+      desc: '화려하면서도 기품 있는 백화점 월계수 크레스트와 입체 타이포 윤곽선이 어우러진 VIP 추천 엠블럼',
     },
     {
       v: 'D',
-      badge: '시안 5-D · 줄자·효율 빅넘버',
-      title: '치수 · 에너지등급 테크 엣지 배지',
-      desc: '"가로 58cm 슬림핏", "으뜸효율 1등급"처럼 설치 치수와 핵심 수치를 굵직한 아이콘·빅넘버로 각인하는 테크 배지',
+      badge: '커팅 스타일 4 · 샤우팅 입체 말풍선',
+      title: '샤우팅 콜아웃 말풍선형 (핵심 장점 어필)',
+      desc: '"말만하면 온도조절!", "전기세 걱정 끝!"처럼 제품이 직접 말을 거는 역동적 입체 포인터 타이포 스티커',
+    },
+    {
+      v: 'E',
+      badge: '커팅 스타일 5 · 하이테크 스펙 빅넘버',
+      title: '네온 아케이드 스펙 빅넘버형 (Mini LED / 1등급)',
+      desc: '별빛 스파클과 굵은 다중 아웃라인 타이포로 핵심 기술명·용량·등급을 강렬하게 각인하는 테크 스티커',
+    },
+    {
+      v: 'F',
+      badge: '커팅 스타일 6 · 실사 제품 + 타이포 일체형',
+      title: '제품 미니 누끼 + 입체 타이포 결합형',
+      desc: 'AI 제품 투명 누끼가 입체 타이포 위로 올라오고 제품+글자 전체 실루엣을 하나의 다이컷 칼선이 감싸는 프리미엄 커팅',
     },
   ],
   solution_exp: [
@@ -624,7 +678,7 @@ export const THEME_VARIANT_OPTIONS: Record<StorePopMasterKind, VariantDesignMeta
 };
 
 export function isBuiltinVariant(v: string): v is BuiltinVariantKind {
-  return v === 'A' || v === 'B' || v === 'C' || v === 'D';
+  return v === 'A' || v === 'B' || v === 'C' || v === 'D' || v === 'E' || v === 'F';
 }
 
 export function getHubMenuForTpl(tpl: StorePopMasterKind): StorePopHubMenuId {
@@ -925,7 +979,7 @@ export function applyThemeVariantMonthPreset(
   month: number
 ): StorePopSpec {
   const th = MONTHLY_THEMES_12.find((t) => t.m === month) || MONTHLY_THEMES_12[0];
-  const bv: BuiltinVariantKind = isBuiltinVariant(variant) ? variant : 'A';
+  const bv: 'A' | 'B' | 'C' | 'D' = (variant === 'A' || variant === 'B' || variant === 'C' || variant === 'D') ? variant : 'A';
 
   const next: StorePopSpec = {
     ...prev,
@@ -943,13 +997,13 @@ export function applyThemeVariantMonthPreset(
   };
 
   if (tpl === 'everyday') {
-    const headlineByVar: Record<BuiltinVariantKind, string> = {
+    const headlineByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
       A: `${th.shortSeason} 베스트 추천 가전`,
       B: `매장 강력추천 · ${th.shortSeason} 주력가전`,
       C: `이 스펙에 이 금액 · ${th.m}월 추천특가`,
       D: th.headline,
     };
-    const kickerByVar: Record<BuiltinVariantKind, string> = {
+    const kickerByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
       A: `BEST PICK · ${th.m}월 주력`,
       B: `STORE CHOICE · ${th.kicker}`,
       C: `추천 주력 모델 특별혜택`,
@@ -966,19 +1020,19 @@ export function applyThemeVariantMonthPreset(
         '제휴카드 캐시백 및 매장 특별 혜택 적용 기준 (전월 실적 조건 충족 시)',
     };
   } else if (tpl === 'limited') {
-    const headlineByVar: Record<BuiltinVariantKind, string> = {
+    const headlineByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
       A: `${th.shortSeason} 선착순 도어버스터 특가`,
       B: `${th.shortSeason} VIP 바우처 특별행사가`,
       C: `망설이면 품절! ${th.m}월 단독 집중특가`,
       D: `오늘만 이 혜택가! ${th.m}월 페스타 특가`,
     };
-    const kickerByVar: Record<BuiltinVariantKind, string> = {
+    const kickerByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
       A: `${th.m}월 긴급 도어버스터`,
       B: 'VIP SPECIAL VOUCHER',
       C: 'HOT DEAL · 집중특가',
       D: 'FESTA SPECIAL · 파격혜택',
     };
-    const stockByVar: Record<BuiltinVariantKind, string> = {
+    const stockByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
       A: '선착순 5대 한정',
       B: '특별배정 한정수량',
       C: '선착순 긴급물량',
@@ -999,7 +1053,7 @@ export function applyThemeVariantMonthPreset(
     const isSubMode = prev.pkg.saleMode === 'sub';
     const itemCnt = prev.pkg.items.length;
     const cntLabel = itemCnt >= 2 ? `${itemCnt}품목 ` : '다품목 ';
-    const titleByVar: Record<BuiltinVariantKind, string> = {
+    const titleByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
       A: isSubMode
         ? `${cntLabel}구독 다 해도 매월 이 금액`
         : `${th.shortSeason} ${cntLabel}스페셜 세트`,
@@ -1018,19 +1072,19 @@ export function applyThemeVariantMonthPreset(
       title: titleByVar[bv],
     };
   } else if (tpl === 'display') {
-    const headlineByVar: Record<BuiltinVariantKind, string> = {
+    const headlineByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
       A: `${th.m}월 진열 현품 메가 클리어런스`,
       B: `진열 정품 단 1대, 파격 인하 특가`,
       C: `매장 보증 전시정품 스페셜 행사가`,
       D: `출고가 대비 확 낮춘 진열 1대 특가`,
     };
-    const badgeByVar: Record<BuiltinVariantKind, string> = {
+    const badgeByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
       A: '진열현품 마지막 1대',
       B: '현품 파격 인하',
       C: '매장보증 전시정품',
       D: '선착순 1대 즉시할인',
     };
-    const gradeByVar: Record<BuiltinVariantKind, string> = {
+    const gradeByVar: Record<'A' | 'B' | 'C' | 'D', string> = {
       A: 'DISPLAY LAST 01',
       B: 'S급 컨디션 정품',
       C: '전문 매니저 검수보증',
@@ -1148,7 +1202,7 @@ export function applySmartThemeVariantTransition(
   if (nextTpl === 'package') {
     if (prev.pkg.items.length > 0) {
       baseTransition.pkg = {
-        ...prev.pkg,
+        ...baseTransition.pkg,
         items: prev.pkg.items,
       };
     } else if (carriedModel || carriedImg) {
@@ -1291,6 +1345,12 @@ export function createDefaultStorePopSpec(): StorePopSpec {
 
   const base: StorePopSpec = {
     id: 'spec_init',
+    primaryCategory: 'general_single',
+    singleSaleKind: 'sale',
+    styleLocked: false,
+    a5PairMode: 'duplicate',
+    sectorStyles: {},
+    freeTextBoxes: [],
     hubMenu: 'showcase',
     tpl: 'everyday',
     everydayVariant: 'A',
@@ -1329,7 +1389,7 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       basePrice: '',
       finalPrice: '',
       saveOverride: '',
-      benefit: '제휴카드 캐시백 및 매장 특별 혜택 적용 기준 (전월 실적 조건 충족 시)',
+      benefit: '',
       customImg: '',
     },
     display: {
@@ -1992,4 +2052,16 @@ export function syncPackageSubAutoFields(pkg: PackagePopFields): PackagePopField
   }
 
   return updated;
+}
+
+
+export function resolvePrimaryCategoryForSpec(spec: StorePopSpec): PopPrimaryCategory {
+  if (spec.primaryCategory) return spec.primaryCategory;
+  if (spec.tpl === 'compare_best3') return 'compare';
+  if (spec.tpl === 'edge_cutting') return 'cutting';
+  if (spec.tpl === 'solution_exp') return 'explain';
+  if (spec.tpl === 'package') {
+    return spec.pkg?.saleMode === 'sub' ? 'sub_set' : 'general_set';
+  }
+  return spec.singleSaleKind === 'sub' ? 'sub_single' : 'general_single';
 }

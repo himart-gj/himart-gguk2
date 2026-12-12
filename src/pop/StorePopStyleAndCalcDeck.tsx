@@ -1262,8 +1262,8 @@ export const StorePopStyleAndCalcDeck: React.FC<StorePopStyleAndCalcDeckProps> =
                     )}
 
                     {/* 구독 약정 기간 */}
-                    <div className="grid grid-cols-3 gap-1">
-                      {([36, 48, 60] as const).map((per) => (
+                    <div className="grid grid-cols-2 gap-1">
+                      {([36, 60] as const).map((per) => (
                         <button
                           key={per}
                           type="button"
