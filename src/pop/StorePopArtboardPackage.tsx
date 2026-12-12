@@ -1,5 +1,5 @@
 import React from 'react';
-import { ensureReadableTextOnBg } from './storePopPaletteAndTypo';
+import { ensureReadableTextOnBg, isMeaningfulPopValue } from './storePopPaletteAndTypo';
 import {
   calcHeadlineFontPx,
   calcHeroPriceFontPx,
@@ -179,6 +179,8 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
   } = ctx;
 
   const variant = spec.packageVariant || 'A';
+  const headSectorScale = ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100) * ctx.titleScale;
+  const priceSectorScale = ((spec.sectorStyles?.finalPrice?.sizePct ?? 100) / 100) * ctx.priceScale;
   const pk = spec.pkg;
   const items = pk.items.slice(0, 6);
   const isSub = pk.saleMode === 'sub';
@@ -192,8 +194,6 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
     ? isSub
       ? '14.9'
       : '689'
-    : interactive
-    ? '000'
     : '';
   const dispBaseNum = pk.baseTotal
     ? formatManwonDisplay(pk.baseTotal)
@@ -315,7 +315,17 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         ]
       : [];
 
-  const hasBridge = pk.showCardBenefit || pk.showPreedBenefit;
+  const hasSubCard = Boolean(
+    pk.showCardBenefit &&
+      (subCalc.rawCardMonthlyDiscountWon > 0 || isMeaningfulPopValue(pk.cardBenefitDesc) || thumbnailMode)
+  );
+  const hasSubPreed = Boolean(
+    pk.showPreedBenefit &&
+      (subCalc.hiPlusMonthlySupportWon > 0 || isMeaningfulPopValue(pk.preedBenefitDesc) || thumbnailMode)
+  );
+  const hasGenCard = Boolean(pk.showCardBenefit && isMeaningfulPopValue(pk.cardBenefitDesc));
+  const hasGenPreed = Boolean(pk.showPreedBenefit && isMeaningfulPopValue(pk.preedBenefitDesc));
+  const hasBridge = isSub ? hasSubCard || hasSubPreed : hasGenCard || hasGenPreed;
   const cleanCondNote = (pk.condNote || '').replace(/^[※*\s]+/, '').trim();
 
   /** 하단 가운데 혜택 금액 박스 (세트 할인액 또는 제휴카드 혜택 / 프리드지원금 혜택 2단 대형 표기) */
@@ -509,7 +519,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
 
     if (isMixedSubHero) {
       const p1Base = compactVault ? (isWide ? 52 : 60) : isWide ? 58 : 70;
-      const p1FontPx = calcHeroPriceFontPx(p1ManStr, p1Base, 38);
+      const p1FontPx = Math.max(12, Math.round(calcHeroPriceFontPx(p1ManStr, p1Base, 14) * priceSectorScale));
       const p2FontPx = compactVault ? (isWide ? 28 : 32) : isWide ? 32 : 38;
       return (
         <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
@@ -651,7 +661,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
       );
     }
 
-    const heroPx = calcHeroPriceFontPx(dispFinalNum, maxHeroPx, 46);
+    const heroPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispFinalNum, maxHeroPx, 14) * priceSectorScale));
     const unitPx = compactVault ? (isWide ? 28 : 32) : isWide ? 32 : 36;
 
     return (
@@ -792,7 +802,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               gap: '8px',
             }}
           >
-            {pk.showCardBenefit && (
+            {(isSub ? hasSubCard : (pk.showCardBenefit && isMeaningfulPopValue(pk.cardBenefitDesc))) && (
               <div
                 style={
                   hairline
@@ -817,7 +827,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 </span>
               </div>
             )}
-            {pk.showPreedBenefit && (
+            {(isSub ? hasSubPreed : (pk.showPreedBenefit && isMeaningfulPopValue(pk.preedBenefitDesc))) && (
               <div
                 style={
                   hairline
@@ -1049,7 +1059,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
      [시안 B] 컬러월 파노라마 스테이지 (딥 시즌 컬러 벽면 + 역상 빅타이틀 + 화이트 빅프라이스 데크)
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'B') {
-    const headPx = calcHeadlineFontPx(pk.title, isWide ? 54 : 66, 34);
+    const headPx = Math.max(12, Math.round(calcHeadlineFontPx(pk.title, isWide ? 54 : 66, 12) * headSectorScale));
     const stageEl = renderInteractiveStage(
       {
         flex: 1,
@@ -1087,7 +1097,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
     return (
       <article
         className="store-pop-artboard"
-        style={{ ...baseBoardStyle, background: '#FFFFFF', color: '#0F172A' }}
+        style={baseBoardStyle}
       >
         <div
           aria-hidden="true"
@@ -1147,7 +1157,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <span
                   style={{
-                    background: '#FFE600',
+                    background: theme.gold,
                     color: '#0F172A',
                     fontSize: '13.5px',
                     fontWeight: 900,
@@ -1296,7 +1306,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
      [시안 C] 노박스 빅카피 매거진 ("이 모든 걸 다 해도 요 금액" 74px 극태 타이틀 + 124px 오픈 가격)
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'C') {
-    const headPx = calcHeadlineFontPx(pk.title, isWide ? 60 : 74, 36);
+    const headPx = Math.max(12, Math.round(calcHeadlineFontPx(pk.title, isWide ? 60 : 74, 12) * headSectorScale));
     const openStage = renderInteractiveStage(
       {
         flex: 1,
@@ -1469,7 +1479,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
      [시안 D] 빅프라이스 히어로 티켓 (상단 고대비 풀배너 타이틀 + 하단 타공 히어로 가격 티켓 볼트)
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'D') {
-    const headPx = calcHeadlineFontPx(pk.title, isWide ? 52 : 64, 34);
+    const headPx = Math.max(12, Math.round(calcHeadlineFontPx(pk.title, isWide ? 52 : 64, 12) * headSectorScale));
     const splitStage = renderInteractiveStage(
       {
         flex: 1,
@@ -1489,7 +1499,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
     return (
       <article
         className="store-pop-artboard"
-        style={{ ...baseBoardStyle, background: '#F8FAFC', color: '#0F172A' }}
+        style={baseBoardStyle}
       >
         {/* 상단 풀폭 고대비 타이틀 배너 */}
         <header
@@ -1514,7 +1524,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span
                 style={{
-                  background: '#FFE600',
+                  background: theme.gold,
                   color: '#0F172A',
                   fontSize: '13.5px',
                   fontWeight: 900,
@@ -1590,7 +1600,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   style={{
                     padding: '5px 13px',
                     borderRadius: '99px',
-                    background: '#FACC15',
+                    background: theme.gold,
                     color: '#0F172A',
                     fontSize: '12.5px',
                     fontWeight: 900,
@@ -1687,7 +1697,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   </div>
                 )}
 
-                {pk.showCardBenefit && (
+                {(isSub ? hasSubCard : (pk.showCardBenefit && isMeaningfulPopValue(pk.cardBenefitDesc))) && (
                   <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#334155', paddingTop: '4px', borderTop: '1px dashed #E2E8F0', lineHeight: 1.28, wordBreak: 'keep-all' }}>
                     <b {...makeEdProps('pkg', 'cardBenefitTitle')} style={{ color: '#1B64DA', marginRight: '4px', fontWeight: 900 }}>
                       [{effectiveCardBenefitTitle}]
@@ -1695,7 +1705,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                     <span {...makeEdProps('pkg', 'cardBenefitDesc')}>{effectiveCardBenefitDesc}</span>
                   </div>
                 )}
-                {pk.showPreedBenefit && (
+                {(isSub ? hasSubPreed : (pk.showPreedBenefit && isMeaningfulPopValue(pk.preedBenefitDesc))) && (
                   <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#334155', paddingTop: '3px', lineHeight: 1.28, wordBreak: 'keep-all' }}>
                     <b {...makeEdProps('pkg', 'preedBenefitTitle')} style={{ color: '#B45309', marginRight: '4px', fontWeight: 900 }}>
                       [{effectivePreedBenefitTitle}]
@@ -1762,7 +1772,7 @@ export const StorePopArtboardPackage: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
   /* ═══════════════════════════════════════════════════════════════════
      [시안 A] 플래그십 큐레이션 쇼룸 (대형 타이틀 + 플린스 쇼룸 무대 + 다크골드 히어로 볼트)
      ═══════════════════════════════════════════════════════════════════ */
-  const aHeadPx = calcHeadlineFontPx(pk.title, isWide ? 52 : 64, 34);
+  const aHeadPx = Math.max(12, Math.round(calcHeadlineFontPx(pk.title, isWide ? 52 : 64, 12) * headSectorScale));
   const classicStage = renderInteractiveStage(
     {
       flex: 1,
