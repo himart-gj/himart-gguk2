@@ -16,6 +16,22 @@ export type PopSalesCalcMode =
   | 'sub_single'
   | 'sub_multi';
 
+/** 하이마트 가전 구독은 오직 36개월 · 60개월 2가지만 존재 */
+export type StrictHimartSubPeriod = 36 | 60;
+
+export function normalizeStrictSubPeriod(raw: unknown, fallback: StrictHimartSubPeriod = 60): StrictHimartSubPeriod {
+  const n = Number(String(raw ?? '').replace(/[^0-9]/g, ''));
+  if (n === 36) return 36;
+  if (n === 60) return 60;
+  return fallback;
+}
+
+export interface CustomExtraDiscountRow {
+  id: string;
+  label: string;
+  amountMan: string;
+}
+
 export const LIVE_QUOTE_POP_BRIDGE_KEY = 'himart_live_quote_pop_bridge_v1';
 
 export interface LiveQuotePopBridgePayload {
@@ -28,20 +44,21 @@ export interface LiveQuotePopBridgePayload {
 
 export interface PopSalesCalcHelperState {
   calcMode: PopSalesCalcMode;
-  // 일반 단품 · 일반 세트 공용 할인 보조값
+  // 일반 단품 · 일반 세트 핵심 3칸 (즉시할인 · L.POINT · 캐시백) + 선택형 기타 할인
   instantDiscMan: string;
   multiSetDiscMan: string;
   extraPointMan: string;
   generalCardType: GeneralCardType;
   autoTierCashback: boolean;
   manualCardCashbackMan: string;
+  customExtraDiscounts?: CustomExtraDiscountRow[];
   hiPreedCounts: GeneralHiPreedCounts;
   includeAllCare50k: boolean;
 
-  // 구독 단품 전용 보조값
+  // 구독 단품 전용 (36개월 / 60개월 2종 하드락)
   subMonthlyFeeWon: string;
   subPrincipalMan: string;
-  subPeriod: 36 | 48 | 60;
+  subPeriod: StrictHimartSubPeriod;
   subCareLabel: string;
   subCardId: AffiliateCardId;
   subCardTierId: string;
@@ -59,15 +76,16 @@ export function createDefaultPopSalesCalcHelper(): PopSalesCalcHelperState {
     multiSetDiscMan: '',
     extraPointMan: '',
     generalCardType: '롯데 제휴카드',
-    autoTierCashback: true,
+    autoTierCashback: false,
     manualCardCashbackMan: '',
+    customExtraDiscounts: [],
     hiPreedCounts: { hf75: 0, hf150: 0, hf225: 0, hf300: 0 },
-    includeAllCare50k: true,
+    includeAllCare50k: false,
 
     subMonthlyFeeWon: '',
     subPrincipalMan: '',
     subPeriod: 60,
-    subCareLabel: '무상 A/S 5년 · 전문 케어 포함',
+    subCareLabel: '무상 A/S · 전문 케어 포함',
     subCardId: 'lotte',
     subCardTierId: 'lotte-30',
     subHiPlusCounts: { hi72: 0, hi90: 0, hi108: 0 },
@@ -83,7 +101,6 @@ export function smartParseToManwon(raw: string | number | null | undefined): num
   if (!cleaned) return 0;
   const num = parseFloat(cleaned);
   if (!Number.isFinite(num) || num <= 0) return 0;
-  // 20,000 이상이면 원 단위로 입력한 것으로 자동 판별 (예: 3820000 -> 382만원, 590000 -> 59만원)
   if (num >= 20000) {
     return Math.round((num / 10000) * 10) / 10;
   }
@@ -139,9 +156,10 @@ export function computeGeneralSingleOrSetResult(params: {
   instantDiscManRaw?: string | number;
   multiSetDiscManRaw?: string | number;
   extraPointManRaw?: string | number;
-  cardType: GeneralCardType;
-  autoTierCashback: boolean;
+  cardType?: GeneralCardType;
+  autoTierCashback?: boolean;
   manualCardCashbackManRaw?: string | number;
+  customExtraDiscounts?: CustomExtraDiscountRow[];
   hiPreedCounts?: GeneralHiPreedCounts;
   includeAllCare50k?: boolean;
   isSetMode?: boolean;
@@ -151,11 +169,25 @@ export function computeGeneralSingleOrSetResult(params: {
   const multiMan = params.isSetMode ? smartParseToManwon(params.multiSetDiscManRaw) : 0;
   const pointMan = smartParseToManwon(params.extraPointManRaw);
 
+  const cardType = params.cardType || '롯데 제휴카드';
   const payBeforeCardWon = Math.max(0, Math.round((baseMan - instantMan - multiMan) * 10000));
+  const manualCashbackMan = smartParseToManwon(params.manualCardCashbackManRaw);
   const autoCardWon = params.autoTierCashback
-    ? calculateAutoTierCashback(payBeforeCardWon, params.cardType)
-    : Math.round(smartParseToManwon(params.manualCardCashbackManRaw) * 10000);
+    ? calculateAutoTierCashback(payBeforeCardWon, cardType)
+    : Math.round(manualCashbackMan * 10000);
   const cardMan = Math.round((autoCardWon / 10000) * 10) / 10;
+
+  // 선택형 '+ 기타 할인 항목 추가' 합산 (0원·빈칸은 완전 제외)
+  let customExtraMan = 0;
+  const validCustomRows: Array<{ label: string; man: number }> = [];
+  for (const row of params.customExtraDiscounts || []) {
+    const m = smartParseToManwon(row.amountMan);
+    if (m > 0) {
+      customExtraMan += m;
+      validCustomRows.push({ label: (row.label || '추가할인').trim(), man: m });
+    }
+  }
+  customExtraMan = Math.round(customExtraMan * 10) / 10;
 
   const safePreed = params.hiPreedCounts || { hf75: 0, hf150: 0, hf225: 0, hf300: 0 };
   let preedSupportWon = 0;
@@ -174,35 +206,35 @@ export function computeGeneralSingleOrSetResult(params: {
   const preedMan = Math.round((preedSupportWon / 10000) * 10) / 10;
 
   const totalDiscountMan =
-    Math.round((instantMan + multiMan + pointMan + cardMan + preedMan) * 10) / 10;
+    Math.round((instantMan + multiMan + pointMan + cardMan + customExtraMan + preedMan) * 10) / 10;
   const finalMan = Math.max(0, Math.round((baseMan - totalDiscountMan) * 10) / 10);
 
+  // 미입력(0원) 항목은 절대 POP 텍스트에 노출하지 않음!
   const benefitSegments: string[] = [];
-  if (instantMan > 0) benefitSegments.push(`즉시특별혜택 -${formatManwonClean(instantMan)}만`);
-  if (multiMan > 0) benefitSegments.push(`다품목동시혜택 -${formatManwonClean(multiMan)}만`);
-  if (cardMan > 0 && params.cardType !== '미정' && params.cardType !== '일반카드') {
-    benefitSegments.push(`${params.cardType} 캐시백 -${formatManwonClean(cardMan)}만`);
+  if (instantMan > 0) benefitSegments.push(`즉시할인 -${formatManwonClean(instantMan)}만`);
+  if (multiMan > 0) benefitSegments.push(`세트할인 -${formatManwonClean(multiMan)}만`);
+  if (pointMan > 0) benefitSegments.push(`L.POINT -${formatManwonClean(pointMan)}만`);
+  if (cardMan > 0) benefitSegments.push(`캐시백 -${formatManwonClean(cardMan)}만`);
+  for (const cr of validCustomRows) {
+    benefitSegments.push(`${cr.label} -${formatManwonClean(cr.man)}만`);
   }
-  if (pointMan > 0) benefitSegments.push(`L.Point·추가혜택 -${formatManwonClean(pointMan)}만`);
   if (preedMan > 0) {
-    benefitSegments.push(
-      `Hi프리드 지원 -${formatManwonClean(preedMan)}만(150회 만기 100% 환급 기준)`
-    );
+    benefitSegments.push(`Hi프리드 -${formatManwonClean(preedMan)}만`);
   }
   if (params.includeAllCare50k) {
-    benefitSegments.push('가전수리 올케어(5만원·34개 품목 보장) 가입 가능');
+    benefitSegments.push('가전수리 올케어(5만원) 가입 가능');
   }
 
-  const autoBenefitLine =
-    benefitSegments.length > 0
-      ? `${benefitSegments.join(' · ')} (제휴카드 전월 실적 조건 충족 시)`
-      : '제휴카드 캐시백 및 매장 특별 혜택 적용 기준 (전월 실적 조건 충족 시)';
+  const autoBenefitLine = benefitSegments.length > 0 ? benefitSegments.join(' · ') : '';
 
   return {
     baseMan,
     finalMan,
-    totalDiscountMan,
+    instantMan,
+    pointMan,
     cardMan,
+    customExtraMan,
+    totalDiscountMan,
     preedMan,
     preedAccounts,
     preedMaturityMan: Math.round(preedMaturityRefundWon / 10000),
@@ -218,22 +250,28 @@ export function computeGeneralSingleOrSetResult(params: {
 export function computeSingleSubscriptionResult(params: {
   monthlyFeeRaw: string | number;
   principalManRaw?: string | number;
-  period: 36 | 48 | 60;
+  period: number;
   careLabel?: string;
-  cardId: AffiliateCardId;
+  cardId: AffiliateCardId | 'none' | string;
   cardTierId: string;
   hiPlusCounts?: { hi72: number; hi90: number; hi108: number };
 }) {
-  const period = params.period === 36 || params.period === 48 ? params.period : 60;
+  // 하이마트 구독 36개월 / 60개월 하드락
+  const period: StrictHimartSubPeriod = normalizeStrictSubPeriod(params.period, 60);
   let baseMonthlyWon = smartParseToWon(params.monthlyFeeRaw);
   const principalMan = smartParseToManwon(params.principalManRaw);
   if (baseMonthlyWon <= 0 && principalMan > 0) {
     baseMonthlyWon = Math.floor((principalMan * 10000) / period / 100) * 100;
   }
 
-  const cardObj = AFFILIATE_CARDS.find((c) => c.id === params.cardId);
+  const cardObj =
+    params.cardId === 'none'
+      ? undefined
+      : AFFILIATE_CARDS.find((c) => c.id === params.cardId);
   const tierObj =
-    cardObj?.tiers.find((t) => t.id === params.cardTierId) || cardObj?.tiers[0];
+    params.cardTierId === 'none'
+      ? undefined
+      : cardObj?.tiers.find((t) => t.id === params.cardTierId) || cardObj?.tiers[0];
   const rawCardDiscWon = cardObj && tierObj ? tierObj.monthlyDiscount : 0;
   // 회귀 방지 불변식: 제휴카드 할인액은 반드시 원 월 구독료를 상한으로 캡핑!
   const cappedCardDiscWon =
@@ -241,9 +279,9 @@ export function computeSingleSubscriptionResult(params: {
   const minSpendMan = tierObj ? Math.round(tierObj.minSpendAmount / 10000) : 30;
 
   const hp = params.hiPlusCounts || { hi72: 0, hi90: 0, hi108: 0 };
-  const unit72 = period === 36 ? 20000 : period === 48 ? 15000 : 12000;
-  const unit90 = period === 36 ? 25000 : period === 48 ? 18750 : 15000;
-  const unit108 = period === 36 ? 30000 : period === 48 ? 22500 : 18000;
+  const unit72 = period === 36 ? 20000 : 12000;
+  const unit90 = period === 36 ? 25000 : 15000;
+  const unit108 = period === 36 ? 30000 : 18000;
 
   const hiPlusMonthlySupportWon =
     (hp.hi72 || 0) * unit72 + (hp.hi90 || 0) * unit90 + (hp.hi108 || 0) * unit108;
@@ -265,21 +303,21 @@ export function computeSingleSubscriptionResult(params: {
     hiPlusDepositWon >= tierObj.minSpendAmount;
 
   const parts: string[] = [`${period}개월 구독`];
-  if (params.careLabel) parts.push(params.careLabel);
+  if (params.careLabel && params.careLabel.trim()) parts.push(params.careLabel.trim());
   if (cardObj && cappedCardDiscWon > 0) {
     parts.push(
       `${cardObj.shortName} 월 -${(cappedCardDiscWon / 10000).toFixed(1).replace(/\.0$/, '')}만(${
         spendSatisfied
-          ? `프리드 납입으로 ${minSpendMan}만 실적 자동충족`
+          ? `구독플러스 납입으로 ${minSpendMan}만 실적 자동충족`
           : `전월실적 ${minSpendMan}만 이상`
       })`
     );
   }
-  if (totalHiPlusAccounts > 0) {
+  if (totalHiPlusAccounts > 0 && hiPlusMonthlySupportWon > 0) {
     parts.push(
       `Hi구독플러스 ${totalHiPlusAccounts}구좌 월 -${(hiPlusMonthlySupportWon / 10000)
         .toFixed(1)
-        .replace(/\.0$/, '')}만(120개월 만기 ${hiPlusMaturityMan.toLocaleString('ko-KR')}만 100% 환급)`
+        .replace(/\.0$/, '')}만(만기 ${hiPlusMaturityMan.toLocaleString('ko-KR')}만 100% 환급)`
     );
   }
 
@@ -288,6 +326,9 @@ export function computeSingleSubscriptionResult(params: {
     baseMonthlyWon,
     cappedCardDiscWon,
     hiPlusMonthlySupportWon,
+    totalHiPlusAccounts,
+    minSpendMan,
+    cardShortName: cardObj?.shortName || '',
     finalMonthlyWon,
     isZeroMonthly,
     baseMonthlyDisplayMan:

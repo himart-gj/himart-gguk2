@@ -45,11 +45,11 @@ test('1. 5대 대표 메뉴 및 총 21종 디자이너 시안 매핑·출력 규
     (acc, m) => acc + Number(m.variantCountLabel.replace(/[^\d]/g, '')),
     0
   );
-  assert.equal(totalBadgeCount, 21, '5대 대표 메뉴의 총 시안 합계가 21종(8+3+3+4+3)이어야 함');
+  assert.equal(totalBadgeCount, 24, '5대 대표 메뉴의 총 시안 합계가 24종(8+4+3+6+3)이어야 함');
 
   assert.equal(THEME_VARIANT_OPTIONS.dock_hand.length, 3);
-  assert.equal(THEME_VARIANT_OPTIONS.compare_best3.length, 3);
-  assert.equal(THEME_VARIANT_OPTIONS.edge_cutting.length, 4);
+  assert.equal(THEME_VARIANT_OPTIONS.compare_best3.length, 4);
+  assert.equal(THEME_VARIANT_OPTIONS.edge_cutting.length, 6);
   assert.equal(THEME_VARIANT_OPTIONS.solution_exp.length, 3);
   assert.equal(THEME_VARIANT_OPTIONS.package.length, 4);
 

@@ -90,7 +90,7 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
           </div>
         </button>
 
-        {/* 2. 매장 시그니처 POP (점주도 5대 대표 메뉴 · 21종 시안 허브로 전환) */}
+        {/* 2. 매장 시그니처 POP (진입 즉시 좌측 단계별 입력기 + 우측 실시간 디자인 직행) */}
         <button
           type="button"
           onClick={() => handleChoose('store')}
@@ -106,7 +106,7 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
                 <Palette className="w-5 h-5" />
               </span>
               <span className="px-2 py-0.5 rounded-full bg-[#FFF1F2] dark:bg-rose-500/20 text-[#E60012] dark:text-rose-300 text-[11px] font-extrabold">
-                5대 메뉴 · 21종 시안
+                7대 유형 · AI 맞춤 스텝
               </span>
             </div>
 
@@ -115,13 +115,13 @@ export const PopTypeSelectModal: React.FC<PopTypeSelectModalProps> = ({
                 매장 시그니처 POP
               </div>
               <p className="text-xs font-medium text-[#4E5968] dark:text-slate-400 mt-1 leading-relaxed break-keep">
-                단품·세트 쇼카드 · 가격표 도크/손글씨 · BEST 3 비교 · 엣지 컷팅 · 설치/체험 5대 점주도 스튜디오
+                일반·구독 단품/세트 · 4종 비교표 · 팝아트 다이컷 커팅 · 설명형 단계별 AI 스튜디오
               </p>
             </div>
           </div>
 
           <div className="pt-2 border-t border-[#E5E8EB] dark:border-slate-800 flex items-center justify-between text-xs font-extrabold text-[#E60012] dark:text-rose-300">
-            <span>5대 대표 메뉴 선택하기</span>
+            <span>매장 POP 스튜디오 바로 열기</span>
             <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
           </div>
         </button>
