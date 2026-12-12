@@ -454,6 +454,14 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
             </span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setActiveStepKey(steps[0].key)}
+            className="flex-1 h-10 px-4 rounded-xl bg-[#191F28] dark:bg-blue-600 text-white text-xs font-black inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <span>처음 1단계(유형·색상)로 이동</span>
+          </button>
         )}
       </div>
     </aside>

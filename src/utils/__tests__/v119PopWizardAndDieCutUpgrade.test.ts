@@ -192,8 +192,8 @@ test('3. 하이마트 구독 36·60개월 전용 잠금 & 미입력/0원 항목 
   assert.ok(!singleHtml.includes('즉시할인 0원'), 'POP 화면에 즉시할인 0원이 절대 찍히면 안 됨');
 });
 
-test('4. 비교표 4대 플래그십 시안(A·B·C·D) + AI 품목별 비교항목·스펙 자동 채움 + 커팅 1클릭 세트 복제 검증', async () => {
-  assert.equal(THEME_VARIANT_OPTIONS.compare_best3.length, 4, '비교표 기본 4대 시안이 존재해야 함');
+test('4. 비교표 6대 플래그십 시안(A~F) + AI 품목별 비교항목·스펙 자동 채움 + 커팅 1클릭 세트 복제 검증', async () => {
+  assert.equal(THEME_VARIANT_OPTIONS.compare_best3.length, 6, '비교표 6대 시안(A~F)이 존재해야 함');
 
   let cmpSpec = createDefaultStorePopSpec();
   cmpSpec = {
@@ -221,8 +221,8 @@ test('4. 비교표 4대 플래그십 시안(A·B·C·D) + AI 품목별 비교항
   assert.ok(autoFilled.updatedCompare.models.length >= 3);
   assert.equal(autoFilled.updatedCompare.models[0].specValues.length, 5, '각 모델별 5개 비교 스펙 값이 자동 채워져야 함');
 
-  // 4가지 비교표 시안 모두 정상 렌더링 확인
-  for (const v of ['A', 'B', 'C', 'D'] as const) {
+  // 6가지 비교표 시안 모두 정상 렌더링 확인
+  for (const v of ['A', 'B', 'C', 'D', 'E', 'F'] as const) {
     const next = {
       ...cmpSpec,
       compareVariant: v,
@@ -238,8 +238,8 @@ test('4. 비교표 4대 플래그십 시안(A·B·C·D) + AI 품목별 비교항
   assert.equal(syncedCutting.badges[0].rankNum, 1);
 });
 
-test('5. 커팅 POP 6대 팝아트·기품 타이포 다이컷 컨투어 시안(네모 박스 폐기 · 글자 외곽선 변형 · 칸별 개별/1번 복사) 검증', () => {
-  assert.equal(THEME_VARIANT_OPTIONS.edge_cutting.length, 6, '커팅 POP 6종 스타일(A~F)이 탑재되어야 함');
+test('5. 커팅 POP 10대 팝아트·기품 타이포 다이컷 컨투어 시안(네모 박스 폐기 · 글자 외곽선 변형 · 칸별 개별/1번 복사) 검증', () => {
+  assert.equal(THEME_VARIANT_OPTIONS.edge_cutting.length, 10, '커팅 POP 10종 스타일(A~J)이 탑재되어야 함');
 
   let cutSpec = createDefaultStorePopSpec();
   cutSpec = {
@@ -249,7 +249,7 @@ test('5. 커팅 POP 6대 팝아트·기품 타이포 다이컷 컨투어 시안(
     fmt: 'CUTTING_A4_4UP',
   };
 
-  for (const v of ['A', 'B', 'C', 'D', 'E', 'F'] as const) {
+  for (const v of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] as const) {
     const shortSpec = {
       ...cutSpec,
       cuttingVariant: v,
