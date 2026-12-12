@@ -4,10 +4,6 @@ import { ensureReadableTextOnBg, isDarkHexColor, isMeaningfulPopValue } from './
 import { calcHeadlineFontPx } from './storePopStudioConfig';
 import { ArtboardSharedCtx, HimartOfficialCiSvg } from './StorePopVectorParts';
 
-/**
- * [V2 디자이너 정밀 개선] 도형과 텍스트 영역을 좌(45% 단면 도해) / 우(55% 핵심 판독 콜아웃)로 완전 분리하여
- * 어떤 해상도에서도 글자와 점선 박스가 1px도 겹치지 않는 공학 벡터 도해
- */
 const EngineeringCompareSvg: React.FC<{
   kind: SolutionDiagramKind;
   isBefore: boolean;
@@ -23,7 +19,6 @@ const EngineeringCompareSvg: React.FC<{
   if (kind === 'no_drill_tv') {
     return (
       <svg aria-hidden="true" viewBox="0 0 340 124" style={{ width: '100%', height: '116px' }}>
-        {/* 좌측 단면 도해 구역 (x: 8 ~ 142) */}
         <rect
           x="8"
           y="8"
@@ -32,27 +27,22 @@ const EngineeringCompareSvg: React.FC<{
           rx="14"
           fill={dark ? 'rgba(255,255,255,0.04)' : '#F8FAFC'}
         />
-        {/* 타일 벽면 */}
         <rect x="20" y="16" width="22" height="92" rx="4" fill={wallFill} />
         <line x1="20" y1="46" x2="42" y2="46" stroke={dark ? '#1E293B' : '#94A3B8'} strokeWidth="1.2" />
         <line x1="20" y1="78" x2="42" y2="78" stroke={dark ? '#1E293B' : '#94A3B8'} strokeWidth="1.2" />
 
         {isBefore ? (
           <>
-            {/* 타공 드릴 구멍 & 크랙 */}
             <circle cx="42" cy="36" r="5.5" fill={danger} />
             <circle cx="42" cy="88" r="5.5" fill={danger} />
             <path d="M 33 29 L 51 43 M 51 29 L 33 43" stroke="#FFFFFF" strokeWidth="2" />
             <path d="M 42 36 L 54 24 M 42 88 L 53 98" stroke={danger} strokeWidth="1.8" strokeDasharray="2 2" />
-            {/* 들뜬 일반 브라켓 + TV */}
             <rect x="52" y="34" width="18" height="56" rx="2" fill="#94A3B8" />
             <rect x="74" y="20" width="14" height="84" rx="3" fill="#475569" />
-            {/* 간격 치수 표시 */}
             <text x="112" y="66" textAnchor="middle" fill={danger} fontSize="12" fontWeight="900">
               8cm 들뜸
             </text>
 
-            {/* 우측 콜아웃 텍스트 구역 (x: 154 ~ 332) */}
             <rect x="154" y="20" width="68" height="20" rx="6" fill="#FEE2E2" />
             <text x="188" y="34" textAnchor="middle" fill="#B91C1C" fontSize="11" fontWeight="900">
               타공 손상
@@ -69,7 +59,6 @@ const EngineeringCompareSvg: React.FC<{
           </>
         ) : (
           <>
-            {/* 콘센트 단자함 특허 무타공 브라켓 + 초밀착 TV */}
             <rect x="34" y="44" width="12" height="36" rx="2" fill={ok} />
             <rect x="46" y="22" width="10" height="80" rx="3" fill={ok} />
             <rect x="58" y="18" width="11" height="88" rx="3" fill={dark ? '#F8FAFC' : '#0F172A'} />
@@ -80,7 +69,6 @@ const EngineeringCompareSvg: React.FC<{
               타공 0개
             </text>
 
-            {/* 우측 콜아웃 텍스트 구역 */}
             <rect x="154" y="20" width="82" height="20" rx="6" fill={ok} fillOpacity="0.16" />
             <text x="195" y="34" textAnchor="middle" fill={ok} fontSize="11" fontWeight="900">
               특허 무타공 공법
@@ -100,10 +88,8 @@ const EngineeringCompareSvg: React.FC<{
     );
   }
 
-  /* 기본: 슬림수전 시공 전(15cm 돌출 간섭) vs 시공 후(3cm 벽면 초밀착) 정밀 단면 도해 */
   return (
     <svg aria-hidden="true" viewBox="0 0 340 124" style={{ width: '100%', height: '116px' }}>
-      {/* 좌측 단면 도해 구역 (x: 8 ~ 146) */}
       <rect
         x="8"
         y="8"
@@ -112,20 +98,16 @@ const EngineeringCompareSvg: React.FC<{
         rx="14"
         fill={dark ? 'rgba(255,255,255,0.04)' : '#F8FAFC'}
       />
-      {/* 다용도실 벽면 */}
       <rect x="16" y="16" width="16" height="92" rx="3" fill={wallFill} />
 
       {isBefore ? (
         <>
-          {/* 길게 튀어나온 일반 수도꼭지 (15cm 돌출) */}
           <rect x="32" y="34" width="42" height="10" rx="3" fill={danger} />
           <rect x="64" y="42" width="10" height="15" rx="2.5" fill={danger} />
-          {/* 양방향 간섭 화살표 */}
           <line x1="34" y1="68" x2="76" y2="68" stroke={danger} strokeWidth="2" />
           <text x="55" y="83" textAnchor="middle" fill={danger} fontSize="10.5" fontWeight="900">
             15cm 간섭
           </text>
-          {/* 앞으로 밀려나온 세탁건조기 (점선 경고) */}
           <rect
             x="80"
             y="20"
@@ -140,7 +122,6 @@ const EngineeringCompareSvg: React.FC<{
           />
           <circle cx="109" cy="64" r="16" fill="none" stroke={danger} strokeWidth="2" />
 
-          {/* 우측 콜아웃 텍스트 구역 (x: 158 ~ 334) — 도형과 겹침 0% */}
           <rect x="158" y="20" width="76" height="20" rx="6" fill="#FEE2E2" />
           <text x="196" y="34" textAnchor="middle" fill="#B91C1C" fontSize="11" fontWeight="900">
             돌출 간섭 발생
@@ -157,9 +138,7 @@ const EngineeringCompareSvg: React.FC<{
         </>
       ) : (
         <>
-          {/* 벽면 초밀착 슬림수전 (3cm 이내) */}
           <rect x="32" y="32" width="12" height="24" rx="3" fill={ok} />
-          {/* 벽에 바짝 밀착된 세탁건조기 */}
           <rect
             x="48"
             y="18"
@@ -172,7 +151,6 @@ const EngineeringCompareSvg: React.FC<{
             strokeWidth="2.8"
           />
           <circle cx="79" cy="63" r="17" fill="none" stroke={ok} strokeWidth="2.4" />
-          {/* 확보된 전면 여유 공간 표시 */}
           <line x1="115" y1="63" x2="138" y2="63" stroke={ok} strokeWidth="2.2" strokeDasharray="3 2" />
           <text x="126" y="53" textAnchor="middle" fill={ok} fontSize="10.5" fontWeight="900">
             +10cm
@@ -181,7 +159,6 @@ const EngineeringCompareSvg: React.FC<{
             여유!
           </text>
 
-          {/* 우측 콜아웃 텍스트 구역 */}
           <rect x="158" y="20" width="84" height="20" rx="6" fill={ok} fillOpacity="0.16" />
           <text x="200" y="34" textAnchor="middle" fill={ok} fontSize="11" fontWeight="900">
             초밀착 공간 해결
@@ -201,9 +178,6 @@ const EngineeringCompareSvg: React.FC<{
   );
 };
 
-/**
- * [V2 디자이너 개선] LIVE 체험존 중앙 시선 유도 인터랙티브 벡터 일러스트 (스탠바이미 90° 회전 · 터치 · 사운드웨이브)
- */
 const LiveExperienceCenterpiece: React.FC<{
   accent: string;
   primary: string;
@@ -211,7 +185,8 @@ const LiveExperienceCenterpiece: React.FC<{
   dark: boolean;
   isWide: boolean;
   isAudioMode: boolean;
-}> = ({ accent, primary, gold, dark, isWide, isAudioMode }) => {
+  checks: string[];
+}> = ({ accent, primary, gold, dark, isWide, isAudioMode, checks }) => {
   const cardBg = dark
     ? 'linear-gradient(135deg, rgba(255,255,255,0.08) 0%, rgba(15,23,42,0.75) 100%)'
     : 'linear-gradient(135deg, #FFFFFF 0%, #F1F5F9 100%)';
@@ -226,19 +201,18 @@ const LiveExperienceCenterpiece: React.FC<{
         border: `2px solid ${strokeCol}`,
         padding: isWide ? '16px 26px' : '22px 30px',
         display: 'grid',
-        gridTemplateColumns: '190px 1fr',
+        gridTemplateColumns: checks.length > 0 ? '190px 1fr' : '1fr',
         alignItems: 'center',
+        justifyItems: checks.length > 0 ? 'stretch' : 'center',
         gap: '24px',
         boxShadow: dark
           ? '0 14px 32px rgba(0,0,0,0.34)'
           : '0 12px 28px rgba(15,23,42,0.06)',
       }}
     >
-      {/* 좌측: 회전 스크린 / 사운드 음파 모션 도해 SVG */}
-      <svg aria-hidden="true" viewBox="0 0 190 136" style={{ width: '100%', height: isWide ? '112px' : '132px' }}>
+      <svg aria-hidden="true" viewBox="0 0 190 136" style={{ width: '190px', height: isWide ? '112px' : '132px' }}>
         {isAudioMode ? (
           <>
-            {/* 미라이 스피커 곡면 사운드 파동 도해 */}
             <rect x="22" y="34" width="64" height="72" rx="12" fill={dark ? '#1E293B' : '#0F172A'} stroke={gold} strokeWidth="3" />
             <path d="M 36 46 Q 62 70 36 94" fill="none" stroke={gold} strokeWidth="2.5" />
             <path d="M 102 52 Q 118 70 102 88" fill="none" stroke={hiCol} strokeWidth="3.5" strokeLinecap="round" />
@@ -248,7 +222,6 @@ const LiveExperienceCenterpiece: React.FC<{
           </>
         ) : (
           <>
-            {/* 가로 화면 + 세로 90도 회전 고스트 프레임 + 스탠드 + 터치 리플 */}
             <rect
               x="46"
               y="12"
@@ -273,10 +246,8 @@ const LiveExperienceCenterpiece: React.FC<{
             />
             <line x1="73" y1="92" x2="73" y2="122" stroke={dark ? '#CBD5E1' : '#64748B'} strokeWidth="5" strokeLinecap="round" />
             <ellipse cx="73" cy="123" rx="28" ry="6" fill={dark ? '#94A3B8' : '#CBD5E1'} />
-            {/* 터치 리플 링 */}
             <circle cx="73" cy="59" r="11" fill={hiCol} fillOpacity="0.28" stroke="#FFFFFF" strokeWidth="2" />
             <circle cx="73" cy="59" r="20" fill="none" stroke={gold} strokeWidth="1.8" strokeDasharray="3 3" />
-            {/* 90도 회전 커브 화살표 */}
             <path d="M 138 44 Q 158 24 136 12" fill="none" stroke={hiCol} strokeWidth="3" strokeLinecap="round" />
             <polygon points="136,7 130,16 141,17" fill={hiCol} />
             <text x="164" y="66" textAnchor="middle" fill={hiCol} fontSize="11.5" fontWeight="900">
@@ -286,20 +257,13 @@ const LiveExperienceCenterpiece: React.FC<{
         )}
       </svg>
 
-      {/* 우측: 즉시 체험 안내 배지 & 안심 가이드 */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <div style={{ fontSize: isWide ? '20px' : '22px', fontWeight: 900, color: dark ? '#FFFFFF' : '#0F172A', letterSpacing: '-0.03em', wordBreak: 'keep-all' }}>
-          전원이 켜져 있습니다 · 눈치 보지 말고 직접 조작해 보세요!
-        </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          {(isAudioMode
-            ? ['✓ 볼륨 낮춰도 또렷한 대사 전달', '✓ 리모컨 볼륨 직접 조절 가능', '✓ 거실 청취 거리 실물 테스트']
-            : ['✓ 화면 터치 · OTT 앱 실행 OK', '✓ 가로 ↔ 세로 90° 스와이프 회전', '✓ 무빙 휠 이동감 직접 테스트']
-          ).map((pill, idx) => (
+      {checks.length > 0 && (
+        <div data-pop-sector="body" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          {checks.map((pill, idx) => (
             <span
               key={idx}
               style={{
-                padding: '6px 13px',
+                padding: '7px 15px',
                 borderRadius: '99px',
                 background: idx === 0 ? primary : dark ? 'rgba(255,255,255,0.08)' : '#FFFFFF',
                 color:
@@ -309,15 +273,15 @@ const LiveExperienceCenterpiece: React.FC<{
                     ? '#E2E8F0'
                     : '#1E293B',
                 border: idx === 0 ? 'none' : `1px solid ${strokeCol}`,
-                fontSize: '13.5px',
+                fontSize: '14px',
                 fontWeight: 800,
               }}
             >
-              {pill}
+              ✓ {pill}
             </span>
           ))}
         </div>
-      </div>
+      )}
     </div>
   );
 };
@@ -328,8 +292,6 @@ const DirectionArrowIcon: React.FC<{ dir: WayfindingArrowDir; color: string }> =
 }) => {
   const rot =
     dir === 'up' ? 0 : dir === 'right' ? 90 : dir === 'down' ? 180 : 270;
-  const dirLabel =
-    dir === 'up' ? '위층 이동' : dir === 'down' ? '아래층 이동' : dir === 'right' ? '우측 코너' : '좌측 코너';
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
@@ -353,9 +315,6 @@ const DirectionArrowIcon: React.FC<{ dir: WayfindingArrowDir; color: string }> =
           strokeLinejoin="round"
         />
       </svg>
-      <span style={{ fontSize: '12px', fontWeight: 900, letterSpacing: '0.02em', opacity: 0.92, whiteSpace: 'nowrap' }}>
-        {dirLabel}
-      </span>
     </div>
   );
 };
@@ -377,6 +336,7 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
     titleScale,
     priceScale,
     baseBoardStyle,
+    thumbnailMode,
     makeEdProps,
     renderMasthead,
     renderFooter,
@@ -386,6 +346,9 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
   const sl = spec.solution;
   const headerBg = theme.primary;
   const headerOnText = ensureReadableTextOnBg('#FFFFFF', headerBg, 4.5);
+  const headSectorScale = ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100) * titleScale;
+  const priceSectorScale = ((spec.sectorStyles?.finalPrice?.sizePct ?? 100) / 100) * priceScale;
+
   const checks = String(sl.trustChecklist || '')
     .split(',')
     .map((c) => c.trim())
@@ -393,16 +356,274 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
     .slice(0, 3);
 
   /* ═══════════════════════════════════════════════════════════════════
-     [시안 6-A] 설치 고민 해결 솔루션 보드 (슬림수전 9.9만 · 무타공 직공TV 29.9만)
+     [시안 6-D (NEW)] 매니저 1분 핵심 Q&A 체크카드 (3문 3답 말풍선 보드)
      ═══════════════════════════════════════════════════════════════════ */
-  if (variant === 'A') {
-    const headPx = Math.round(
-      Math.max(12, Math.round(calcHeadlineFontPx(sl.mainHeadline, isWide ? 42 : 48, 12) * titleScale * ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100)))
+  if (variant === 'D') {
+    const headPx = Math.max(
+      14,
+      Math.round(calcHeadlineFontPx(sl.mainHeadline || '핵심 Q&A', isWide ? 42 : 50, 12) * headSectorScale)
     );
+
+    const rawFaqPairs = [
+      { qKey: 'faq1Q', aKey: 'faq1A', q: sl.faq1Q, a: sl.faq1A },
+      { qKey: 'faq2Q', aKey: 'faq2A', q: sl.faq2Q, a: sl.faq2A },
+      { qKey: 'faq3Q', aKey: 'faq3A', q: sl.faq3Q, a: sl.faq3A },
+    ];
+    const activeFaqs = rawFaqPairs.filter(
+      (item) => isMeaningfulPopValue(item.q) || isMeaningfulPopValue(item.a)
+    );
+    const displayFaqs =
+      activeFaqs.length > 0
+        ? activeFaqs
+        : thumbnailMode
+        ? [
+            { qKey: 'faq1Q', aKey: 'faq1A', q: '설치 공간이 좁아도 당일 시공이 가능한가요?', a: '전문 기사님이 사전 점검 후 공간 맞춤 밀착 시공을 진행합니다.' },
+            { qKey: 'faq2Q', aKey: 'faq2A', q: '가전 구독은 몇 개월 약정이 가능한가요?', a: '하이마트 공식 36개월 · 60개월 중 선택 가능하며 무상 A/S가 포함됩니다.' },
+            { qKey: 'faq3Q', aKey: 'faq3A', q: '기존에 쓰던 폐가전 수거 비용도 드나요?', a: '신규 배송 설치 시 기존 동일 품목 폐가전을 무상 수거해 드립니다.' },
+          ]
+        : [];
+
+    const hasBottomBar =
+      isMeaningfulPopValue(sl.priceLabel1) ||
+      isMeaningfulPopValue(sl.priceValue1) ||
+      isMeaningfulPopValue(sl.actionCallout);
 
     return (
       <article className="store-pop-artboard" style={baseBoardStyle}>
-        {renderMasthead('INSTALLATION & SPACE SOLUTION', { darkBg: isDark })}
+        {renderMasthead('', { darkBg: isDark })}
+
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            padding: isWide ? '14px 46px 14px' : '22px 46px 20px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: isWide ? '12px' : '16px',
+            zIndex: 2,
+          }}
+        >
+          <div>
+            {isMeaningfulPopValue(sl.painQuestion) && (
+              <div
+                {...makeEdProps('solution', 'painQuestion')}
+                style={{
+                  display: 'inline-block',
+                  padding: '6px 16px',
+                  borderRadius: '99px',
+                  background: theme.accent,
+                  color: ensureReadableTextOnBg('#FFFFFF', theme.accent, 4.2),
+                  fontSize: '14.5px',
+                  fontWeight: 900,
+                  marginBottom: '10px',
+                }}
+              >
+                💬 {sl.painQuestion}
+              </div>
+            )}
+
+            {(isMeaningfulPopValue(sl.mainHeadline) || thumbnailMode) && (
+              <h1
+                data-pop-role="headline"
+                data-pop-sized="1"
+                {...makeEdProps('solution', 'mainHeadline')}
+                style={{
+                  fontFamily: headlineFontFamily,
+                  fontSize: `${headPx}px`,
+                  fontWeight: 900,
+                  lineHeight: 1.1,
+                  letterSpacing: '-0.038em',
+                  color: titleColor,
+                  margin: 0,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {sl.mainHeadline || (thumbnailMode ? '구매 전 가장 많이 묻는 핵심 Q&A' : '')}
+              </h1>
+            )}
+
+            {isMeaningfulPopValue(sl.subLead) && (
+              <p
+                {...makeEdProps('solution', 'subLead')}
+                style={{
+                  fontSize: isWide ? '15.5px' : '17px',
+                  fontWeight: 700,
+                  color: subColor,
+                  margin: '6px 0 0',
+                  lineHeight: 1.38,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {sl.subLead}
+              </p>
+            )}
+          </div>
+
+          {displayFaqs.length > 0 && (
+            <div
+              style={{
+                flex: 1,
+                minHeight: 0,
+                display: 'grid',
+                gridTemplateColumns: isWide && displayFaqs.length >= 3 ? 'repeat(3, 1fr)' : '1fr',
+                gap: '14px',
+                alignItems: 'stretch',
+              }}
+            >
+              {displayFaqs.map((fq, idx) => (
+                <div
+                  key={fq.qKey}
+                  style={{
+                    background: surfaceBg,
+                    borderRadius: '22px',
+                    border: idx === 0 ? `2.5px solid ${theme.accent}` : `1.8px solid ${lineColor}`,
+                    padding: isWide ? '18px 18px' : '20px 24px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
+                    gap: '10px',
+                    boxShadow: isDark
+                      ? '0 12px 28px rgba(0,0,0,0.32)'
+                      : '0 10px 24px rgba(15,23,42,0.06)',
+                  }}
+                >
+                  {isMeaningfulPopValue(fq.q) && (
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                      <span
+                        style={{
+                          padding: '3px 10px',
+                          borderRadius: '8px',
+                          background: idx === 0 ? theme.accent : headerBg,
+                          color: '#FFFFFF',
+                          fontFamily: numberFontFamily,
+                          fontSize: '13.5px',
+                          fontWeight: 900,
+                          flexShrink: 0,
+                        }}
+                      >
+                        Q{idx + 1}
+                      </span>
+                      <div
+                        {...makeEdProps('solution', fq.qKey)}
+                        style={{
+                          fontSize: isWide ? '16.5px' : '18.5px',
+                          fontWeight: 900,
+                          color: inkColor,
+                          lineHeight: 1.28,
+                          wordBreak: 'keep-all',
+                        }}
+                      >
+                        {fq.q}
+                      </div>
+                    </div>
+                  )}
+
+                  {isMeaningfulPopValue(fq.a) && (
+                    <div
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: '14px',
+                        background: isDark ? 'rgba(255,255,255,0.06)' : theme.surfaceTint,
+                        borderLeft: `4px solid ${theme.gold}`,
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: '8px',
+                      }}
+                    >
+                      <b style={{ color: priceColor, fontSize: '15px', fontWeight: 900, flexShrink: 0 }}>A.</b>
+                      <div
+                        {...makeEdProps('solution', fq.aKey)}
+                        style={{
+                          fontSize: isWide ? '14px' : '15.5px',
+                          fontWeight: 700,
+                          color: inkColor,
+                          lineHeight: 1.38,
+                          wordBreak: 'keep-all',
+                        }}
+                      >
+                        {fq.a}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {hasBottomBar && (
+            <div
+              style={{
+                background: headerBg,
+                color: headerOnText,
+                borderRadius: '22px',
+                padding: isWide ? '15px 26px' : '18px 28px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '16px',
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                {isMeaningfulPopValue(sl.priceLabel1) && (
+                  <div {...makeEdProps('solution', 'priceLabel1')} style={{ fontSize: '13.5px', fontWeight: 800, opacity: 0.88 }}>
+                    {sl.priceLabel1}
+                  </div>
+                )}
+                {isMeaningfulPopValue(sl.actionCallout) && (
+                  <div
+                    {...makeEdProps('solution', 'actionCallout')}
+                    style={{ fontSize: isWide ? '15px' : '16.5px', fontWeight: 900, marginTop: '3px', wordBreak: 'keep-all' }}
+                  >
+                    ✓ {sl.actionCallout}
+                  </div>
+                )}
+              </div>
+
+              {isMeaningfulPopValue(sl.priceValue1) && (
+                <div
+                  data-pop-role="hero-price"
+                  data-pop-sized="1"
+                  {...makeEdProps('solution', 'priceValue1')}
+                  style={{
+                    padding: '8px 18px',
+                    borderRadius: '14px',
+                    background: 'rgba(255,255,255,0.16)',
+                    fontFamily: numberFontFamily,
+                    fontSize: `${Math.max(14, Math.round((isWide ? 24 : 28) * priceSectorScale))}px`,
+                    fontWeight: 900,
+                    color: isDarkHexColor(headerBg) ? '#FDE047' : headerOnText,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  {sl.priceValue1}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {renderFooter('')}
+      </article>
+    );
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════
+     [시안 6-A] 설치 고민 해결 솔루션 보드 (슬림수전 · 무타공 직공TV)
+     ═══════════════════════════════════════════════════════════════════ */
+  if (variant === 'A') {
+    const headPx = Math.max(
+      12,
+      Math.round(calcHeadlineFontPx(sl.mainHeadline || '설치 솔루션', isWide ? 42 : 48, 12) * headSectorScale)
+    );
+    const hasPrice1 = isMeaningfulPopValue(sl.priceLabel1) || isMeaningfulPopValue(sl.priceValue1);
+    const hasPrice2 = isMeaningfulPopValue(sl.priceLabel2) || isMeaningfulPopValue(sl.priceValue2);
+    const showVault = hasPrice1 || hasPrice2 || checks.length > 0;
+
+    return (
+      <article className="store-pop-artboard" style={baseBoardStyle}>
+        {renderMasthead('', { darkBg: isDark })}
 
         <div
           style={{
@@ -416,58 +637,63 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
             zIndex: 2,
           }}
         >
-          {/* 상단 공감 질문 + 솔루션 메인 헤드라인 */}
           <div>
-            <div
-              {...makeEdProps('solution', 'painQuestion')}
-              style={{
-                display: 'inline-block',
-                padding: '7px 18px',
-                borderRadius: '99px',
-                background: headerBg,
-                color: headerOnText,
-                fontSize: isWide ? '15px' : '16px',
-                fontWeight: 800,
-                marginBottom: '12px',
-                wordBreak: 'keep-all',
-              }}
-            >
-              Q. {sl.painQuestion}
-            </div>
+            {isMeaningfulPopValue(sl.painQuestion) && (
+              <div
+                {...makeEdProps('solution', 'painQuestion')}
+                style={{
+                  display: 'inline-block',
+                  padding: '7px 18px',
+                  borderRadius: '99px',
+                  background: headerBg,
+                  color: headerOnText,
+                  fontSize: isWide ? '15px' : '16px',
+                  fontWeight: 800,
+                  marginBottom: '12px',
+                  wordBreak: 'keep-all',
+                }}
+              >
+                Q. {sl.painQuestion}
+              </div>
+            )}
 
-            <h1
-              data-pop-role="headline"
-              {...makeEdProps('solution', 'mainHeadline')}
-              style={{
-                fontFamily: headlineFontFamily,
-                fontSize: `${headPx}px`,
-                fontWeight: 900,
-                lineHeight: 1.12,
-                letterSpacing: '-0.038em',
-                color: titleColor,
-                margin: 0,
-                wordBreak: 'keep-all',
-              }}
-            >
-              {sl.mainHeadline}
-            </h1>
+            {(isMeaningfulPopValue(sl.mainHeadline) || thumbnailMode) && (
+              <h1
+                data-pop-role="headline"
+                data-pop-sized="1"
+                {...makeEdProps('solution', 'mainHeadline')}
+                style={{
+                  fontFamily: headlineFontFamily,
+                  fontSize: `${headPx}px`,
+                  fontWeight: 900,
+                  lineHeight: 1.12,
+                  letterSpacing: '-0.038em',
+                  color: titleColor,
+                  margin: 0,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {sl.mainHeadline || (thumbnailMode ? '설치 고민 해결 전문 시공 솔루션' : '')}
+              </h1>
+            )}
 
-            <p
-              {...makeEdProps('solution', 'subLead')}
-              style={{
-                fontSize: isWide ? '16px' : '17.5px',
-                fontWeight: 700,
-                color: subColor,
-                margin: '8px 0 0',
-                lineHeight: 1.4,
-                wordBreak: 'keep-all',
-              }}
-            >
-              {sl.subLead}
-            </p>
+            {isMeaningfulPopValue(sl.subLead) && (
+              <p
+                {...makeEdProps('solution', 'subLead')}
+                style={{
+                  fontSize: isWide ? '16px' : '17.5px',
+                  fontWeight: 700,
+                  color: subColor,
+                  margin: '8px 0 0',
+                  lineHeight: 1.4,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {sl.subLead}
+              </p>
+            )}
           </div>
 
-          {/* 중단: BEFORE -> SOLUTION 공학 벡터 도해 카드 (겹침 0% 좌우 2단 분할 도해) */}
           <div
             style={{
               display: 'grid',
@@ -476,7 +702,6 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
               position: 'relative',
             }}
           >
-            {/* BEFORE */}
             <div
               style={{
                 background: surfaceBg,
@@ -503,12 +728,14 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                 >
                   BEFORE
                 </span>
-                <span
-                  {...makeEdProps('solution', 'beforeTitle')}
-                  style={{ fontSize: '16.5px', fontWeight: 900, color: inkColor, wordBreak: 'keep-all' }}
-                >
-                  {sl.beforeTitle}
-                </span>
+                {isMeaningfulPopValue(sl.beforeTitle) && (
+                  <span
+                    {...makeEdProps('solution', 'beforeTitle')}
+                    style={{ fontSize: '16.5px', fontWeight: 900, color: inkColor, wordBreak: 'keep-all' }}
+                  >
+                    {sl.beforeTitle}
+                  </span>
+                )}
               </div>
 
               <EngineeringCompareSvg
@@ -518,22 +745,23 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                 dark={isDark}
               />
 
-              <p
-                {...makeEdProps('solution', 'beforeDesc')}
-                style={{
-                  margin: 0,
-                  fontSize: '13.5px',
-                  fontWeight: 700,
-                  color: subColor,
-                  lineHeight: 1.38,
-                  wordBreak: 'keep-all',
-                }}
-              >
-                {sl.beforeDesc}
-              </p>
+              {isMeaningfulPopValue(sl.beforeDesc) && (
+                <p
+                  {...makeEdProps('solution', 'beforeDesc')}
+                  style={{
+                    margin: 0,
+                    fontSize: '13.5px',
+                    fontWeight: 700,
+                    color: subColor,
+                    lineHeight: 1.38,
+                    wordBreak: 'keep-all',
+                  }}
+                >
+                  {sl.beforeDesc}
+                </p>
+              )}
             </div>
 
-            {/* AFTER (SOLUTION) */}
             <div
               style={{
                 background: surfaceBg,
@@ -563,12 +791,14 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                 >
                   SOLUTION
                 </span>
-                <span
-                  {...makeEdProps('solution', 'afterTitle')}
-                  style={{ fontSize: '16.5px', fontWeight: 900, color: inkColor, wordBreak: 'keep-all' }}
-                >
-                  {sl.afterTitle}
-                </span>
+                {isMeaningfulPopValue(sl.afterTitle) && (
+                  <span
+                    {...makeEdProps('solution', 'afterTitle')}
+                    style={{ fontSize: '16.5px', fontWeight: 900, color: inkColor, wordBreak: 'keep-all' }}
+                  >
+                    {sl.afterTitle}
+                  </span>
+                )}
               </div>
 
               <EngineeringCompareSvg
@@ -578,170 +808,194 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                 dark={isDark}
               />
 
-              <p
-                {...makeEdProps('solution', 'afterDesc')}
-                style={{
-                  margin: 0,
-                  fontSize: '13.5px',
-                  fontWeight: 800,
-                  color: inkColor,
-                  lineHeight: 1.38,
-                  wordBreak: 'keep-all',
-                }}
-              >
-                {sl.afterDesc}
-              </p>
-            </div>
-          </div>
-
-          {/* 투명 정찰제 시공 가격 볼트 & 안심 체크리스트 (단어 중간 끊김 0%) */}
-          <div
-            style={{
-              background: surfaceBg,
-              borderRadius: '24px',
-              padding: isWide ? '18px 26px' : '22px 28px',
-              border: `2.5px solid ${theme.gold}`,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '14px',
-            }}
-          >
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: sl.priceValue2 ? '1.22fr 0.78fr' : '1fr',
-                gap: '20px',
-                alignItems: 'center',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '12px',
-                }}
-              >
-                <span
-                  {...makeEdProps('solution', 'priceLabel1')}
+              {isMeaningfulPopValue(sl.afterDesc) && (
+                <p
+                  {...makeEdProps('solution', 'afterDesc')}
                   style={{
-                    fontSize: '17px',
-                    fontWeight: 900,
+                    margin: 0,
+                    fontSize: '13.5px',
+                    fontWeight: 800,
                     color: inkColor,
-                    lineHeight: 1.28,
+                    lineHeight: 1.38,
                     wordBreak: 'keep-all',
                   }}
                 >
-                  {sl.priceLabel1}
-                </span>
-                <span
-                  {...makeEdProps('solution', 'priceValue1')}
-                  style={{
-                    fontFamily: numberFontFamily,
-                    fontSize: `${Math.round((isWide ? 42 : 46) * priceScale)}px`,
-                    fontWeight: 900,
-                    color: priceColor,
-                    letterSpacing: '-0.03em',
-                    fontVariantNumeric: 'tabular-nums',
-                    whiteSpace: 'nowrap',
-                    flexShrink: 0,
-                  }}
-                >
-                  {sl.priceValue1}
-                </span>
-              </div>
+                  {sl.afterDesc}
+                </p>
+              )}
+            </div>
+          </div>
 
-              {sl.priceValue2 && (
+          {showVault && (
+            <div
+              style={{
+                background: surfaceBg,
+                borderRadius: '24px',
+                padding: isWide ? '18px 26px' : '22px 28px',
+                border: `2.5px solid ${theme.gold}`,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '14px',
+              }}
+            >
+              {(hasPrice1 || hasPrice2) && (
                 <div
                   style={{
-                    paddingLeft: '18px',
-                    borderLeft: `1.5px solid ${lineColor}`,
-                    display: 'flex',
+                    display: 'grid',
+                    gridTemplateColumns: hasPrice1 && hasPrice2 ? '1.22fr 0.78fr' : '1fr',
+                    gap: '20px',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '10px',
                   }}
                 >
-                  <span
-                    {...makeEdProps('solution', 'priceLabel2')}
-                    style={{
-                      fontSize: '14.5px',
-                      fontWeight: 800,
-                      color: subColor,
-                      lineHeight: 1.28,
-                      wordBreak: 'keep-all',
-                    }}
-                  >
-                    {sl.priceLabel2}
-                  </span>
-                  <span
-                    {...makeEdProps('solution', 'priceValue2')}
-                    style={{
-                      fontFamily: numberFontFamily,
-                      fontSize: `${Math.round((isWide ? 26 : 30) * priceScale)}px`,
-                      fontWeight: 900,
-                      color: inkColor,
-                      fontVariantNumeric: 'tabular-nums',
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {sl.priceValue2}
-                  </span>
+                  {hasPrice1 && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '12px',
+                      }}
+                    >
+                      {isMeaningfulPopValue(sl.priceLabel1) ? (
+                        <span
+                          {...makeEdProps('solution', 'priceLabel1')}
+                          style={{
+                            fontSize: '17px',
+                            fontWeight: 900,
+                            color: inkColor,
+                            lineHeight: 1.28,
+                            wordBreak: 'keep-all',
+                          }}
+                        >
+                          {sl.priceLabel1}
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+                      {isMeaningfulPopValue(sl.priceValue1) && (
+                        <span
+                          data-pop-role="hero-price"
+                          data-pop-sized="1"
+                          {...makeEdProps('solution', 'priceValue1')}
+                          style={{
+                            fontFamily: numberFontFamily,
+                            fontSize: `${Math.max(14, Math.round((isWide ? 42 : 46) * priceSectorScale))}px`,
+                            fontWeight: 900,
+                            color: priceColor,
+                            letterSpacing: '-0.03em',
+                            fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {sl.priceValue1}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {hasPrice2 && (
+                    <div
+                      style={{
+                        paddingLeft: hasPrice1 ? '18px' : 0,
+                        borderLeft: hasPrice1 ? `1.5px solid ${lineColor}` : 'none',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                      }}
+                    >
+                      {isMeaningfulPopValue(sl.priceLabel2) ? (
+                        <span
+                          {...makeEdProps('solution', 'priceLabel2')}
+                          style={{
+                            fontSize: '14.5px',
+                            fontWeight: 800,
+                            color: subColor,
+                            lineHeight: 1.28,
+                            wordBreak: 'keep-all',
+                          }}
+                        >
+                          {sl.priceLabel2}
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+                      {isMeaningfulPopValue(sl.priceValue2) && (
+                        <span
+                          data-pop-sized="1"
+                          {...makeEdProps('solution', 'priceValue2')}
+                          style={{
+                            fontFamily: numberFontFamily,
+                            fontSize: `${Math.max(14, Math.round((isWide ? 26 : 30) * priceSectorScale))}px`,
+                            fontWeight: 900,
+                            color: inkColor,
+                            fontVariantNumeric: 'tabular-nums',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {sl.priceValue2}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {checks.length > 0 && (
+                <div
+                  data-pop-sector="body"
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '10px',
+                    paddingTop: hasPrice1 || hasPrice2 ? '12px' : 0,
+                    borderTop: hasPrice1 || hasPrice2 ? `1px dashed ${lineColor}` : 'none',
+                  }}
+                >
+                  {checks.map((ck, idx) => (
+                    <span
+                      key={idx}
+                      style={{
+                        padding: '5px 14px',
+                        borderRadius: '99px',
+                        background: isDark ? 'rgba(255,255,255,0.08)' : theme.surfaceTint,
+                        color: inkColor,
+                        fontSize: '13.5px',
+                        fontWeight: 800,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      ✓ {ck}
+                    </span>
+                  ))}
                 </div>
               )}
             </div>
+          )}
 
-            {checks.length > 0 && (
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '10px',
-                  paddingTop: '12px',
-                  borderTop: `1px dashed ${lineColor}`,
-                }}
-              >
-                {checks.map((ck, idx) => (
-                  <span
-                    key={idx}
-                    style={{
-                      padding: '5px 14px',
-                      borderRadius: '99px',
-                      background: isDark ? 'rgba(255,255,255,0.08)' : theme.surfaceTint,
-                      color: inkColor,
-                      fontSize: '13.5px',
-                      fontWeight: 800,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    ✓ {ck}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* 하단 실물 샘플 확인 행동 유도 바 */}
-          <div
-            {...makeEdProps('solution', 'actionCallout')}
-            style={{
-              background: headerBg,
-              color: headerOnText,
-              borderRadius: '18px',
-              padding: '15px 24px',
-              fontSize: isWide ? '15.5px' : '16.5px',
-              fontWeight: 900,
-              textAlign: 'center',
-              wordBreak: 'keep-all',
-              lineHeight: 1.35,
-            }}
-          >
-            👉 {sl.actionCallout}
-          </div>
+          {isMeaningfulPopValue(sl.actionCallout) && (
+            <div
+              {...makeEdProps('solution', 'actionCallout')}
+              style={{
+                background: headerBg,
+                color: headerOnText,
+                borderRadius: '18px',
+                padding: '15px 24px',
+                fontSize: isWide ? '15.5px' : '16.5px',
+                fontWeight: 900,
+                textAlign: 'center',
+                wordBreak: 'keep-all',
+                lineHeight: 1.35,
+              }}
+            >
+              👉 {sl.actionCallout}
+            </div>
+          )}
         </div>
 
-        {renderFooter('설치 실측 · 전문 시공 상담')}
+        {renderFooter('')}
       </article>
     );
   }
@@ -750,17 +1004,34 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
      [시안 6-B] LIVE 상시 작동 체험존 액션 카드 (스탠바이미 · 미라이 스피커 · 타건샵)
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'B') {
-    const headPx = Math.round(
-      Math.max(12, Math.round(calcHeadlineFontPx(sl.mainHeadline, isWide ? 48 : 58, 12) * titleScale * ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100)))
+    const headPx = Math.max(
+      12,
+      Math.round(calcHeadlineFontPx(sl.mainHeadline || 'LIVE 체험존', isWide ? 48 : 58, 12) * headSectorScale)
     );
     const isAudioMode =
       /스피커|미라이|사운드|음성|볼륨|오디오/i.test(
         `${sl.mainHeadline} ${sl.painQuestion} ${sl.subLead}`
       );
+    const resolvedLiveBadge =
+      sl.liveStatusBadge !== undefined
+        ? sl.liveStatusBadge
+        : thumbnailMode
+        ? 'LIVE ON · 지금 바로 체험 가능'
+        : '';
+    const displaySteps =
+      checks.length > 0
+        ? checks
+        : thumbnailMode
+        ? ['자유롭게 직접 터치·조작', '성능·음질·화질 실물 체감', '맞춤 구독·할인가 즉시 설계']
+        : [];
+    const hasBottomBar =
+      isMeaningfulPopValue(sl.priceLabel1) ||
+      isMeaningfulPopValue(sl.actionCallout) ||
+      isMeaningfulPopValue(sl.priceValue1);
 
     return (
       <article className="store-pop-artboard" style={baseBoardStyle}>
-        {renderMasthead('LIVE EXPERIENCE ZONE', { darkBg: isDark })}
+        {renderMasthead('', { darkBg: isDark })}
 
         <div
           style={{
@@ -774,81 +1045,88 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
             zIndex: 2,
           }}
         >
-          {/* LIVE 전원 ON 상태 배지 + 초대형 행동 유도 헤드라인 */}
           <div>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '10px',
-                padding: '7px 18px',
-                borderRadius: '99px',
-                background: theme.accent,
-                color: '#FFFFFF',
-                fontSize: '14px',
-                fontWeight: 900,
-                marginBottom: '14px',
-              }}
-            >
-              <span
+            {isMeaningfulPopValue(resolvedLiveBadge) && (
+              <div
                 style={{
-                  width: '10px',
-                  height: '10px',
-                  borderRadius: '50%',
-                  background: '#A7F3D0',
-                  boxShadow: '0 0 0 4px rgba(167,243,208,0.28)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '7px 18px',
+                  borderRadius: '99px',
+                  background: theme.accent,
+                  color: '#FFFFFF',
+                  fontSize: '14px',
+                  fontWeight: 900,
+                  marginBottom: '14px',
                 }}
-              />
-              <span>LIVE ON · 지금 바로 손으로 체험 가능</span>
-            </div>
+              >
+                <span
+                  style={{
+                    width: '10px',
+                    height: '10px',
+                    borderRadius: '50%',
+                    background: '#A7F3D0',
+                    boxShadow: '0 0 0 4px rgba(167,243,208,0.28)',
+                  }}
+                />
+                <span {...makeEdProps('solution', 'liveStatusBadge')}>{resolvedLiveBadge}</span>
+              </div>
+            )}
 
-            <div
-              {...makeEdProps('solution', 'painQuestion')}
-              style={{
-                fontSize: isWide ? '19px' : '21px',
-                fontWeight: 800,
-                color: ensureReadableTextOnBg(theme.accent, theme.bg, 3.8),
-                marginBottom: '6px',
-                wordBreak: 'keep-all',
-              }}
-            >
-              {sl.painQuestion}
-            </div>
+            {isMeaningfulPopValue(sl.painQuestion) && (
+              <div
+                {...makeEdProps('solution', 'painQuestion')}
+                style={{
+                  fontSize: isWide ? '19px' : '21px',
+                  fontWeight: 800,
+                  color: ensureReadableTextOnBg(theme.accent, theme.bg, 3.8),
+                  marginBottom: '6px',
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {sl.painQuestion}
+              </div>
+            )}
 
-            <h1
-              data-pop-role="headline"
-              {...makeEdProps('solution', 'mainHeadline')}
-              style={{
-                fontFamily: headlineFontFamily,
-                fontSize: `${headPx}px`,
-                fontWeight: 900,
-                lineHeight: 1.08,
-                letterSpacing: '-0.04em',
-                color: titleColor,
-                margin: 0,
-                wordBreak: 'keep-all',
-              }}
-            >
-              {sl.mainHeadline}
-            </h1>
+            {(isMeaningfulPopValue(sl.mainHeadline) || thumbnailMode) && (
+              <h1
+                data-pop-role="headline"
+                data-pop-sized="1"
+                {...makeEdProps('solution', 'mainHeadline')}
+                style={{
+                  fontFamily: headlineFontFamily,
+                  fontSize: `${headPx}px`,
+                  fontWeight: 900,
+                  lineHeight: 1.08,
+                  letterSpacing: '-0.04em',
+                  color: titleColor,
+                  margin: 0,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {sl.mainHeadline || (thumbnailMode ? '직접 작동해 보고 경험하세요!' : '')}
+              </h1>
+            )}
 
-            <p
-              {...makeEdProps('solution', 'subLead')}
-              style={{
-                fontSize: isWide ? '16px' : '18.5px',
-                fontWeight: 700,
-                color: subColor,
-                marginTop: '10px',
-                marginBottom: 0,
-                lineHeight: 1.42,
-                wordBreak: 'keep-all',
-              }}
-            >
-              {sl.subLead}
-            </p>
+            {isMeaningfulPopValue(sl.subLead) && (
+              <p
+                {...makeEdProps('solution', 'subLead')}
+                style={{
+                  fontSize: isWide ? '16px' : '18.5px',
+                  fontWeight: 700,
+                  color: subColor,
+                  marginTop: '10px',
+                  marginBottom: 0,
+                  lineHeight: 1.42,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {sl.subLead}
+              </p>
+            )}
           </div>
 
-          {/* 중앙 인터랙티브 체험 일러스트 데크 (빈 여백 제로화 & 직관적 행동 유도) */}
           <LiveExperienceCenterpiece
             accent={theme.accent}
             primary={headerBg}
@@ -856,128 +1134,137 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
             dark={isDark}
             isWide={isWide}
             isAudioMode={isAudioMode}
+            checks={displaySteps}
           />
 
-          {/* 3단계 체험 포인트 카드 */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(3, 1fr)',
-              gap: '16px',
-            }}
-          >
-            {(checks.length >= 3
-              ? checks
-              : ['자유롭게 직접 터치·조작', '성능·음질·화질 실물 체감', '맞춤 구독·할인가 즉시 설계']
-            ).map((stepTxt, idx) => (
-              <div
-                key={idx}
-                style={{
-                  background: surfaceBg,
-                  borderRadius: '22px',
-                  padding: isWide ? '16px 18px' : '20px 20px',
-                  border: `2px solid ${idx === 0 ? theme.accent : lineColor}`,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: '12px',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span
-                    style={{
-                      width: '36px',
-                      height: '36px',
-                      borderRadius: '11px',
-                      background: idx === 0 ? theme.accent : headerBg,
-                      color: ensureReadableTextOnBg(
-                        '#FFFFFF',
-                        idx === 0 ? theme.accent : headerBg,
-                        4.2
-                      ),
-                      fontFamily: numberFontFamily,
-                      fontSize: '15.5px',
-                      fontWeight: 900,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    0{idx + 1}
-                  </span>
-                  <span style={{ fontSize: '11.5px', fontWeight: 900, color: subColor, letterSpacing: '0.06em' }}>
-                    STEP {idx + 1}
-                  </span>
-                </div>
-                <div
-                  style={{
-                    fontSize: isWide ? '16.5px' : '18.5px',
-                    fontWeight: 900,
-                    color: inkColor,
-                    lineHeight: 1.32,
-                    wordBreak: 'keep-all',
-                  }}
-                >
-                  {stepTxt}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* 하단 체감 혜택 & 상담 연결 바 */}
-          <div
-            style={{
-              background: headerBg,
-              color: headerOnText,
-              borderRadius: '24px',
-              padding: isWide ? '18px 28px' : '22px 30px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '20px',
-            }}
-          >
-            <div>
-              <div
-                {...makeEdProps('solution', 'priceLabel1')}
-                style={{ fontSize: '14.5px', fontWeight: 800, opacity: 0.9 }}
-              >
-                {sl.priceLabel1}
-              </div>
-              <div
-                {...makeEdProps('solution', 'actionCallout')}
-                style={{
-                  fontSize: isWide ? '15.5px' : '17px',
-                  fontWeight: 800,
-                  marginTop: '5px',
-                  wordBreak: 'keep-all',
-                  lineHeight: 1.35,
-                }}
-              >
-                {sl.actionCallout}
-              </div>
-            </div>
-
+          {displaySteps.length > 0 && (
             <div
-              {...makeEdProps('solution', 'priceValue1')}
+              data-pop-sector="body"
               style={{
-                padding: '11px 22px',
-                borderRadius: '16px',
-                background: 'rgba(255,255,255,0.16)',
-                fontFamily: numberFontFamily,
-                fontSize: `${Math.round((isWide ? 30 : 34) * priceScale)}px`,
-                fontWeight: 900,
-                color: isDarkHexColor(headerBg) ? '#FDE047' : headerOnText,
-                whiteSpace: 'nowrap',
-                flexShrink: 0,
+                display: 'grid',
+                gridTemplateColumns: `repeat(${displaySteps.length}, 1fr)`,
+                gap: '16px',
               }}
             >
-              {sl.priceValue1}
+              {displaySteps.map((stepTxt, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    background: surfaceBg,
+                    borderRadius: '22px',
+                    padding: isWide ? '16px 18px' : '20px 20px',
+                    border: `2px solid ${idx === 0 ? theme.accent : lineColor}`,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span
+                      style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '11px',
+                        background: idx === 0 ? theme.accent : headerBg,
+                        color: ensureReadableTextOnBg(
+                          '#FFFFFF',
+                          idx === 0 ? theme.accent : headerBg,
+                          4.2
+                        ),
+                        fontFamily: numberFontFamily,
+                        fontSize: '15.5px',
+                        fontWeight: 900,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      0{idx + 1}
+                    </span>
+                    <span style={{ fontSize: '11.5px', fontWeight: 900, color: subColor, letterSpacing: '0.06em' }}>
+                      STEP {idx + 1}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      fontSize: isWide ? '16.5px' : '18.5px',
+                      fontWeight: 900,
+                      color: inkColor,
+                      lineHeight: 1.32,
+                      wordBreak: 'keep-all',
+                    }}
+                  >
+                    {stepTxt}
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
+          )}
+
+          {hasBottomBar && (
+            <div
+              style={{
+                background: headerBg,
+                color: headerOnText,
+                borderRadius: '24px',
+                padding: isWide ? '18px 28px' : '22px 30px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '20px',
+              }}
+            >
+              <div>
+                {isMeaningfulPopValue(sl.priceLabel1) && (
+                  <div
+                    {...makeEdProps('solution', 'priceLabel1')}
+                    style={{ fontSize: '14.5px', fontWeight: 800, opacity: 0.9 }}
+                  >
+                    {sl.priceLabel1}
+                  </div>
+                )}
+                {isMeaningfulPopValue(sl.actionCallout) && (
+                  <div
+                    {...makeEdProps('solution', 'actionCallout')}
+                    style={{
+                      fontSize: isWide ? '15.5px' : '17px',
+                      fontWeight: 800,
+                      marginTop: '5px',
+                      wordBreak: 'keep-all',
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    {sl.actionCallout}
+                  </div>
+                )}
+              </div>
+
+              {isMeaningfulPopValue(sl.priceValue1) && (
+                <div
+                  data-pop-role="hero-price"
+                  data-pop-sized="1"
+                  {...makeEdProps('solution', 'priceValue1')}
+                  style={{
+                    padding: '11px 22px',
+                    borderRadius: '16px',
+                    background: 'rgba(255,255,255,0.16)',
+                    fontFamily: numberFontFamily,
+                    fontSize: `${Math.max(14, Math.round((isWide ? 30 : 34) * priceSectorScale))}px`,
+                    fontWeight: 900,
+                    color: isDarkHexColor(headerBg) ? '#FDE047' : headerOnText,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  {sl.priceValue1}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
-        {renderFooter('체험 및 즉시 상담 연결')}
+        {renderFooter('')}
       </article>
     );
   }
@@ -985,13 +1272,21 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
   /* ═══════════════════════════════════════════════════════════════════
      [시안 6-C] 1F·2F 층별 동선 · 모바일 상담존 & 모니터 후면 안내 보드
      ═══════════════════════════════════════════════════════════════════ */
-  const headPx = Math.round(
-    Math.max(12, Math.round(calcHeadlineFontPx(sl.mainHeadline, isWide ? 44 : 52, 12) * titleScale * ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100)))
+  const headPx = Math.max(
+    12,
+    Math.round(calcHeadlineFontPx(sl.mainHeadline || '층별 안내', isWide ? 44 : 52, 12) * headSectorScale)
   );
+  const hasZone1 =
+    isMeaningfulPopValue(sl.zone1Badge) ||
+    isMeaningfulPopValue(sl.zone1Title) ||
+    isMeaningfulPopValue(sl.zone1Desc);
+  const hasZone2 =
+    isMeaningfulPopValue(sl.zone2Badge) ||
+    isMeaningfulPopValue(sl.zone2Title) ||
+    isMeaningfulPopValue(sl.zone2Desc);
 
   return (
     <article className="store-pop-artboard" style={baseBoardStyle}>
-      {/* 상단 고주목 동선 헤더 + 대형 방향 화살표 */}
       <header
         style={{
           background: headerBg,
@@ -1008,53 +1303,59 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
         <div style={{ minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '10px' }}>
             <HimartOfficialCiSvg white={isDarkHexColor(headerBg)} heightPx={26} />
-            <span
-              {...makeEdProps('store', 'branchName')}
+            {isMeaningfulPopValue(spec.store.branchName) && (
+              <span
+                {...makeEdProps('store', 'branchName')}
+                style={{
+                  fontSize: '20px',
+                  fontWeight: 900,
+                  paddingLeft: '12px',
+                  borderLeft: '1.5px solid rgba(255,255,255,0.35)',
+                }}
+              >
+                {spec.store.branchName}
+              </span>
+            )}
+          </div>
+
+          {isMeaningfulPopValue(sl.painQuestion) && (
+            <div
+              {...makeEdProps('solution', 'painQuestion')}
               style={{
-                fontSize: '20px',
-                fontWeight: 900,
-                paddingLeft: '12px',
-                borderLeft: '1.5px solid rgba(255,255,255,0.35)',
+                fontSize: '17px',
+                fontWeight: 800,
+                color: isDarkHexColor(headerBg) ? '#FDE047' : headerOnText,
+                marginBottom: '6px',
+                wordBreak: 'keep-all',
               }}
             >
-              {spec.store.branchName} 층별 · 코너 안내
-            </span>
-          </div>
+              {sl.painQuestion}
+            </div>
+          )}
 
-          <div
-            {...makeEdProps('solution', 'painQuestion')}
-            style={{
-              fontSize: '17px',
-              fontWeight: 800,
-              color: isDarkHexColor(headerBg) ? '#FDE047' : headerOnText,
-              marginBottom: '6px',
-              wordBreak: 'keep-all',
-            }}
-          >
-            {sl.painQuestion}
-          </div>
-
-          <h1
-            data-pop-role="headline"
-            {...makeEdProps('solution', 'mainHeadline')}
-            style={{
-              fontFamily: headlineFontFamily,
-              fontSize: `${headPx}px`,
-              fontWeight: 900,
-              lineHeight: 1.1,
-              letterSpacing: '-0.04em',
-              margin: 0,
-              wordBreak: 'keep-all',
-            }}
-          >
-            {sl.mainHeadline}
-          </h1>
+          {(isMeaningfulPopValue(sl.mainHeadline) || thumbnailMode) && (
+            <h1
+              data-pop-role="headline"
+              data-pop-sized="1"
+              {...makeEdProps('solution', 'mainHeadline')}
+              style={{
+                fontFamily: headlineFontFamily,
+                fontSize: `${headPx}px`,
+                fontWeight: 900,
+                lineHeight: 1.1,
+                letterSpacing: '-0.04em',
+                margin: 0,
+                wordBreak: 'keep-all',
+              }}
+            >
+              {sl.mainHeadline || (thumbnailMode ? '층별 매장 위치 및 전문 코너 안내' : '')}
+            </h1>
+          )}
         </div>
 
         <DirectionArrowIcon dir={sl.arrowDir} color={theme.accent} />
       </header>
 
-      {/* 중단: 층별 / 핵심 혜택 2대 존 대형 블록 */}
       <div
         style={{
           flex: 1,
@@ -1067,148 +1368,166 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           zIndex: 2,
         }}
       >
-        <div
-          style={{
-            flex: 1,
-            display: 'grid',
-            gridTemplateColumns: isWide ? '1fr 1fr' : '1fr',
-            gap: '20px',
-          }}
-        >
-          {/* ZONE 1 */}
+        {(hasZone1 || hasZone2) && (
           <div
             style={{
-              background: surfaceBg,
-              borderRadius: '26px',
-              padding: isWide ? '24px 28px' : '28px 34px',
-              border: `3px solid ${theme.accent}`,
-              boxShadow: isDark
-                ? '0 16px 36px rgba(0,0,0,0.38)'
-                : '0 14px 32px rgba(15,23,42,0.08)',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              gap: '12px',
+              flex: 1,
+              display: 'grid',
+              gridTemplateColumns: isWide && hasZone1 && hasZone2 ? '1fr 1fr' : '1fr',
+              gap: '20px',
             }}
           >
-            <span
-              {...makeEdProps('solution', 'zone1Badge')}
-              style={{
-                alignSelf: 'flex-start',
-                padding: '6px 16px',
-                borderRadius: '99px',
-                background: theme.accent,
-                color: ensureReadableTextOnBg('#FFFFFF', theme.accent, 4.2),
-                fontSize: '15px',
-                fontWeight: 900,
-              }}
-            >
-              {sl.zone1Badge}
-            </span>
-            <div
-              {...makeEdProps('solution', 'zone1Title')}
-              style={{
-                fontFamily: headlineFontFamily,
-                fontSize: isWide ? '28px' : '33px',
-                fontWeight: 900,
-                color: titleColor,
-                lineHeight: 1.2,
-                letterSpacing: '-0.03em',
-                wordBreak: 'keep-all',
-              }}
-            >
-              {sl.zone1Title}
-            </div>
-            <div
-              {...makeEdProps('solution', 'zone1Desc')}
-              style={{
-                fontSize: isWide ? '16.5px' : '18.5px',
-                fontWeight: 700,
-                color: subColor,
-                lineHeight: 1.4,
-                wordBreak: 'keep-all',
-              }}
-            >
-              • {sl.zone1Desc}
-            </div>
-          </div>
+            {hasZone1 && (
+              <div
+                style={{
+                  background: surfaceBg,
+                  borderRadius: '26px',
+                  padding: isWide ? '24px 28px' : '28px 34px',
+                  border: `3px solid ${theme.accent}`,
+                  boxShadow: isDark
+                    ? '0 16px 36px rgba(0,0,0,0.38)'
+                    : '0 14px 32px rgba(15,23,42,0.08)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'center',
+                  gap: '12px',
+                }}
+              >
+                {isMeaningfulPopValue(sl.zone1Badge) && (
+                  <span
+                    {...makeEdProps('solution', 'zone1Badge')}
+                    style={{
+                      alignSelf: 'flex-start',
+                      padding: '6px 16px',
+                      borderRadius: '99px',
+                      background: theme.accent,
+                      color: ensureReadableTextOnBg('#FFFFFF', theme.accent, 4.2),
+                      fontSize: '15px',
+                      fontWeight: 900,
+                    }}
+                  >
+                    {sl.zone1Badge}
+                  </span>
+                )}
+                {isMeaningfulPopValue(sl.zone1Title) && (
+                  <div
+                    {...makeEdProps('solution', 'zone1Title')}
+                    style={{
+                      fontFamily: headlineFontFamily,
+                      fontSize: isWide ? '28px' : '33px',
+                      fontWeight: 900,
+                      color: titleColor,
+                      lineHeight: 1.2,
+                      letterSpacing: '-0.03em',
+                      wordBreak: 'keep-all',
+                    }}
+                  >
+                    {sl.zone1Title}
+                  </div>
+                )}
+                {isMeaningfulPopValue(sl.zone1Desc) && (
+                  <div
+                    {...makeEdProps('solution', 'zone1Desc')}
+                    style={{
+                      fontSize: isWide ? '16.5px' : '18.5px',
+                      fontWeight: 700,
+                      color: subColor,
+                      lineHeight: 1.4,
+                      wordBreak: 'keep-all',
+                    }}
+                  >
+                    • {sl.zone1Desc}
+                  </div>
+                )}
+              </div>
+            )}
 
-          {/* ZONE 2 */}
+            {hasZone2 && (
+              <div
+                style={{
+                  background: surfaceBg,
+                  borderRadius: '26px',
+                  padding: isWide ? '24px 28px' : '28px 34px',
+                  border: `2px solid ${theme.gold}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'center',
+                  gap: '12px',
+                }}
+              >
+                {isMeaningfulPopValue(sl.zone2Badge) && (
+                  <span
+                    {...makeEdProps('solution', 'zone2Badge')}
+                    style={{
+                      alignSelf: 'flex-start',
+                      padding: '6px 16px',
+                      borderRadius: '99px',
+                      background: headerBg,
+                      color: headerOnText,
+                      fontSize: '15px',
+                      fontWeight: 900,
+                    }}
+                  >
+                    {sl.zone2Badge}
+                  </span>
+                )}
+                {isMeaningfulPopValue(sl.zone2Title) && (
+                  <div
+                    {...makeEdProps('solution', 'zone2Title')}
+                    style={{
+                      fontFamily: headlineFontFamily,
+                      fontSize: isWide ? '28px' : '33px',
+                      fontWeight: 900,
+                      color: titleColor,
+                      lineHeight: 1.2,
+                      letterSpacing: '-0.03em',
+                      wordBreak: 'keep-all',
+                    }}
+                  >
+                    {sl.zone2Title}
+                  </div>
+                )}
+                {isMeaningfulPopValue(sl.zone2Desc) && (
+                  <div
+                    {...makeEdProps('solution', 'zone2Desc')}
+                    style={{
+                      fontSize: isWide ? '16.5px' : '18.5px',
+                      fontWeight: 700,
+                      color: subColor,
+                      lineHeight: 1.4,
+                      wordBreak: 'keep-all',
+                    }}
+                  >
+                    • {sl.zone2Desc}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {isMeaningfulPopValue(sl.actionCallout) && (
           <div
+            {...makeEdProps('solution', 'actionCallout')}
             style={{
-              background: surfaceBg,
-              borderRadius: '26px',
-              padding: isWide ? '24px 28px' : '28px 34px',
-              border: `2px solid ${theme.gold}`,
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              gap: '12px',
+              background: isDark ? '#0F172A' : theme.surfaceTint,
+              borderRadius: '20px',
+              padding: '18px 26px',
+              border: `1.5px solid ${theme.gold}`,
+              fontSize: isWide ? '16.5px' : '18.5px',
+              fontWeight: 900,
+              color: inkColor,
+              textAlign: 'center',
+              wordBreak: 'keep-all',
+              lineHeight: 1.35,
             }}
           >
-            <span
-              {...makeEdProps('solution', 'zone2Badge')}
-              style={{
-                alignSelf: 'flex-start',
-                padding: '6px 16px',
-                borderRadius: '99px',
-                background: headerBg,
-                color: headerOnText,
-                fontSize: '15px',
-                fontWeight: 900,
-              }}
-            >
-              {sl.zone2Badge}
-            </span>
-            <div
-              {...makeEdProps('solution', 'zone2Title')}
-              style={{
-                fontFamily: headlineFontFamily,
-                fontSize: isWide ? '28px' : '33px',
-                fontWeight: 900,
-                color: titleColor,
-                lineHeight: 1.2,
-                letterSpacing: '-0.03em',
-                wordBreak: 'keep-all',
-              }}
-            >
-              {sl.zone2Title}
-            </div>
-            <div
-              {...makeEdProps('solution', 'zone2Desc')}
-              style={{
-                fontSize: isWide ? '16.5px' : '18.5px',
-                fontWeight: 700,
-                color: subColor,
-                lineHeight: 1.4,
-                wordBreak: 'keep-all',
-              }}
-            >
-              • {sl.zone2Desc}
-            </div>
+            ★ {sl.actionCallout}
           </div>
-        </div>
-
-        <div
-          {...makeEdProps('solution', 'actionCallout')}
-          style={{
-            background: isDark ? '#0F172A' : theme.surfaceTint,
-            borderRadius: '20px',
-            padding: '18px 26px',
-            border: `1.5px solid ${theme.gold}`,
-            fontSize: isWide ? '16.5px' : '18.5px',
-            fontWeight: 900,
-            color: inkColor,
-            textAlign: 'center',
-            wordBreak: 'keep-all',
-            lineHeight: 1.35,
-          }}
-        >
-          ★ {sl.actionCallout}
-        </div>
+        )}
       </div>
 
-      {renderFooter('층별 매장 위치 · 상담 안내')}
+      {renderFooter('')}
     </article>
   );
 };
