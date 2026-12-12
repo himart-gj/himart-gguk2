@@ -2,6 +2,7 @@ import React from 'react';
 import { CuttingBadgeItem, CuttingPopStyleCode } from './storePopIspConfig';
 import {
   ensureReadableTextOnBg,
+  getContrastRatio,
   getPopFontMetaById,
   isDarkHexColor,
   isMeaningfulPopValue,
@@ -11,24 +12,24 @@ import { ArtboardSharedCtx, HimartOfficialCiSvg } from './StorePopVectorParts';
 
 type ContourPass = 'cutline' | 'sticker_margin' | 'extrude_3d' | 'keyline' | 'foreground';
 
-function splitHeroLines(raw: string): [string, string] {
+function splitHeroLines(raw: string, fallback = ''): [string, string] {
   const s = String(raw || '').trim();
-  if (!s) return ['판매 1위', ''];
-  if (s.includes('\n')) {
-    const parts = s.split('\n').map((x) => x.trim()).filter(Boolean);
-    return [parts[0] || s, parts.slice(1).join(' ')];
+  const target = s || fallback;
+  if (!target) return ['', ''];
+  if (target.includes('\n')) {
+    const parts = target.split('\n').map((x) => x.trim()).filter(Boolean);
+    return [parts[0] || target, parts.slice(1).join(' ')];
   }
-  // 7자 이상이고 공백이 있으면 자연스럽게 2줄 팝아트 스택으로 분할
-  if (s.length >= 7 && s.includes(' ')) {
-    const words = s.split(/\s+/);
+  if (target.length >= 7 && target.includes(' ')) {
+    const words = target.split(/\s+/);
     const mid = Math.ceil(words.length / 2);
     return [words.slice(0, mid).join(' '), words.slice(mid).join(' ')];
   }
-  if (s.length >= 8) {
-    const mid = Math.ceil(s.length / 2);
-    return [s.slice(0, mid), s.slice(mid)];
+  if (target.length >= 8) {
+    const mid = Math.ceil(target.length / 2);
+    return [target.slice(0, mid), target.slice(mid)];
   }
-  return [s, ''];
+  return [target, ''];
 }
 
 export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ ctx }) => {
@@ -42,6 +43,7 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
     headlineFontFamily,
     titleScale,
     secStyle,
+    thumbnailMode,
     baseBoardStyle,
   } = ctx;
 
@@ -70,7 +72,6 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
   const cc = spec.colorConfig;
   const manual = cc?.manualSlots || {};
 
-  // 기본 폰트는 팝아트/커팅에서 가장 예쁜 현재 선택 서체 (기본 모던이면 카페24 써라운드 우선 매칭 가능)
   const sectorHeadlineFont = spec.sectorStyles?.headline?.fontId
     ? getPopFontMetaById(spec.sectorStyles.headline.fontId).cssFamily
     : spec.typoConfig?.fontId && spec.typoConfig.fontId !== 'pretendard'
@@ -87,7 +88,18 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         ? sheetVariant
         : b.styleOverride || sheetVariant || 'A';
 
-    // 사용자 AI/수동 컬러와 100% 연동되면서 1·2·3위 순위 메탈 구분도 살아나는 컬러 팔레트
+    const [line1, line2] = splitHeroLines(
+      b.mainTitle,
+      thumbnailMode ? '판매 1위' : ''
+    );
+    const hasKicker = isMeaningfulPopValue(b.topKicker);
+    const hasCategory = isMeaningfulPopValue(b.categoryLabel);
+    const hasSub = isMeaningfulPopValue(b.subCopy);
+
+    if (!line1 && !hasCategory && !hasKicker && !hasSub) {
+      return <div key={`${b.id}_${cellIdx}`} style={{ width: '100%', height: '100%' }} />;
+    }
+
     const stickerMarginCol = manual.cardColor ? surfaceBg : '#FFFFFF';
     const keylineCol = manual.headerColor
       ? theme.primary
@@ -107,13 +119,8 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         ? '#FDBA74'
         : theme.gold;
 
-    const mainFillStart =
-      sectorHeadlineColor ||
-      (manual.priceColor
-        ? priceColor
-        : b.rankNum === 1
-        ? priceColor
-        : b.rankNum === 2
+    const rawAutoFill =
+      b.rankNum === 2
         ? isDarkHexColor(keylineCol)
           ? '#38BDF8'
           : '#2563EB'
@@ -121,7 +128,21 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         ? isDarkHexColor(keylineCol)
           ? '#FB923C'
           : '#EA580C'
-        : priceColor);
+        : styleCode === 'G' && isDarkHexColor(keylineCol)
+        ? '#FFE600'
+        : styleCode === 'J' && isDarkHexColor(keylineCol)
+        ? '#FFFBEB'
+        : priceColor;
+
+    const mainFillStart =
+      sectorHeadlineColor ||
+      (manual.priceColor
+        ? priceColor
+        : getContrastRatio(rawAutoFill, keylineCol) < 3.6
+        ? isDarkHexColor(keylineCol)
+          ? '#FFE600'
+          : ensureReadableTextOnBg(rawAutoFill, keylineCol, 4.0)
+        : rawAutoFill);
 
     const mainFillEnd = mixHexColors(mainFillStart, rankOrnamentCol, 0.28);
     const subBannerBg = manual.bgColor && cc?.mood !== 'objet' ? theme.bg : keylineCol;
@@ -131,7 +152,6 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
       4.2
     );
 
-    const [line1, line2] = splitHeroLines(b.mainTitle || '판매 1위');
     const maxLen = Math.max(line1.length, line2.length, 3);
     const baseHeroPx = line2
       ? maxLen <= 4
@@ -147,22 +167,31 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
       ? 60
       : 50;
 
-    const heroPx = Math.max(24, Math.round(baseHeroPx * titleScale * sectorSizeRatio));
-    // 글자 길이에 따라 리본·광선·장식 가로폭 자체가 함께 늘어나고 줄어듦!
-    const textSpanHalf = Math.min(188, Math.max(96, Math.round((maxLen * heroPx * 0.84) / 2)));
-    const tilt = b.tiltDeg != null ? b.tiltDeg : styleCode === 'C' ? -2 : -5;
+    const heroPx = Math.max(22, Math.round(baseHeroPx * titleScale * sectorSizeRatio));
+    const textSpanHalf = Math.min(188, Math.max(94, Math.round((maxLen * heroPx * 0.84) / 2)));
+    const tilt =
+      b.tiltDeg != null
+        ? b.tiltDeg
+        : styleCode === 'C' || styleCode === 'I'
+        ? -2
+        : styleCode === 'J'
+        ? 0
+        : -5;
+
     const gradId = `cut_grad_${cellIdx}_${styleCode}`;
     const crownGradId = `crown_grad_${cellIdx}_${styleCode}`;
     const shadowFilterId = `cut_shadow_${cellIdx}`;
-
-    const hasKicker = isMeaningfulPopValue(b.topKicker);
-    const hasCategory = isMeaningfulPopValue(b.categoryLabel);
-    const hasSub = isMeaningfulPopValue(b.subCopy);
+    const arcPathId1 = `cut_arc1_${cellIdx}`;
+    const arcPathId2 = `cut_arc2_${cellIdx}`;
 
     const heroCenterY = line2 ? 194 : 198;
-    const line1Y = line2 ? heroCenterY - Math.round(heroPx * 0.46) : heroCenterY + Math.round(heroPx * 0.3);
+    const line1Y = line2
+      ? heroCenterY - Math.round(heroPx * 0.46)
+      : heroCenterY + Math.round(heroPx * 0.3);
     const line2Y = heroCenterY + Math.round(heroPx * 0.64);
-    const topAnchorY = line2 ? line1Y - Math.round(heroPx * 0.98) - 8 : line1Y - Math.round(heroPx * 0.92);
+    const topAnchorY = line2
+      ? line1Y - Math.round(heroPx * 0.98) - 8
+      : line1Y - Math.round(heroPx * 0.92);
     const bottomAnchorY = (line2 ? line2Y : line1Y) + 32;
 
     const strokeForPass = (pass: ContourPass, fgStrokeWidth = 13) => {
@@ -216,13 +245,11 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
       const sp = strokeForPass(pass, 7);
       const isFg = pass === 'foreground';
 
-      /* 스타일 A: 기울어진 3D 로얄 왕관 + 액션 광선 3개 + 스파클 별 */
       if (styleCode === 'A') {
         const cx = Math.min(340, 230 + textSpanHalf * 0.52);
         const cy = topAnchorY - (hasCategory ? 20 : 4);
         return (
           <g>
-            {/* 좌상단 액션 강조 광선 3줄 */}
             <path
               d={`M ${230 - textSpanHalf * 0.72} ${topAnchorY + 8} L ${230 - textSpanHalf * 0.92} ${topAnchorY - 22}
                   M ${230 - textSpanHalf * 0.54} ${topAnchorY - 4} L ${230 - textSpanHalf * 0.66} ${topAnchorY - 38}
@@ -232,7 +259,6 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               stroke={isFg ? rankOrnamentCol : sp.stroke}
               strokeWidth={isFg ? 8 : sp.strokeWidth}
             />
-            {/* 우상단 비스듬히 얹힌 입체 크라운 */}
             <g transform={`translate(${cx}, ${cy}) rotate(12)`}>
               <path
                 d="M -42 18 L -50 -22 L -20 -4 L 0 -34 L 20 -4 L 50 -22 L 42 18 Z"
@@ -243,7 +269,6 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               <circle cx="0" cy="-38" r="7.5" {...sp} fill={isFg ? '#FFFFFF' : sp.fill} />
               <circle cx="50" cy="-25" r="6" {...sp} fill={isFg ? '#FFFFFF' : sp.fill} />
             </g>
-            {/* 좌우 팝아트 4각 스파클 */}
             <path
               d={`M ${230 + textSpanHalf + 14} ${heroCenterY - 12} l 6 -16 l 6 16 l 16 6 l -16 6 l -6 16 l -6 -16 l -16 -6 Z`}
               {...sp}
@@ -258,7 +283,115 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         );
       }
 
-      /* 스타일 F: 실사 제품 미니 누끼 메달리온 + 3D 팝아트 타이포 완전 일체형 다이컷 컨투어 */
+      if (styleCode === 'B') {
+        const rx = textSpanHalf + 26;
+        const ry = line2 ? 104 : 84;
+        const pts: string[] = [];
+        const spikes = 16;
+        for (let i = 0; i < spikes * 2; i++) {
+          const ang = (Math.PI * i) / spikes;
+          const radX = i % 2 === 0 ? rx : rx * 0.72;
+          const radY = i % 2 === 0 ? ry : ry * 0.68;
+          pts.push(
+            `${(230 + Math.cos(ang) * radX).toFixed(1)},${(heroCenterY - 4 + Math.sin(ang) * radY).toFixed(1)}`
+          );
+        }
+        return (
+          <g>
+            <polygon points={pts.join(' ')} {...sp} fill={isFg ? rankOrnamentCol : sp.fill} />
+            <path
+              d={`M ${230 + textSpanHalf * 0.62} ${topAnchorY - 42} L ${230 + textSpanHalf * 0.42} ${topAnchorY - 8} L ${230 + textSpanHalf * 0.58} ${topAnchorY - 8} L ${230 + textSpanHalf * 0.44} ${topAnchorY + 22} L ${230 + textSpanHalf * 0.78} ${topAnchorY - 14} L ${230 + textSpanHalf * 0.6} ${topAnchorY - 14} Z`}
+              {...sp}
+              fill={isFg ? '#FFFFFF' : sp.fill}
+            />
+          </g>
+        );
+      }
+
+      if (styleCode === 'C') {
+        const lx = 230 - textSpanHalf - 16;
+        const rx = 230 + textSpanHalf + 16;
+        return (
+          <g>
+            <path
+              d={`M 230 ${topAnchorY - 46} l 9 20 l 22 3 l -16 15 l 4 21 l -19 -10 l -19 10 l 4 -21 l -16 -15 l 22 -3 Z`}
+              {...sp}
+              fill={isFg ? `url(#${crownGradId})` : sp.fill}
+            />
+            <path
+              d={`M ${lx + 18} ${heroCenterY + 52} Q ${lx - 22} ${heroCenterY} ${lx + 16} ${heroCenterY - 56}`}
+              {...sp}
+              fill="none"
+              stroke={isFg ? rankOrnamentCol : sp.stroke}
+              strokeWidth={isFg ? 7 : sp.strokeWidth}
+            />
+            {[-36, -12, 12, 34].map((dy, i) => (
+              <ellipse
+                key={`ll_${i}`}
+                cx={lx - 2}
+                cy={heroCenterY + dy}
+                rx="14"
+                ry="7"
+                transform={`rotate(-28 ${lx - 2} ${heroCenterY + dy})`}
+                {...sp}
+                fill={isFg ? `url(#${crownGradId})` : sp.fill}
+              />
+            ))}
+            <path
+              d={`M ${rx - 18} ${heroCenterY + 52} Q ${rx + 22} ${heroCenterY} ${rx - 16} ${heroCenterY - 56}`}
+              {...sp}
+              fill="none"
+              stroke={isFg ? rankOrnamentCol : sp.stroke}
+              strokeWidth={isFg ? 7 : sp.strokeWidth}
+            />
+            {[-36, -12, 12, 34].map((dy, i) => (
+              <ellipse
+                key={`rl_${i}`}
+                cx={rx + 2}
+                cy={heroCenterY + dy}
+                rx="14"
+                ry="7"
+                transform={`rotate(28 ${rx + 2} ${heroCenterY + dy})`}
+                {...sp}
+                fill={isFg ? `url(#${crownGradId})` : sp.fill}
+              />
+            ))}
+          </g>
+        );
+      }
+
+      if (styleCode === 'D') {
+        const bw = textSpanHalf + 26;
+        const bh = line2 ? 84 : 66;
+        return (
+          <g>
+            <path
+              d={`M ${230 - bw} ${heroCenterY - bh * 0.7}
+                  Q ${230 - bw} ${heroCenterY - bh} ${230 - bw + 28} ${heroCenterY - bh}
+                  L ${230 + bw - 28} ${heroCenterY - bh}
+                  Q ${230 + bw} ${heroCenterY - bh} ${230 + bw} ${heroCenterY - bh * 0.7}
+                  L ${230 + bw} ${heroCenterY + bh * 0.55}
+                  Q ${230 + bw} ${heroCenterY + bh * 0.85} ${230 + bw - 28} ${heroCenterY + bh * 0.85}
+                  L ${230 - bw * 0.28} ${heroCenterY + bh * 0.85}
+                  L ${230 - bw * 0.62} ${heroCenterY + bh * 1.32}
+                  L ${230 - bw * 0.52} ${heroCenterY + bh * 0.85}
+                  L ${230 - bw + 28} ${heroCenterY + bh * 0.85}
+                  Q ${230 - bw} ${heroCenterY + bh * 0.85} ${230 - bw} ${heroCenterY + bh * 0.55} Z`}
+              {...sp}
+              fill={isFg ? mixHexColors(rankOrnamentCol, '#FFFFFF', 0.72) : sp.fill}
+            />
+            <path
+              d={`M ${230 + bw + 8} ${heroCenterY - bh - 6} L ${230 + bw + 24} ${heroCenterY - bh - 26}
+                  M ${230 + bw + 16} ${heroCenterY - bh + 12} L ${230 + bw + 36} ${heroCenterY - bh + 2}`}
+              {...sp}
+              fill="none"
+              stroke={isFg ? mainFillStart : sp.stroke}
+              strokeWidth={isFg ? 9 : sp.strokeWidth}
+            />
+          </g>
+        );
+      }
+
       if (styleCode === 'F') {
         const medX = Math.max(76, 230 - textSpanHalf - 16);
         const medY = heroCenterY - 14;
@@ -266,7 +399,6 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         const crownY = topAnchorY - (hasCategory ? 18 : 4);
         return (
           <g>
-            {/* 좌측 타이포와 하나로 용접된 원형 제품 메달리온 (가위 오릴선·흰 스티커 테두리가 일체형으로 감쌈!) */}
             <circle
               cx={medX}
               cy={medY}
@@ -297,14 +429,7 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   />
                 ) : (
                   <g transform={`translate(${medX}, ${medY})`}>
-                    <rect
-                      x="-20"
-                      y="-23"
-                      width="40"
-                      height="46"
-                      rx="7"
-                      fill={keylineCol}
-                    />
+                    <rect x="-20" y="-23" width="40" height="46" rx="7" fill={keylineCol} />
                     <rect x="-15" y="-18" width="30" height="7" rx="2.5" fill={rankOrnamentCol} />
                     <circle cx="0" cy="4" r="12.5" fill="#FFFFFF" />
                     <circle cx="0" cy="4" r="8" fill={mainFillStart} />
@@ -312,7 +437,6 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 )}
               </>
             )}
-            {/* 우상단 미니 크라운 & 우측 스파클 */}
             <g transform={`translate(${crownX}, ${crownY}) rotate(12) scale(0.82)`}>
               <path
                 d="M -42 18 L -50 -22 L -20 -4 L 0 -34 L 20 -4 L 50 -22 L 42 18 Z"
@@ -330,126 +454,181 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         );
       }
 
-      /* 스타일 B: 팝아트 선버스트 폭발 스파이크 + 번개 아이콘 */
-      if (styleCode === 'B') {
-        const rx = textSpanHalf + 26;
-        const ry = line2 ? 104 : 84;
-        const pts: string[] = [];
-        const spikes = 16;
-        for (let i = 0; i < spikes * 2; i++) {
-          const ang = (Math.PI * i) / spikes;
-          const radX = i % 2 === 0 ? rx : rx * 0.72;
-          const radY = i % 2 === 0 ? ry : ry * 0.68;
-          pts.push(`${(230 + Math.cos(ang) * radX).toFixed(1)},${(heroCenterY - 4 + Math.sin(ang) * radY).toFixed(1)}`);
+      /* 스타일 G (NEW): 브로드웨이 아치 전구 마키 & 제비꼬리 페넌트 쇼타임형 */
+      if (styleCode === 'G') {
+        const mw = textSpanHalf + 24;
+        const mh = line2 ? 80 : 64;
+        const bulbPositions = [-0.86, -0.64, -0.42, -0.21, 0, 0.21, 0.42, 0.64, 0.86];
+        return (
+          <g>
+            <path
+              d={`M ${230 - mw} ${heroCenterY - mh * 0.36}
+                  Q ${230} ${heroCenterY - mh * 1.46} ${230 + mw} ${heroCenterY - mh * 0.36}
+                  L ${230 + mw + 16} ${heroCenterY}
+                  L ${230 + mw} ${heroCenterY + mh * 0.56}
+                  Q ${230} ${heroCenterY + mh * 1.06} ${230 - mw} ${heroCenterY + mh * 0.56}
+                  L ${230 - mw - 16} ${heroCenterY} Z`}
+              {...sp}
+              fill={isFg ? mixHexColors(keylineCol, '#0F172A', 0.25) : sp.fill}
+              stroke={isFg ? '#FACC15' : sp.stroke}
+              strokeWidth={isFg ? 8.5 : sp.strokeWidth}
+            />
+            {bulbPositions.map((t, idx) => {
+              const bx = 230 + t * (mw - 8);
+              const by = heroCenterY - mh * (0.94 - t * t * 0.56);
+              return (
+                <circle
+                  key={idx}
+                  cx={bx}
+                  cy={by}
+                  r="6"
+                  {...sp}
+                  fill={isFg ? (idx % 2 === 0 ? '#FEF08A' : '#FFFFFF') : sp.fill}
+                  stroke={isFg ? '#B45309' : sp.stroke}
+                  strokeWidth={isFg ? 2.5 : sp.strokeWidth}
+                />
+              );
+            })}
+            <path
+              d={`M ${230 - mw - 20} ${heroCenterY - 22} l 6 -15 l 6 15 l 15 6 l -15 6 l -6 15 l -6 -15 l -15 -6 Z`}
+              {...sp}
+              fill={isFg ? rankOrnamentCol : sp.fill}
+            />
+            <path
+              d={`M ${230 + mw + 20} ${heroCenterY + 18} l 6 -15 l 6 15 l 15 6 l -15 6 l -6 15 l -6 -15 l -15 -6 Z`}
+              {...sp}
+              fill={isFg ? mainFillStart : sp.fill}
+            />
+          </g>
+        );
+      }
+
+      /* 스타일 H (NEW): 스트리트 대각 아티스트 테이프 & 좌우 썬더 번개 윙 팝아트형 */
+      if (styleCode === 'H') {
+        const sw = textSpanHalf + 22;
+        const sh = line2 ? 66 : 50;
+        return (
+          <g>
+            <polygon
+              points={`${230 - sw - 12},${heroCenterY - sh + 10} ${230 + sw + 18},${heroCenterY - sh - 18} ${230 + sw + 8},${heroCenterY + sh - 10} ${230 - sw - 22},${heroCenterY + sh + 16}`}
+              {...sp}
+              fill={isFg ? rankOrnamentCol : sp.fill}
+            />
+            <polygon
+              points={`${230 - sw - 8},${heroCenterY - 24} ${230 - sw - 46},${heroCenterY - 46} ${230 - sw - 28},${heroCenterY - 8} ${230 - sw - 54},${heroCenterY + 4} ${230 - sw - 12},${heroCenterY + 22}`}
+              {...sp}
+              fill={isFg ? mainFillStart : sp.fill}
+            />
+            <polygon
+              points={`${230 + sw + 8},${heroCenterY - 22} ${230 + sw + 52},${heroCenterY - 38} ${230 + sw + 30},${heroCenterY - 4} ${230 + sw + 56},${heroCenterY + 14} ${230 + sw + 10},${heroCenterY + 24}`}
+              {...sp}
+              fill={isFg ? mainFillStart : sp.fill}
+            />
+            <path
+              d={`M ${230 - sw * 0.55} ${topAnchorY - 24} l 12 12 m 0 -12 l -12 12`}
+              {...sp}
+              fill="none"
+              stroke={isFg ? keylineCol : sp.stroke}
+              strokeWidth={isFg ? 7 : sp.strokeWidth}
+            />
+          </g>
+        );
+      }
+
+      /* 스타일 I (NEW): 로얄 골드 윙(Wing) & 16각 왁스 실링 인장형 */
+      if (styleCode === 'I') {
+        const wx = textSpanHalf + 10;
+        const rosettePts: string[] = [];
+        const lobes = 16;
+        for (let i = 0; i < lobes * 2; i++) {
+          const ang = (Math.PI * i) / lobes;
+          const r = i % 2 === 0 ? 78 : 68;
+          rosettePts.push(
+            `${(230 + Math.cos(ang) * r * 1.15).toFixed(1)},${(heroCenterY - 4 + Math.sin(ang) * r).toFixed(1)}`
+          );
         }
         return (
           <g>
             <polygon
-              points={pts.join(' ')}
+              points={rosettePts.join(' ')}
               {...sp}
-              fill={isFg ? rankOrnamentCol : sp.fill}
+              fill={isFg ? mixHexColors(rankOrnamentCol, '#FFFFFF', 0.58) : sp.fill}
+              stroke={isFg ? rankOrnamentCol : sp.stroke}
+              strokeWidth={isFg ? 6 : sp.strokeWidth}
             />
-            {/* 상단 번개 볼트 */}
             <path
-              d={`M ${230 + textSpanHalf * 0.62} ${topAnchorY - 42} L ${230 + textSpanHalf * 0.42} ${topAnchorY - 8} L ${230 + textSpanHalf * 0.58} ${topAnchorY - 8} L ${230 + textSpanHalf * 0.44} ${topAnchorY + 22} L ${230 + textSpanHalf * 0.78} ${topAnchorY - 14} L ${230 + textSpanHalf * 0.6} ${topAnchorY - 14} Z`}
-              {...sp}
-              fill={isFg ? '#FFFFFF' : sp.fill}
-            />
-          </g>
-        );
-      }
-
-      /* 스타일 C: 기품 있는 좌우 로얄 월계수 리스 + 상단 다이아몬드 스타 크레스트 */
-      if (styleCode === 'C') {
-        const lx = 230 - textSpanHalf - 16;
-        const rx = 230 + textSpanHalf + 16;
-        return (
-          <g>
-            {/* 상단 로얄 크레스트 */}
-            <path
-              d={`M 230 ${topAnchorY - 46} l 9 20 l 22 3 l -16 15 l 4 21 l -19 -10 l -19 10 l 4 -21 l -16 -15 l 22 -3 Z`}
+              d={`M ${230 - wx + 12} ${heroCenterY - 22} L ${230 - wx - 46} ${heroCenterY - 48} L ${230 - wx - 28} ${heroCenterY - 14}
+                  L ${230 - wx - 52} ${heroCenterY - 6} L ${230 - wx - 26} ${heroCenterY + 10}
+                  L ${230 - wx - 40} ${heroCenterY + 26} L ${230 - wx + 14} ${heroCenterY + 20} Z`}
               {...sp}
               fill={isFg ? `url(#${crownGradId})` : sp.fill}
             />
-            {/* 좌측 월계수 가지 */}
             <path
-              d={`M ${lx + 18} ${heroCenterY + 52} Q ${lx - 22} ${heroCenterY} ${lx + 16} ${heroCenterY - 56}`}
+              d={`M ${230 + wx - 12} ${heroCenterY - 22} L ${230 + wx + 46} ${heroCenterY - 48} L ${230 + wx + 28} ${heroCenterY - 14}
+                  L ${230 + wx + 52} ${heroCenterY - 6} L ${230 + wx + 26} ${heroCenterY + 10}
+                  L ${230 + wx + 40} ${heroCenterY + 26} L ${230 + wx - 14} ${heroCenterY + 20} Z`}
               {...sp}
-              fill="none"
-              stroke={isFg ? rankOrnamentCol : sp.stroke}
-              strokeWidth={isFg ? 7 : sp.strokeWidth}
+              fill={isFg ? `url(#${crownGradId})` : sp.fill}
             />
-            {[-36, -12, 12, 34].map((dy, i) => (
-              <ellipse
-                key={`ll_${i}`}
-                cx={lx - 2}
-                cy={heroCenterY + dy}
-                rx="14"
-                ry="7"
-                transform={`rotate(-28 ${lx - 2} ${heroCenterY + dy})`}
-                {...sp}
-                fill={isFg ? `url(#${crownGradId})` : sp.fill}
-              />
-            ))}
-            {/* 우측 월계수 가지 */}
-            <path
-              d={`M ${rx - 18} ${heroCenterY + 52} Q ${rx + 22} ${heroCenterY} ${rx - 16} ${heroCenterY - 56}`}
+            <polygon
+              points={`230,${topAnchorY - 48} 248,${topAnchorY - 28} 230,${topAnchorY - 8} 212,${topAnchorY - 28}`}
               {...sp}
-              fill="none"
-              stroke={isFg ? rankOrnamentCol : sp.stroke}
-              strokeWidth={isFg ? 7 : sp.strokeWidth}
+              fill={isFg ? mainFillStart : sp.fill}
             />
-            {[-36, -12, 12, 34].map((dy, i) => (
-              <ellipse
-                key={`rl_${i}`}
-                cx={rx + 2}
-                cy={heroCenterY + dy}
-                rx="14"
-                ry="7"
-                transform={`rotate(28 ${rx + 2} ${heroCenterY + dy})`}
-                {...sp}
-                fill={isFg ? `url(#${crownGradId})` : sp.fill}
-              />
-            ))}
           </g>
         );
       }
 
-      /* 스타일 D: 샤우팅 입체 말풍선 콜아웃 포인터 + 외침 강조 마크 */
-      if (styleCode === 'D') {
-        const bw = textSpanHalf + 26;
-        const bh = line2 ? 84 : 66;
+      /* 스타일 J (NEW): 3D 무지개 곡선 아치 웨이브 & 입체 메가폰 붐 타이포형 */
+      if (styleCode === 'J') {
+        const aw = Math.min(168, textSpanHalf + 14);
+        const megX = Math.max(58, 230 - aw - 10);
+        const megY = heroCenterY - 10;
         return (
           <g>
             <path
-              d={`M ${230 - bw} ${heroCenterY - bh * 0.7}
-                  Q ${230 - bw} ${heroCenterY - bh} ${230 - bw + 28} ${heroCenterY - bh}
-                  L ${230 + bw - 28} ${heroCenterY - bh}
-                  Q ${230 + bw} ${heroCenterY - bh} ${230 + bw} ${heroCenterY - bh * 0.7}
-                  L ${230 + bw} ${heroCenterY + bh * 0.55}
-                  Q ${230 + bw} ${heroCenterY + bh * 0.85} ${230 + bw - 28} ${heroCenterY + bh * 0.85}
-                  L ${230 - bw * 0.28} ${heroCenterY + bh * 0.85}
-                  L ${230 - bw * 0.62} ${heroCenterY + bh * 1.32}
-                  L ${230 - bw * 0.52} ${heroCenterY + bh * 0.85}
-                  L ${230 - bw + 28} ${heroCenterY + bh * 0.85}
-                  Q ${230 - bw} ${heroCenterY + bh * 0.85} ${230 - bw} ${heroCenterY + bh * 0.55} Z`}
-              {...sp}
-              fill={isFg ? mixHexColors(rankOrnamentCol, '#FFFFFF', 0.72) : sp.fill}
-            />
-            {/* 우상단 샤우팅 강조 틱 */}
-            <path
-              d={`M ${230 + bw + 8} ${heroCenterY - bh - 6} L ${230 + bw + 24} ${heroCenterY - bh - 26}
-                  M ${230 + bw + 16} ${heroCenterY - bh + 12} L ${230 + bw + 36} ${heroCenterY - bh + 2}`}
+              d={`M ${230 - aw} ${heroCenterY + 24} Q 230 ${heroCenterY - 82} ${230 + aw} ${heroCenterY + 24}`}
               {...sp}
               fill="none"
-              stroke={isFg ? mainFillStart : sp.stroke}
-              strokeWidth={isFg ? 9 : sp.strokeWidth}
+              stroke={isFg ? '#EF4444' : sp.stroke}
+              strokeWidth={isFg ? 34 : sp.strokeWidth + 24}
+            />
+            {isFg && (
+              <>
+                <path
+                  d={`M ${230 - aw} ${heroCenterY + 24} Q 230 ${heroCenterY - 82} ${230 + aw} ${heroCenterY + 24}`}
+                  fill="none"
+                  stroke="#FACC15"
+                  strokeWidth="21"
+                  strokeLinecap="round"
+                />
+                <path
+                  d={`M ${230 - aw} ${heroCenterY + 24} Q 230 ${heroCenterY - 82} ${230 + aw} ${heroCenterY + 24}`}
+                  fill="none"
+                  stroke="#38BDF8"
+                  strokeWidth="9"
+                  strokeLinecap="round"
+                />
+              </>
+            )}
+            <g transform={`translate(${megX}, ${megY}) rotate(-18)`}>
+              <polygon
+                points="-16,-9 18,-24 18,20 -16,7"
+                {...sp}
+                fill={isFg ? '#EF4444' : sp.fill}
+              />
+              <rect x="-24" y="-7" width="9" height="14" rx="3" {...sp} fill={isFg ? '#FFFFFF' : sp.fill} />
+              <rect x="-13" y="7" width="7" height="14" rx="3" {...sp} fill={isFg ? '#FACC15' : sp.fill} />
+            </g>
+            <path
+              d={`M ${230 + aw + 12} ${heroCenterY - 16} l 6 -16 l 6 16 l 16 6 l -16 6 l -6 16 l -6 -16 l -16 -6 Z`}
+              {...sp}
+              fill={isFg ? '#FACC15' : sp.fill}
             />
           </g>
         );
       }
 
-      /* 스타일 E: 네온 아케이드 테크 오빗 링 + 트윈 스파클 */
       return (
         <g>
           <ellipse
@@ -482,8 +661,10 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
       const txProps = strokeForPass(pass, Math.max(7, Math.round(heroPx * 0.14)));
       const pillProps = strokeForPass(pass, 7);
 
-      const pillW = Math.min(310, Math.max(150, (b.categoryLabel || '').length * 19 + 44));
-      const subW = Math.min(350, Math.max(176, (b.subCopy || '').length * 16.5 + 46));
+      const topText = hasCategory ? b.categoryLabel : b.topKicker;
+      const pillW = Math.min(320, Math.max(150, topText.length * 19 + 44));
+      const subW = Math.min(355, Math.max(176, (b.subCopy || '').length * 16.5 + 46));
+      const isCurvedWave = styleCode === 'J';
 
       return (
         <g
@@ -495,86 +676,121 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         >
           {renderOrnaments(pass)}
 
-          {/* 메인 3D 입체 타이포그래피 (글자가 바뀔 때마다 전체 다이컷 외곽선이 그대로 따라 움직임!) */}
-          <text
-            x="230"
-            y={line1Y}
-            textAnchor="middle"
-            {...txProps}
-            fill={isFg ? `url(#${gradId})` : txProps.fill}
-            style={{
-              fontFamily: sectorHeadlineFont,
-              fontSize: `${heroPx}px`,
-              fontWeight: sectorWeight,
-              letterSpacing: '-0.03em',
-            }}
-          >
-            {line1}
-          </text>
-
-          {line2 && (
-            <text
-              x="230"
-              y={line2Y}
-              textAnchor="middle"
-              {...txProps}
-              fill={isFg ? `url(#${gradId})` : txProps.fill}
-              style={{
-                fontFamily: sectorHeadlineFont,
-                fontSize: `${heroPx}px`,
-                fontWeight: sectorWeight,
-                letterSpacing: '-0.03em',
-              }}
-            >
-              {line2}
-            </text>
-          )}
-
-          {/* 전경 이너 하이라이트 스트로크 (팝아트 광택감) */}
-          {isFg && (
-            <>
-              <text
-                x="230"
-                y={line1Y}
-                textAnchor="middle"
-                fill="none"
-                stroke="rgba(255,255,255,0.34)"
-                strokeWidth="2"
-                style={{
-                  fontFamily: sectorHeadlineFont,
-                  fontSize: `${heroPx}px`,
-                  fontWeight: sectorWeight,
-                  letterSpacing: '-0.03em',
-                  pointerEvents: 'none',
-                }}
-              >
-                {line1}
-              </text>
-              {line2 && (
+          {line1 &&
+            (isCurvedWave ? (
+              <>
+                <text
+                  {...txProps}
+                  fill={isFg ? `url(#${gradId})` : txProps.fill}
+                  style={{
+                    fontFamily: sectorHeadlineFont,
+                    fontSize: `${Math.round(heroPx * 0.94)}px`,
+                    fontWeight: sectorWeight,
+                    letterSpacing: '-0.02em',
+                  }}
+                >
+                  <textPath href={`#${arcPathId1}`} startOffset="50%" textAnchor="middle">
+                    {line1}
+                  </textPath>
+                </text>
+                {line2 && (
+                  <text
+                    {...txProps}
+                    fill={isFg ? `url(#${gradId})` : txProps.fill}
+                    style={{
+                      fontFamily: sectorHeadlineFont,
+                      fontSize: `${Math.round(heroPx * 0.9)}px`,
+                      fontWeight: sectorWeight,
+                      letterSpacing: '-0.02em',
+                    }}
+                  >
+                    <textPath href={`#${arcPathId2}`} startOffset="50%" textAnchor="middle">
+                      {line2}
+                    </textPath>
+                  </text>
+                )}
+              </>
+            ) : (
+              <>
                 <text
                   x="230"
-                  y={line2Y}
+                  y={line1Y}
                   textAnchor="middle"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.34)"
-                  strokeWidth="2"
+                  {...txProps}
+                  fill={isFg ? `url(#${gradId})` : txProps.fill}
                   style={{
                     fontFamily: sectorHeadlineFont,
                     fontSize: `${heroPx}px`,
                     fontWeight: sectorWeight,
                     letterSpacing: '-0.03em',
-                    pointerEvents: 'none',
                   }}
                 >
-                  {line2}
+                  {line1}
                 </text>
-              )}
-            </>
-          )}
 
-          {/* 상단 품목·키커 캡슐 리본 (메인 텍스트 위로 깔끔하게 얹혀 절대 가려지지 않음) */}
+                {line2 && (
+                  <text
+                    x="230"
+                    y={line2Y}
+                    textAnchor="middle"
+                    {...txProps}
+                    fill={isFg ? `url(#${gradId})` : txProps.fill}
+                    style={{
+                      fontFamily: sectorHeadlineFont,
+                      fontSize: `${heroPx}px`,
+                      fontWeight: sectorWeight,
+                      letterSpacing: '-0.03em',
+                    }}
+                  >
+                    {line2}
+                  </text>
+                )}
+
+                {isFg && (
+                  <>
+                    <text
+                      x="230"
+                      y={line1Y}
+                      textAnchor="middle"
+                      fill="none"
+                      stroke="rgba(255,255,255,0.34)"
+                      strokeWidth="2"
+                      style={{
+                        fontFamily: sectorHeadlineFont,
+                        fontSize: `${heroPx}px`,
+                        fontWeight: sectorWeight,
+                        letterSpacing: '-0.03em',
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      {line1}
+                    </text>
+                    {line2 && (
+                      <text
+                        x="230"
+                        y={line2Y}
+                        textAnchor="middle"
+                        fill="none"
+                        stroke="rgba(255,255,255,0.34)"
+                        strokeWidth="2"
+                        style={{
+                          fontFamily: sectorHeadlineFont,
+                          fontSize: `${heroPx}px`,
+                          fontWeight: sectorWeight,
+                          letterSpacing: '-0.03em',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        {line2}
+                      </text>
+                    )}
+                  </>
+                )}
+              </>
+            ))}
+
           {(hasCategory || hasKicker) && (
-            <g transform={`translate(230, ${topAnchorY - 8})`}>
+            <g transform={`translate(230, ${topAnchorY - (isCurvedWave ? 22 : 8)})`}>
               <rect
                 x={-pillW / 2}
                 y={-21}
@@ -596,16 +812,14 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                     fill: subBannerFg,
                   })}
                 >
-                  {hasCategory ? b.categoryLabel : b.topKicker}
+                  {topText}
                 </text>
               )}
             </g>
           )}
 
-          {/* 하단 아치 리본 배너 (보조 설명이 입력된 경우에만 노출) */}
           {hasSub && (
             <g transform={`translate(230, ${bottomAnchorY})`}>
-              {/* 양옆 리본 제비꼬리 */}
               <polygon
                 points={`${-subW / 2 - 14},6 ${-subW / 2 + 4},-12 ${-subW / 2 + 4},20`}
                 {...pillProps}
@@ -646,6 +860,8 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
       );
     };
 
+    const arcSpan = Math.max(150, textSpanHalf + 34);
+
     return (
       <div
         key={`${b.id}_${cellIdx}`}
@@ -660,10 +876,10 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         }}
       >
         <svg
-          viewBox="0 0 460 365"
+          viewBox="-24 0 508 368"
           style={{
-            width: '100%',
-            height: '90%',
+            width: '93%',
+            height: '88%',
             overflow: 'visible',
           }}
         >
@@ -680,25 +896,25 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             <filter id={shadowFilterId} x="-20%" y="-20%" width="140%" height="145%">
               <feDropShadow dx="0" dy="7" stdDeviation="6" floodColor="#0F172A" floodOpacity="0.16" />
             </filter>
+            <path
+              id={arcPathId1}
+              d={`M ${230 - arcSpan} ${line1Y + 22} Q 230 ${line1Y - 48} ${230 + arcSpan} ${line1Y + 22}`}
+              fill="none"
+            />
+            <path
+              id={arcPathId2}
+              d={`M ${230 - arcSpan} ${line2Y + 18} Q 230 ${line2Y - 40} ${230 + arcSpan} ${line2Y + 18}`}
+              fill="none"
+            />
           </defs>
 
-          {/* Pass 1: 글자+장식 모양을 그대로 따라가는 가위 오릴 점선 */}
           {ct.showCutLine && renderCorePass('cutline')}
-
-          {/* Pass 2: 네모 박스가 아닌 글자 윤곽선 일체형 화이트 다이컷 코팅 스티커 여백 */}
           <g filter={`url(#${shadowFilterId})`}>{renderCorePass('sticker_margin')}</g>
-
-          {/* Pass 3: 3D 팝아트 입체 블록 두께 */}
           {renderCorePass('extrude_3d')}
-
-          {/* Pass 4: 팝아트 볼드 외곽 키라인 */}
           {renderCorePass('keyline')}
-
-          {/* Pass 5: 고해상도 그라데이션 & 디테일 전경 */}
           {renderCorePass('foreground')}
         </svg>
 
-        {/* 본사 ISP 3.0 17p 기준: 상품 모서리 하단 1/3 입체 돌출 테이프 부착 탭 (ON/OFF) */}
         {ct.showFoldGuide && (
           <div
             style={{
@@ -729,7 +945,6 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         padding: isWide ? '18px 26px' : '22px 26px',
       }}
     >
-      {/* 상단 커팅 가이드 헤더 (오려 쓸 때 방해되지 않도록 슬림하게 상단 배치) */}
       <div
         className="cutting-sheet-guide-bar"
         style={{
@@ -745,7 +960,7 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
           <HimartOfficialCiSvg heightPx={19} />
           <span style={{ fontSize: '13.5px', fontWeight: 900, color: '#0F172A', whiteSpace: 'nowrap' }}>
-            {spec.store.branchName} · 팝아트 다이컷 커팅 시트 ({slotCount}분할)
+            {spec.store.branchName ? `${spec.store.branchName} · ` : ''}팝아트 다이컷 커팅 시트 ({slotCount}분할 · 10스타일)
           </span>
         </div>
         <div
@@ -764,14 +979,13 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         </div>
       </div>
 
-      {/* 4분할(2×2) 또는 6분할(2×3) 다이컷 스티커 그리드 */}
       <div
         style={{
           flex: 1,
           display: 'grid',
           gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
-          gap: is4Up ? '14px' : '8px',
+          gap: is4Up ? '24px' : '14px',
           alignItems: 'center',
           justifyItems: 'center',
         }}
