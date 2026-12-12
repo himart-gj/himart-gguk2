@@ -1,0 +1,1968 @@
+import React, { useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  FileSpreadsheet,
+  FlipHorizontal,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  Palette,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Star,
+  Trash2,
+  Undo2,
+  Upload,
+} from 'lucide-react';
+import {
+  generateAiColorPaletteForSpec,
+  fetchCompareModelsSpecsWithAi,
+} from './storePopAiAssistant';
+import { fetchModelCutoutWithAi } from './storePopAiCutout';
+import {
+  COMPARE_CATEGORY_PRESETS,
+  POP_PRIMARY_CATEGORIES,
+  PopPrimaryCategory,
+} from './storePopIspConfig';
+import {
+  applyCuratedPaletteToConfig,
+  CURATED_POP_PALETTES,
+  deleteUserPopPalette,
+  loadSavedUserPopPalettes,
+  POP_INTERIOR_MOOD_OPTIONS,
+  PopColorConfig,
+  PopColorSlotKey,
+  PopInteriorMood,
+  SavedUserPopPalette,
+  saveUserPopPalette,
+} from './storePopPaletteAndTypo';
+import {
+  computeSingleSubscriptionResult,
+  formatManwonClean,
+  normalizeStrictSubPeriod,
+  smartParseToManwon,
+} from './storePopSalesCalcEngine';
+import {
+  applySmartThemeVariantTransition,
+  computeAutoPackageStageLayout,
+  cutoutUploadedFile,
+  estimateApplianceBaseWidth,
+  getActiveVariantForSpec,
+  normalizePackageSubPeriod,
+  resolvePrimaryCategoryForSpec,
+  StorePopFormat,
+  StorePopSpec,
+  StudioCatalogItem,
+  syncPackageSubAutoFields,
+} from './storePopStudioConfig';
+import {
+  CategoryDesignOption,
+  getAllowedFormatsForCategory,
+  getDesignsForPrimaryCategory,
+  getManualColorSlotsForSpec,
+} from './storePopWizardConfig';
+
+const QUICK_COLOR_SWATCHES = [
+  '#12151E',
+  '#FAF8F4',
+  '#FFFFFF',
+  '#E60012',
+  '#1428A0',
+  '#1B4332',
+  '#FACC15',
+  '#D4A84B',
+  '#0284C7',
+  '#7C3AED',
+  '#EC4899',
+  '#EA580C',
+];
+
+export interface StorePopWizardStep1Props {
+  spec: StorePopSpec;
+  setSpec: React.Dispatch<React.SetStateAction<StorePopSpec>>;
+  notify: (msg: string) => void;
+}
+
+export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
+  spec,
+  setSpec,
+  notify,
+}) => {
+  const activeCat = resolvePrimaryCategoryForSpec(spec);
+  const designs = getDesignsForPrimaryCategory(activeCat);
+  const activeVar = getActiveVariantForSpec(spec);
+
+  const [colorHistory, setColorHistory] = useState<PopColorConfig[]>([]);
+  const [aiMoodPrompt, setAiMoodPrompt] = useState<string>('');
+  const [aiColorBusy, setAiColorBusy] = useState<boolean>(false);
+  const [showManualColors, setShowManualColors] = useState<boolean>(false);
+  const [savedPalettes, setSavedPalettes] = useState<SavedUserPopPalette[]>(() =>
+    loadSavedUserPopPalettes()
+  );
+
+  const manualSlotsMeta = getManualColorSlotsForSpec(spec);
+  const cc = spec.colorConfig;
+
+  const pushColorUndo = (cur: PopColorConfig) => {
+    setColorHistory((prev) => [cur, ...prev].slice(0, 15));
+  };
+
+  const handleSelectPrimaryCategory = (nextCat: PopPrimaryCategory) => {
+    const catDesigns = getDesignsForPrimaryCategory(nextCat);
+    const currentStillValid = catDesigns.find(
+      (d) => d.tpl === spec.tpl && d.variant === activeVar
+    );
+    const chosen = currentStillValid || catDesigns[0];
+
+    setSpec((prev) => {
+      const lockedColor = prev.colorConfig;
+      const lockedTypo = prev.typoConfig;
+      const lockedSectors = prev.sectorStyles;
+
+      let transitioned = applySmartThemeVariantTransition(
+        prev,
+        chosen.tpl,
+        chosen.variant,
+        prev.month
+      );
+
+      const allowedFmts = getAllowedFormatsForCategory(nextCat, chosen.tpl);
+      let nextFmt: StorePopFormat = transitioned.fmt;
+      if (!allowedFmts.some((f) => f.id === nextFmt)) {
+        nextFmt = allowedFmts[0]?.id || 'A4';
+      }
+
+      const nextSingleKind: 'sale' | 'sub' =
+        nextCat === 'sub_single' ? 'sub' : 'sale';
+      const nextPkgMode: 'sale' | 'sub' =
+        nextCat === 'sub_set' ? 'sub' : 'sale';
+
+      transitioned = {
+        ...transitioned,
+        primaryCategory: nextCat,
+        singleSaleKind: nextSingleKind,
+        fmt: nextFmt,
+        pkg: syncPackageSubAutoFields({
+          ...transitioned.pkg,
+          saleMode:
+            nextCat === 'general_set' || nextCat === 'sub_set'
+              ? nextPkgMode
+              : transitioned.pkg.saleMode,
+        }),
+        salesCalc: {
+          ...transitioned.salesCalc,
+          calcMode:
+            nextCat === 'sub_single'
+              ? 'sub_single'
+              : nextCat === 'general_set'
+              ? 'general_set'
+              : nextCat === 'sub_set'
+              ? 'sub_multi'
+              : 'general_single',
+        },
+      };
+
+      if (prev.styleLocked) {
+        transitioned.colorConfig = lockedColor;
+        transitioned.typoConfig = lockedTypo;
+        transitioned.sectorStyles = lockedSectors;
+      }
+
+      return transitioned;
+    });
+  };
+
+  const handleSelectDesign = (opt: CategoryDesignOption) => {
+    setSpec((prev) => {
+      const lockedColor = prev.colorConfig;
+      const lockedTypo = prev.typoConfig;
+      const lockedSectors = prev.sectorStyles;
+
+      const transitioned = applySmartThemeVariantTransition(
+        prev,
+        opt.tpl,
+        opt.variant,
+        prev.month
+      );
+
+      const allowedFmts = getAllowedFormatsForCategory(activeCat, opt.tpl);
+      const nextFmt = allowedFmts.some((f) => f.id === transitioned.fmt)
+        ? transitioned.fmt
+        : allowedFmts[0]?.id || 'A4';
+
+      const nextCutting =
+        opt.tpl === 'edge_cutting'
+          ? {
+              ...transitioned.cutting,
+              badges: transitioned.cutting.badges.map((b) => ({
+                ...b,
+                styleOverride: undefined,
+              })) as typeof transitioned.cutting.badges,
+            }
+          : transitioned.cutting;
+
+      return {
+        ...transitioned,
+        cutting: nextCutting,
+        primaryCategory: activeCat,
+        fmt: nextFmt,
+        colorConfig: prev.styleLocked ? lockedColor : transitioned.colorConfig,
+        typoConfig: prev.styleLocked ? lockedTypo : transitioned.typoConfig,
+        sectorStyles: prev.styleLocked ? lockedSectors : transitioned.sectorStyles,
+      };
+    });
+  };
+
+  const handleClickAiFeeling = async (mood: PopInteriorMood) => {
+    pushColorUndo(cc);
+    const { colorConfig } = await generateAiColorPaletteForSpec({
+      spec,
+      mood,
+    });
+    setSpec((prev) => ({ ...prev, colorConfig }));
+    notify(`AI 색감 변경: ${colorConfig.paletteName}`);
+  };
+
+  const handleRunCustomAiPromptColor = async () => {
+    if (!aiMoodPrompt.trim()) {
+      void handleClickAiFeeling(cc.mood);
+      return;
+    }
+    setAiColorBusy(true);
+    try {
+      pushColorUndo(cc);
+      const { colorConfig, usedGemini } = await generateAiColorPaletteForSpec({
+        spec,
+        customPrompt: aiMoodPrompt,
+      });
+      setSpec((prev) => ({ ...prev, colorConfig }));
+      notify(
+        usedGemini
+          ? `Gemini AI 맞춤 조색 적용: ${colorConfig.paletteName}`
+          : `AI 분위기 조색 적용: ${colorConfig.paletteName}`
+      );
+    } finally {
+      setAiColorBusy(false);
+    }
+  };
+
+  const handleManualSlotChange = (slot: PopColorSlotKey, hex: string) => {
+    setSpec((prev) => ({
+      ...prev,
+      colorConfig: {
+        ...prev.colorConfig,
+        overrideEnabled: true,
+        paletteName: '수동 세밀 조색',
+        [slot]: hex,
+        manualSlots: {
+          ...(prev.colorConfig.manualSlots || {}),
+          [slot]: true,
+        },
+      },
+    }));
+  };
+
+  // 디자인 그룹별로 묶어 한눈에 깔끔히 표시
+  const designGroups = Array.from(new Set(designs.map((d) => d.groupLabel)));
+
+  return (
+    <div className="space-y-3.5">
+      {/* 1. 최상단 7대 유형 선택 */}
+      <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 p-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-black text-[#191F28] dark:text-white">
+            ① 만들 POP 유형 선택
+          </span>
+          <span className="text-[10.5px] font-bold text-[#1B64DA] dark:text-blue-400">
+            유형별 맞춤 메뉴 자동 전환
+          </span>
+        </div>
+        <div className="grid grid-cols-4 gap-1.5">
+          {POP_PRIMARY_CATEGORIES.map((cat) => {
+            const isAct = activeCat === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => handleSelectPrimaryCategory(cat.id)}
+                className={`py-2 px-1.5 rounded-xl text-xs font-black border transition cursor-pointer text-center truncate ${
+                  isAct
+                    ? 'bg-[#E60012] text-white border-[#E60012] shadow-xs'
+                    : 'bg-white dark:bg-slate-800 text-[#191F28] dark:text-slate-200 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
+                }`}
+              >
+                {cat.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 2. 해당 유형에 속하는 POP 디자인 시안 선택 */}
+      <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-black text-[#191F28] dark:text-white">
+            ② POP 디자인 시안 선택 ({designs.length}종)
+          </span>
+        </div>
+
+        {designGroups.map((grp) => {
+          const items = designs.filter((d) => d.groupLabel === grp);
+          return (
+            <div key={grp} className="space-y-1.5">
+              {designGroups.length > 1 && (
+                <div className="text-[11px] font-extrabold text-[#6B7684] dark:text-slate-400 px-0.5">
+                  • {grp}
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-1.5">
+                {items.map((opt) => {
+                  const selected = spec.tpl === opt.tpl && activeVar === opt.variant;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => handleSelectDesign(opt)}
+                      className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
+                        selected
+                          ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28] dark:border-blue-500 shadow-xs'
+                          : 'bg-[#F8FAFC] dark:bg-slate-800/80 text-[#191F28] dark:text-slate-100 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
+                      }`}
+                    >
+                      <div
+                        className={`text-[10px] font-black mb-0.5 truncate ${
+                          selected ? 'text-[#FACC15]' : 'text-[#E60012] dark:text-rose-400'
+                        }`}
+                      >
+                        {opt.badge}
+                      </div>
+                      <div className="text-xs font-black leading-snug line-clamp-1">
+                        {opt.title}
+                      </div>
+                      <div
+                        className={`text-[10.5px] font-medium leading-tight mt-0.5 line-clamp-2 ${
+                          selected ? 'text-slate-200' : 'text-[#6B7684] dark:text-slate-400'
+                        }`}
+                      >
+                        {opt.desc}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+
+        {/* 손글씨 특가 선택 시 인쇄 마카 / 코팅 수기용 빈칸 1초 전환 */}
+        {spec.tpl === 'dock_hand' && (spec.dockHandVariant === 'B' || spec.dockHandVariant === 'C') && (
+          <div className="pt-1 flex items-center gap-1.5">
+            {(
+              [
+                { id: 'marker_print', label: '🖊 유성매직 인쇄 모드' },
+                { id: 'blank_sheet', label: '📋 코팅 후 수기용 빈칸' },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() =>
+                  setSpec((prev) => ({
+                    ...prev,
+                    dockHand: { ...prev.dockHand, handWriteMode: m.id },
+                  }))
+                }
+                className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-black border cursor-pointer ${
+                  spec.dockHand.handWriteMode === m.id
+                    ? 'bg-[#E60012] text-white border-[#E60012]'
+                    : 'bg-white dark:bg-slate-800 text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-slate-700'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* 3. AI 4대 느낌 버튼 + 한 줄 분위기 요청 + POP 맞춤 수동 조색 */}
+      <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#191F28] dark:text-white">
+            <Palette className="w-3.5 h-3.5 text-[#E60012]" />
+            <span>③ AI 색감 조합 & 세밀 수동 색상</span>
+          </span>
+          <div className="flex items-center gap-1">
+            {colorHistory.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const [last, ...rest] = colorHistory;
+                  setColorHistory(rest);
+                  setSpec((prev) => ({ ...prev, colorConfig: last }));
+                }}
+                className="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg bg-[#F2F4F6] dark:bg-slate-800 text-[10.5px] font-extrabold cursor-pointer"
+              >
+                <Undo2 className="w-3 h-3" />
+                <span>이전색</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                const next = saveUserPopPalette({ ...cc, overrideEnabled: true });
+                setSavedPalettes(next);
+                notify('현재 색조합을 저장했습니다.');
+              }}
+              className="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg bg-[#FFFBEB] dark:bg-amber-500/20 border border-[#FDE68A] text-[#B45309] dark:text-amber-300 text-[10.5px] font-extrabold cursor-pointer"
+            >
+              <Star className="w-3 h-3" />
+              <span>색저장</span>
+            </button>
+          </div>
+        </div>
+
+        {/* 4가지 확실한 AI 느낌 버튼 (누를 때마다 확연하게 다른 고감도 배색으로 즉시 전환) */}
+        <div className="grid grid-cols-2 gap-1.5">
+          {POP_INTERIOR_MOOD_OPTIONS.map((m) => {
+            const isCurMood = cc.mood === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => void handleClickAiFeeling(m.id)}
+                className={`p-2 rounded-xl border text-left transition cursor-pointer ${
+                  isCurMood
+                    ? 'bg-[#EFF6FF] dark:bg-blue-500/20 border-[#1B64DA] dark:border-blue-400'
+                    : 'bg-[#F8FAFC] dark:bg-slate-800 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-xs font-black text-[#191F28] dark:text-white">
+                    ✨ {m.shortLabel}
+                  </span>
+                  <span className="text-[10px] font-extrabold text-[#1B64DA] dark:text-blue-300">
+                    바꾸기↻
+                  </span>
+                </div>
+                <div className="text-[10px] font-bold text-[#6B7684] dark:text-slate-400 mt-0.5 truncate">
+                  {m.badge}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 한 줄 분위기 요청 AI 조색 입력줄 */}
+        <div className="flex items-center gap-1.5">
+          <input
+            type="text"
+            value={aiMoodPrompt}
+            onChange={(e) => setAiMoodPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void handleRunCustomAiPromptColor();
+              }
+            }}
+            placeholder="원하는 분위기 입력 (예: 시원한 여름 느낌, 연말 골드)"
+            className="flex-1 h-9 px-2.5 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-900 text-xs font-bold min-w-0"
+          />
+          <button
+            type="button"
+            disabled={aiColorBusy}
+            onClick={() => void handleRunCustomAiPromptColor()}
+            className="h-9 px-3 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] text-white text-xs font-black inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+          >
+            {aiColorBusy ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>AI 조색</span>
+          </button>
+        </div>
+
+        {/* 현재 적용된 색조합 미리보기 칩 */}
+        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#E5E8EB] dark:border-slate-700">
+          <span className="text-[11px] font-extrabold truncate text-[#4E5968] dark:text-slate-300">
+            현재: <b className="text-[#191F28] dark:text-white">{cc.paletteName}</b>
+          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            {[cc.bgColor, cc.cardColor || '#FFFFFF', cc.headerColor, cc.titleColor, cc.priceColor, cc.accentColor].map(
+              (hx, i) => (
+                <span
+                  key={i}
+                  style={{ background: hx }}
+                  className="w-3.5 h-3.5 rounded-full border border-black/20"
+                />
+              )
+            )}
+          </div>
+        </div>
+
+        {/* 내 저장 컬러셋 목록 */}
+        {savedPalettes.length > 0 && (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {savedPalettes.map((sp) => (
+              <div
+                key={sp.id}
+                className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-[#F8FAFC] dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[10.5px] font-bold"
+              >
+                <span
+                  style={{ background: sp.headerColor }}
+                  className="w-2.5 h-2.5 rounded-full inline-block"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    pushColorUndo(cc);
+                    setSpec((prev) => ({
+                      ...prev,
+                      colorConfig: {
+                        overrideEnabled: true,
+                        mood: sp.mood,
+                        paletteId: sp.id,
+                        paletteName: sp.name,
+                        bgColor: sp.bgColor,
+                        cardColor: sp.cardColor || '#FFFFFF',
+                        headerColor: sp.headerColor,
+                        titleColor: sp.titleColor,
+                        priceColor: sp.priceColor,
+                        accentColor: sp.accentColor,
+                        autoContrast: false,
+                        manualSlots: {
+                          bgColor: true,
+                          cardColor: true,
+                          headerColor: true,
+                          titleColor: true,
+                          priceColor: true,
+                          accentColor: true,
+                        },
+                      },
+                    }));
+                  }}
+                  className="truncate max-w-[96px] cursor-pointer"
+                >
+                  {sp.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSavedPalettes(deleteUserPopPalette(sp.id))}
+                  className="text-slate-400 hover:text-rose-500 cursor-pointer"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* POP 시안별 1:1 맞춤 세밀 수동 색상 조절 아코디언 */}
+        <div className="pt-1 border-t border-[#E5E8EB] dark:border-slate-800">
+          <button
+            type="button"
+            onClick={() => setShowManualColors((v) => !v)}
+            className="w-full py-1.5 flex items-center justify-between text-xs font-extrabold text-[#191F28] dark:text-slate-200 cursor-pointer"
+          >
+            <span>🎨 부위별 수동 색상 세밀 조절 ({manualSlotsMeta.length}곳 맞춤)</span>
+            {showManualColors ? (
+              <ChevronUp className="w-4 h-4" />
+            ) : (
+              <ChevronDown className="w-4 h-4" />
+            )}
+          </button>
+
+          {showManualColors && (
+            <div className="mt-2 space-y-2.5">
+              {manualSlotsMeta.map((item) => {
+                const curHex =
+                  (cc[item.slot] as string | undefined) ||
+                  (item.slot === 'cardColor' ? '#FFFFFF' : '#111827');
+                return (
+                  <div
+                    key={item.slot}
+                    className="p-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#E5E8EB] dark:border-slate-700 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-[11.5px] font-black text-[#191F28] dark:text-white truncate">
+                          {item.label}
+                        </div>
+                        <div className="text-[10px] font-semibold text-[#6B7684] dark:text-slate-400 truncate">
+                          {item.hint}
+                        </div>
+                      </div>
+                      <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-[#D1D6DB] dark:border-slate-600 cursor-pointer shrink-0">
+                        <input
+                          type="color"
+                          value={curHex.startsWith('#') && curHex.length === 7 ? curHex : '#111827'}
+                          onChange={(e) => handleManualSlotChange(item.slot, e.target.value)}
+                          className="w-5 h-5 rounded border-0 p-0 cursor-pointer bg-transparent"
+                        />
+                        <span className="font-mono text-[10.5px] font-black">{curHex}</span>
+                      </label>
+                    </div>
+                    <div className="flex items-center gap-1 flex-wrap">
+                      {QUICK_COLOR_SWATCHES.map((sw) => (
+                        <button
+                          key={sw}
+                          type="button"
+                          title={sw}
+                          onClick={() => handleManualSlotChange(item.slot, sw)}
+                          style={{ background: sw }}
+                          className={`w-4 h-4 rounded-full border cursor-pointer ${
+                            curHex.toUpperCase() === sw.toUpperCase()
+                              ? 'ring-2 ring-[#E60012] border-white'
+                              : 'border-black/20'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* 큐레이션 프리셋 빠른 선택 */}
+              <div className="pt-1 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const matched =
+                      CURATED_POP_PALETTES.find((p) => p.mood === cc.mood) ||
+                      CURATED_POP_PALETTES[0];
+                    setSpec((prev) => ({
+                      ...prev,
+                      colorConfig: applyCuratedPaletteToConfig(matched, true),
+                    }));
+                    notify('가독성 안전 표준 배색으로 정리했습니다.');
+                  }}
+                  className="text-[11px] font-extrabold text-[#1B64DA] underline cursor-pointer"
+                >
+                  가독성 표준 배색으로 초기화
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+};
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   STEP 2: 유형별 AI 모델 검색 · 누끼 · 스펙 · 기본가 입력 (필요한 칸만 정확히 노출!)
+   ═══════════════════════════════════════════════════════════════════════════ */
+export interface StorePopWizardStep2Props {
+  spec: StorePopSpec;
+  setSpec: React.Dispatch<React.SetStateAction<StorePopSpec>>;
+  modelQuery: string;
+  setModelQuery: React.Dispatch<React.SetStateAction<string>>;
+  searchHits: StudioCatalogItem[];
+  applyCatalogToActiveMode: (item: StudioCatalogItem) => Promise<void> | void;
+  pkgModelInput: string;
+  setPkgModelInput: React.Dispatch<React.SetStateAction<string>>;
+  handleAddPkgByModelAi: (rawModel?: string, presetCat?: string) => Promise<void> | void;
+  handleFetchSingleOrDisplayAiCutout: (
+    target: 'single' | 'display',
+    overrideCode?: string
+  ) => Promise<void> | void;
+  handleFetchPkgItemAiCutout: (itemId: string, modelCode: string) => Promise<void> | void;
+  aiCutoutBusyKey: string | null;
+  selectedPkgItemId: string | null;
+  adjustSelectedPkgItem: (
+    action: 'bigger' | 'smaller' | 'front' | 'back' | 'flip' | 'auto'
+  ) => void;
+  setSelectedPkgItemId: React.Dispatch<React.SetStateAction<string | null>>;
+  setIsExcelModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  notify: (msg: string) => void;
+}
+
+export const StorePopWizardStep2: React.FC<StorePopWizardStep2Props> = ({
+  spec,
+  setSpec,
+  modelQuery,
+  setModelQuery,
+  searchHits,
+  applyCatalogToActiveMode,
+  pkgModelInput,
+  setPkgModelInput,
+  handleAddPkgByModelAi,
+  handleFetchSingleOrDisplayAiCutout,
+  handleFetchPkgItemAiCutout,
+  aiCutoutBusyKey,
+  selectedPkgItemId,
+  adjustSelectedPkgItem,
+  setSelectedPkgItemId,
+  setIsExcelModalOpen,
+  notify,
+}) => {
+  const activeCat = resolvePrimaryCategoryForSpec(spec);
+  const [compareAiBusy, setCompareAiBusy] = useState<boolean>(false);
+  const [singleCompareCutBusyIdx, setSingleCompareCutBusyIdx] = useState<number | null>(null);
+  const [pkgItemPricesMan, setPkgItemPricesMan] = useState<Record<string, string>>({});
+
+  const inputCls =
+    'w-full h-9 px-2.5 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-[#191F28] dark:text-slate-100 focus:outline-none focus:border-[#191F28] min-w-0';
+  const labelCls =
+    'block text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1';
+
+  /* ── [A] 비교표 전용 Step 2: 순위별 모델 입력 + AI 비교항목표·스펙·누끼 원클릭 자동 채움 ── */
+  if (activeCat === 'compare') {
+    const cmp = spec.compare;
+    const isVsMode = spec.compareVariant === 'B';
+    const isMatrixD = spec.compareVariant === 'D';
+    const visibleCount = isVsMode ? 2 : isMatrixD && cmp.modelCount === 4 ? 4 : 3;
+    const visibleModels = cmp.models.slice(0, visibleCount);
+
+    const handleRunCompareFullAi = async () => {
+      setCompareAiBusy(true);
+      try {
+        const res = await fetchCompareModelsSpecsWithAi({
+          compare: cmp,
+          targetCount: visibleCount,
+        });
+        setSpec((prev) => ({
+          ...prev,
+          compare: res.updatedCompare,
+        }));
+        notify(res.message);
+      } catch {
+        notify('AI 비교 스펙 검색 중 오류가 발생했습니다.');
+      } finally {
+        setCompareAiBusy(false);
+      }
+    };
+
+    const handleFetchSingleCompareCutout = async (mIdx: number) => {
+      const targetM = cmp.models[mIdx];
+      const q = (targetM?.modelCode || targetM?.modelName || '').trim();
+      if (!q) {
+        notify('모델코드 또는 모델명을 먼저 입력해 주세요.');
+        return;
+      }
+      setSingleCompareCutBusyIdx(mIdx);
+      try {
+        const res = await fetchModelCutoutWithAi(q);
+        setSpec((prev) => {
+          const nextModels = prev.compare.models.map((m, i) =>
+            i === mIdx
+              ? {
+                  ...m,
+                  brand: res.brandCat ? res.brandCat.split(' ')[0] : m.brand,
+                  modelName: res.productName || m.modelName || q,
+                  modelCode: res.modelCode || m.modelCode,
+                  customImg: res.cutoutDataUrl || m.customImg,
+                  summaryChips: res.specs || m.summaryChips,
+                }
+              : m
+          );
+          return {
+            ...prev,
+            compare: { ...prev.compare, models: nextModels },
+          };
+        });
+        notify(
+          res.cutoutDataUrl
+            ? `${mIdx + 1}번 모델 실사 누끼와 제품명을 불러왔습니다.`
+            : `${mIdx + 1}번 모델 정보를 반영했습니다.`
+        );
+      } finally {
+        setSingleCompareCutBusyIdx(null);
+      }
+    };
+
+    const handleComparePhotoUpload = async (
+      e: React.ChangeEvent<HTMLInputElement>,
+      mIdx: number
+    ) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const cut = await cutoutUploadedFile(f);
+        setSpec((prev) => ({
+          ...prev,
+          compare: {
+            ...prev.compare,
+            models: prev.compare.models.map((m, i) =>
+              i === mIdx ? { ...m, customImg: cut.dataUrl } : m
+            ),
+          },
+        }));
+        notify(`${mIdx + 1}번 모델 사진을 자동 누끼로 적용했습니다.`);
+      } finally {
+        e.target.value = '';
+      }
+    };
+
+    return (
+      <div className="space-y-3">
+        {/* 빠른 품목 샘플 & 스타일 D 3/4모델 선택 */}
+        <div className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-black">품목 빠른 시작 프리셋</span>
+            {isMatrixD && (
+              <div className="inline-flex rounded-lg border border-[#D1D6DB] overflow-hidden">
+                {([3, 4] as const).map((cnt) => (
+                  <button
+                    key={cnt}
+                    type="button"
+                    onClick={() =>
+                      setSpec((prev) => ({
+                        ...prev,
+                        compare: { ...prev.compare, modelCount: cnt },
+                      }))
+                    }
+                    className={`px-2 py-0.5 text-[10.5px] font-black cursor-pointer ${
+                      (cmp.modelCount || 3) === cnt
+                        ? 'bg-[#191F28] text-white'
+                        : 'bg-white text-[#4E5968]'
+                    }`}
+                  >
+                    {cnt}모델
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {COMPARE_CATEGORY_PRESETS.map((pr) => (
+              <button
+                key={pr.id}
+                type="button"
+                onClick={() => {
+                  setSpec((prev) => ({
+                    ...prev,
+                    compare: JSON.parse(JSON.stringify(pr.fields)),
+                  }));
+                  notify(`${pr.label} 예시를 불러왔습니다.`);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[11px] font-extrabold hover:border-[#191F28] cursor-pointer"
+              >
+                {pr.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 각 순위별 모델 & 가격 입력 카드 */}
+        {visibleModels.map((m, idx) => (
+          <div
+            key={m.id || idx}
+            className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-black">
+                <span className="px-2 py-0.5 rounded-md bg-[#E60012] text-white text-[10.5px]">
+                  {isVsMode ? `모델 ${idx + 1}` : `${idx + 1}위`}
+                </span>
+                <span>{m.modelName || `비교 모델 ${idx + 1}`}</span>
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={singleCompareCutBusyIdx === idx}
+                  onClick={() => void handleFetchSingleCompareCutout(idx)}
+                  className="px-2 py-1 rounded-lg bg-[#EFF6FF] text-[#1B64DA] text-[10.5px] font-black cursor-pointer inline-flex items-center gap-1"
+                >
+                  {singleCompareCutBusyIdx === idx ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3 h-3" />
+                  )}
+                  <span>개별 누끼</span>
+                </button>
+                <label className="px-2 py-1 rounded-lg bg-[#F2F4F6] dark:bg-slate-800 text-[10.5px] font-extrabold cursor-pointer">
+                  사진
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => void handleComparePhotoUpload(e, idx)}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              <div>
+                <label className={labelCls}>브랜드</label>
+                <input
+                  type="text"
+                  value={m.brand}
+                  onChange={(e) =>
+                    setSpec((prev) => ({
+                      ...prev,
+                      compare: {
+                        ...prev.compare,
+                        models: prev.compare.models.map((it, i) =>
+                          i === idx ? { ...it, brand: e.target.value } : it
+                        ),
+                      },
+                    }))
+                  }
+                  placeholder="예: 삼성 / LG"
+                  className={inputCls}
+                />
+              </div>
+              <div className="col-span-2">
+                <label className={labelCls}>모델코드 (AI 검색 기준)</label>
+                <input
+                  type="text"
+                  value={m.modelCode}
+                  onChange={(e) =>
+                    setSpec((prev) => ({
+                      ...prev,
+                      compare: {
+                        ...prev.compare,
+                        models: prev.compare.models.map((it, i) =>
+                          i === idx ? { ...it, modelCode: e.target.value.toUpperCase() } : it
+                        ),
+                      },
+                    }))
+                  }
+                  placeholder="예: WD25DB8995BZ"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <div>
+                <label className={labelCls}>표시 모델명</label>
+                <input
+                  type="text"
+                  value={m.modelName}
+                  onChange={(e) =>
+                    setSpec((prev) => ({
+                      ...prev,
+                      compare: {
+                        ...prev.compare,
+                        models: prev.compare.models.map((it, i) =>
+                          i === idx ? { ...it, modelName: e.target.value } : it
+                        ),
+                      },
+                    }))
+                  }
+                  placeholder="예: 비스포크 AI 콤보"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>순위/등급 배지</label>
+                <input
+                  type="text"
+                  value={spec.compareVariant === 'C' ? m.tierTag || m.rankBadge : m.rankBadge}
+                  onChange={(e) =>
+                    setSpec((prev) => ({
+                      ...prev,
+                      compare: {
+                        ...prev.compare,
+                        models: prev.compare.models.map((it, i) =>
+                          i === idx
+                            ? spec.compareVariant === 'C'
+                              ? { ...it, tierTag: e.target.value, rankBadge: e.target.value }
+                              : { ...it, rankBadge: e.target.value }
+                            : it
+                        ),
+                      },
+                    }))
+                  }
+                  placeholder="예: 판매 1위 / 주력 BEST"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5">
+              <div>
+                <label className={labelCls}>혜택 행사가 (비워두면 숨김)</label>
+                <input
+                  type="text"
+                  value={m.salePriceText}
+                  onChange={(e) =>
+                    setSpec((prev) => ({
+                      ...prev,
+                      compare: {
+                        ...prev.compare,
+                        models: prev.compare.models.map((it, i) =>
+                          i === idx ? { ...it, salePriceText: e.target.value } : it
+                        ),
+                      },
+                    }))
+                  }
+                  placeholder="예: 374만원"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>구독 월체감가 (선택 · 36/60개월)</label>
+                <input
+                  type="text"
+                  value={m.subMonthlyText}
+                  onChange={(e) =>
+                    setSpec((prev) => ({
+                      ...prev,
+                      compare: {
+                        ...prev.compare,
+                        models: prev.compare.models.map((it, i) =>
+                          i === idx ? { ...it, subMonthlyText: e.target.value } : it
+                        ),
+                      },
+                    }))
+                  }
+                  placeholder="예: 60개월 월 42,900원 (없으면 비움)"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+          </div>
+        ))}
+
+        {/* 핵심 AI 원클릭 버튼: 모델 사진·이름뿐 아니라 품목 맞춤 비교항목 5줄 + 스펙 표 자동 채우기 */}
+        <button
+          type="button"
+          disabled={compareAiBusy}
+          onClick={() => void handleRunCompareFullAi()}
+          className="w-full py-3 px-3.5 rounded-2xl bg-gradient-to-r from-[#1B64DA] to-[#7C3AED] hover:opacity-95 text-white text-xs font-black shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+        >
+          {compareAiBusy ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Sparkles className="w-4 h-4 text-[#FDE047]" />
+          )}
+          <span>AI로 품목 맞춤 비교항목표 + 스펙 + 실사누끼 한 번에 채우기</span>
+        </button>
+
+        {/* 비교항목 5줄 & 모델별 스펙 직접 확인/수정 + 우위(★) 토글 */}
+        <div className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2.5">
+          <div className="text-xs font-black">
+            비교항목 5줄 & 스펙 세부 수정 (★ 클릭 시 우위 하이라이트)
+          </div>
+          {cmp.specRowLabels.map((rowLbl, rIdx) => (
+            <div
+              key={rIdx}
+              className="p-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E5E8EB] dark:border-slate-700 space-y-1.5"
+            >
+              <input
+                type="text"
+                value={rowLbl}
+                onChange={(e) =>
+                  setSpec((prev) => {
+                    const nextLabels = [...prev.compare.specRowLabels] as [
+                      string,
+                      string,
+                      string,
+                      string,
+                      string,
+                    ];
+                    nextLabels[rIdx] = e.target.value;
+                    return {
+                      ...prev,
+                      compare: { ...prev.compare, specRowLabels: nextLabels },
+                    };
+                  })
+                }
+                placeholder={`비교항목 ${rIdx + 1}`}
+                className="w-full h-8 px-2 rounded-lg border border-[#CBD5E1] dark:border-slate-600 bg-white dark:bg-slate-900 text-[11.5px] font-black text-[#1B64DA] dark:text-blue-300"
+              />
+              <div className="space-y-1">
+                {visibleModels.map((m, mIdx) => {
+                  const isWin = m.winnerRows?.includes(rIdx);
+                  return (
+                    <div key={mIdx} className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        title="우위 스펙 하이라이트 토글"
+                        onClick={() =>
+                          setSpec((prev) => ({
+                            ...prev,
+                            compare: {
+                              ...prev.compare,
+                              models: prev.compare.models.map((it, i) => {
+                                if (i !== mIdx) return it;
+                                const cur = it.winnerRows || [];
+                                const nextW = cur.includes(rIdx)
+                                  ? cur.filter((x) => x !== rIdx)
+                                  : [...cur, rIdx];
+                                return { ...it, winnerRows: nextW };
+                              }),
+                            },
+                          }))
+                        }
+                        className={`h-7 px-1.5 rounded-md text-[10px] font-black border shrink-0 cursor-pointer ${
+                          isWin
+                            ? 'bg-[#FACC15] text-[#111827] border-[#EAB308]'
+                            : 'bg-white dark:bg-slate-900 text-slate-400 border-[#D1D6DB] dark:border-slate-700'
+                        }`}
+                      >
+                        ★{mIdx + 1}위
+                      </button>
+                      <input
+                        type="text"
+                        value={m.specValues[rIdx] || ''}
+                        onChange={(e) =>
+                          setSpec((prev) => ({
+                            ...prev,
+                            compare: {
+                              ...prev.compare,
+                              models: prev.compare.models.map((it, i) => {
+                                if (i !== mIdx) return it;
+                                const nextSv = [...it.specValues] as [
+                                  string,
+                                  string,
+                                  string,
+                                  string,
+                                  string,
+                                ];
+                                nextSv[rIdx] = e.target.value;
+                                return { ...it, specValues: nextSv };
+                              }),
+                            },
+                          }))
+                        }
+                        placeholder={`${mIdx + 1}위 ${rowLbl} 스펙`}
+                        className="flex-1 h-7 px-2 rounded-lg border border-[#D1D6DB] dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold min-w-0"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          {/* 모델별 추천 대상 한 줄 */}
+          <div className="pt-1 space-y-1.5">
+            <div className="text-[11px] font-black text-[#4E5968] dark:text-slate-300">
+              💡 모델별 &ldquo;이런 분께 추천!&rdquo; 한 줄 멘트
+            </div>
+            {visibleModels.map((m, mIdx) => (
+              <div key={mIdx} className="flex items-center gap-1.5">
+                <span className="text-[10.5px] font-black text-[#E60012] w-8 shrink-0">
+                  {mIdx + 1}위
+                </span>
+                <input
+                  type="text"
+                  value={m.recommendTarget}
+                  onChange={(e) =>
+                    setSpec((prev) => ({
+                      ...prev,
+                      compare: {
+                        ...prev.compare,
+                        models: prev.compare.models.map((it, i) =>
+                          i === mIdx ? { ...it, recommendTarget: e.target.value } : it
+                        ),
+                      },
+                    }))
+                  }
+                  placeholder="예: 킹사이즈 겨울 이불까지 한 번에 끝내고 싶은 분"
+                  className={inputCls}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ── [B] 일반 세트 / 구독 세트 전용 Step 2: 다품목 AI 누끼 추가 + 품목별 가격/36·60개월 구독료 입력 ── */
+  if (activeCat === 'general_set' || activeCat === 'sub_set') {
+    const isSubSet = activeCat === 'sub_set';
+    const items = spec.pkg.items;
+
+    const handleNewSetPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const cut = await cutoutUploadedFile(file);
+        const newId = 'pk_' + Date.now().toString(36);
+        setSpec((prev) => {
+          const defP = normalizePackageSubPeriod(prev.pkg.subMonths, 60);
+          const nextItems = [
+            ...prev.pkg.items,
+            {
+              id: newId,
+              cat: '세트 품목',
+              model: '',
+              customImg: cut.dataUrl,
+              cx: 0.5,
+              by: 0.9,
+              scale: 1,
+              baseW: estimateApplianceBaseWidth('', cut.aspect),
+              flip: false,
+              z: prev.pkg.items.length + 1,
+              subPeriod: defP,
+              monthlyFee: 0,
+            },
+          ];
+          return {
+            ...prev,
+            pkg: syncPackageSubAutoFields({
+              ...prev.pkg,
+              saleMode: isSubSet ? 'sub' : 'sale',
+              items: prev.pkg.freePlaced ? nextItems : computeAutoPackageStageLayout(nextItems),
+            }),
+          };
+        });
+        setSelectedPkgItemId(newId);
+        notify('세트 품목 사진을 무대에 추가했습니다.');
+      } finally {
+        e.target.value = '';
+      }
+    };
+
+    const handleUpdateGeneralItemPrice = (itemId: string, rawVal: string) => {
+      const nextMap = { ...pkgItemPricesMan, [itemId]: rawVal };
+      setPkgItemPricesMan(nextMap);
+      let sumMan = 0;
+      for (const it of items) {
+        sumMan += smartParseToManwon(nextMap[it.id]);
+      }
+      if (sumMan > 0) {
+        const sumStr = formatManwonClean(sumMan);
+        setSpec((prev) => ({
+          ...prev,
+          pkg: {
+            ...prev.pkg,
+            baseTotal: sumStr,
+            finalTotal: prev.pkg.finalTotal || sumStr,
+          },
+        }));
+      }
+    };
+
+    return (
+      <div className="space-y-3">
+        {/* 세트 품목 AI 추가 */}
+        <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-black">
+              {isSubSet ? '구독 세트 품목 추가 (최대 6품목)' : '일반 세트 품목 추가 (최대 6품목)'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsExcelModalOpen(true)}
+              className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#1B64DA] cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>엑셀 검색</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={pkgModelInput}
+              onChange={(e) => setPkgModelInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleAddPkgByModelAi();
+                }
+              }}
+              placeholder="모델코드 입력 (예: KQ75RH85, WD25DB8995)"
+              className={inputCls}
+            />
+            <button
+              type="button"
+              disabled={Boolean(aiCutoutBusyKey)}
+              onClick={() => void handleAddPkgByModelAi()}
+              className="h-9 px-3 rounded-xl bg-[#191F28] dark:bg-blue-600 text-white text-xs font-black inline-flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              {aiCutoutBusyKey ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Plus className="w-3.5 h-3.5" />
+              )}
+              <span>AI 품목추가</span>
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-1.5 pt-0.5">
+            <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[11px] font-extrabold cursor-pointer">
+              <Upload className="w-3.5 h-3.5 text-[#1B64DA]" />
+              <span>직접 사진으로 품목 추가</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => void handleNewSetPhoto(e)}
+                className="hidden"
+              />
+            </label>
+            {items.length > 0 && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => adjustSelectedPkgItem('auto')}
+                  title="무대 자동 정렬"
+                  className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!selectedPkgItemId}
+                  onClick={() => adjustSelectedPkgItem('bigger')}
+                  className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] disabled:opacity-40 cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!selectedPkgItemId}
+                  onClick={() => adjustSelectedPkgItem('smaller')}
+                  className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] disabled:opacity-40 cursor-pointer"
+                >
+                  <Minimize2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={!selectedPkgItemId}
+                  onClick={() => adjustSelectedPkgItem('flip')}
+                  className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] disabled:opacity-40 cursor-pointer"
+                >
+                  <FlipHorizontal className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* 추가된 각 품목별 스펙 & 가격(또는 36/60개월 월구독료) 입력 리스트 */}
+        <section className="space-y-2">
+          {items.length === 0 ? (
+            <div className="p-4 rounded-2xl border border-dashed border-[#CBD5E1] text-center text-xs font-bold text-[#6B7684]">
+              위 입력칸에 모델코드를 넣고 <b>[AI 품목추가]</b>를 누르면 투명 누끼와 함께 품목이 추가됩니다.
+            </div>
+          ) : (
+            items.map((it, idx) => {
+              const itemPeriod: 36 | 60 = normalizePackageSubPeriod(it.subPeriod, 60);
+              const isSelected = selectedPkgItemId === it.id;
+              return (
+                <div
+                  key={it.id}
+                  onClick={() => setSelectedPkgItemId(it.id)}
+                  className={`rounded-2xl border p-2.5 space-y-2 transition ${
+                    isSelected
+                      ? 'border-[#1B64DA] bg-[#EFF6FF]/40 dark:bg-blue-950/30'
+                      : 'border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black">
+                      품목 {idx + 1} · {it.cat || '가전'}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleFetchPkgItemAiCutout(it.id, it.model);
+                        }}
+                        className="px-2 py-0.5 rounded-md bg-[#EFF6FF] text-[#1B64DA] text-[10.5px] font-black cursor-pointer"
+                      >
+                        AI 누끼
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSpec((prev) => ({
+                            ...prev,
+                            pkg: syncPackageSubAutoFields({
+                              ...prev.pkg,
+                              items: prev.pkg.items.filter((x) => x.id !== it.id),
+                            }),
+                          }));
+                        }}
+                        className="p-1 text-slate-400 hover:text-[#E60012] cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div>
+                      <label className={labelCls}>품목명</label>
+                      <input
+                        type="text"
+                        value={it.cat}
+                        onChange={(e) =>
+                          setSpec((prev) => ({
+                            ...prev,
+                            pkg: {
+                              ...prev.pkg,
+                              items: prev.pkg.items.map((x) =>
+                                x.id === it.id ? { ...x, cat: e.target.value } : x
+                              ),
+                            },
+                          }))
+                        }
+                        placeholder="예: 75형 TV"
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>모델코드</label>
+                      <input
+                        type="text"
+                        value={it.model}
+                        onChange={(e) =>
+                          setSpec((prev) => ({
+                            ...prev,
+                            pkg: {
+                              ...prev.pkg,
+                              items: prev.pkg.items.map((x) =>
+                                x.id === it.id ? { ...x, model: e.target.value.toUpperCase() } : x
+                              ),
+                            },
+                          }))
+                        }
+                        placeholder="예: KQ75RH85"
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+
+                  {isSubSet ? (
+                    <div className="grid grid-cols-2 gap-1.5 items-end">
+                      <div>
+                        <label className={labelCls}>구독 기간 (36·60개월 고정)</label>
+                        <div className="grid grid-cols-2 gap-1">
+                          {([36, 60] as const).map((p) => (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() =>
+                                setSpec((prev) => ({
+                                  ...prev,
+                                  pkg: syncPackageSubAutoFields({
+                                    ...prev.pkg,
+                                    saleMode: 'sub',
+                                    items: prev.pkg.items.map((x) =>
+                                      x.id === it.id ? { ...x, subPeriod: p } : x
+                                    ),
+                                  }),
+                                }))
+                              }
+                              className={`h-9 rounded-xl text-xs font-black border cursor-pointer ${
+                                itemPeriod === p
+                                  ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28]'
+                                  : 'bg-white dark:bg-slate-800 text-[#4E5968] border-[#D1D6DB]'
+                              }`}
+                            >
+                              {p}개월
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <label className={labelCls}>월 기본 구독료 (원)</label>
+                        <input
+                          type="text"
+                          value={it.monthlyFee ? it.monthlyFee.toLocaleString('ko-KR') : ''}
+                          onChange={(e) => {
+                            const won = Number(e.target.value.replace(/[^0-9]/g, '')) || 0;
+                            setSpec((prev) => ({
+                              ...prev,
+                              pkg: syncPackageSubAutoFields({
+                                ...prev.pkg,
+                                saleMode: 'sub',
+                                items: prev.pkg.items.map((x) =>
+                                  x.id === it.id ? { ...x, monthlyFee: won } : x
+                                ),
+                              }),
+                            }));
+                          }}
+                          placeholder="예: 54,900"
+                          className={inputCls}
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className={labelCls}>이 품목 단품 기준가 (만원, 입력 시 세트 합산)</label>
+                      <input
+                        type="text"
+                        value={pkgItemPricesMan[it.id] || ''}
+                        onChange={(e) => handleUpdateGeneralItemPrice(it.id, e.target.value)}
+                        placeholder="예: 320 (만원)"
+                        className={inputCls}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </section>
+
+        {/* 세트 합산 기본가 확인 또는 직접 입력 */}
+        <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2">
+          {isSubSet ? (
+            <>
+              <div className="grid grid-cols-2 gap-1.5">
+                <div>
+                  <label className={labelCls}>월 기본 구독료 합계 (만원 단위 자동)</label>
+                  <input
+                    type="text"
+                    value={spec.pkg.baseTotal}
+                    onChange={(e) =>
+                      setSpec((prev) => ({
+                        ...prev,
+                        pkg: syncPackageSubAutoFields({
+                          ...prev.pkg,
+                          saleMode: 'sub',
+                          baseTotal: e.target.value,
+                        }),
+                      }))
+                    }
+                    placeholder="품목 월요금 입력 시 자동 합산"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>+0원 소형가전 결합 강조</label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSpec((prev) => ({
+                        ...prev,
+                        pkg: { ...prev.pkg, zeroAddonEnabled: !prev.pkg.zeroAddonEnabled },
+                      }))
+                    }
+                    className={`w-full h-9 rounded-xl text-xs font-black border cursor-pointer ${
+                      spec.pkg.zeroAddonEnabled
+                        ? 'bg-[#E60012] text-white border-[#E60012]'
+                        : 'bg-[#F8FAFC] text-[#4E5968] border-[#D1D6DB]'
+                    }`}
+                  >
+                    {spec.pkg.zeroAddonEnabled ? '✓ +0원 결합 스포트라이트 켜짐' : '+0원 소형 결합 켜기'}
+                  </button>
+                </div>
+              </div>
+              {spec.pkg.zeroAddonEnabled && (
+                <div className="grid grid-cols-2 gap-1.5 pt-1">
+                  <div>
+                    <label className={labelCls}>결합 소형 모델명</label>
+                    <input
+                      type="text"
+                      value={spec.pkg.zeroAddonModel || ''}
+                      onChange={(e) =>
+                        setSpec((prev) => ({
+                          ...prev,
+                          pkg: { ...prev.pkg, zeroAddonModel: e.target.value },
+                        }))
+                      }
+                      placeholder="예: 쿠쿠 6인용 IH밥솥"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>원래 월 구독료 안내</label>
+                    <input
+                      type="text"
+                      value={spec.pkg.zeroAddonOrigFee || ''}
+                      onChange={(e) =>
+                        setSpec((prev) => ({
+                          ...prev,
+                          pkg: { ...prev.pkg, zeroAddonOrigFee: e.target.value },
+                        }))
+                      }
+                      placeholder="예: 월 1.8만원 상당"
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="grid grid-cols-2 gap-1.5">
+              <div>
+                <label className={labelCls}>세트 합산 정상 기준가 (만원)</label>
+                <input
+                  type="text"
+                  value={spec.pkg.baseTotal}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSpec((prev) => ({
+                      ...prev,
+                      pkg: {
+                        ...prev.pkg,
+                        saleMode: 'sale',
+                        baseTotal: val,
+                        finalTotal: prev.pkg.finalTotal || val,
+                      },
+                    }));
+                  }}
+                  placeholder="예: 890"
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>세트 판매 행사가 (할인 전/직접입력)</label>
+                <input
+                  type="text"
+                  value={spec.pkg.finalTotal}
+                  onChange={(e) =>
+                    setSpec((prev) => ({
+                      ...prev,
+                      pkg: { ...prev.pkg, saleMode: 'sale', finalTotal: e.target.value },
+                    }))
+                  }
+                  placeholder="3단계에서 할인 자동 차감"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
+
+  /* ── [C] 일반 단품 / 구독 단품 전용 Step 2: AI 모델 검색·누끼·스펙 + 단품가 또는 36·60개월 월구독료 ── */
+  const isSubSingle = activeCat === 'sub_single';
+  const isDisplayTpl = spec.tpl === 'display';
+  const isDockHandTpl = spec.tpl === 'dock_hand';
+
+  const curBrandCat = isDockHandTpl
+    ? spec.dockHand.brandCat
+    : isDisplayTpl
+    ? spec.display.brandCat
+    : spec.single.brandCat;
+  const curModelCode = isDockHandTpl
+    ? spec.dockHand.modelCode
+    : isDisplayTpl
+    ? spec.display.modelCode
+    : spec.single.modelCode;
+  const curSpecs = isDockHandTpl
+    ? spec.dockHand.specPills
+    : isDisplayTpl
+    ? spec.display.specs
+    : spec.single.specs;
+
+  const handleUploadSingleCutout = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const cut = await cutoutUploadedFile(file);
+      setSpec((prev) => ({
+        ...prev,
+        single: { ...prev.single, customImg: cut.dataUrl },
+        display: { ...prev.display, customImg: cut.dataUrl },
+        dockHand: { ...prev.dockHand, customImg: cut.dataUrl },
+      }));
+      notify('제품 사진을 자동 투명 누끼로 적용했습니다.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const syncSubSingleMonthlyToPop = (
+    nextMonthlyRaw: string,
+    nextPeriod: 36 | 60
+  ) => {
+    setSpec((prev) => {
+      const nextCalc = {
+        ...prev.salesCalc,
+        calcMode: 'sub_single' as const,
+        subPeriod: nextPeriod,
+        subMonthlyFeeWon: nextMonthlyRaw,
+      };
+      const res = computeSingleSubscriptionResult({
+        monthlyFeeRaw: nextMonthlyRaw,
+        period: nextPeriod,
+        careLabel: nextCalc.subCareLabel,
+        cardId: nextCalc.subCardId,
+        cardTierId: nextCalc.subCardTierId,
+        hiPlusCounts: nextCalc.subHiPlusCounts,
+      });
+      const baseDisp = res.baseMonthlyWon > 0 ? res.baseMonthlyWon.toLocaleString('ko-KR') : '';
+      const finDisp = res.baseMonthlyWon > 0 ? res.finalMonthlyWon.toLocaleString('ko-KR') : '';
+      return {
+        ...prev,
+        singleSaleKind: 'sub',
+        salesCalc: nextCalc,
+        single: {
+          ...prev.single,
+          basePrice: res.finalMonthlyWon < res.baseMonthlyWon ? baseDisp : '',
+          finalPrice: finDisp,
+          benefit: res.autoSubBenefitLine,
+        },
+        dockHand: {
+          ...prev.dockHand,
+          subMonthlyText: res.finalMonthlyDisplayStr,
+          subPeriodNote: `${nextPeriod}개월 가전구독 · 무상케어 포함`,
+        },
+      };
+    });
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* AI 모델 검색 & 실사 투명 누끼 */}
+      <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 p-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-black">AI 모델 검색 (투명 누끼 + 스펙 자동 완성)</span>
+          <button
+            type="button"
+            onClick={() => setIsExcelModalOpen(true)}
+            className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#1B64DA] cursor-pointer"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>엑셀 목록</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <input
+            type="text"
+            value={modelQuery || curModelCode}
+            onChange={(e) => {
+              const v = e.target.value;
+              setModelQuery(v);
+              setSpec((prev) => ({
+                ...prev,
+                single: { ...prev.single, modelCode: v.toUpperCase() },
+                display: { ...prev.display, modelCode: v.toUpperCase() },
+                dockHand: { ...prev.dockHand, modelCode: v.toUpperCase() },
+              }));
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void handleFetchSingleOrDisplayAiCutout(
+                  isDisplayTpl ? 'display' : 'single',
+                  modelQuery || curModelCode
+                );
+              }
+            }}
+            placeholder="모델코드 입력 (예: WD25DB8995BZ, OLED77C5)"
+            className={inputCls}
+          />
+          <button
+            type="button"
+            disabled={Boolean(aiCutoutBusyKey)}
+            onClick={() =>
+              void handleFetchSingleOrDisplayAiCutout(
+                isDisplayTpl ? 'display' : 'single',
+                modelQuery || curModelCode
+              )
+            }
+            className="h-9 px-3 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] text-white text-xs font-black inline-flex items-center gap-1 shrink-0 cursor-pointer"
+          >
+            {aiCutoutBusyKey ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5" />
+            )}
+            <span>AI 검색</span>
+          </button>
+        </div>
+
+        {searchHits.length > 0 && (
+          <div className="max-h-36 overflow-y-auto rounded-xl border border-[#D1D6DB] bg-white dark:bg-slate-900 divide-y divide-[#E5E8EB]">
+            {searchHits.slice(0, 6).map((hit, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => void applyCatalogToActiveMode(hit)}
+                className="w-full px-2.5 py-1.5 text-left text-xs font-bold hover:bg-[#EFF6FF] flex items-center justify-between cursor-pointer"
+              >
+                <span className="truncate">
+                  {hit.b} {hit.c} · <b className="text-[#1B64DA]">{hit.m}</b>
+                </span>
+                {hit.f && <span className="text-[#E60012] font-black shrink-0">{hit.f}만</span>}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="flex items-center gap-1.5">
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[11px] font-extrabold cursor-pointer">
+            <Upload className="w-3.5 h-3.5 text-[#1B64DA]" />
+            <span>제품 사진 직접 올리기 (자동 누끼)</span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => void handleUploadSingleCutout(e)}
+              className="hidden"
+            />
+          </label>
+          {(spec.single.customImg || spec.display.customImg || spec.dockHand.customImg) && (
+            <button
+              type="button"
+              onClick={() =>
+                setSpec((prev) => ({
+                  ...prev,
+                  single: { ...prev.single, customImg: '' },
+                  display: { ...prev.display, customImg: '' },
+                  dockHand: { ...prev.dockHand, customImg: '' },
+                }))
+              }
+              className="px-2.5 py-1.5 rounded-xl border border-[#FECDD3] text-[#E60012] text-[11px] font-extrabold cursor-pointer"
+            >
+              사진 지우기
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* 품목명 · 스펙 확인/수정 */}
+      <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2">
+        <div>
+          <label className={labelCls}>브랜드 · 품목명</label>
+          <input
+            type="text"
+            value={curBrandCat}
+            onChange={(e) => {
+              const v = e.target.value;
+              setSpec((prev) => ({
+                ...prev,
+                single: { ...prev.single, brandCat: v },
+                display: { ...prev.display, brandCat: v },
+                dockHand: { ...prev.dockHand, brandCat: v },
+              }));
+            }}
+            placeholder="예: 삼성 비스포크 AI 콤보 25/20kg"
+            className={inputCls}
+          />
+        </div>
+
+        <div>
+          <label className={labelCls}>핵심 스펙 3가지 (쉼표로 구분 · 비워두면 숨김)</label>
+          <input
+            type="text"
+            value={curSpecs}
+            onChange={(e) => {
+              const v = e.target.value;
+              setSpec((prev) => ({
+                ...prev,
+                single: { ...prev.single, specs: v },
+                display: { ...prev.display, specs: v },
+                dockHand: { ...prev.dockHand, specPills: v },
+              }));
+            }}
+            placeholder="예: 에너지 1등급, 부스터 열교환 건조, 7형 풀터치"
+            className={inputCls}
+          />
+        </div>
+      </section>
+
+      {/* 기본 가격 또는 구독 기간(36/60개월) + 월 기본 구독료 입력 */}
+      <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2.5">
+        {isSubSingle ? (
+          <>
+            <div>
+              <label className={labelCls}>하이마트 구독 약정 기간 (36개월 · 60개월 2종 전용)</label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {([36, 60] as const).map((p) => {
+                  const curP = normalizeStrictSubPeriod(spec.salesCalc.subPeriod, 60);
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() =>
+                        syncSubSingleMonthlyToPop(spec.salesCalc.subMonthlyFeeWon, p)
+                      }
+                      className={`h-9 rounded-xl text-xs font-black border cursor-pointer ${
+                        curP === p
+                          ? 'bg-[#E60012] text-white border-[#E60012]'
+                          : 'bg-[#F8FAFC] dark:bg-slate-800 text-[#191F28] dark:text-slate-200 border-[#D1D6DB]'
+                      }`}
+                    >
+                      {p}개월 구독
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <label className={labelCls}>월 기본 구독료 (할인 전 원 구독료, 원 단위)</label>
+              <input
+                type="text"
+                value={spec.salesCalc.subMonthlyFeeWon}
+                onChange={(e) =>
+                  syncSubSingleMonthlyToPop(
+                    e.target.value,
+                    normalizeStrictSubPeriod(spec.salesCalc.subPeriod, 60)
+                  )
+                }
+                placeholder="예: 64,900 (다음 단계에서 카드·구독플러스 차감)"
+                className={inputCls}
+              />
+            </div>
+          </>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className={labelCls}>제품 기준가/출고가 (만원, 선택)</label>
+              <input
+                type="text"
+                value={
+                  isDockHandTpl
+                    ? spec.dockHand.listPrice
+                    : isDisplayTpl
+                    ? spec.display.listPrice
+                    : spec.single.basePrice
+                }
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setSpec((prev) => ({
+                    ...prev,
+                    single: {
+                      ...prev.single,
+                      basePrice: v,
+                      finalPrice: prev.single.finalPrice || v,
+                    },
+                    display: {
+                      ...prev.display,
+                      listPrice: v,
+                      displayPrice: prev.display.displayPrice || v,
+                    },
+                    dockHand: {
+                      ...prev.dockHand,
+                      listPrice: v,
+                      salePrice: prev.dockHand.salePrice || v,
+                    },
+                  }));
+                }}
+                placeholder="예: 419 (미입력 시 숨김)"
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>판매 행사가 (만원 · 3단계 할인 전/후)</label>
+              <input
+                type="text"
+                value={
+                  isDockHandTpl
+                    ? spec.dockHand.salePrice
+                    : isDisplayTpl
+                    ? spec.display.displayPrice
+                    : spec.single.finalPrice
+                }
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setSpec((prev) => ({
+                    ...prev,
+                    single: { ...prev.single, finalPrice: v },
+                    display: { ...prev.display, displayPrice: v },
+                    dockHand: { ...prev.dockHand, salePrice: v },
+                  }));
+                }}
+                placeholder="예: 374"
+                className={inputCls}
+              />
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};
