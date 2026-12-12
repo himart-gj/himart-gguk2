@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ArrowLeft,
   ArrowLeftRight,
   ChevronDown,
   Download,
@@ -35,14 +36,21 @@ import {
 } from './popModeSelector';
 import {
   COMPARE_CATEGORY_PRESETS,
+  createDefaultFourthCompareModel,
   Isp30CornerPreset,
   SOLUTION_EXP_PRESETS,
   StorePopHubMenuId,
 } from './storePopIspConfig';
 import {
+  FreePopTextBox,
   pickAiShuffledPalette,
   PopInteriorMood,
 } from './storePopPaletteAndTypo';
+import {
+  getCategoryMeta,
+  getWizardStepsForCategory,
+  PopWizardStepKey,
+} from './storePopWizardConfig';
 import StorePopHubLauncher from './StorePopHubLauncher';
 import { EditableSpecSection } from './StorePopVectorParts';
 import { fetchModelCutoutWithAi } from './storePopAiCutout';
@@ -76,6 +84,7 @@ import {
   STORE_POP_FORMAT_OPTIONS,
   STORE_POP_MASTER_THEMES,
   normalizePackageSubPeriod,
+  resolvePrimaryCategoryForSpec,
   StorePopMasterKind,
   StorePopSpec,
   StudioCatalogItem,
@@ -91,7 +100,7 @@ const STUDIO_STATE_STORAGE_KEY = 'himart_store_pop_studio_state_v4';
 const STUDIO_QUEUE_STORAGE_KEY = 'himart_store_pop_studio_queue_v4';
 const STUDIO_EXCEL_CATALOG_KEY = 'himart_display_pop_catalog_v1';
 const POP_SPLIT_PCT_KEY = 'himart_pop_split_pct_v1';
-const DEFAULT_POP_SPLIT_PCT = 28;
+const DEFAULT_POP_SPLIT_PCT = 32;
 
 export interface StorePopStudioViewProps {
   backLabel?: string;
@@ -112,7 +121,7 @@ function loadSavedPopSplitPct(): number {
 }
 
 function normalizeVariant(raw: unknown): SubVariantKind {
-  if (raw === 'A' || raw === 'B' || raw === 'C' || raw === 'D') return raw;
+  if (raw === 'A' || raw === 'B' || raw === 'C' || raw === 'D' || raw === 'E' || raw === 'F') return raw;
   if (typeof raw === 'string' && raw.startsWith('custom_')) return raw as `custom_${string}`;
   return 'A';
 }
@@ -170,8 +179,10 @@ function loadSavedSpec(): StorePopSpec {
               ? parsed.compare.specRowLabels
               : fallback.compare.specRowLabels,
           models:
-            Array.isArray(parsed.compare?.models) && parsed.compare.models.length === 3
-              ? parsed.compare.models
+            Array.isArray(parsed.compare?.models) && parsed.compare.models.length >= 3
+              ? parsed.compare.models.length >= 4
+                ? parsed.compare.models.slice(0, 4)
+                : [...parsed.compare.models, createDefaultFourthCompareModel()]
               : fallback.compare.models,
         },
         cutting: {
@@ -223,8 +234,54 @@ function loadSavedExcelCatalog(): DisplayCatalogEntry[] {
   return [];
 }
 
-export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabel }) => {
-  const [spec, setSpec] = useState<StorePopSpec>(() => loadSavedSpec());
+export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabel, onBackToHome }) => {
+  const [spec, rawSetSpec] = useState<StorePopSpec>(() => loadSavedSpec());
+  const [undoStack, setUndoStack] = useState<StorePopSpec[]>([]);
+  const [redoStack, setRedoStack] = useState<StorePopSpec[]>([]);
+  const lastHistoryPushTsRef = useRef<number>(0);
+
+  const setSpec: React.Dispatch<React.SetStateAction<StorePopSpec>> = useCallback((updater) => {
+    rawSetSpec((prev) => {
+      const next = typeof updater === 'function' ? (updater as (p: StorePopSpec) => StorePopSpec)(prev) : updater;
+      if (next === prev) return prev;
+      const now = Date.now();
+      if (now - lastHistoryPushTsRef.current > 550) {
+        setUndoStack((st) => [prev, ...st].slice(0, 35));
+        lastHistoryPushTsRef.current = now;
+      }
+      setRedoStack([]);
+      return next;
+    });
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    setUndoStack((prevUndo) => {
+      if (prevUndo.length === 0) return prevUndo;
+      const [target, ...rest] = prevUndo;
+      rawSetSpec((cur) => {
+        setRedoStack((r) => [cur, ...r].slice(0, 35));
+        return target;
+      });
+      lastHistoryPushTsRef.current = 0;
+      return rest;
+    });
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    setRedoStack((prevRedo) => {
+      if (prevRedo.length === 0) return prevRedo;
+      const [target, ...rest] = prevRedo;
+      rawSetSpec((cur) => {
+        setUndoStack((u) => [cur, ...u].slice(0, 35));
+        return target;
+      });
+      lastHistoryPushTsRef.current = 0;
+      return rest;
+    });
+  }, []);
+
+  const [activeStepKey, setActiveStepKey] = useState<PopWizardStepKey>('type_design_color');
+  const [selectedFreeTextId, setSelectedFreeTextId] = useState<string | null>(null);
   const [queue, setQueue] = useState<StorePopSpec[]>(() => loadSavedQueue());
   const [excelCatalog, setExcelCatalog] = useState<DisplayCatalogEntry[]>(() =>
     loadSavedExcelCatalog()
@@ -244,8 +301,8 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
 
   // 팝업 모달 상태 (테마·디자인·컬러 마법사 + 출력규격 팝업)
   const [isHubOpen, setIsHubOpen] = useState<boolean>(() => {
-    const req = consumeOpenStorePopHubRequest();
-    return req || true;
+    consumeOpenStorePopHubRequest();
+    return false;
   });
   const [hubMood, setHubMood] = useState<PopInteriorMood>(() => spec.colorConfig?.mood || 'stone');
   const [activeCornerRule, setActiveCornerRule] = useState<string | null>(null);
@@ -289,11 +346,89 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   useEffect(() => {
     const onOpenHub = () => {
       consumeOpenStorePopHubRequest();
-      setIsHubOpen(true);
+      setIsHubOpen(false);
+      setActiveStepKey('type_design_color');
     };
     window.addEventListener(OPEN_STORE_POP_HUB_EVENT, onOpenHub);
     return () => window.removeEventListener(OPEN_STORE_POP_HUB_EVENT, onOpenHub);
   }, []);
+
+  // 전역 Ctrl+Z / Ctrl+Y 단축키 및 뒤로가기(이전 단계 우선 복귀, 메인 홈 튕김 원천 차단!)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement | null)?.isContentEditable) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          handleRedo();
+        } else {
+          handleUndo();
+        }
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo]);
+
+  const activePrimaryCat = resolvePrimaryCategoryForSpec(spec);
+  const activeCatMeta = getCategoryMeta(activePrimaryCat);
+
+  useEffect(() => {
+    const myBackHandler = (): boolean => {
+      if (isTvOpen) {
+        setIsTvOpen(false);
+        return true;
+      }
+      if (isExcelModalOpen) {
+        setIsExcelModalOpen(false);
+        return true;
+      }
+      if (isFormatModalOpen) {
+        setIsFormatModalOpen(false);
+        return true;
+      }
+      if (wizardTheme !== null) {
+        setWizardTheme(null);
+        return true;
+      }
+      if (isSubMenuOpen) {
+        setIsSubMenuOpen(false);
+        return true;
+      }
+      if (isHubOpen) {
+        setIsHubOpen(false);
+        return true;
+      }
+      const steps = getWizardStepsForCategory(resolvePrimaryCategoryForSpec(spec));
+      const idx = steps.findIndex((s) => s.key === activeStepKey);
+      if (idx > 0) {
+        setActiveStepKey(steps[idx - 1].key);
+        return true;
+      }
+      return false;
+    };
+    (window as any).__subViewBackHandler = myBackHandler;
+    return () => {
+      if ((window as any).__subViewBackHandler === myBackHandler) {
+        (window as any).__subViewBackHandler = undefined;
+      }
+    };
+  }, [
+    isTvOpen,
+    isExcelModalOpen,
+    isFormatModalOpen,
+    wizardTheme,
+    isSubMenuOpen,
+    isHubOpen,
+    spec,
+    activeStepKey,
+  ]);
 
   const notify = useCallback((msg: string) => {
     setToast(msg);
@@ -636,6 +771,13 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
               brandCat: res.brandCat || prev.single.brandCat,
               specs: prev.single.specs || res.specs,
               customImg: res.cutoutDataUrl || prev.single.customImg,
+            },
+            dockHand: {
+              ...prev.dockHand,
+              modelCode: res.modelCode || prev.dockHand.modelCode,
+              brandCat: res.brandCat || prev.dockHand.brandCat,
+              specPills: prev.dockHand.specPills || res.specs,
+              customImg: res.cutoutDataUrl || prev.dockHand.customImg,
             },
           };
         });
@@ -1083,6 +1225,23 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   };
 
   const buildPrintTargetSpecs = (useQueue: boolean): StorePopSpec[] => {
+    if (spec.fmt === 'A5_2UP') {
+      if (spec.a5PairMode === 'pair_queue') {
+        if (queue.length === 1) {
+          return [queue[0], spec];
+        }
+        if (queue.length >= 2) {
+          return queue;
+        }
+      } else if (useQueue && queue.length > 0) {
+        const duped: StorePopSpec[] = [];
+        for (const q of queue) {
+          duped.push(q, q);
+        }
+        return duped;
+      }
+      return [spec, spec];
+    }
     if (useQueue && queue.length > 0) return queue;
     return [spec];
   };
@@ -1180,10 +1339,13 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
         }
 
         const isLandscape =
-          spec.fmt === 'A5_2UP' || spec.fmt === 'A3_LANDSCAPE';
+          spec.fmt === 'A5_2UP' ||
+          spec.fmt === 'A3_LANDSCAPE' ||
+          spec.fmt === 'A4_LANDSCAPE';
         const pdfFormat =
           spec.fmt === 'A3' ||
           spec.fmt === 'A3_LANDSCAPE' ||
+          spec.fmt === 'CUTTING_A3_4UP' ||
           spec.fmt === 'CUTTING_A3_6UP'
             ? 'a3'
             : 'a4';
@@ -1385,6 +1547,40 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
       ));
     }
 
+    if (spec.fmt === 'A4_LANDSCAPE') {
+      const a4LandScale = 1122.5 / 1188;
+      return targets.map((sp, idx) => {
+        const landSpec: StorePopSpec = { ...sp, fmt: 'A4_LANDSCAPE' };
+        return (
+          <div
+            key={idx}
+            className="studio-print-sheet"
+            style={{
+              width: '297mm',
+              height: '210mm',
+              background: '#FFFFFF',
+              overflow: 'hidden',
+              breakInside: 'avoid',
+              pageBreakInside: 'avoid',
+              breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
+              pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
+            }}
+          >
+            <div
+              className="studio-print-scale-box"
+              style={{
+                ['--print-scale' as any]: a4LandScale.toFixed(5),
+                transform: `scale(${a4LandScale.toFixed(5)})`,
+                transformOrigin: 'top left',
+              }}
+            >
+              <StorePopArtboard spec={landSpec} customTemplates={customTemplates} />
+            </div>
+          </div>
+        );
+      });
+    }
+
     if (spec.fmt === 'A3_LANDSCAPE') {
       const a3LandScale = 1587.4 / 1188;
       return targets.map((sp, idx) => {
@@ -1533,7 +1729,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
       ));
     }
 
-    if (spec.fmt === 'A3' || spec.fmt === 'CUTTING_A3_6UP') {
+    if (spec.fmt === 'A3' || spec.fmt === 'CUTTING_A3_4UP' || spec.fmt === 'CUTTING_A3_6UP') {
       const a3Scale = 1122.5 / 840;
       return targets.map((sp, idx) => (
         <div
@@ -1643,11 +1839,11 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
   // 다중 페이지 잘림 방지 + 브라우저 직접 인쇄 시 CSS transform/drop-shadow로 인한 96DPI 저화질 비트맵 강등 원천 차단
   const pageCssRule = `@media print {
     @page { size: ${
-      spec.fmt === 'A3' || spec.fmt === 'CUTTING_A3_6UP'
+      spec.fmt === 'A3' || spec.fmt === 'CUTTING_A3_4UP' || spec.fmt === 'CUTTING_A3_6UP'
         ? 'A3 portrait'
         : spec.fmt === 'A3_LANDSCAPE'
         ? 'A3 landscape'
-        : spec.fmt === 'A5_2UP' || spec.fmt === 'TV_16_9'
+        : spec.fmt === 'A5_2UP' || spec.fmt === 'A4_LANDSCAPE' || spec.fmt === 'TV_16_9'
         ? 'A4 landscape'
         : 'A4 portrait'
     }; margin: 0; }
@@ -1712,6 +1908,9 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
     );
   }
 
+  const wizardStepsForHeader = getWizardStepsForCategory(resolvePrimaryCategoryForSpec(spec));
+  const currentStepIndex = Math.max(0, wizardStepsForHeader.findIndex((st) => st.key === activeStepKey));
+
   return (
     <div className="min-h-screen bg-[#EDECE8] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100">
       <style>{pageCssRule}</style>
@@ -1724,20 +1923,28 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
         >
           <div className="max-w-[1680px] mx-auto px-2.5 sm:px-4 py-2 flex items-center justify-between gap-1.5 sm:gap-2">
             <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-              {backLabel ? <span className="sr-only">{backLabel}</span> : null}
+              {onBackToHome && (
+                <button
+                  type="button"
+                  onClick={onBackToHome}
+                  title={
+                    currentStepIndex > 0
+                      ? '이전 입력 단계로 돌아가기'
+                      : backLabel || '이전 화면으로 돌아가기'
+                  }
+                  className="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-[#F2F4F6] dark:bg-slate-800 hover:bg-[#E5E8EB] dark:hover:bg-slate-700 text-[#191F28] dark:text-slate-100 border border-[#D1D6DB] dark:border-slate-700 text-[11px] font-extrabold cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 shrink-0 text-[#1B64DA] dark:text-blue-400" />
+                  <span>{currentStepIndex > 0 ? '이전 단계' : '이전'}</span>
+                </button>
+              )}
               <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-[#E60012] text-white text-[10.5px] font-black tracking-wide shrink-0">
                 POP STUDIO
               </span>
               <h1 className="text-xs sm:text-sm font-black tracking-tight whitespace-nowrap">
                 매장 시그니처 POP
               </h1>
-              <button
-                type="button"
-                onClick={() => setIsHubOpen(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#191F28] dark:bg-blue-600 text-white text-[10.5px] sm:text-[11px] font-extrabold hover:opacity-90 transition cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <span>← 5대 메뉴 선택</span>
-              </button>
+
               <button
                 type="button"
                 onClick={() => openPopTypeSelectModal()}
@@ -1885,6 +2092,8 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
               화면 송출 · 미디어 저장
             </div>
 
+            {activeCatMeta.allowsTvVideoOutput && (
+            <>
             <button
               type="button"
               onClick={() => {
@@ -1921,6 +2130,8 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                 {hasSavedQueue ? `전체 ${queue.length}편` : '현재 1편'}
               </span>
             </button>
+            </>
+            )}
 
             <button
               type="button"
@@ -2012,6 +2223,12 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
           <StorePopLeftSidebar
             spec={spec}
             setSpec={setSpec}
+            activeStepKey={activeStepKey}
+            setActiveStepKey={setActiveStepKey}
+            canUndo={undoStack.length > 0}
+            canRedo={redoStack.length > 0}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
             customTemplates={customTemplates}
             onToggleCustomMask={handleToggleCustomMask}
             excelCatalog={excelCatalog}
@@ -2031,11 +2248,25 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
             selectedPkgItemId={selectedPkgItemId}
             adjustSelectedPkgItem={adjustSelectedPkgItem}
             setSelectedPkgItemId={setSelectedPkgItemId}
+            selectedFreeTextId={selectedFreeTextId}
+            setSelectedFreeTextId={setSelectedFreeTextId}
             setIsExcelModalOpen={setIsExcelModalOpen}
             onOpenDesignWizard={(kind) => setWizardTheme(kind)}
             onOpenFormatModal={() => setIsFormatModalOpen(true)}
-            onOpenHubLauncher={() => setIsHubOpen(true)}
+            queueCount={queue.length}
+            isExporting={isExporting}
+            onAddCurrentToQueue={() => {
+              const clone: StorePopSpec = JSON.parse(JSON.stringify(spec));
+              clone.id = 'q_' + Date.now().toString(36);
+              setQueue((prev) => [...prev, clone]);
+              notify('보관함에 현재 POP를 담았습니다.');
+            }}
             onAddSpecToQueue={handleAddCustomSpecToQueue}
+            onPrintNow={() => void triggerNativePrint(hasSavedQueue)}
+            onDownloadPdf={() => void exportStudioPdf(hasSavedQueue)}
+            onDownloadPng={() => void exportSinglePng()}
+            onOpenTvFullscreen={() => setIsTvOpen(true)}
+            onDownloadTvMp4={() => void handleExportTvMotionMp4(true)}
             notify={notify}
           />
 
@@ -2156,8 +2387,18 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
                     forceWide={isWideMode ? true : undefined}
                     interactive
                     selectedPkgItemId={selectedPkgItemId}
+                    selectedFreeTextId={selectedFreeTextId}
                     onSelectPkgItem={setSelectedPkgItemId}
                     onUpdatePkgItemTransform={handleUpdatePkgTransform}
+                    onSelectFreeText={setSelectedFreeTextId}
+                    onUpdateFreeTextBox={(boxId, patch: Partial<FreePopTextBox>) => {
+                      setSpec((prev) => ({
+                        ...prev,
+                        freeTextBoxes: (prev.freeTextBoxes || []).map((b) =>
+                          b.id === boxId ? { ...b, ...patch } : b
+                        ),
+                      }));
+                    }}
                     onUpdateCustomZoneRect={handleUpdateCustomZoneRect}
                     onInlineEdit={handleInlineEdit}
                   />
@@ -2186,7 +2427,7 @@ export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabe
               <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
                 {queue.length === 0 ? (
                   <span className="text-[11.5px] font-medium text-[#6B7684] dark:text-slate-400">
-                    여러 시안을 담아두면 상단 <b>인쇄</b> · <b>PDF</b> · <b>도구 메뉴(MP4)</b> 클릭 시 전체 시안이 한 번에 처리됩니다.
+                    여러 시안을 담아두면 상단 <b>인쇄</b> · <b>PDF</b>{activeCatMeta.allowsTvVideoOutput ? <> · <b>도구 메뉴(MP4)</b></> : null} 클릭 시 전체 시안이 한 번에 처리됩니다.
                   </span>
                 ) : (
                   <>

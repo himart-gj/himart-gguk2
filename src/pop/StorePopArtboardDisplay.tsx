@@ -1,4 +1,5 @@
 import React from 'react';
+import { isMeaningfulPopValue } from './storePopPaletteAndTypo';
 import {
   calcHeadlineFontPx,
   calcHeroPriceFontPx,
@@ -35,24 +36,24 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
   const nHero = parseManwonNumber(heroRaw);
   const hasHeroNum = Boolean(heroRaw);
 
-  const dispHeroNum = hasHeroNum
+  const headSectorScale = ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100) * ctx.titleScale;
+  const priceSectorScale = ((spec.sectorStyles?.finalPrice?.sizePct ?? 100) / 100) * ctx.priceScale;
+  const dispHeroNum = isMeaningfulPopValue(heroRaw)
     ? formatManwonDisplay(heroRaw)
     : thumbnailMode
     ? '189'
-    : interactive
-    ? '000'
     : '';
-  const dispListNum = dp.listPrice
+  const dispListNum = isMeaningfulPopValue(dp.listPrice)
     ? formatManwonDisplay(dp.listPrice)
     : thumbnailMode
     ? '259'
     : '';
-  const dispMidNum = dp.displayPrice
+  const dispMidNum = isMeaningfulPopValue(dp.displayPrice)
     ? formatManwonDisplay(dp.displayPrice)
     : thumbnailMode
     ? '204'
     : '';
-  const showPriceUnit = hasHeroNum || interactive || thumbnailMode;
+  const showPriceUnit = Boolean(dispHeroNum);
   const hasModelInfo = Boolean(dp.brandCat || dp.modelCode || interactive || thumbnailMode);
 
   const discPct =
@@ -84,13 +85,13 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
      [시안 B] 자이언트 할인율 워터마크 (무박스 거대 -XX% 배경 + 78px 타이틀 + 146px 특가)
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'B') {
-    const heroFontPx = calcHeroPriceFontPx(dispHeroNum, isWide ? 120 : 146, 48);
-    const headFontPx = calcHeadlineFontPx(dp.headline, isWide ? 64 : 78, 36);
+    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispHeroNum, isWide ? 120 : 146, 14) * priceSectorScale));
+    const headFontPx = Math.max(12, Math.round(calcHeadlineFontPx(dp.headline, isWide ? 64 : 78, 12) * headSectorScale));
 
     return (
       <article
         className="store-pop-artboard"
-        style={{ ...baseBoardStyle, background: '#FFFFFF', color: '#0F172A' }}
+        style={baseBoardStyle}
       >
         <div
           aria-hidden="true"
@@ -349,7 +350,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   {dp.showExtraCard && dispMidNum ? ` → 진열가 ${dispMidNum}만원` : ''}
                 </div>
               )}
-              {dp.benefit && (
+              {isMeaningfulPopValue(dp.benefit) && (
                 <div
                   {...makeEdProps('display', 'benefit')}
                   style={{ fontSize: '12.5px', fontWeight: 700, color: '#475569', marginTop: '4px' }}
@@ -393,17 +394,17 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
      - 기존 중복 올다크 시안을 대체하는 품격 높은 정품 보증서 & 대형 가격 명판 디자인
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'C') {
-    const heroFontPx = calcHeroPriceFontPx(dispHeroNum, isWide ? 112 : 134, 46);
-    const headFontPx = calcHeadlineFontPx(dp.headline, isWide ? 58 : 70, 34);
+    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispHeroNum, isWide ? 112 : 134, 14) * priceSectorScale));
+    const headFontPx = Math.max(12, Math.round(calcHeadlineFontPx(dp.headline, isWide ? 58 : 70, 12) * headSectorScale));
     const goldStroke = '#B4832E';
-    const royalNavy = '#132238';
+    const royalNavy = theme.primary;
 
     return (
       <article
         className="store-pop-artboard"
         style={{
           ...baseBoardStyle,
-          background: '#FCFBF7',
+          background: theme.bg,
           color: '#132238',
         }}
       >
@@ -464,7 +465,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   <span
                     {...makeEdProps('display', 'conditionGrade')}
                     style={{
-                      background: '#FBF5E6',
+                      background: theme.surfaceTint,
                       border: `1.5px solid ${goldStroke}`,
                       color: '#855812',
                       fontSize: '14px',
@@ -512,7 +513,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                       gap: '8px',
                       padding: '5px 14px',
                       borderRadius: '8px',
-                      background: '#FFFFFF',
+                      background: ctx.surfaceBg,
                       border: '1.5px solid #E2D9C5',
                     }}
                   >
@@ -531,7 +532,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   <span
                     key={i}
                     style={{
-                      background: '#FBF5E6',
+                      background: theme.surfaceTint,
                       border: '1px solid rgba(180,131,46,0.4)',
                       borderRadius: '99px',
                       padding: '4px 11px',
@@ -554,7 +555,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 ? {
                     gridColumn: 2,
                     gridRow: '1 / 3',
-                    background: '#FFFFFF',
+                    background: ctx.surfaceBg,
                     borderRadius: '24px',
                     border: `1.5px solid rgba(180,131,46,0.45)`,
                     position: 'relative',
@@ -622,7 +623,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 <span
                   style={{
                     display: 'inline-block',
-                    background: '#FFE600',
+                    background: theme.gold,
                     color: royalNavy,
                     fontSize: '18.5px',
                     fontWeight: 900,
@@ -687,13 +688,13 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
      [시안 D] 프라이스 드롭 스텝 쇼카드 (강렬한 컬러 헤더 + 풀폭 무대 + 계단식 가격 인하 보드)
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'D') {
-    const heroFontPx = calcHeroPriceFontPx(dispHeroNum, isWide ? 112 : 134, 46);
-    const headFontPx = calcHeadlineFontPx(dp.headline, isWide ? 56 : 68, 34);
+    const heroFontPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispHeroNum, isWide ? 112 : 134, 14) * priceSectorScale));
+    const headFontPx = Math.max(12, Math.round(calcHeadlineFontPx(dp.headline, isWide ? 56 : 68, 12) * headSectorScale));
 
     return (
       <article
         className="store-pop-artboard"
-        style={{ ...baseBoardStyle, background: '#F8FAFC', color: '#0F172A' }}
+        style={baseBoardStyle}
       >
         <header
           style={{
@@ -737,7 +738,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
             <span
               {...makeEdProps('display', 'badgeText')}
               style={{
-                background: '#FFE600',
+                background: theme.gold,
                 color: '#0F172A',
                 fontSize: '14.5px',
                 fontWeight: 900,
@@ -786,7 +787,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '8px',
-                    background: '#FFFFFF',
+                    background: ctx.surfaceBg,
                     border: `1.5px solid ${theme.primary}`,
                     borderRadius: '99px',
                     padding: '4px 14px',
@@ -828,7 +829,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 ? {
                     gridColumn: 2,
                     gridRow: '1 / 3',
-                    background: '#FFFFFF',
+                    background: ctx.surfaceBg,
                     borderRadius: '24px',
                     border: '1.5px solid #CBD5E1',
                     position: 'relative',
@@ -840,7 +841,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 : {
                     flex: 1,
                     minHeight: 0,
-                    background: '#FFFFFF',
+                    background: ctx.surfaceBg,
                     borderRadius: '24px',
                     border: '1.5px solid #CBD5E1',
                     position: 'relative',
@@ -880,7 +881,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               borderRadius: '20px',
               overflow: 'hidden',
               border: `3px solid ${theme.primary}`,
-              background: '#FFFFFF',
+              background: ctx.surfaceBg,
               boxShadow: '0 14px 30px rgba(15,23,42,0.10)',
             }}
           >
@@ -958,7 +959,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                     </span>
                   )}
                 </div>
-                {dp.benefit && (
+                {isMeaningfulPopValue(dp.benefit) && (
                   <div
                     {...makeEdProps('display', 'benefit')}
                     style={{ fontSize: '12px', fontWeight: 700, color: '#64748B', marginTop: '4px' }}
@@ -1001,13 +1002,13 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
   /* ═══════════════════════════════════════════════════════════════════
      [시안 A] 메가 클리어런스 다크볼트 (상단 사선 스트라이프 + 74px 타이틀 + 140px 네온골드 볼트)
      ═══════════════════════════════════════════════════════════════════ */
-  const aHeroPx = calcHeroPriceFontPx(dispHeroNum, isWide ? 116 : 140, 46);
-  const aHeadPx = calcHeadlineFontPx(dp.headline, isWide ? 60 : 74, 34);
+  const aHeroPx = Math.max(12, Math.round(calcHeroPriceFontPx(dispHeroNum, isWide ? 116 : 140, 14) * priceSectorScale));
+  const aHeadPx = Math.max(12, Math.round(calcHeadlineFontPx(dp.headline, isWide ? 60 : 74, 12) * headSectorScale));
 
   return (
     <article
       className="store-pop-artboard"
-      style={{ ...baseBoardStyle, background: '#F8F9FB', color: '#111827' }}
+      style={baseBoardStyle}
     >
       <div
         style={{
@@ -1020,7 +1021,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         style={{
           position: 'relative',
           zIndex: 3,
-          background: '#111318',
+          background: theme.primary,
           color: '#FFFFFF',
           padding: isWide ? '16px 48px' : '20px 48px',
           display: 'flex',
@@ -1057,7 +1058,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           <span
             {...makeEdProps('display', 'badgeText')}
             style={{
-              background: '#FFE600',
+              background: theme.gold,
               color: '#111318',
               fontSize: '15px',
               fontWeight: 900,
@@ -1159,7 +1160,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 <span
                   key={i}
                   style={{
-                    background: '#FFFFFF',
+                    background: ctx.surfaceBg,
                     border: '1px solid #D1D5DB',
                     borderRadius: '99px',
                     padding: '4px 11px',
@@ -1224,7 +1225,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         style={{
           position: 'relative',
           zIndex: 3,
-          background: '#111318',
+          background: theme.primary,
           color: '#FFFFFF',
           padding: isWide ? '16px 48px' : '22px 48px',
           borderTop: `5px solid ${theme.accent}`,

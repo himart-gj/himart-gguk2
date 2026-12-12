@@ -1,6 +1,6 @@
 import React from 'react';
 import { SolutionDiagramKind, WayfindingArrowDir } from './storePopIspConfig';
-import { ensureReadableTextOnBg, isDarkHexColor } from './storePopPaletteAndTypo';
+import { ensureReadableTextOnBg, isDarkHexColor, isMeaningfulPopValue } from './storePopPaletteAndTypo';
 import { calcHeadlineFontPx } from './storePopStudioConfig';
 import { ArtboardSharedCtx, HimartOfficialCiSvg } from './StorePopVectorParts';
 
@@ -397,7 +397,7 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'A') {
     const headPx = Math.round(
-      calcHeadlineFontPx(sl.mainHeadline, isWide ? 42 : 48, 30) * titleScale
+      Math.max(12, Math.round(calcHeadlineFontPx(sl.mainHeadline, isWide ? 42 : 48, 12) * titleScale * ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100)))
     );
 
     return (
@@ -597,7 +597,7 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           {/* 투명 정찰제 시공 가격 볼트 & 안심 체크리스트 (단어 중간 끊김 0%) */}
           <div
             style={{
-              background: isDark ? '#0E121B' : '#FFFFFF',
+              background: surfaceBg,
               borderRadius: '24px',
               padding: isWide ? '18px 26px' : '22px 28px',
               border: `2.5px solid ${theme.gold}`,
@@ -751,7 +751,7 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
      ═══════════════════════════════════════════════════════════════════ */
   if (variant === 'B') {
     const headPx = Math.round(
-      calcHeadlineFontPx(sl.mainHeadline, isWide ? 48 : 58, 34) * titleScale
+      Math.max(12, Math.round(calcHeadlineFontPx(sl.mainHeadline, isWide ? 48 : 58, 12) * titleScale * ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100)))
     );
     const isAudioMode =
       /스피커|미라이|사운드|음성|볼륨|오디오/i.test(
@@ -783,7 +783,7 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                 gap: '10px',
                 padding: '7px 18px',
                 borderRadius: '99px',
-                background: '#059669',
+                background: theme.accent,
                 color: '#FFFFFF',
                 fontSize: '14px',
                 fontWeight: 900,
@@ -986,7 +986,7 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
      [시안 6-C] 1F·2F 층별 동선 · 모바일 상담존 & 모니터 후면 안내 보드
      ═══════════════════════════════════════════════════════════════════ */
   const headPx = Math.round(
-    calcHeadlineFontPx(sl.mainHeadline, isWide ? 44 : 52, 30) * titleScale
+    Math.max(12, Math.round(calcHeadlineFontPx(sl.mainHeadline, isWide ? 44 : 52, 12) * titleScale * ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100)))
   );
 
   return (

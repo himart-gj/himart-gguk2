@@ -2,6 +2,7 @@ import React from 'react';
 import {
   ensureReadableTextOnBg,
   isDarkHexColor,
+  isMeaningfulPopValue,
   splitIntoDesignTiles,
 } from './storePopPaletteAndTypo';
 import {
@@ -46,6 +47,7 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
     makeEdProps,
     renderMasthead,
     renderFooter,
+    thumbnailMode,
     renderTicketNotches,
   } = ctx;
 
@@ -73,13 +75,13 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
       .filter(Boolean)
       .slice(0, 3);
 
-    const dispSale = dh.salePrice ? formatManwonDisplay(dh.salePrice) : '429';
-    const dispList = dh.listPrice ? formatManwonDisplay(dh.listPrice) : '540';
+    const dispSale = isMeaningfulPopValue(dh.salePrice) ? formatManwonDisplay(dh.salePrice) : thumbnailMode ? '429' : '';
+    const dispList = isMeaningfulPopValue(dh.listPrice) ? formatManwonDisplay(dh.listPrice) : thumbnailMode ? '540' : '';
     const heroPx = Math.round(
-      calcHeroPriceFontPx(dispSale, isWide ? 86 : 112, 56) * priceScale
+      calcHeroPriceFontPx(dispSale, isWide ? 86 : 112, 14) * priceScale * ((spec.sectorStyles?.finalPrice?.sizePct ?? 100) / 100)
     );
     const featPx = Math.round(
-      calcHeadlineFontPx(dh.featureOneLine, isWide ? 34 : 40, 26) * titleScale
+      calcHeadlineFontPx(dh.featureOneLine, isWide ? 34 : 40, 12) * titleScale * ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100)
     );
 
     return (
@@ -242,7 +244,7 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
             <div
               style={{
                 position: 'relative',
-                background: isDark ? '#0D1119' : '#FFFFFF',
+                background: surfaceBg,
                 borderRadius: '26px',
                 padding: isWide ? '22px 30px' : '26px 34px',
                 border: `2.5px solid ${theme.gold}`,
@@ -306,7 +308,7 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {dh.listPrice && (
+                  {Boolean(dispList) && (
                     <div>
                       <div style={{ fontSize: '13px', fontWeight: 800, color: subColor }}>
                         정상 출고 기준가
@@ -372,21 +374,24 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                 </div>
               </div>
 
-              <div
-                {...makeEdProps('dockHand', 'cardBenefitNote')}
-                style={{
-                  fontSize: '14.5px',
-                  fontWeight: 700,
-                  color: subColor,
-                  borderTop: `1px dashed ${lineColor}`,
-                  paddingTop: '10px',
-                }}
-              >
-                • {dh.cardBenefitNote}
-              </div>
+              {isMeaningfulPopValue(dh.cardBenefitNote) && (
+                <div
+                  {...makeEdProps('dockHand', 'cardBenefitNote')}
+                  style={{
+                    fontSize: '14.5px',
+                    fontWeight: 700,
+                    color: subColor,
+                    borderTop: `1px dashed ${lineColor}`,
+                    paddingTop: '10px',
+                  }}
+                >
+                  • {dh.cardBenefitNote}
+                </div>
+              )}
             </div>
 
-            {/* 가전 구독 전환 시 월 체감가 */}
+            {/* 가전 구독 전환 시 월 체감가 (미입력·0원일 때는 자동 숨김) */}
+            {isMeaningfulPopValue(dh.subMonthlyText) && (
             <div
               style={{
                 background: isDark
@@ -447,10 +452,11 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {dh.subMonthlyText || '월 49,900원'}
+                  {dh.subMonthlyText}
                 </div>
               </div>
             </div>
+            )}
           </section>
 
           {/* 3. 하단 통합 가전수리 올케어 안심 바 */}
@@ -556,8 +562,8 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
   const frameOnText = ensureReadableTextOnBg('#FFFFFF', frameBg, 4.5);
   const kickerHighlight = isDarkHexColor(frameBg) ? '#FDE047' : frameOnText;
 
-  const listWonStr = formatMarkerWonString(dh.listPrice, '5,400,000');
-  const saleWonStr = formatMarkerWonString(dh.salePrice, '4,290,000');
+  const listWonStr = isMeaningfulPopValue(dh.listPrice) ? formatMarkerWonString(dh.listPrice, '') : thumbnailMode ? '5,400,000' : '';
+  const saleWonStr = isMeaningfulPopValue(dh.salePrice) ? formatMarkerWonString(dh.salePrice, '') : thumbnailMode ? '4,290,000' : '';
   const markerPricePx = Math.round(
     (saleWonStr.length >= 10 ? 100 : 114) * (isWide ? 0.78 : 1) * priceScale
   );
@@ -704,7 +710,7 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                     width: `${tileBoxSize}px`,
                     height: `${tileBoxSize}px`,
                     borderRadius: '18px',
-                    background: '#FFFFFF',
+                    background: surfaceBg,
                     color: isDarkHexColor(frameBg) ? frameBg : '#0F172A',
                     display: 'flex',
                     alignItems: 'center',
@@ -759,7 +765,7 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           zIndex: 2,
           flex: 1,
           minHeight: 0,
-          background: '#FFFFFF',
+          background: surfaceBg,
           color: '#111827',
           borderRadius: '28px',
           boxShadow: 'inset 0 2px 8px rgba(15,23,42,0.06), 0 20px 42px rgba(0,0,0,0.26)',
@@ -851,7 +857,7 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                     marginTop: '12px',
                     padding: '7px 20px',
                     borderRadius: '99px',
-                    background: '#FEF3C7',
+                    background: theme.gold,
                     border: '1.5px solid #FDE68A',
                     color: '#92400E',
                     fontSize: isWide ? '17px' : '19.5px',
@@ -892,7 +898,7 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                     style={{
                       padding: '5px 15px',
                       borderRadius: '99px',
-                      background: '#DC2626',
+                      background: priceColor,
                       color: '#FFFFFF',
                       fontSize: '16px',
                       fontWeight: 900,
@@ -904,7 +910,7 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                   </span>
                 )}
 
-                {dh.listPrice && (
+                {Boolean(listWonStr) && (
                   <div
                     style={{
                       position: 'relative',
@@ -1054,7 +1060,7 @@ export const StorePopArtboardDockHand: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                 style={{
                   padding: '6px 15px',
                   borderRadius: '99px',
-                  background: '#0F172A',
+                  background: headerBg,
                   color: '#FFFFFF',
                   fontSize: '13.5px',
                   fontWeight: 900,

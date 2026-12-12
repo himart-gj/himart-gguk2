@@ -1,4 +1,5 @@
 import React from 'react';
+import { PopSectorKey } from './storePopPaletteAndTypo';
 import {
   MonthlyThemeToken,
   PackageStageItem,
@@ -30,6 +31,7 @@ export interface ArtboardSharedCtx {
   numberFontFamily: string;
   titleScale: number;
   priceScale: number;
+  secStyle: (sector: PopSectorKey, base?: React.CSSProperties) => React.CSSProperties;
   baseBoardStyle: React.CSSProperties;
   ornamentLayer: React.ReactNode;
   interactive: boolean;

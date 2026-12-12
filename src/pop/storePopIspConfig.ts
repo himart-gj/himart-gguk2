@@ -7,6 +7,86 @@ export type StorePopHubMenuId =
   | 'edge_cutting'
   | 'solution_exp';
 
+/**
+ * 1단계 최상단 7대 판매·목적 유형 (선택한 유형에 속하는 디자인 시안·입력 스텝·출력 규격만 노출)
+ */
+export type PopPrimaryCategory =
+  | 'general_single'
+  | 'sub_single'
+  | 'general_set'
+  | 'sub_set'
+  | 'compare'
+  | 'cutting'
+  | 'explain';
+
+export interface PopPrimaryCategoryMeta {
+  id: PopPrimaryCategory;
+  shortLabel: string;
+  title: string;
+  desc: string;
+  hasBenefitCalcStep: boolean;
+  allowsTvVideoOutput: boolean;
+}
+
+export const POP_PRIMARY_CATEGORIES: readonly PopPrimaryCategoryMeta[] = [
+  {
+    id: 'general_single',
+    shortLabel: '일반 단품',
+    title: '일반 단품 판매 (쇼카드 · 가격표 도크 · 손글씨)',
+    desc: '단품 행사가·즉시할인·L.POINT·캐시백 혜택 쇼카드 및 전자가격표 옆 도크·손글씨 특가',
+    hasBenefitCalcStep: true,
+    allowsTvVideoOutput: true,
+  },
+  {
+    id: 'sub_single',
+    shortLabel: '구독 단품',
+    title: '구독 단품 판매 (36·60개월 월 체감가)',
+    desc: '36개월·60개월 가전 구독 월 기본료 + 제휴카드 + Hi구독플러스 결합 월 체감가 전용 POP',
+    hasBenefitCalcStep: true,
+    allowsTvVideoOutput: true,
+  },
+  {
+    id: 'general_set',
+    shortLabel: '일반 세트',
+    title: '일반 다품목 세트 (혼수 · 입주 · 동시구매)',
+    desc: '여러 품목 실사 누끼 무대 배치 + 세트 합산 기준가 대비 즉시할인·포인트·캐시백 패키지 POP',
+    hasBenefitCalcStep: true,
+    allowsTvVideoOutput: true,
+  },
+  {
+    id: 'sub_set',
+    shortLabel: '구독 세트',
+    title: '구독 다품목 세트 (36·60개월 맞춤 & +0원 결합)',
+    desc: '품목별 36·60개월 구독 조합 + 제휴카드 + Hi구독플러스 + 소형가전 0원 결합 패키지 POP',
+    hasBenefitCalcStep: true,
+    allowsTvVideoOutput: true,
+  },
+  {
+    id: 'compare',
+    shortLabel: '비교표',
+    title: '인기 모델 · 스펙 비교표 (4대 스타일)',
+    desc: 'AI가 품목에 맞는 비교항목과 모델별 스펙·누끼까지 자동 채워주는 4종 비교 매트릭스',
+    hasBenefitCalcStep: false,
+    allowsTvVideoOutput: true,
+  },
+  {
+    id: 'cutting',
+    shortLabel: '커팅',
+    title: '팝아트 · 기품 타이포 커팅 POP (글자 연동 외곽선)',
+    desc: '네모 박스 없이 글자 모양을 따라 입체 외곽선과 오릴 칼선이 살아 움직이는 6종 다이컷 스티커',
+    hasBenefitCalcStep: false,
+    allowsTvVideoOutput: false,
+  },
+  {
+    id: 'explain',
+    shortLabel: '설명형',
+    title: '설치솔루션 · LIVE 체험 · 매장 동선 안내',
+    desc: '슬림수전·무타공 TV 단면 도해, 상시 작동 체험존 유도, 층별 매장 동선 안내 보드',
+    hasBenefitCalcStep: false,
+    allowsTvVideoOutput: false,
+  },
+];
+
 export interface StorePopHubMenuMeta {
   id: StorePopHubMenuId;
   num: string;
@@ -54,31 +134,31 @@ export const STORE_POP_HUB_MENUS: readonly StorePopHubMenuMeta[] = [
   {
     id: 'compare_best3',
     num: '03',
-    badge: '비교표 단일 그리드 통일 · 순위 동기화',
-    variantCountLabel: '3종 시안',
-    title: 'BEST 3 · VS 스펙 비교 보드',
-    subtitle: 'A3 가로 상단 홀더형 · A3 세로 철제 스탠드형 · 1:1 라이벌 VS 맞대결 보드',
-    desc: '코너마다 중구난방이던 스펙 비교표를 하나의 시그니처 그리드로 통일하고, 1·2·3위 짝꿍 컷팅 POP까지 원클릭으로 세트를 맞춥니다.',
+    badge: '4대 스타일 · AI 스펙표 자동 채움',
+    variantCountLabel: '4종 시안',
+    title: 'BEST 3 · VS · 라인업 비교 보드',
+    subtitle: 'TOP 3 포디움 · 1:1 라이벌 VS · 3단계 등급 가이드 · 백화점 체크리스트 매트릭스',
+    desc: 'AI가 품목에 맞는 비교항목과 모델별 스펙을 자동 완성하고, 1·2·3위 팝아트 커팅 POP까지 원클릭으로 세트를 맞춥니다.',
     defaultMood: 'objet',
     defaultFormat: 'A3 가로 · A3→A4 2장분할 · A3 세로',
     highlights: [
-      '우위 스펙 포인트 하이라이트 & 하단 타깃별 한 줄 추천 결론',
-      '비교표 작성 즉시 1·2·3위 짝꿍 컷팅 POP 시트 원클릭 동시 생성',
+      '품목 맞춤 비교항목 5줄 + 모델별 스펙·누끼 AI 원클릭 완성',
+      '비교표 작성 즉시 1·2·3위 팝아트 커팅 POP 시트 원클릭 세트 생성',
     ],
   },
   {
     id: 'edge_cutting',
     num: '04',
-    badge: '순정 엠블럼 퀄리티 · 모서리 입체 돌출',
-    variantCountLabel: '4종 시안',
-    title: '엣지 컷팅 POP 멀티시트',
-    subtitle: '메탈릭 크라운 1·2·3위 · 큐레이션 실드 · 모던 말풍선 · 치수·효율 테크 배지',
-    desc: '만화풍 스티커 대신 프리미엄 가전 모서리에 어울리는 메탈릭 엠블럼과 말풍선을 외곽 재단선·하단 1/3 입체 부착 가이드와 함께 다중 배치합니다.',
-    defaultMood: 'stone',
-    defaultFormat: '컷팅 A3 6분할(130mm) · A4 4분할',
+    badge: '네모박스 ZERO · 글자 연동 팝아트 다이컷',
+    variantCountLabel: '6종 시안',
+    title: '팝아트 · 기품 타이포 커팅 POP',
+    subtitle: '크라운 3D 순위 · 선버스트 폭발 · 로얄 월계수 · 샤우팅 말풍선 · 테크 빅넘버 · 실사결합',
+    desc: '글자가 바뀌면 입체 외곽선과 화이트 칼선 자체가 글자 모양을 따라 움직이는 6종 다이컷 팝아트 엠블럼입니다.',
+    defaultMood: 'pop_trend',
+    defaultFormat: 'A4 4·6분할 · A3 4·6분할',
     highlights: [
-      'A3 1장 6개(130×130mm) · A4 1장 4개 외곽 오릴 선 자동 생성',
-      '본사 기준 준수용 하단 1/3 모서리 입체 부착 가이드 탭(ON/OFF)',
+      'A4 4분할/6분할 · A3 4분할/6분할 세분화 및 칸별 개별/동일 복사 전환',
+      '글자 윤곽선 추종 다이컷 칼선 + 하단 1/3 모서리 입체 부착 가이드',
     ],
   },
   {
@@ -103,7 +183,7 @@ export type HandWriteRenderMode = 'marker_print' | 'blank_sheet';
 
 export interface DockHandPopFields {
   topTargetKicker: string;
-  tileKeyword: string; // 예: '단독특가' -> [단][독][특][가] 자동 타일화
+  tileKeyword: string;
   twoLineSubHeadline: string;
   handWriteMode: HandWriteRenderMode;
   brandCat: string;
@@ -128,36 +208,39 @@ export function createDefaultDockHandFields(): DockHandPopFields {
     tileKeyword: '단독특가',
     twoLineSubHeadline: '매니저 특별배정 한정 혜택',
     handWriteMode: 'marker_print',
-    brandCat: 'SAMSUNG · 85형 Micro RGB 4K TV',
-    modelCode: 'KQ85F8500AFXKR',
-    featureOneLine: '낮에도 빛 반사 없는 무반사 패널 · AI 화질 업스케일링 프로',
-    specPills: '무반사 매트 디스플레이, 5년 무상보증 적용, 전문기사 무료배송',
-    listPrice: '540',
-    salePrice: '429',
+    brandCat: '삼성 Micro RGB 75형 4K AI TV',
+    modelCode: 'KQ75RH85AFXKR',
+    featureOneLine: '낮에도 형광등 비침 없는 압도적 컬러볼륨 · 무타공 시공 가능',
+    specPills: '2026 NEW, Tizen OS 7년 업그레이드, 무반사 글레어프리',
+    listPrice: '540만원',
+    salePrice: '429만원',
     subMonthlyText: '월 49,900원',
-    subPeriodNote: '60개월 구독 · 제휴카드+프리드 결합 기준',
-    cardBenefitNote: '제휴카드 최대 35만 캐시백 · 전월 실적 조건 충족 시',
+    subPeriodNote: '60개월 가전구독 · 무상케어 포함',
+    cardBenefitNote: '제휴카드 전월 실적 충족 기준',
     showAllCareBar: true,
     allCarePrice: '50,000원',
-    allCareTitle: '가전수리 올케어 안심보장',
-    allCareDesc: '어디서 샀든 우리집 가전 최대 34개 · 2년간 수리비 걱정 끝',
+    allCareTitle: '가전수리 올케어 동시 가입 가능',
+    allCareDesc: '집에 쓰던 가전 포함 34개 품목 고장 수리비 안심 보장',
     customImg: '',
   };
 }
 
-// ==================== 메뉴 3: BEST 3 · VS 스펙 비교 보드 ====================
+// ==================== 메뉴 3: BEST 3 · VS · 라인업 비교 보드 (4대 스타일) ====================
 export interface CompareModelColumn {
   id: string;
-  rankNum: 1 | 2 | 3;
+  rankNum: 1 | 2 | 3 | 4;
   rankBadge: string;
+  tierTag?: string; // 스타일 C: '실속 입문형' | '매장 최다판매 BEST' | '최고급 플래그십'
   brand: string;
   modelName: string;
   modelCode: string;
   customImg: string;
   summaryChips: string;
   specValues: [string, string, string, string, string];
-  winnerRows: number[]; // 0~4 강조할 우위 스펙 행 인덱스
+  winnerRows: number[];
+  basePriceText?: string;
   salePriceText: string;
+  subPeriod?: 36 | 60;
   subMonthlyText: string;
   recommendTarget: string;
   recommendReason: string;
@@ -167,17 +250,48 @@ export interface CompareBest3PopFields {
   categoryTag: string;
   boardTitle: string;
   boardSubtitle: string;
+  /** 스타일 D(체크리스트 매트릭스)에서 3개 또는 4개 모델 비교 선택 (기본 3) */
+  modelCount?: 3 | 4;
   specRowLabels: [string, string, string, string, string];
-  models: [CompareModelColumn, CompareModelColumn, CompareModelColumn];
+  models: CompareModelColumn[];
   vsHighlightLabel: string;
   bottomNotice: string;
+}
+
+export function createDefaultFourthCompareModel(): CompareModelColumn {
+  return {
+    id: 'cmp_4',
+    rankNum: 4,
+    rankBadge: '실속 추천',
+    tierTag: '합리적 가성비',
+    brand: 'SAMSUNG',
+    modelName: '비스포크 그랑데 AI 원바디',
+    modelCode: 'WF24CB8650BW',
+    customImg: '',
+    summaryChips: '직렬 원바디 컨트롤, 에너지 1등급',
+    specValues: [
+      '세탁 24kg / 건조 20kg',
+      '하이브리드 히트펌프 제습',
+      '대화형 올인원 컨트롤',
+      '686 × 1,890 × 860 mm',
+      '합리적 예산으로 맞추는 대용량 원바디',
+    ],
+    winnerRows: [3],
+    basePriceText: '',
+    salePriceText: '279만원',
+    subPeriod: 60,
+    subMonthlyText: '구독 월 31,900원',
+    recommendTarget: '합리적 예산으로 검증된 상하 직렬 세탁건조기를 찾는 분',
+    recommendReason: '뛰어난 가성비와 에너지 소비효율 1등급 절전 설계',
+  };
 }
 
 export function createDefaultCompareBest3Fields(): CompareBest3PopFields {
   return {
     categoryTag: 'LOTTE HIMART GYEONGGI-GWANGJU · CURATION',
-    boardTitle: '올인원 세탁건조기 BEST 3 한눈에 비교',
-    boardSubtitle: '세탁·건조 용량부터 열교환 건조 기술, 분리세탁 여부까지 매대에서 바로 비교하세요',
+    boardTitle: '올인원 세탁건조기 인기 라인업 한눈에 비교',
+    boardSubtitle: '세탁·건조 용량부터 건조 기술, 분리세탁 여부까지 매대에서 바로 비교해 보세요',
+    modelCount: 3,
     specRowLabels: [
       '세탁 / 건조 용량',
       '핵심 건조 방식',
@@ -190,6 +304,7 @@ export function createDefaultCompareBest3Fields(): CompareBest3PopFields {
         id: 'cmp_1',
         rankNum: 1,
         rankBadge: '판매 1위',
+        tierTag: '매장 최다판매 BEST',
         brand: 'SAMSUNG',
         modelName: '비스포크 AI 콤보',
         modelCode: 'WD25DB8995BZ',
@@ -203,7 +318,9 @@ export function createDefaultCompareBest3Fields(): CompareBest3PopFields {
           '세탁 후 세제함 자동개폐 · 69분 쾌속',
         ],
         winnerRows: [0, 2],
+        basePriceText: '419만원',
         salePriceText: '374만원',
+        subPeriod: 60,
         subMonthlyText: '구독 월 42,900원',
         recommendTarget: '킹사이즈 겨울 이불까지 한 번에 끝내고 싶은 분',
         recommendReason: '20kg 최대 건조용량과 직관적인 대형 스크린 조작',
@@ -212,6 +329,7 @@ export function createDefaultCompareBest3Fields(): CompareBest3PopFields {
         id: 'cmp_2',
         rankNum: 2,
         rankBadge: '판매 2위',
+        tierTag: '최고급 플래그십',
         brand: 'LG전자',
         modelName: '트롬 오브제 AI 워시콤보',
         modelCode: 'FH25EAE',
@@ -225,7 +343,9 @@ export function createDefaultCompareBest3Fields(): CompareBest3PopFields {
           '하단 +4kg 미니워시 동시 분리세탁',
         ],
         winnerRows: [1, 4],
+        basePriceText: '469만원',
         salePriceText: '434만원',
+        subPeriod: 60,
         subMonthlyText: '구독 월 51,900원',
         recommendTarget: '아기 옷·속옷·수건을 동시 분리세탁하고 싶은 분',
         recommendReason: '올인원 편의성에 하단 4kg 미니워시 위생 분리 결합',
@@ -234,6 +354,7 @@ export function createDefaultCompareBest3Fields(): CompareBest3PopFields {
         id: 'cmp_3',
         rankNum: 3,
         rankBadge: '판매 3위',
+        tierTag: '실속 베스트셀러',
         brand: 'LG전자',
         modelName: '트롬 오브제 워시타워',
         modelCode: 'WL22GEHU',
@@ -247,15 +368,18 @@ export function createDefaultCompareBest3Fields(): CompareBest3PopFields {
           '세탁과 건조 동시 가동 · 트루스팀 탈취',
         ],
         winnerRows: [0, 4],
+        basePriceText: '379만원',
         salePriceText: '341만원',
+        subPeriod: 60,
         subMonthlyText: '구독 월 38,900원',
         recommendTarget: '빨래량이 많아 세탁·건조를 동시에 돌려야 하는 다인 가족',
         recommendReason: '대기 시간 없는 상·하단 동시 운전과 스팀 위생 케어',
       },
+      createDefaultFourthCompareModel(),
     ],
     vsHighlightLabel: '경기광주점 고객 최다 고민 양대 플래그십 맞대결',
     bottomNotice:
-      '※ 진열된 실물 상품 상단의 1·2·3위 엠블럼 태그로 위치를 바로 확인하실 수 있습니다. (슬림수전 맞춤시공 상담 가능)',
+      '※ 진열된 실물 상품 상단의 1·2·3위 엠블럼 태그로 위치를 바로 확인하실 수 있습니다.',
   };
 }
 
@@ -281,6 +405,7 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
       categoryTag: 'LOTTE HIMART GYEONGGI-GWANGJU · TV GALLERY',
       boardTitle: '프리미엄 대형 TV 패널별 BEST 3 비교',
       boardSubtitle: '거실 채광과 시청 환경에 꼭 맞는 최적의 화질 기술을 한눈에 비교해 보세요',
+      modelCount: 3,
       specRowLabels: [
         '디스플레이 패널 기술',
         '낮 시간 빛 반사 제어',
@@ -293,6 +418,7 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
           id: 'tv_1',
           rankNum: 1,
           rankBadge: '판매 1위',
+          tierTag: '최고급 플래그십',
           brand: 'LG전자',
           modelName: '올레드 evo 4K TV',
           modelCode: 'OLED77C5KNA',
@@ -307,6 +433,7 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
           ],
           winnerRows: [0, 3],
           salePriceText: '404만원',
+          subPeriod: 60,
           subMonthlyText: '구독 월 48,900원',
           recommendTarget: '영화·OTT·콘솔 게임을 최고의 몰입감으로 즐기시는 분',
           recommendReason: '백라이트 번짐 없는 압도적 블랙과 초슬림 밀착 디자인',
@@ -315,6 +442,7 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
           id: 'tv_2',
           rankNum: 2,
           rankBadge: '판매 2위',
+          tierTag: '매장 최다판매 BEST',
           brand: 'SAMSUNG',
           modelName: 'Micro RGB · Neo QLED',
           modelCode: 'KQ75RH85AFXKR',
@@ -329,6 +457,7 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
           ],
           winnerRows: [1, 2],
           salePriceText: '359만원',
+          subPeriod: 60,
           subMonthlyText: '구독 월 41,900원',
           recommendTarget: '남향 밝은 거실에서 낮 시간 TV 시청이 많으신 가족',
           recommendReason: '창문·조명 비침을 잡아주는 무반사 패널과 압도적 밝기',
@@ -337,6 +466,7 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
           id: 'tv_3',
           rankNum: 3,
           rankBadge: '판매 3위',
+          tierTag: '실속 대화면 추천',
           brand: 'TCL',
           modelName: 'SQD-Mini LED 초대형 TV',
           modelCode: '85C7L',
@@ -351,10 +481,12 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
           ],
           winnerRows: [4],
           salePriceText: '249만원',
-          subMonthlyText: '무상 A/S 연장 가능',
+          subPeriod: 60,
+          subMonthlyText: '',
           recommendTarget: '합리적인 가격에 85인치 이상 초대형 화면을 원하시는 분',
           recommendReason: '동급 인치 대비 뛰어난 가격 경쟁력과 B&O 사운드 탑재',
         },
+        createDefaultFourthCompareModel(),
       ],
       vsHighlightLabel: '자발광 OLED 블랙 vs 무반사 Micro RGB 고휘도 맞대결',
       bottomNotice:
@@ -369,6 +501,7 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
       categoryTag: 'LOTTE HIMART GYEONGGI-GWANGJU · KITCHEN BEST',
       boardTitle: '음식물처리기 인기 BEST 3 정밀 비교',
       boardSubtitle: '처리 용량부터 소음, 탈취 필터 구조까지 우리 집 주방에 맞는 모델을 골라보세요',
+      modelCount: 3,
       specRowLabels: [
         '처리 방식 · 감량률',
         '1회 처리 용량',
@@ -381,6 +514,7 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
           id: 'kit_1',
           rankNum: 1,
           rankBadge: '판매 1위',
+          tierTag: '매장 최다판매 BEST',
           brand: 'CUCKOO',
           modelName: '쿠쿠 에코웨일 MEGA',
           modelCode: 'CFD-D301DCNW',
@@ -395,6 +529,7 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
           ],
           winnerRows: [1, 4],
           salePriceText: '54.9만원',
+          subPeriod: 36,
           subMonthlyText: '구독 월 15,900원',
           recommendTarget: '3~4인 가족이라 하루 음식물 배출량이 넉넉한 가정',
           recommendReason: '3L 대용량 건조분쇄와 구독 필터 정기 케어 지원',
@@ -403,6 +538,7 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
           id: 'kit_2',
           rankNum: 2,
           rankBadge: '판매 2위',
+          tierTag: '슬림 저소음 인기',
           brand: 'MINIX',
           modelName: '미닉스 더 플렌더 PRO',
           modelCode: 'MNFD-120G',
@@ -417,7 +553,8 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
           ],
           winnerRows: [3, 4],
           salePriceText: '46.9만원',
-          subMonthlyText: '제휴카드 즉시할인',
+          subPeriod: 36,
+          subMonthlyText: '',
           recommendTarget: '조리대 공간이 좁은 신혼부부 · 1~2인 가구',
           recommendReason: '한 뼘 폭의 슬림한 미니멀 디자인과 도서관급 저소음',
         },
@@ -425,6 +562,7 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
           id: 'kit_3',
           rankNum: 3,
           rankBadge: '판매 3위',
+          tierTag: '강력 분쇄 실속형',
           brand: 'CUCHEN',
           modelName: '쿠첸 제로핏 3L',
           modelCode: 'CFD-C300W',
@@ -439,10 +577,12 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
           ],
           winnerRows: [0],
           salePriceText: '49.9만원',
-          subMonthlyText: '올케어 보증 가능',
+          subPeriod: 36,
+          subMonthlyText: '',
           recommendTarget: '단단한 음식물까지 부피를 확실히 줄이고 싶은 분',
           recommendReason: '최대 96% 감량률의 강력한 분쇄력과 간편한 내솥 관리',
         },
+        createDefaultFourthCompareModel(),
       ],
       vsHighlightLabel: '3L 패밀리 대용량 vs 19.5cm 초슬림 저소음 맞대결',
       bottomNotice: '※ 진열 상품 상단 1·2·3위 태그와 실제 내솥 크기를 직접 열어 확인해 보세요.',
@@ -450,21 +590,32 @@ export const COMPARE_CATEGORY_PRESETS: readonly CompareCategoryPreset[] = [
   },
 ];
 
-// ==================== 메뉴 4: 엣지 컷팅 POP 멀티시트 ====================
+// ==================== 메뉴 4: 팝아트 · 기품 타이포 커팅 POP 멀티시트 ====================
+export type CuttingPopStyleCode = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+
 export interface CuttingBadgeItem {
   id: string;
-  rankNum: 0 | 1 | 2 | 3; // 1=골드1위, 2=실버2위, 3=브론즈3위, 0=일반강조
-  topKicker: string; // 예: '롯데하이마트 경기광주점'
-  categoryLabel: string; // 예: '프리미엄 TV'
-  mainTitle: string; // 예: '판매 1위'
-  subCopy: string; // 예: 'OLED77C5 · 압도적 화질'
-  metricBig: string; // 치수/등급형 시안 D용 (예: '58cm', '1등급')
+  rankNum: 0 | 1 | 2 | 3; // 1=골드1위, 2=실버블루2위, 3=브론즈3위, 0=테마컬러 강조
+  topKicker: string;
+  categoryLabel: string;
+  mainTitle: string;
+  subCopy: string;
+  metricBig: string;
+  /** 칸별 개별 스타일 오버라이드 (미지정 시 시트 대표 스타일 적용) */
+  styleOverride?: CuttingPopStyleCode;
+  /** 스타일 F(실사 제품 누끼 + 타이포 결합형) 전용 제품 누끼 이미지 */
+  customImg?: string;
+  modelCode?: string;
+  /** 글자 기울기 각도 (-15 ~ +15도) */
+  tiltDeg?: number;
 }
 
 export interface EdgeCuttingPopFields {
   sheetGrid: '6up' | '4up';
+  /** 'duplicate_first': 1번 칸 내용을 시트 전체 칸에 동일 복제 / 'individual': 칸마다 다른 문구·순위 모아 찍기 */
+  fillMode?: 'duplicate_first' | 'individual';
   showCutLine: boolean;
-  showFoldGuide: boolean; // 하단 1/3 모서리 입체 돌출 테이프 가이드 탭
+  showFoldGuide: boolean;
   badges: [
     CuttingBadgeItem,
     CuttingBadgeItem,
@@ -478,69 +629,79 @@ export interface EdgeCuttingPopFields {
 export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
   return {
     sheetGrid: '6up',
+    fillMode: 'individual',
     showCutLine: true,
     showFoldGuide: true,
     badges: [
       {
         id: 'cut_1',
         rankNum: 1,
-        topKicker: '롯데하이마트 경기광주점',
-        categoryLabel: '프리미엄 TV',
+        topKicker: '경기광주점 BEST',
+        categoryLabel: '올인원 세탁건조기',
         mainTitle: '판매 1위',
-        subCopy: '고객 최다 선택 베스트셀러',
-        metricBig: 'NO.1',
+        subCopy: '후회 없는 최다 선택!',
+        metricBig: 'BEST 1',
+        tiltDeg: -5,
       },
       {
         id: 'cut_2',
         rankNum: 2,
-        topKicker: '롯데하이마트 경기광주점',
-        categoryLabel: '프리미엄 TV',
+        topKicker: '경기광주점 BEST',
+        categoryLabel: '올인원 세탁건조기',
         mainTitle: '판매 2위',
-        subCopy: '밝은 거실 무반사 추천모델',
-        metricBig: 'NO.2',
+        subCopy: '미니워시 분리세탁 인기!',
+        metricBig: 'BEST 2',
+        tiltDeg: -4,
       },
       {
         id: 'cut_3',
         rankNum: 3,
-        topKicker: '롯데하이마트 경기광주점',
-        categoryLabel: '프리미엄 TV',
+        topKicker: '경기광주점 BEST',
+        categoryLabel: '올인원 세탁건조기',
         mainTitle: '판매 3위',
-        subCopy: '초대형 대화면 가성비 히트',
-        metricBig: 'NO.3',
+        subCopy: '동시가동 실속 베스트!',
+        metricBig: 'BEST 3',
+        tiltDeg: -4,
       },
       {
         id: 'cut_4',
         rankNum: 0,
-        topKicker: 'MANAGER CURATION',
-        categoryLabel: '점장 특별배정',
-        mainTitle: '강력 추천',
-        subCopy: '후회 없는 실사용 만족도 1등',
-        metricBig: 'PICK',
+        topKicker: 'MANAGER PICK',
+        categoryLabel: '매니저 특별배정',
+        mainTitle: '점장추천!',
+        subCopy: '실사용 만족도 압도적 1등',
+        metricBig: 'PICK!',
+        styleOverride: 'C',
+        tiltDeg: -3,
       },
       {
         id: 'cut_5',
         rankNum: 0,
-        topKicker: 'SPACE SOLUTION',
-        categoryLabel: '좁은 다용도실 OK',
-        mainTitle: '슬림핏 설치',
-        subCopy: '슬림수전 시공으로 깔끔 해결',
-        metricBig: '58cm',
+        topKicker: 'SPECIAL HOT DEAL',
+        categoryLabel: '오늘만 추가혜택',
+        mainTitle: '단독특가!',
+        subCopy: '제휴카드 + 캐시백 총동원',
+        metricBig: 'SALE!',
+        styleOverride: 'B',
+        tiltDeg: -6,
       },
       {
         id: 'cut_6',
         rankNum: 0,
-        topKicker: 'SMART LIVING',
-        categoryLabel: '원룸 · 오피스텔',
-        mainTitle: '1인가구 추천',
-        subCopy: '공간 차지 없는 실속 인기템',
+        topKicker: 'ENERGY SAVING',
+        categoryLabel: '전기세 걱정 끝!',
+        mainTitle: '초고효율 1등급',
+        subCopy: '365일 안심 절전 설계',
         metricBig: '1등급',
+        styleOverride: 'E',
+        tiltDeg: -4,
       },
     ],
   };
 }
 
 /**
- * BEST 3 비교표의 1·2·3위 모델을 1초 만에 엣지 컷팅 POP 6종 시트로 동기화 (본사 검수 순위 불일치 0% 보장)
+ * 비교표의 1·2·3위 모델을 1초 만에 팝아트 다이컷 커팅 POP 시트로 복제 연동
  */
 export function buildCompanionCuttingFromCompare(
   cmp: CompareBest3PopFields,
@@ -551,66 +712,87 @@ export function buildCompanionCuttingFromCompare(
   const shortCat =
     cmp.boardTitle
       .replace(/BEST\s*3.*/i, '')
-      .replace(/인기|정밀|패널별|한눈에|비교/g, '')
+      .replace(/인기|정밀|패널별|라인업|한눈에|비교/g, '')
       .trim() || '주력가전';
-  const [m1, m2, m3] = cmp.models;
+  const m1 = cmp.models[0] || createDefaultCompareBest3Fields().models[0];
+  const m2 = cmp.models[1] || createDefaultCompareBest3Fields().models[1];
+  const m3 = cmp.models[2] || createDefaultCompareBest3Fields().models[2];
 
   return {
     ...base,
+    fillMode: 'individual',
     badges: [
       {
         id: 'cut_1',
         rankNum: 1,
-        topKicker: `롯데하이마트 ${branchName}`,
+        topKicker: `${branchName} BEST`,
         categoryLabel: shortCat,
         mainTitle: '판매 1위',
-        subCopy: `${m1.brand} ${m1.modelName}`,
-        metricBig: '1위',
+        subCopy: `${m1.brand} ${m1.modelName}`.trim(),
+        metricBig: 'BEST 1',
+        customImg: m1.customImg || '',
+        modelCode: m1.modelCode || '',
+        styleOverride: m1.customImg ? 'F' : 'A',
+        tiltDeg: -5,
       },
       {
         id: 'cut_2',
         rankNum: 2,
-        topKicker: `롯데하이마트 ${branchName}`,
+        topKicker: `${branchName} BEST`,
         categoryLabel: shortCat,
         mainTitle: '판매 2위',
-        subCopy: `${m2.brand} ${m2.modelName}`,
-        metricBig: '2위',
+        subCopy: `${m2.brand} ${m2.modelName}`.trim(),
+        metricBig: 'BEST 2',
+        customImg: m2.customImg || '',
+        modelCode: m2.modelCode || '',
+        styleOverride: m2.customImg ? 'F' : 'A',
+        tiltDeg: -4,
       },
       {
         id: 'cut_3',
         rankNum: 3,
-        topKicker: `롯데하이마트 ${branchName}`,
+        topKicker: `${branchName} BEST`,
         categoryLabel: shortCat,
         mainTitle: '판매 3위',
-        subCopy: `${m3.brand} ${m3.modelName}`,
-        metricBig: '3위',
+        subCopy: `${m3.brand} ${m3.modelName}`.trim(),
+        metricBig: 'BEST 3',
+        customImg: m3.customImg || '',
+        modelCode: m3.modelCode || '',
+        styleOverride: m3.customImg ? 'F' : 'A',
+        tiltDeg: -4,
       },
       {
         id: 'cut_4',
         rankNum: 0,
-        topKicker: `${branchName} 핵심 포인트`,
+        topKicker: m1.brand,
         categoryLabel: m1.modelName,
-        mainTitle: (m1.summaryChips.split(',')[0] || '베스트 추천').trim(),
+        mainTitle: (m1.summaryChips.split(',')[0] || '점장 강력추천!').trim(),
         subCopy: m1.salePriceText ? `특별혜택가 ${m1.salePriceText}` : m1.recommendReason,
-        metricBig: 'BEST',
+        metricBig: 'PICK!',
+        styleOverride: 'D',
+        tiltDeg: -4,
       },
       {
         id: 'cut_5',
         rankNum: 0,
-        topKicker: `${branchName} 핵심 포인트`,
+        topKicker: m2.brand,
         categoryLabel: m2.modelName,
-        mainTitle: (m2.summaryChips.split(',')[0] || '인기 추천').trim(),
+        mainTitle: (m2.summaryChips.split(',')[0] || '인기 급상승!').trim(),
         subCopy: m2.salePriceText ? `특별혜택가 ${m2.salePriceText}` : m2.recommendReason,
-        metricBig: 'HOT',
+        metricBig: 'HOT!',
+        styleOverride: 'B',
+        tiltDeg: -5,
       },
       {
         id: 'cut_6',
         rankNum: 0,
-        topKicker: `${branchName} 안심 혜택`,
-        categoryLabel: '가전수리 올케어',
-        mainTitle: '34개 품목 보장',
-        subCopy: '어디서 산 가전이든 수리비 걱정 끝',
-        metricBig: '5만원',
+        topKicker: `${branchName} 보증`,
+        categoryLabel: shortCat,
+        mainTitle: '점장추천!',
+        subCopy: '실물 비교 후 맞춤 혜택 상담',
+        metricBig: 'VIP',
+        styleOverride: 'C',
+        tiltDeg: -3,
       },
     ],
   };
@@ -806,6 +988,7 @@ export interface Isp30CornerPreset {
   circleNum: string;
   cornerName: string;
   shotTitle: string;
+  primaryCategory?: PopPrimaryCategory;
   hubMenu: StorePopHubMenuId;
   tpl:
     | 'everyday'
@@ -816,7 +999,7 @@ export interface Isp30CornerPreset {
     | 'compare_best3'
     | 'edge_cutting'
     | 'solution_exp';
-  variant: 'A' | 'B' | 'C' | 'D';
+  variant: 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
   fmt: string;
   mood: PopInteriorMood;
   vmdRule: string;
@@ -829,6 +1012,7 @@ export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
     circleNum: '①',
     cornerName: '입구',
     shotTitle: '매장 입구 · 외부 A보드 안내',
+    primaryCategory: 'explain',
     hubMenu: 'solution_exp',
     tpl: 'solution_exp',
     variant: 'C',
@@ -842,6 +1026,7 @@ export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
     circleNum: '②',
     cornerName: '동선',
     shotTitle: '고객 주동선 · 층별 안내',
+    primaryCategory: 'explain',
     hubMenu: 'solution_exp',
     tpl: 'solution_exp',
     variant: 'C',
@@ -855,6 +1040,7 @@ export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
     circleNum: '③',
     cornerName: '가격표',
     shotTitle: '단독특가 손글씨 가격표',
+    primaryCategory: 'general_single',
     hubMenu: 'dock_hand',
     tpl: 'dock_hand',
     variant: 'B',
@@ -868,19 +1054,21 @@ export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
     circleNum: '④',
     cornerName: '밥솥',
     shotTitle: '밥솥 코너 판매 1·2·3위',
+    primaryCategory: 'cutting',
     hubMenu: 'edge_cutting',
     tpl: 'edge_cutting',
     variant: 'A',
     fmt: 'CUTTING_A3_6UP',
-    mood: 'objet',
+    mood: 'pop_trend',
     vmdRule: '판매 1·2·3위 밥솥 상단 모서리 / 아래 1/3만 테이프를 붙여 상품 밖으로 튀어나오게 입체 부착',
-    applyHint: '전기압력밥솥 판매 1·2·3위 크라운 엠블럼 컷팅 시트 자동 세팅',
+    applyHint: '전기압력밥솥 판매 1·2·3위 크라운 팝아트 커팅 시트 자동 세팅',
   },
   {
     no: 5,
     circleNum: '⑤',
     cornerName: '생활',
     shotTitle: '생활 소형가전 BEST 3 비교',
+    primaryCategory: 'compare',
     hubMenu: 'compare_best3',
     tpl: 'compare_best3',
     variant: 'A',
@@ -894,6 +1082,7 @@ export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
     circleNum: '⑥',
     cornerName: '주방',
     shotTitle: '주방(음식물처리기) BEST 3 비교',
+    primaryCategory: 'compare',
     hubMenu: 'compare_best3',
     tpl: 'compare_best3',
     variant: 'A',
@@ -907,6 +1096,7 @@ export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
     circleNum: '⑦',
     cornerName: 'TV',
     shotTitle: 'TV 스톤월 판매 1·2·3위 컷팅',
+    primaryCategory: 'cutting',
     hubMenu: 'edge_cutting',
     tpl: 'edge_cutting',
     variant: 'A',
@@ -920,6 +1110,7 @@ export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
     circleNum: '⑧',
     cornerName: '냉장고',
     shotTitle: '냉장고 혼수 패키지 · 혜택',
+    primaryCategory: 'general_set',
     hubMenu: 'showcase',
     tpl: 'package',
     variant: 'A',
@@ -933,6 +1124,7 @@ export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
     circleNum: '⑨',
     cornerName: '김치냉장고',
     shotTitle: '김치냉장고 가격표 옆 혜택·올케어',
+    primaryCategory: 'general_single',
     hubMenu: 'dock_hand',
     tpl: 'dock_hand',
     variant: 'A',
@@ -946,6 +1138,7 @@ export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
     circleNum: '⑩',
     cornerName: '세탁기',
     shotTitle: '세탁건조기 슬림수전 · 설치 장점',
+    primaryCategory: 'explain',
     hubMenu: 'solution_exp',
     tpl: 'solution_exp',
     variant: 'A',
@@ -959,6 +1152,7 @@ export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
     circleNum: '⑪',
     cornerName: '모바일',
     shotTitle: '1F 모바일 상담존 안내',
+    primaryCategory: 'explain',
     hubMenu: 'solution_exp',
     tpl: 'solution_exp',
     variant: 'C',
@@ -972,6 +1166,7 @@ export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
     circleNum: '⑫',
     cornerName: '체험',
     shotTitle: '스탠바이미 · 미라이 LIVE 체험존',
+    primaryCategory: 'explain',
     hubMenu: 'solution_exp',
     tpl: 'solution_exp',
     variant: 'B',

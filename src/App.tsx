@@ -188,6 +188,18 @@ export function App() {
   );
 
   const handleNavigateBack = useCallback(() => {
+    const modalInternalHandler = (window as any).__modalInternalBackHandler as
+      | (() => boolean)
+      | undefined;
+    if (typeof modalInternalHandler === 'function') {
+      if (modalInternalHandler()) return;
+    }
+    const subBackHandler = (window as any).__subViewBackHandler as
+      | (() => boolean)
+      | undefined;
+    if (typeof subBackHandler === 'function') {
+      if (subBackHandler()) return;
+    }
     const prevStack = stepHistoryRef.current;
     if (prevStack.length > 0) {
       const target = prevStack[prevStack.length - 1];
