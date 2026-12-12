@@ -1,9 +1,13 @@
 import React, { useRef } from 'react';
 import {
+  applySectorStyleOverride,
   ensureReadableTextOnBg,
+  FreePopTextBox,
+  getPopFontMetaById,
   getTypoFontMeta,
   isDarkHexColor,
   mixHexColors,
+  PopSectorKey,
 } from './storePopPaletteAndTypo';
 import {
   CustomFieldRole,
@@ -41,13 +45,13 @@ export function getArtboardNaturalDimensions(
   if (forceWide === true || spec.fmt === 'TV_16_9') {
     return { boardW: 1280, boardH: 720, isWide: true, isA3Landscape: false };
   }
-  const wantsLandscapeA3 =
+  const wantsLandscape =
     forceWide !== false &&
     (spec.fmt === 'A3_LANDSCAPE' ||
-      spec.fmt === 'A3_SPLIT_A4_2UP' ||
-      (spec.tpl === 'compare_best3' && (spec.compareVariant || 'A') === 'A'));
+      spec.fmt === 'A4_LANDSCAPE' ||
+      spec.fmt === 'A3_SPLIT_A4_2UP');
 
-  if (wantsLandscapeA3) {
+  if (wantsLandscape) {
     return { boardW: 1188, boardH: 840, isWide: true, isA3Landscape: true };
   }
   return { boardW: 840, boardH: 1188, isWide: false, isA3Landscape: false };
@@ -59,9 +63,12 @@ export interface StorePopArtboardProps {
   interactive?: boolean;
   thumbnailMode?: boolean;
   selectedPkgItemId?: string | null;
+  selectedFreeTextId?: string | null;
   customTemplates?: CustomPopTemplateDef[];
   onSelectPkgItem?: (id: string | null) => void;
   onUpdatePkgItemTransform?: (id: string, patch: Partial<PackageStageItem>) => void;
+  onSelectFreeText?: (id: string | null) => void;
+  onUpdateFreeTextBox?: (id: string, patch: Partial<FreePopTextBox>) => void;
   onUpdateCustomZoneRect?: (
     templateId: string,
     role: CustomFieldRole,
@@ -80,12 +87,16 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
   interactive = false,
   thumbnailMode = false,
   selectedPkgItemId = null,
+  selectedFreeTextId = null,
   customTemplates,
   onSelectPkgItem,
   onUpdatePkgItemTransform,
+  onSelectFreeText,
+  onUpdateFreeTextBox,
   onUpdateCustomZoneRect,
   onInlineEdit,
 }) => {
+  const rootBoardRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef<{
     id: string;
@@ -97,25 +108,39 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     origScale: number;
   } | null>(null);
 
+  const freeTextDragRef = useRef<{
+    id: string;
+    mode: 'move' | 'resize';
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    origW: number;
+    origFontSizePx: number;
+  } | null>(null);
+
   const effectiveInteractive = interactive && !thumbnailMode;
 
   const baseMonthTheme =
     MONTHLY_THEMES_12.find((m) => m.m === Number(spec.month)) || MONTHLY_THEMES_12[0];
 
   const cc = spec.colorConfig;
-  const hasColorOverride = Boolean(cc?.overrideEnabled);
-  const resolvedDark = hasColorOverride
-    ? isDarkHexColor(cc.bgColor)
-    : Boolean(baseMonthTheme.dark);
-
+  const hasColorOverride = cc ? cc.overrideEnabled !== false : false;
   const resolvedBg = hasColorOverride ? cc.bgColor : baseMonthTheme.bg;
+  const resolvedDark = isDarkHexColor(resolvedBg);
+  const resolvedCard = hasColorOverride
+    ? cc.cardColor || (resolvedDark ? mixHexColors(resolvedBg, '#FFFFFF', 0.08) : '#FFFFFF')
+    : resolvedDark
+    ? mixHexColors(baseMonthTheme.bg, '#FFFFFF', 0.06)
+    : '#FFFFFF';
+
   const resolvedPrimary = hasColorOverride ? cc.headerColor : baseMonthTheme.primary;
   const resolvedPriceCol = hasColorOverride ? cc.priceColor : baseMonthTheme.accent;
   const resolvedGold = hasColorOverride ? cc.accentColor : baseMonthTheme.gold;
   const resolvedSurfaceTint = hasColorOverride
     ? resolvedDark
-      ? mixHexColors(resolvedBg, '#FFFFFF', 0.08)
-      : mixHexColors(resolvedBg, resolvedPrimary, 0.08)
+      ? mixHexColors(resolvedCard, '#FFFFFF', 0.08)
+      : mixHexColors(resolvedCard, resolvedPrimary, 0.09)
     : baseMonthTheme.surfaceTint;
 
   const theme: MonthlyThemeToken = hasColorOverride
@@ -133,32 +158,76 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
   const { boardW, boardH, isWide } = getArtboardNaturalDimensions(spec, forceWide);
   const isDark = resolvedDark;
 
-  const surfaceBg = isDark ? mixHexColors(theme.bg, '#FFFFFF', 0.06) : '#FFFFFF';
-  const inkColor = isDark ? '#F8FAFC' : '#16181D';
-  const subColor = isDark ? '#94A3B8' : '#525866';
-  const lineColor = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(22,24,29,0.12)';
+  const surfaceBg = resolvedCard;
+  const cardDark = isDarkHexColor(surfaceBg);
+  const inkColor = cardDark ? '#F8FAFC' : '#16181D';
+  const subColor = cardDark ? '#CBD5E1' : '#525866';
+  const lineColor = cardDark ? 'rgba(255,255,255,0.16)' : 'rgba(22,24,29,0.12)';
   const notchBg = theme.bg;
 
-  const rawTitleCol = hasColorOverride ? cc.titleColor : inkColor;
+  // 수동 피커로 찍은 슬롯은 자동 명도보정이 덮어쓰지 않고 100% 선택한 색 그대로 반영
+  const manualSlots = cc?.manualSlots || {};
+  const rawTitleCol = hasColorOverride ? cc.titleColor : isDark ? '#F8FAFC' : '#16181D';
   const titleColor =
-    !hasColorOverride || cc.autoContrast
-      ? ensureReadableTextOnBg(rawTitleCol, theme.bg, 4.2)
-      : rawTitleCol;
+    manualSlots.titleColor || (hasColorOverride && !cc.autoContrast)
+      ? rawTitleCol
+      : ensureReadableTextOnBg(rawTitleCol, theme.bg, 3.6);
 
   const rawPriceCol = hasColorOverride ? cc.priceColor : theme.accent;
   const priceColor =
-    !hasColorOverride || cc.autoContrast
-      ? ensureReadableTextOnBg(rawPriceCol, surfaceBg, 3.4)
-      : rawPriceCol;
+    manualSlots.priceColor || (hasColorOverride && !cc.autoContrast)
+      ? rawPriceCol
+      : ensureReadableTextOnBg(rawPriceCol, surfaceBg, 3.0);
 
   const typoMeta = getTypoFontMeta(spec.typoConfig);
+
+  const secStyle = (
+    sector: PopSectorKey,
+    base: React.CSSProperties = {}
+  ): React.CSSProperties => {
+    const ov = spec.sectorStyles?.[sector];
+    return applySectorStyleOverride(base, ov);
+  };
+
+  const resolveSectorForField = (section: EditableSpecSection, field: string): PopSectorKey => {
+    if (field === 'kicker' || field === 'stockBadge' || field === 'badgeText' || field === 'conditionGrade' || field === 'subKicker' || field === 'topTargetKicker' || field === 'topKicker' || field === 'period') {
+      return 'kicker';
+    }
+    if (field === 'headline' || field === 'title' || field === 'tileKeyword' || field === 'twoLineSubHeadline' || field === 'mainHeadline') {
+      return 'headline';
+    }
+    if (field === 'lead' || field === 'featureOneLine' || field === 'painQuestion' || field === 'subLead') {
+      return 'subhead';
+    }
+    if (field === 'brandCat' || field === 'modelCode') {
+      return 'model';
+    }
+    if (field === 'specs' || field === 'trustPills' || field === 'specPills' || field === 'beforeTitle' || field === 'beforeDesc' || field === 'afterTitle' || field === 'afterDesc' || field === 'trustChecklist' || field === 'zone1Title' || field === 'zone1Desc' || field === 'zone2Title' || field === 'zone2Desc') {
+      return 'body';
+    }
+    if (field === 'basePrice' || field === 'listPrice' || field === 'baseTotal' || field === 'priceLabel1' || field === 'priceLabel2') {
+      return 'priceLabel';
+    }
+    if (field === 'finalPrice' || field === 'displayPrice' || field === 'extraCardPrice' || field === 'finalTotal' || field === 'salePrice' || field === 'subMonthlyText' || field === 'priceValue1' || field === 'priceValue2') {
+      return 'finalPrice';
+    }
+    if (field === 'benefit' || field === 'saveOverride' || field === 'cardBenefitTitle' || field === 'cardBenefitDesc' || field === 'preedBenefitTitle' || field === 'preedBenefitDesc' || field === 'cardBenefitNote' || field === 'subPeriodNote' || field === 'allCareTitle' || field === 'allCareDesc' || field === 'allCarePrice') {
+      return 'benefit';
+    }
+    return 'footer';
+  };
 
   const makeEdProps = (
     section: EditableSpecSection,
     field: string
   ): React.HTMLAttributes<HTMLElement> => {
-    if (!effectiveInteractive || !onInlineEdit) return {};
+    const sector = resolveSectorForField(section, field);
+    const baseAttrs: Record<string, any> = {
+      'data-pop-sector': sector,
+    };
+    if (!effectiveInteractive || !onInlineEdit) return baseAttrs;
     return {
+      ...baseAttrs,
       contentEditable: true,
       suppressContentEditableWarning: true,
       spellCheck: false,
@@ -179,7 +248,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
-      // ignore pointer capture error
+      // ignore
     }
     onSelectPkgItem?.(item.id);
     dragStateRef.current = {
@@ -210,7 +279,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
       });
     } else {
       const delta = (dx + dy) * 1.45;
-      const nextScale = Math.max(0.42, Math.min(2.35, ds.origScale + delta));
+      const nextScale = Math.max(0.3, Math.min(3.2, ds.origScale + delta));
       onUpdatePkgItemTransform(ds.id, {
         scale: Number(nextScale.toFixed(3)),
       });
@@ -225,6 +294,69 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
       // ignore
     }
     dragStateRef.current = null;
+  };
+
+  // 자유 텍스트 박스 드래그 이동 & 우측하단 모서리 크기 조절
+  const handleFreeTextPointerDown = (
+    e: React.PointerEvent<HTMLElement>,
+    box: FreePopTextBox,
+    mode: 'move' | 'resize'
+  ) => {
+    if (!effectiveInteractive || !onUpdateFreeTextBox) return;
+    e.stopPropagation();
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    onSelectFreeText?.(box.id);
+    freeTextDragRef.current = {
+      id: box.id,
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: box.x,
+      origY: box.y,
+      origW: box.w,
+      origFontSizePx: box.fontSizePx,
+    };
+  };
+
+  const handleFreeTextPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    const fds = freeTextDragRef.current;
+    if (!fds || !rootBoardRef.current || !onUpdateFreeTextBox) return;
+    const rect = rootBoardRef.current.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const dx = (e.clientX - fds.startX) / rect.width;
+    const dy = (e.clientY - fds.startY) / rect.height;
+
+    if (fds.mode === 'move') {
+      const nx = Math.max(0.04, Math.min(0.96, fds.origX + dx));
+      const ny = Math.max(0.03, Math.min(0.97, fds.origY + dy));
+      onUpdateFreeTextBox(fds.id, {
+        x: Number(nx.toFixed(4)),
+        y: Number(ny.toFixed(4)),
+      });
+    } else {
+      const nw = Math.max(0.12, Math.min(0.96, fds.origW + dx * 1.4));
+      const scaleFactor = Math.max(0.3, Math.min(4.0, 1 + (dx + dy) * 1.3));
+      const nfs = Math.max(10, Math.min(260, Math.round(fds.origFontSizePx * scaleFactor)));
+      onUpdateFreeTextBox(fds.id, {
+        w: Number(nw.toFixed(3)),
+        fontSizePx: nfs,
+      });
+    }
+  };
+
+  const handleFreeTextPointerUp = (e: React.PointerEvent<HTMLElement>) => {
+    if (!freeTextDragRef.current) return;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    freeTextDragRef.current = null;
   };
 
   const renderMasthead = (
@@ -256,7 +388,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
               fontSize: '18px',
               fontWeight: 800,
               letterSpacing: '-0.02em',
-              color: useDark ? '#FFFFFF' : inkColor,
+              color: useDark ? '#FFFFFF' : titleColor,
               paddingLeft: '12px',
               borderLeft: `1.5px solid ${borderCol}`,
               whiteSpace: 'nowrap',
@@ -266,7 +398,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
           </span>
         </div>
         <span
-          style={{
+          style={secStyle('kicker', {
             fontFamily: typoMeta.numberFamily,
             fontSize: '12.5px',
             fontWeight: 900,
@@ -275,7 +407,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
             textTransform: 'uppercase',
             whiteSpace: 'nowrap',
             flexShrink: 0,
-          }}
+          })}
         >
           {rightEditionLabel}
         </span>
@@ -290,26 +422,12 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     const fLine = useDark ? 'rgba(255,255,255,0.14)' : 'rgba(22,24,29,0.12)';
 
     if (!spec.store.showFooter) {
-      return (
-        <footer
-          style={{
-            position: 'relative',
-            zIndex: 3,
-            padding: '13px 46px 18px',
-            borderTop: `1px solid ${fLine}`,
-            fontSize: '13px',
-            color: fSub,
-            fontWeight: 600,
-          }}
-        >
-          ※ 표시된 최대혜택가는 제휴카드 전월 실적 충족 기준이며, 행사 조건은 재고 소진 시 조기 종료될 수 있습니다.
-        </footer>
-      );
+      return null;
     }
 
     return (
       <footer
-        style={{
+        style={secStyle('footer', {
           position: 'relative',
           zIndex: 3,
           padding: isWide ? '12px 46px 16px' : '16px 46px 22px',
@@ -322,7 +440,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
           fontWeight: 600,
           color: fSub,
           background: useDark ? 'rgba(0,0,0,0.32)' : 'rgba(255,255,255,0.52)',
-        }}
+        })}
       >
         <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           <b style={{ color: fInk, fontWeight: 800 }}>
@@ -380,7 +498,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     height: `${boardH}px`,
     background: theme.bg,
     color: inkColor,
-    fontFamily: "'Pretendard Variable', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif",
+    fontFamily: typoMeta.headlineFamily,
     position: 'relative',
     overflow: 'hidden',
     display: 'flex',
@@ -437,6 +555,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     numberFontFamily: typoMeta.numberFamily,
     titleScale: typoMeta.titleScale,
     priceScale: typoMeta.priceScale,
+    secStyle,
     baseBoardStyle,
     ornamentLayer,
     interactive: effectiveInteractive,
@@ -493,22 +612,142 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     return <StorePopArtboardDisplay ctx={sharedCtx} />;
   };
 
-  const needsHeadlineTypoSync =
-    typoMeta.style !== 'modern' || Math.abs(typoMeta.titleScale - 1) > 0.02;
+  const freeBoxes = Array.isArray(spec.freeTextBoxes) ? spec.freeTextBoxes : [];
 
   return (
     <div
-      data-pop-typo-scope={typoMeta.style}
-      style={{ display: 'contents' }}
+      ref={rootBoardRef}
+      className="store-pop-artboard"
+      data-pop-typo-scope={typoMeta.fontId}
+      onClick={() => {
+        if (effectiveInteractive && selectedFreeTextId) {
+          onSelectFreeText?.(null);
+        }
+      }}
+      style={{
+        position: 'relative',
+        width: `${boardW}px`,
+        height: `${boardH}px`,
+        overflow: 'hidden',
+      }}
     >
-      {needsHeadlineTypoSync && (
-        <style>{`
-          [data-pop-typo-scope="${typoMeta.style}"] [data-pop-role="headline"] {
-            font-family: ${typoMeta.headlineFamily} !important;
-          }
-        `}</style>
-      )}
+      <style>{`
+        [data-pop-typo-scope="${typoMeta.fontId}"] [data-pop-role="headline"] {
+          font-family: ${typoMeta.headlineFamily} !important;
+          font-weight: ${typoMeta.headlineWeight} !important;
+        }
+        ${(['kicker','headline','subhead','model','body','priceLabel','finalPrice','benefit','footer'] as PopSectorKey[])
+          .map((sk) => {
+            const ov = spec.sectorStyles?.[sk];
+            if (!ov) return '';
+            const rules: string[] = [];
+            if (ov.fontId) {
+              const fm = getPopFontMetaById(ov.fontId);
+              rules.push(`font-family: ${fm.cssFamily} !important;`);
+              if (fm.singleWeight && ov.weight && ov.weight >= 850) {
+                rules.push(`-webkit-text-stroke: 0.6px currentColor !important;`);
+              }
+            }
+            if (ov.weight) {
+              rules.push(`font-weight: ${Math.max(100, Math.min(900, Math.round(ov.weight)))} !important;`);
+            }
+            if (ov.color) {
+              rules.push(`color: ${ov.color} !important;`);
+            }
+            if (ov.sizePct && ov.sizePct !== 100 && sk !== 'headline' && sk !== 'finalPrice') {
+              rules.push(`zoom: ${Math.max(0.15, Math.min(6.0, ov.sizePct / 100)).toFixed(3)};`);
+            }
+            if (rules.length === 0) return '';
+            return `[data-pop-typo-scope="${typoMeta.fontId}"] [data-pop-sector="${sk}"] { ${rules.join(' ')} }`;
+          })
+          .filter(Boolean)
+          .join('\n')}
+      `}</style>
       {renderInnerArtboard()}
+
+      {/* 모든 POP 시안 위 어디든 자유롭게 추가·이동·크기조절 가능한 자유 텍스트 박스 레이어 */}
+      {freeBoxes.map((box) => {
+        if (!box.text && !effectiveInteractive) return null;
+        const fm = getPopFontMetaById(box.fontId);
+        const isSel = effectiveInteractive && selectedFreeTextId === box.id;
+        return (
+          <div
+            key={box.id}
+            onPointerDown={(e) => handleFreeTextPointerDown(e, box, 'move')}
+            onPointerMove={handleFreeTextPointerMove}
+            onPointerUp={handleFreeTextPointerUp}
+            onPointerCancel={handleFreeTextPointerUp}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (effectiveInteractive) onSelectFreeText?.(box.id);
+            }}
+            style={{
+              position: 'absolute',
+              left: `${(box.x * 100).toFixed(2)}%`,
+              top: `${(box.y * 100).toFixed(2)}%`,
+              transform: `translate(-50%, -50%) rotate(${box.rotateDeg || 0}deg)`,
+              maxWidth: `${Math.round(box.w * 100)}%`,
+              minWidth: '64px',
+              padding: box.bgColor || box.borderColor ? '10px 20px' : '4px 8px',
+              borderRadius: `${box.borderRadiusPx ?? 14}px`,
+              background: box.bgColor || 'transparent',
+              border: box.borderColor
+                ? `2.5px solid ${box.borderColor}`
+                : isSel
+                ? '2.5px dashed #2563EB'
+                : 'none',
+              boxShadow: isSel
+                ? '0 0 0 4px rgba(37,99,235,0.22), 0 10px 25px rgba(0,0,0,0.18)'
+                : box.bgColor
+                ? '0 8px 20px rgba(0,0,0,0.14)'
+                : 'none',
+              fontFamily: fm.cssFamily,
+              fontSize: `${box.fontSizePx}px`,
+              fontWeight: box.fontWeight || 700,
+              WebkitTextStroke:
+                fm.singleWeight && (box.fontWeight || 700) >= 850
+                  ? '0.6px currentColor'
+                  : undefined,
+              color: box.color || '#111827',
+              textAlign: box.align || 'center',
+              lineHeight: 1.18,
+              wordBreak: 'keep-all',
+              whiteSpace: 'pre-wrap',
+              cursor: effectiveInteractive ? 'grab' : 'default',
+              touchAction: effectiveInteractive ? 'none' : 'auto',
+              zIndex: 45,
+            }}
+          >
+            {box.text || '텍스트 입력'}
+            {isSel && onUpdateFreeTextBox && (
+              <span
+                className="no-print"
+                title="드래그하여 크기 조절"
+                onPointerDown={(e) => handleFreeTextPointerDown(e, box, 'resize')}
+                style={{
+                  position: 'absolute',
+                  right: '-11px',
+                  bottom: '-11px',
+                  width: '24px',
+                  height: '24px',
+                  borderRadius: '99px',
+                  background: '#2563EB',
+                  color: '#FFFFFF',
+                  fontSize: '13px',
+                  fontWeight: 900,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'nwse-resize',
+                  boxShadow: '0 4px 10px rgba(0,0,0,0.28)',
+                }}
+              >
+                ↘
+              </span>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 };
