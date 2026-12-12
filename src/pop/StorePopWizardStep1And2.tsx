@@ -46,6 +46,8 @@ import {
 } from './storePopSalesCalcEngine';
 import {
   applySmartThemeVariantTransition,
+  applyThemeVariantMonthPreset,
+  areDeletedDesignListsEqual,
   computeAutoPackageStageLayout,
   cutoutUploadedFile,
   estimateApplianceBaseWidth,
@@ -62,6 +64,7 @@ import {
   getAllowedFormatsForCategory,
   getDesignsForPrimaryCategory,
   getManualColorSlotsForSpec,
+  isHandwritingDockVariant,
 } from './storePopWizardConfig';
 
 const QUICK_COLOR_SWATCHES = [
@@ -82,16 +85,35 @@ const QUICK_COLOR_SWATCHES = [
 export interface StorePopWizardStep1Props {
   spec: StorePopSpec;
   setSpec: React.Dispatch<React.SetStateAction<StorePopSpec>>;
+  workingDeletedDesignIds?: string[];
+  savedDeletedDesignIds?: string[];
+  onDeleteDesignOption?: (designId: string) => void;
+  onSaveDesignListAsDefault?: () => void;
+  onRevertUnsavedDesignList?: () => void;
+  onFactoryRestoreDesigns?: (onlyCurrentCategory?: boolean) => void;
   notify: (msg: string) => void;
 }
 
 export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
   spec,
   setSpec,
+  workingDeletedDesignIds = [],
+  savedDeletedDesignIds = [],
+  onDeleteDesignOption,
+  onSaveDesignListAsDefault,
+  onRevertUnsavedDesignList,
+  onFactoryRestoreDesigns,
   notify,
 }) => {
   const activeCat = resolvePrimaryCategoryForSpec(spec);
-  const designs = getDesignsForPrimaryCategory(activeCat);
+  const allCatDesigns = getDesignsForPrimaryCategory(activeCat);
+  const filteredDesigns = allCatDesigns.filter((d) => !workingDeletedDesignIds.includes(d.id));
+  const designs = filteredDesigns.length > 0 ? filteredDesigns : [allCatDesigns[0]];
+  const deletedInCurCatCount = allCatDesigns.length - designs.length;
+  const hasUnsavedDesignDeletes = !areDeletedDesignListsEqual(
+    workingDeletedDesignIds,
+    savedDeletedDesignIds
+  );
   const activeVar = getActiveVariantForSpec(spec);
 
   const [colorHistory, setColorHistory] = useState<PopColorConfig[]>([]);
@@ -110,7 +132,9 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
   };
 
   const handleSelectPrimaryCategory = (nextCat: PopPrimaryCategory) => {
-    const catDesigns = getDesignsForPrimaryCategory(nextCat);
+    const rawCatDesigns = getDesignsForPrimaryCategory(nextCat);
+    const visCatDesigns = rawCatDesigns.filter((d) => !workingDeletedDesignIds.includes(d.id));
+    const catDesigns = visCatDesigns.length > 0 ? visCatDesigns : rawCatDesigns;
     const currentStillValid = catDesigns.find(
       (d) => d.tpl === spec.tpl && d.variant === activeVar
     );
@@ -121,23 +145,58 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
       const lockedTypo = prev.typoConfig;
       const lockedSectors = prev.sectorStyles;
 
-      let transitioned = applySmartThemeVariantTransition(
-        prev,
-        chosen.tpl,
-        chosen.variant,
-        prev.month
-      );
+      const nextSingleKind: 'sale' | 'sub' =
+        nextCat === 'sub_single' ? 'sub' : 'sale';
+      const nextPkgMode: 'sale' | 'sub' =
+        nextCat === 'sub_set' ? 'sub' : 'sale';
+      const singleModeFlipped =
+        (nextCat === 'general_single' || nextCat === 'sub_single') &&
+        prev.singleSaleKind !== nextSingleKind;
+      const pkgModeFlipped =
+        (nextCat === 'general_set' || nextCat === 'sub_set') &&
+        prev.pkg.saleMode !== nextPkgMode;
+
+      const preUpdatedPrev: StorePopSpec = {
+        ...prev,
+        primaryCategory: nextCat,
+        singleSaleKind: nextSingleKind,
+        pkg: {
+          ...prev.pkg,
+          saleMode:
+            nextCat === 'general_set' || nextCat === 'sub_set'
+              ? nextPkgMode
+              : prev.pkg.saleMode,
+        },
+      };
+
+      let transitioned =
+        singleModeFlipped || pkgModeFlipped
+          ? applyThemeVariantMonthPreset(
+              preUpdatedPrev,
+              chosen.tpl,
+              chosen.variant,
+              prev.month
+            )
+          : applySmartThemeVariantTransition(
+              preUpdatedPrev,
+              chosen.tpl,
+              chosen.variant,
+              prev.month
+            );
+
+      if (singleModeFlipped && nextSingleKind === 'sale') {
+        transitioned.dockHand = {
+          ...transitioned.dockHand,
+          subMonthlyText: '',
+          subPeriodNote: '',
+        };
+      }
 
       const allowedFmts = getAllowedFormatsForCategory(nextCat, chosen.tpl);
       let nextFmt: StorePopFormat = transitioned.fmt;
       if (!allowedFmts.some((f) => f.id === nextFmt)) {
         nextFmt = allowedFmts[0]?.id || 'A4';
       }
-
-      const nextSingleKind: 'sale' | 'sub' =
-        nextCat === 'sub_single' ? 'sub' : 'sale';
-      const nextPkgMode: 'sale' | 'sub' =
-        nextCat === 'sub_set' ? 'sub' : 'sale';
 
       transitioned = {
         ...transitioned,
@@ -300,13 +359,50 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
         </div>
       </section>
 
-      {/* 2. 해당 유형에 속하는 POP 디자인 시안 선택 */}
+      {/* 2. 해당 유형에 속하는 POP 디자인 시안 선택 (개별 삭제 · 기본으로 저장 · 복원 지원) */}
       <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2.5">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-1.5 flex-wrap">
           <span className="text-xs font-black text-[#191F28] dark:text-white">
-            ② POP 디자인 시안 선택 ({designs.length}종)
+            ② POP 디자인 시안 ({designs.length}종)
           </span>
+          <div className="flex items-center gap-1 flex-wrap">
+            {hasUnsavedDesignDeletes && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onSaveDesignListAsDefault?.()}
+                  className="px-2 py-1 rounded-lg bg-[#1B64DA] text-white text-[10.5px] font-black cursor-pointer shadow-2xs"
+                >
+                  기본으로 저장
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onRevertUnsavedDesignList?.()}
+                  className="px-2 py-1 rounded-lg bg-[#F2F4F6] dark:bg-slate-800 border border-[#CBD5E1] text-[#191F28] dark:text-slate-200 text-[10.5px] font-black cursor-pointer"
+                >
+                  복원
+                </button>
+              </>
+            )}
+            {(deletedInCurCatCount > 0 || savedDeletedDesignIds.length > 0) && (
+              <button
+                type="button"
+                onClick={() => onFactoryRestoreDesigns?.(false)}
+                title="삭제·숨김 처리했던 모든 기본 시안을 처음 상태로 되살립니다"
+                className="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg bg-[#FFF1F2] dark:bg-rose-500/15 border border-[#FECDD3] text-[#E60012] dark:text-rose-300 text-[10.5px] font-black cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>기본 복원{deletedInCurCatCount > 0 ? ` (+${deletedInCurCatCount})` : ''}</span>
+              </button>
+            )}
+          </div>
         </div>
+
+        {hasUnsavedDesignDeletes && (
+          <div className="px-2.5 py-1.5 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#93C5FD] text-[10.5px] font-extrabold text-[#1E3A8A] dark:text-blue-200 leading-snug">
+            시안 구성을 변경했습니다. <b>[기본으로 저장]</b>을 누르면 이 목록이 기본이 되며, 저장 전 <b>[복원]</b>을 누르면 즉시 되돌아갑니다.
+          </div>
+        )}
 
         {designGroups.map((grp) => {
           const items = designs.filter((d) => d.groupLabel === grp);
@@ -321,34 +417,54 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
                 {items.map((opt) => {
                   const selected = spec.tpl === opt.tpl && activeVar === opt.variant;
                   return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => handleSelectDesign(opt)}
-                      className={`p-2.5 rounded-xl border text-left transition cursor-pointer ${
-                        selected
-                          ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28] dark:border-blue-500 shadow-xs'
-                          : 'bg-[#F8FAFC] dark:bg-slate-800/80 text-[#191F28] dark:text-slate-100 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
-                      }`}
-                    >
-                      <div
-                        className={`text-[10px] font-black mb-0.5 truncate ${
-                          selected ? 'text-[#FACC15]' : 'text-[#E60012] dark:text-rose-400'
+                    <div key={opt.id} className="relative group">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectDesign(opt)}
+                        className={`w-full h-full p-2.5 pr-6 rounded-xl border text-left transition cursor-pointer ${
+                          selected
+                            ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28] dark:border-blue-500 shadow-xs'
+                            : 'bg-[#F8FAFC] dark:bg-slate-800/80 text-[#191F28] dark:text-slate-100 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
                         }`}
                       >
-                        {opt.badge}
-                      </div>
-                      <div className="text-xs font-black leading-snug line-clamp-1">
-                        {opt.title}
-                      </div>
-                      <div
-                        className={`text-[10.5px] font-medium leading-tight mt-0.5 line-clamp-2 ${
-                          selected ? 'text-slate-200' : 'text-[#6B7684] dark:text-slate-400'
-                        }`}
-                      >
-                        {opt.desc}
-                      </div>
-                    </button>
+                        <div
+                          className={`text-[10px] font-black mb-0.5 truncate ${
+                            selected ? 'text-[#FACC15]' : 'text-[#E60012] dark:text-rose-400'
+                          }`}
+                        >
+                          {opt.badge}
+                        </div>
+                        <div className="text-xs font-black leading-snug line-clamp-1">
+                          {opt.title}
+                        </div>
+                        <div
+                          className={`text-[10.5px] font-medium leading-tight mt-0.5 line-clamp-2 ${
+                            selected ? 'text-slate-200' : 'text-[#6B7684] dark:text-slate-400'
+                          }`}
+                        >
+                          {opt.desc}
+                        </div>
+                      </button>
+
+                      {designs.length > 1 && onDeleteDesignOption && (
+                        <button
+                          type="button"
+                          title="이 시안을 목록에서 개별 삭제"
+                          aria-label={`${opt.title} 시안 삭제`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteDesignOption(opt.id);
+                          }}
+                          className={`absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-black transition cursor-pointer ${
+                            selected
+                              ? 'text-white/70 hover:text-white hover:bg-white/20'
+                              : 'text-slate-400 hover:text-[#E60012] hover:bg-rose-50 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -356,8 +472,8 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
           );
         })}
 
-        {/* 손글씨 특가 선택 시 인쇄 마카 / 코팅 수기용 빈칸 1초 전환 */}
-        {spec.tpl === 'dock_hand' && (spec.dockHandVariant === 'B' || spec.dockHandVariant === 'C') && (
+        {/* 손글씨 특가 선택 시 인쇄 마카 / 코팅 수기용 빈칸 1초 전환 (B, C, D, E 전원 지원) */}
+        {spec.tpl === 'dock_hand' && isHandwritingDockVariant(spec.dockHandVariant) && (
           <div className="pt-1 flex items-center gap-1.5">
             {(
               [
