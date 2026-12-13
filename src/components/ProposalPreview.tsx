@@ -283,10 +283,16 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
     );
   };
 
-  const handleApplyWoongjinPromo = (nextCounts: HiPlusCounts) => {
+  const handleApplyWoongjinPromo = (
+    nextCounts: HiPlusCounts,
+    options?: { cardUsageMode?: 'use_card' | 'no_card' }
+  ) => {
     onChange((prev) =>
       rebuildLottePlanSimState(prev, {
         woongjinCounts: nextCounts,
+        ...(options?.cardUsageMode
+          ? { cardUsageMode: options.cardUsageMode }
+          : {}),
         hideSubPreed: false,
       })
     );
@@ -1408,6 +1414,11 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                           supportPeriodMonths={36}
                           maxSelectableCount={MAX_FREED_ACCOUNTS}
                           onSelectCounts={handleApplyWoongjinPromo}
+                          lottePlanContext={{
+                            isPlanApplied: lottePlanMeta.isPlanApplied,
+                            spendManwon: lottePlanMeta.spendManwon,
+                            cardUsageMode: lottePlanMeta.cardUsageMode,
+                          }}
                         />
                       )}
                     </>

@@ -16,7 +16,10 @@ import {
   normalizeSubscriptionPeriod,
   SubscriptionPhaseSegment,
 } from '../types/proposal';
-import { PreedPromotionTriggerBanner } from './PreedPromotionPopupModal';
+import {
+  PreedPromoSelectOptions,
+  PreedPromotionTriggerBanner,
+} from './PreedPromotionPopupModal';
 import {
   PreedSafetyGuideBox,
   SubscriptionCardSpendGaugeCard,
@@ -52,7 +55,10 @@ export interface HybridProposalSectionProps {
   hybridCombinedNetTotal: number;
   onSelectPayoutMethod?: (method: HiPlusPayoutMethod) => void;
   onApplyHiPlusPromo?: (counts: HiPlusCounts) => void;
-  onApplyWoongjinPromo?: (counts: HiPlusCounts) => void;
+  onApplyWoongjinPromo?: (
+    counts: HiPlusCounts,
+    options?: PreedPromoSelectOptions
+  ) => void;
   isQuoteLocked?: boolean;
   isModifiedFromOrigin?: boolean;
   onResetOrigin?: () => void;
@@ -441,6 +447,11 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
             isCustomerViewer={!isStaff}
             isModifiedFromOrigin={isModifiedFromOrigin}
             onResetOrigin={onResetOrigin}
+            lottePlanContext={{
+              isPlanApplied: lottePlanMeta.isPlanApplied,
+              spendManwon: lottePlanMeta.spendManwon,
+              cardUsageMode: lottePlanMeta.cardUsageMode,
+            }}
           />
         )}
 
