@@ -10,8 +10,11 @@ import {
   getLottePlanQuoteMeta,
   getSubCardBenefitLabel,
   getValidDisplayModelName,
+  HiPlusCounts,
+  MAX_FREED_ACCOUNTS,
   ProposalState,
   QuoteMode,
+  rebuildLottePlanSimState,
   switchGeneralPlanInState,
   switchQuoteModeInState,
   syncActivePlanIntoGeneralPlans,
@@ -54,6 +57,7 @@ import {
   LottePlanTopThreeStageBanner,
 } from './LottePlanWoongjinBlocks';
 import { ProposalGeneralItemsPopupCard } from './ProposalItemsPopupModal';
+import { PreedPromotionTriggerBanner } from './PreedPromotionPopupModal';
 import { ViewportSafePopover } from './ui/ViewportSafePopover';
 import { scrollToTopInstant } from '../utils/mobileQaRuntime';
 import {
@@ -87,6 +91,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
   const [isShareLinkOpen, setIsShareLinkOpen] = useState(false);
   const [isShareMenuOpen, setIsShareMenuOpen] = useState(false);
   const [shareInitialMasked, setShareInitialMasked] = useState(false);
+  const [shareInitialLock, setShareInitialLock] = useState(false);
   const [, setStoreProfileTick] = useState(0);
   const viewportRef = useRef<HTMLDivElement>(null);
   const proposalSheetRef = useRef<HTMLDivElement>(null);
@@ -153,6 +158,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       } else if (action === 'share') {
         setActiveTab('proposal');
         setShareInitialMasked(false);
+        setShareInitialLock(false);
         setIsShareLinkOpen(true);
       } else if (action === 'proposal') {
         setActiveTab('proposal');
@@ -263,6 +269,25 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
       syncActivePlanIntoGeneralPlans({
         ...prev,
         hideSubPreed: nextHidden,
+      })
+    );
+  };
+
+  const handleApplyHiPlusPromo = (nextCounts: HiPlusCounts) => {
+    onChange((prev) =>
+      syncActivePlanIntoGeneralPlans({
+        ...prev,
+        hideSubPreed: false,
+        hiPlusCounts: { ...nextCounts },
+      })
+    );
+  };
+
+  const handleApplyWoongjinPromo = (nextCounts: HiPlusCounts) => {
+    onChange((prev) =>
+      rebuildLottePlanSimState(prev, {
+        woongjinCounts: nextCounts,
+        hideSubPreed: false,
       })
     );
   };
@@ -916,6 +941,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                 onClick={() => {
                   setIsShareMenuOpen(false);
                   setShareInitialMasked(true);
+                  setShareInitialLock(false);
                   setIsShareLinkOpen(true);
                 }}
                 className="w-full text-left px-3.5 py-3 rounded-xl bg-[#191F28] dark:bg-[#1E293B] hover:bg-[#262F3D] dark:hover:bg-[#273549] text-white transition flex items-start gap-2.5 cursor-pointer"
@@ -939,6 +965,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                 onClick={() => {
                   setIsShareMenuOpen(false);
                   setShareInitialMasked(false);
+                  setShareInitialLock(false);
                   setIsShareLinkOpen(true);
                 }}
                 className={`w-full text-left px-3.5 py-2.5 rounded-xl border transition flex items-start gap-2.5 cursor-pointer ${
@@ -958,6 +985,38 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                     }`}
                   >
                     원본 모델코드 전체를 그대로 포함해 전송
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsShareMenuOpen(false);
+                  setShareInitialMasked(false);
+                  setShareInitialLock(true);
+                  setIsShareLinkOpen(true);
+                }}
+                className={`w-full text-left px-3.5 py-2.5 rounded-xl border-2 transition flex items-start gap-2.5 cursor-pointer ${
+                  isDark
+                    ? 'bg-blue-950/40 hover:bg-blue-950/60 border-blue-500/50 text-slate-100'
+                    : 'bg-[#EFF6FF] hover:bg-[#DBEAFE] border-[#1D4ED8] text-[#191F28]'
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4 text-[#1D4ED8] dark:text-blue-400 shrink-0 mt-0.5" />
+                <div>
+                  <div className="text-xs font-black flex items-center gap-1.5 flex-wrap">
+                    <span>확정 견적 조건잠금 링크 발송</span>
+                    <span className="px-1.5 py-0.5 rounded bg-[#1D4ED8] text-white text-[10.5px] font-extrabold">
+                      변경블럭
+                    </span>
+                  </div>
+                  <div
+                    className={`text-[11px] font-medium mt-0.5 break-keep leading-snug ${
+                      isDark ? 'text-slate-300' : 'text-[#374151]'
+                    }`}
+                  >
+                    고객 뷰어에서 카드 사용금액·프리드 갯수 변경 차단
                   </div>
                 </div>
               </button>
@@ -1340,7 +1399,18 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
 
                   {/* A4 원페이지 상단 요약표 */}
                   {isLottePlanQuote ? (
-                    <LottePlanTopThreeStageBanner state={state} useMobileFluid={useMobileFluid} />
+                    <>
+                      <LottePlanTopThreeStageBanner state={state} useMobileFluid={useMobileFluid} />
+                      {!state.hideSubPreed && (
+                        <PreedPromotionTriggerBanner
+                          variant="woongjin"
+                          currentCounts={lottePlanMeta.woongjinCounts}
+                          supportPeriodMonths={36}
+                          maxSelectableCount={MAX_FREED_ACCOUNTS}
+                          onSelectCounts={handleApplyWoongjinPromo}
+                        />
+                      )}
+                    </>
                   ) : (
                   <section className="border-y-2 border-[#111827] bg-white">
                     <div
@@ -1493,6 +1563,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
               )}
 
               <ProposalPreviewSubAndHybrid
+                onApplyHiPlusPromo={handleApplyHiPlusPromo}
                 onOpenSubGuide={() => setActiveTab('guide-sub')}
                 activeCustomer={activeCustomer}
                 generalHiPreedSummary={generalHiPreedSummary}
@@ -1546,6 +1617,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
         customerName={activeCustomer?.name || ''}
         customerPhone={activeCustomer?.phone || ''}
         initialMaskModels={shareInitialMasked}
+        initialLockModification={shareInitialLock}
         isDark={isDark}
       />
     </div>
