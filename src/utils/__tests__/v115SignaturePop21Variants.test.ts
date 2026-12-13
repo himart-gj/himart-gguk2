@@ -45,12 +45,12 @@ test('1. 5대 대표 메뉴 및 디자이너 시안 매핑·출력 규격·12코
     (acc, m) => acc + Number(m.variantCountLabel.replace(/[^\d]/g, '')),
     0
   );
-  assert.equal(totalBadgeCount, 42, '5대 대표 메뉴의 총 시안 합계가 42종(16+6+6+10+4) 짝수여야 함');
+  assert.equal(totalBadgeCount, 46, '5대 대표 메뉴의 총 시안 합계가 46종(16+6+6+10+8) 짝수여야 함');
 
   assert.equal(THEME_VARIANT_OPTIONS.dock_hand.length, 6);
   assert.equal(THEME_VARIANT_OPTIONS.compare_best3.length, 6);
   assert.equal(THEME_VARIANT_OPTIONS.edge_cutting.length, 10);
-  assert.equal(THEME_VARIANT_OPTIONS.solution_exp.length, 4);
+  assert.equal(THEME_VARIANT_OPTIONS.solution_exp.length, 8);
   assert.equal(THEME_VARIANT_OPTIONS.package.length, 6);
 
   const fmtIds = STORE_POP_FORMAT_OPTIONS.map((f) => f.id);
