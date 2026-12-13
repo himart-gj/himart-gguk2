@@ -4,9 +4,12 @@ import {
   calculateSubscriptionSummary,
   getSubCardBenefitLabel,
   getSubscriptionSurplusMeta,
+  HiPlusCounts,
+  MAX_FREED_ACCOUNTS,
   normalizeSubscriptionPeriod,
   SubscriptionPhaseSegment,
 } from '../types/proposal';
+import { PreedPromotionTriggerBanner } from './PreedPromotionPopupModal';
 import {
   ShieldCheck,
   User,
@@ -60,6 +63,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
   hiPlusMonthlySupport,
   hybridCombinedNetTotal,
   hybridTotalDiscountAndSupport,
+  onApplyHiPlusPromo,
   onOpenSubGuide,
   periodLabel,
   representativePeriod,
@@ -95,6 +99,24 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
   useEffect(() => {
     setSubCompareMode(defaultCompareMode);
   }, [activePlan, state.quoteMode, defaultCompareMode]);
+
+  const handleSelectHiPlusPromo = (nextCounts: HiPlusCounts) => {
+    if (!onApplyHiPlusPromo) return;
+    const nextTotal =
+      (nextCounts.hi72 || 0) +
+      (nextCounts.hi90 || 0) +
+      (nextCounts.hi108 || 0);
+    setSubCompareMode(
+      nextTotal > 0
+        ? originHasCard
+          ? 'both'
+          : 'preed'
+        : originHasCard
+        ? 'card'
+        : 'base'
+    );
+    onApplyHiPlusPromo(nextCounts);
+  };
 
   const effectiveViewState =
     state.quoteMode !== 'subscription' || subCompareMode === defaultCompareMode
@@ -458,6 +480,19 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
               </div>
             </div>
           </div>
+
+          {!state.hideSubPreed && onApplyHiPlusPromo && (
+            <PreedPromotionTriggerBanner
+              variant="hiplus"
+              currentCounts={effectiveViewState.hiPlusCounts}
+              supportPeriodMonths={
+                Number(viewSubSummary.effectiveHiPlusPeriod) ||
+                representativePeriod
+              }
+              maxSelectableCount={MAX_FREED_ACCOUNTS}
+              onSelectCounts={handleSelectHiPlusPromo}
+            />
+          )}
 
           {/* 3. [섹션 2] 월 할인 산출 및 웅진프리드 상조결합 조건 */}
           {(hasPreedBenefit || viewHasSubCardActive) && (
@@ -853,6 +888,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
           subCardBenefitLabel={subCardBenefitLabel}
           hybridTotalDiscountAndSupport={hybridTotalDiscountAndSupport}
           hybridCombinedNetTotal={hybridCombinedNetTotal}
+          onApplyHiPlusPromo={onApplyHiPlusPromo}
           fmtCat={fmtCat}
           fmtModel={fmtModel}
         />
