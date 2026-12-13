@@ -48,7 +48,7 @@ export const StorePopFormatModal: React.FC<StorePopFormatModalProps> = ({
     if (id === 'ESL_DOCK_4UP') return <Tag className={cls} />;
     if (id === 'A3' || id === 'A3_LANDSCAPE') return <Maximize2 className={cls} />;
     if (id === 'A3_SPLIT_A4_2UP') return <Columns2 className={cls} />;
-    if (id === 'CUTTING_A3_6UP' || id === 'CUTTING_A4_4UP') return <Scissors className={cls} />;
+    if (id.startsWith('CUTTING_')) return <Scissors className={cls} />;
     return <Tv className={cls} />;
   };
 

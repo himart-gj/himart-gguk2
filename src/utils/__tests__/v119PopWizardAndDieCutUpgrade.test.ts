@@ -64,8 +64,13 @@ test('1. 7대 대표 유형(일반·구독·세트·구독세트·비교표·커
   assert.equal(getCategoryMeta('cutting').allowsTvVideoOutput, false);
   const cutFmts = getAllowedFormatsForCategory('cutting', 'edge_cutting').map((f) => f.id);
   assert.deepEqual(cutFmts, [
+    'CUTTING_A4_1UP',
+    'CUTTING_A4_2UP',
     'CUTTING_A4_4UP',
     'CUTTING_A4_6UP',
+    'CUTTING_A3_1UP',
+    'CUTTING_A3_SPLIT_A4_2UP',
+    'CUTTING_A3_2UP',
     'CUTTING_A3_4UP',
     'CUTTING_A3_6UP',
   ]);

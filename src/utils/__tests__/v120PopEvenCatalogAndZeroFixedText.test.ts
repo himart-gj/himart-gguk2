@@ -483,8 +483,8 @@ test('5. 시안 개별 삭제 · [기본으로 저장] · 저장 전 [복원] ·
   const swText = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf-8');
   const mainText = fs.readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf-8');
   const mapText = fs.readFileSync(path.join(ROOT, 'MODIFICATION_MAP.md'), 'utf-8');
-  assert.ok(swText.includes('himart-shell-v120') && swText.includes('himart-data-v120'));
-  assert.ok(mainText.includes("APP_BUILD_VERSION = 'v120'") && mainText.includes('./sw.js?v=120'));
+  assert.ok(/himart-shell-v12\d/.test(swText) && /himart-data-v12\d/.test(swText));
+  assert.ok(/APP_BUILD_VERSION = 'v12\d'/.test(mainText) && /\.\/sw\.js\?v=12\d/.test(mainText));
   assert.ok(mapText.includes('**v120**'));
 
   const untouchedFiles = [

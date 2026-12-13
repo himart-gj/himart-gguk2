@@ -1,3 +1,4 @@
+import { stripPriceTokensFromSpecText } from './storePopStudioConfig';
 import { GoogleGenAI } from '@google/genai';
 import {
   buildGeminiFastConfig,
@@ -227,13 +228,14 @@ async function queryGeminiModelGrounding(
 }> {
   const ai = new GoogleGenAI({ apiKey });
   const baseCode = modelCode.split('.')[0];
-  const prompt = `한국 가전제품 모델코드 "${modelCode}" (기본코드 "${baseCode}")의 공식 제품 정보와 흰 배경 정면 대표 상품 이미지 URL을 검색해 JSON으로만 답하세요.
+  const prompt = `한국 가전제품 모델코드 "${modelCode}" (기본코드 "${baseCode}")의 공식 제품 스펙 정보와 흰 배경 정면 대표 상품 이미지 URL을 검색해 JSON으로만 답하세요.
+절대 금지 규칙: 인터넷 최저가·출고가·판매가·할인가·구독료 등 어떠한 가격(원/만원) 정보도 검색 결과나 productName·keySpecs에 절대 넣지 마세요(가격은 매장에서 직접 입력함).
 반드시 아래 JSON 스키마만 출력하세요(설명 문장 금지):
 {
   "brand": "브랜드명 (예: 삼성, LG, 쿠쿠, 다이슨, 로보락 등)",
   "category": "품목명 (예: 비스포크 AI 4도어 냉장고, 올레드 77형 TV, 오브제 워시타워 등)",
-  "productName": "공식 제품명 요약",
-  "keySpecs": ["핵심스펙1", "핵심스펙2", "핵심스펙3"],
+  "productName": "가격이 제외된 공식 제품명 요약",
+  "keySpecs": ["가격이 제외된 기술/용량/효율 핵심스펙1", "핵심스펙2", "핵심스펙3"],
   "imageUrls": ["직접 열리는 고해상도 .jpg/.png/.webp 대표 상품 이미지 URL 최대 5개 (다나와 img.danawa.com/prod_img, 하이마트 static1.e-himart.co.kr/contents/goods, 삼성 images.samsung.com, LG www.lge.co.kr/kr/images 우선)"],
   "productPageUrls": ["해당 모델의 다나와/하이마트/삼성/LG 상세페이지 URL 최대 4개"]
 }`;
@@ -320,7 +322,9 @@ export async function fetchModelCutoutWithAi(rawModelCode: string): Promise<AiMo
   ).trim();
   const brandCat = [resolvedBrand, resolvedCat].filter(Boolean).join(' · ');
   const specs = Array.isArray(parsed?.keySpecs)
-    ? parsed!.keySpecs.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 3).join(', ')
+    ? stripPriceTokensFromSpecText(
+        parsed!.keySpecs.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 3).join(', ')
+      )
     : '';
 
   const candidateImages: string[] = [];
