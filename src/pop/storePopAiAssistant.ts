@@ -5,6 +5,7 @@ import {
   GEMINI_MODELS,
 } from '../utils/aiImageParser';
 import { fetchModelCutoutWithAi } from './storePopAiCutout';
+import { composeExplainPopWithAi } from './storePopExplainAiDirector';
 import {
   CompareBest3PopFields,
   CompareModelColumn,
@@ -632,6 +633,22 @@ export async function generateAiCopyForActivePop(
   spec: StorePopSpec
 ): Promise<{ nextSpec: StorePopSpec; usedGemini: boolean; summary: string }> {
   const cat: PopPrimaryCategory = resolvePrimaryCategoryForSpec(spec);
+  if (cat === 'explain') {
+    const res = await composeExplainPopWithAi({
+      spec,
+      promptText: spec.solution.aiPrompt || '',
+      autoAdjustOrientation: false,
+      autoSyncColor: false,
+    });
+    return {
+      nextSpec: {
+        ...res.nextSpec,
+        solutionVariant: spec.solutionVariant || res.nextSpec.solutionVariant,
+      },
+      usedGemini: res.usedGemini,
+      summary: res.summary,
+    };
+  }
   const branch = spec.store.branchName || '경기광주점';
   const apiKey = await ensureEffectiveGeminiApiKey();
 
@@ -764,23 +781,6 @@ export async function generateAiCopyForActivePop(
           subhead: '후회 없는 매장 최다 선택!',
           tileKeyword: '판매1위',
           footerNote: '',
-        }
-      : cat === 'explain'
-      ? {
-          kicker: `LOTTE HIMART ${branch} · SOLUTION GUIDE`,
-          headline:
-            spec.solutionVariant === 'D'
-              ? '구매 · 설치 전 가장 궁금한 핵심 Q&A'
-              : spec.solutionVariant === 'C'
-              ? '1F · 2F 층별 코너 & 전문 상담존 안내'
-              : spec.solutionVariant === 'B'
-              ? '전원 ON! 지금 바로 직접 체험해 보세요'
-              : '좁은 공간 · 타일벽 설치 고민 완벽 해결!',
-          subhead:
-            spec.solutionVariant === 'D'
-              ? '설치 실측부터 36·60개월 구독 비교, 폐가전 무상 수거까지 1분 만에 확인하세요'
-              : '사전 무료 방문 실측과 전문 시공으로 우리 집 공간에 딱 맞게 설치해 드립니다',
-          footerNote: '지금 바로 옆 전문 매니저에게 우리 집 맞춤 상담을 편하게 문의해 주세요!',
         }
       : {
           kicker: `${branch} 매니저 추천 특가`,

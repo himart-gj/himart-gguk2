@@ -1,5 +1,11 @@
 import type { StorePopFormat } from './storePopStudioConfig';
 import { PopInteriorMood } from './storePopPaletteAndTypo';
+import {
+  createInitialExplainModularBlocks,
+  ExplainLandscapeLayoutMode,
+  ExplainModularBlock,
+  ExplainReferenceMode,
+} from './storePopExplainComposer';
 
 export type StorePopHubMenuId =
   | 'showcase'
@@ -81,8 +87,8 @@ export const POP_PRIMARY_CATEGORIES: readonly PopPrimaryCategoryMeta[] = [
   {
     id: 'explain',
     shortLabel: '설명형',
-    title: '설치솔루션 · LIVE 체험 · 동선 · Q&A (4대 스타일)',
-    desc: '슬림수전·무타공 TV 단면 도해, 상시 작동 체험존 유도, 층별 동선, 1분 Q&A 체크카드',
+    title: 'AI 황금비율 블록 조립 · 참고사진 비전 역설계 설명형 POP',
+    desc: '원하는 설명 방향이나 본사·매장 사진을 넣으면 AI가 4대 골격과 8종 황금비율 블록을 맞춤 조립',
     hasBenefitCalcStep: false,
     allowsTvVideoOutput: false,
   },
@@ -873,39 +879,53 @@ export interface SolutionExpPopFields {
   faq2A?: string;
   faq3Q?: string;
   faq3A?: string;
+  /** v122 황금비율 모듈 블록 조립 엔진 전용 필드 */
+  aiPrompt?: string;
+  referenceMode?: ExplainReferenceMode;
+  landscapeLayoutMode?: ExplainLandscapeLayoutMode;
+  hideTopMasthead?: boolean;
+  lastComposedSummary?: string;
+  modularBlocks?: ExplainModularBlock[];
 }
 
 export function createDefaultSolutionExpFields(): SolutionExpPopFields {
+  const modularBlocks = createInitialExplainModularBlocks();
   return {
     diagramKind: 'slim_faucet',
-    topKicker: 'SPACE & INSTALL SOLUTION · 설치 고민 완벽 해결',
-    painQuestion: '좁은 다용도실 · 툭 튀어나온 수도꼭지 때문에 대용량 세탁건조기 포기하셨나요?',
-    mainHeadline: '슬림수전 맞춤 시공으로 직렬 · 콤보 깔끔 설치!',
-    subLead: '벽면 돌출 폭을 확 줄여 문 걸림·앞 튀어나옴 없이 빌트인처럼 반듯하게 맞춰 드립니다',
-    liveStatusBadge: 'LIVE ON · 지금 바로 손으로 체험 가능',
-    beforeTitle: '시공 전 · 일반 돌출 수전',
-    beforeDesc: '수도꼭지와 호스가 앞으로 12~15cm 튀어나와 세탁기가 앞으로 밀리고 도어 간섭 발생',
-    afterTitle: '시공 후 · 경기광주점 슬림수전',
-    afterDesc: '벽면 초밀착 슬림수전 교체로 공간 최대 10cm 확보 · 워시타워·AI 콤보 완벽 수납',
-    priceLabel1: '슬림수전 맞춤제작 · 전문시공',
-    priceValue1: '99,000원',
-    priceLabel2: '사전 방문 공간 실측 상담',
-    priceValue2: '무료 지원',
-    trustChecklist: '국내 정품 황동·스테인리스 자재, 누수 방지 안심 시공, 매대 위 실물 수전 샘플 비치',
-    actionCallout: '지금 매대 위의 실물 슬림수전 샘플을 직접 확인하시고 매니저에게 우리 집 설치 가능 여부를 문의하세요!',
+    topKicker: 'BESPOKE AI 콤보 · 핵심 건조 기술 가이드',
+    painQuestion: '',
+    mainHeadline: '대용량 건조를 완성하는 부스터 열교환기',
+    subLead: '세탁물 이동 없이 한 통에서 대용량 빨래까지 빠르고 보송하게 건조하는 비결',
+    liveStatusBadge: '',
+    beforeTitle: '',
+    beforeDesc: '',
+    afterTitle: '',
+    afterDesc: '',
+    priceLabel1: '',
+    priceValue1: '',
+    priceLabel2: '',
+    priceValue2: '',
+    trustChecklist: '',
+    actionCallout: '',
     arrowDir: 'up',
-    zone1Badge: '2F · 현재 층 프리미엄 대형가전관',
-    zone1Title: '빌트인 · 냉장고 · 김치냉장고 · 세탁건조기 · 주방소형',
-    zone1Desc: '웨딩·입주 다품목 패키지 및 가전 구독 · 올케어 전문 설계 상담',
-    zone2Badge: '1F · 모토피아 & IT 체험관',
-    zone2Title: '모바일 휴대폰 상담존 · PC · 음향기기 · 타건샵',
-    zone2Desc: '통신 3사 즉시개통 · 자급제 · 중고폰 최대 보상 & 인터넷·TV 통신비 절약 꿀팁',
-    faq1Q: '우리 집 다용도실·거실에 딱 맞게 들어갈까요?',
-    faq1A: '구매 전 전문 기사 사전 무료 방문 실측으로 배관·문폭·타일벽까지 정확히 점검해 드립니다.',
-    faq2Q: '일시불 구매와 36·60개월 구독 중 무엇이 유리한가요?',
-    faq2A: '제휴카드 실적과 무상 A/S·정기 케어 주기를 비교해 고객님께 더 유리한 쪽만 투명하게 설계합니다.',
-    faq3Q: '쓰던 가전 수거와 희망일 배송도 한 번에 되나요?',
-    faq3A: '이사·입주 지정일 맞춤 배송은 물론, 기존 폐가전 무상 방문 수거까지 원스톱으로 진행됩니다.',
+    zone1Badge: '',
+    zone1Title: '',
+    zone1Desc: '',
+    zone2Badge: '',
+    zone2Title: '',
+    zone2Desc: '',
+    faq1Q: '',
+    faq1A: '',
+    faq2Q: '',
+    faq2A: '',
+    faq3Q: '',
+    faq3A: '',
+    aiPrompt: '',
+    referenceMode: 'reconstruct',
+    landscapeLayoutMode: 'auto',
+    hideTopMasthead: false,
+    lastComposedSummary: '황금비율 4블록 기본 세팅 (히어로 + 2단 도해 비교 + 3포인트 카드 + 안내바)',
+    modularBlocks,
   };
 }
 
