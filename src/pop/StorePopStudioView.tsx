@@ -35,6 +35,7 @@ OPEN_STORE_POP_HUB_EVENT,
 openPopTypeSelectModal,
 } from './popModeSelector';
 import {
+buildCuttingSequentialPages,
 COMPARE_CATEGORY_PRESETS,
 createDefaultFourthCompareModel,
 Isp30CornerPreset,
@@ -259,7 +260,7 @@ cutting: {
 ...fallback.cutting,
 ...(parsed.cutting || {}),
 badges:
-Array.isArray(parsed.cutting?.badges) && parsed.cutting.badges.length === 6
+Array.isArray(parsed.cutting?.badges) && parsed.cutting.badges.length >= 1
 ? parsed.cutting.badges
 : fallback.cutting.badges,
 },
@@ -398,6 +399,7 @@ h: typeof window !== 'undefined' ? window.innerHeight : 1080,
 }));
 const [previewScale, setPreviewScale] = useState<number>(0.54);
 const [printTargets, setPrintTargets] = useState<StorePopSpec[]>([]);
+const [showAllCuttingPagesGrid, setShowAllCuttingPagesGrid] = useState<boolean>(false);
 const viewportRef = useRef<HTMLDivElement | null>(null);
 const mp4StageWrapRef = useRef<HTMLDivElement | null>(null);
 const studioGridRef = useRef<HTMLDivElement | null>(null);
@@ -1315,26 +1317,42 @@ notify('엑셀 파일을 읽는 중 오류가 발생했습니다.');
 e.target.value = '';
 }
 };
+const expandSingleSpecForSequentialPrint = (item: StorePopSpec): StorePopSpec[] => {
+  if (item.tpl !== 'edge_cutting') return [item];
+  const pages = buildCuttingSequentialPages(item.cutting, item.fmt);
+  if (pages.length <= 1) return [item];
+  return pages.map((pg) => ({
+    ...item,
+    id: `${item.id || 'cut'}_seq_${pg.pageIndex + 1}`,
+    cutting: {
+      ...item.cutting,
+      fillMode: 'individual',
+      previewPageIndex: 0,
+      badges: pg.badges,
+    },
+  }));
+};
+
 const buildPrintTargetSpecs = (useQueue: boolean): StorePopSpec[] => {
-if (spec.fmt === 'A5_2UP') {
-if (spec.a5PairMode === 'pair_queue') {
-if (queue.length === 1) {
-return [queue[0], spec];
-}
-if (queue.length >= 2) {
-return queue;
-}
-} else if (useQueue && queue.length > 0) {
-const duped: StorePopSpec[] = [];
-for (const q of queue) {
-duped.push(q, q);
-}
-return duped;
-}
-return [spec, spec];
-}
-if (useQueue && queue.length > 0) return queue;
-return [spec];
+  if (spec.fmt === 'A5_2UP') {
+    if (spec.a5PairMode === 'pair_queue') {
+      if (queue.length === 1) {
+        return [queue[0], spec];
+      }
+      if (queue.length >= 2) {
+        return queue;
+      }
+    } else if (useQueue && queue.length > 0) {
+      const duped: StorePopSpec[] = [];
+      for (const q of queue) {
+        duped.push(q, q);
+      }
+      return duped;
+    }
+    return [spec, spec];
+  }
+  const baseTargets = useQueue && queue.length > 0 ? queue : [spec];
+  return baseTargets.flatMap((t) => expandSingleSpecForSequentialPrint(t));
 };
 const mountOffscreenBoard = async (
 targetSpec: StorePopSpec,
@@ -1460,50 +1478,68 @@ setIsExporting(false);
 }
 };
 const exportSinglePng = async () => {
-setIsExporting(true);
-try {
-const targetWide = spec.fmt === 'TV_16_9';
-const { boardW, boardH } = getArtboardNaturalDimensions(
-spec,
-targetWide ? true : undefined
-);
-const board = await mountOffscreenBoard(spec, targetWide);
-const ratio = targetWide ? 3 : 4.2;
-const dataUrl = await toPng(board, {
-width: boardW, height: boardH, pixelRatio: ratio, quality: 1, cacheBust: true,
-filter: (node) => {
-if (node instanceof HTMLElement && node.classList.contains('no-print')) {
-return false;
-}
-return true;
-},
-});
-const a = document.createElement('a');
-const label =
-(spec.tpl === 'package'
-? spec.pkg.title
-: spec.tpl === 'solution_exp'
-? spec.solution.mainHeadline
-: spec.tpl === 'display'
-? spec.display.modelCode
-: spec.single.modelCode) || '양식';
-const resSuffix = targetWide ? '4K_UHD' : '420DPI';
-a.href = dataUrl;
-      a.download = `[매장POP_${resSuffix}]_${spec.store.branchName}_${spec.month}월_${label}.png`;
-document.body.appendChild(a);
-a.click();
-document.body.removeChild(a);
-notify(
-targetWide
-? '85인치 대형 TV용 4K UHD(3840×2160) 무손실 PNG 이미지가 다운로드되었습니다.'
-: '초고해상도(3528×4990 · 420DPI급) PNG 이미지가 다운로드되었습니다.'
-);
-} catch {
-notify('PNG 이미지 저장에 실패했습니다.');
-} finally {
-setOffscreenStageJob(null);
-setIsExporting(false);
-}
+  setIsExporting(true);
+  try {
+    const targetWide = spec.fmt === 'TV_16_9';
+    const expanded = expandSingleSpecForSequentialPrint(spec);
+    const ratio = targetWide ? 3 : 4.2;
+    const resSuffix = targetWide ? '4K_UHD' : '420DPI';
+
+    for (let i = 0; i < expanded.length; i++) {
+      const pageSpec = expanded[i];
+      const { boardW, boardH } = getArtboardNaturalDimensions(
+        pageSpec,
+        targetWide ? true : undefined
+      );
+      const board = await mountOffscreenBoard(pageSpec, targetWide);
+      const dataUrl = await toPng(board, {
+        width: boardW,
+        height: boardH,
+        pixelRatio: ratio,
+        quality: 1,
+        cacheBust: true,
+        filter: (node) => {
+          if (node instanceof HTMLElement && node.classList.contains('no-print')) {
+            return false;
+          }
+          return true;
+        },
+      });
+      const label =
+        (pageSpec.tpl === 'package'
+          ? pageSpec.pkg.title
+          : pageSpec.tpl === 'solution_exp'
+          ? pageSpec.solution.mainHeadline
+          : pageSpec.tpl === 'edge_cutting'
+          ? pageSpec.cutting.badges?.[0]?.mainTitle || '커팅시트'
+          : pageSpec.tpl === 'display'
+          ? pageSpec.display.modelCode
+          : pageSpec.single.modelCode) || '양식';
+      const pageSuffix = expanded.length > 1 ? `_${i + 1}of${expanded.length}` : '';
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `[매장POP_${resSuffix}]_${spec.store.branchName}_${spec.month}월_${label}${pageSuffix}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      if (expanded.length > 1 && i < expanded.length - 1) {
+        await new Promise((r) => window.setTimeout(r, 160));
+      }
+    }
+
+    notify(
+      expanded.length > 1
+        ? `연속 커팅 ${expanded.length}장 초고해상도 PNG 이미지를 모두 저장했습니다!`
+        : targetWide
+        ? '85인치 대형 TV용 4K UHD(3840×2160) 무손실 PNG 이미지가 다운로드되었습니다.'
+        : '초고해상도(3528×4990 · 420DPI급) PNG 이미지가 다운로드되었습니다.'
+    );
+  } catch {
+    notify('PNG 이미지 저장에 실패했습니다.');
+  } finally {
+    setOffscreenStageJob(null);
+    setIsExporting(false);
+  }
 };
 const handleExportTvMotionMp4 = async (useQueue = true) => {
 const targetList = useQueue && queue.length > 0 ? queue : [spec];
@@ -2358,50 +2394,173 @@ className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover
 </div>
 </div>
 )}
-<div
-ref={viewportRef}
-className="flex-1 flex flex-col items-center justify-center p-3 sm:p-5 overflow-x-hidden"
->
-<div
-style={{
-                  width: `${Math.round(natW * previewScale)}px`,
-                  height: `${Math.round(natH * previewScale)}px`,
-position: 'relative', boxShadow: '0 24px 60px rgba(0,0,0,0.22)',
-}}
->
-<div
-id="live-artboard-capture"
-style={{
-                    transform: `scale(${previewScale})`,
-transformOrigin: 'top left',
-                    width: `${natW}px`,
-                    height: `${natH}px`,
-}}
->
-<StorePopArtboard
-spec={spec}
-customTemplates={customTemplates}
-forceWide={isWideMode ? true : undefined}
-interactive
-selectedPkgItemId={selectedPkgItemId}
-selectedFreeTextId={selectedFreeTextId}
-onSelectPkgItem={setSelectedPkgItemId}
-onUpdatePkgItemTransform={handleUpdatePkgTransform}
-onSelectFreeText={setSelectedFreeTextId}
-onUpdateFreeTextBox={(boxId, patch: Partial<FreePopTextBox>) => {
-setSpec((prev) => ({
-...prev,
-freeTextBoxes: (prev.freeTextBoxes || []).map((b) =>
-b.id === boxId ? { ...b, ...patch } : b
-),
-}));
-}}
-onUpdateCustomZoneRect={handleUpdateCustomZoneRect}
-onInlineEdit={handleInlineEdit}
-/>
-</div>
-</div>
-</div>
+{(() => {
+  const cutSeqPages =
+    spec.tpl === 'edge_cutting'
+      ? buildCuttingSequentialPages(spec.cutting, spec.fmt)
+      : [];
+  const hasMultiCutPages = cutSeqPages.length > 1;
+  const curCutPageIdx = Math.min(
+    Math.max(0, Number(spec.cutting.previewPageIndex) || 0),
+    Math.max(0, cutSeqPages.length - 1)
+  );
+
+  return (
+    <>
+      {hasMultiCutPages && (
+        <div className="bg-[#191F28] text-white px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap text-xs border-b border-slate-800">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="px-2 py-0.5 rounded-md bg-[#E60012] text-white text-[10.5px] font-black">
+              ✂ 연속 {cutSeqPages.length}장 출력
+            </span>
+            {cutSeqPages.map((pg) => {
+              const isCur = !showAllCuttingPagesGrid && curCutPageIdx === pg.pageIndex;
+              return (
+                <button
+                  key={pg.pageIndex}
+                  type="button"
+                  onClick={() => {
+                    setShowAllCuttingPagesGrid(false);
+                    setSpec((prev) => ({
+                      ...prev,
+                      cutting: {
+                        ...prev.cutting,
+                        previewPageIndex: pg.pageIndex,
+                      },
+                    }));
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                    isCur
+                      ? 'bg-[#FACC15] text-[#111827]'
+                      : 'bg-white/10 hover:bg-white/20 text-slate-200'
+                  }`}
+                >
+                  {pg.pageIndex + 1}장 · {pg.pageSummary}
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAllCuttingPagesGrid((v) => !v)}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-black border cursor-pointer shrink-0 ${
+              showAllCuttingPagesGrid
+                ? 'bg-[#1B64DA] text-white border-[#60A5FA]'
+                : 'bg-white/10 text-white border-white/25 hover:bg-white/20'
+            }`}
+          >
+            {showAllCuttingPagesGrid
+              ? '1장씩 크게 보기'
+              : `전체 ${cutSeqPages.length}장 한눈에 모아보기`}
+          </button>
+        </div>
+      )}
+
+      <div
+        ref={viewportRef}
+        className="flex-1 flex flex-col items-center justify-center p-3 sm:p-5 overflow-x-hidden"
+      >
+        {hasMultiCutPages && showAllCuttingPagesGrid ? (
+          <div className="w-full grid grid-cols-1 xl:grid-cols-2 gap-4 place-items-center">
+            {cutSeqPages.map((pg) => {
+              const miniScale = Number((previewScale * 0.62).toFixed(4));
+              const pageSpec: StorePopSpec = {
+                ...spec,
+                cutting: {
+                  ...spec.cutting,
+                  fillMode: 'individual',
+                  previewPageIndex: 0,
+                  badges: pg.badges,
+                },
+              };
+              return (
+                <div
+                  key={pg.pageIndex}
+                  onClick={() => {
+                    setShowAllCuttingPagesGrid(false);
+                    setSpec((prev) => ({
+                      ...prev,
+                      cutting: { ...prev.cutting, previewPageIndex: pg.pageIndex },
+                    }));
+                  }}
+                  className="flex flex-col items-center gap-1.5 cursor-pointer group"
+                >
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#191F28] text-[#FACC15] text-[11px] font-black">
+                    {pg.pageIndex + 1} / {cutSeqPages.length}장 · {pg.pageSummary} (클릭해 크게 편집)
+                  </span>
+                  <div
+                    style={{
+                      width: `${Math.round(natW * miniScale)}px`,
+                      height: `${Math.round(natH * miniScale)}px`,
+                      position: 'relative',
+                      boxShadow: '0 16px 40px rgba(0,0,0,0.20)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        transform: `scale(${miniScale})`,
+                        transformOrigin: 'top left',
+                        width: `${natW}px`,
+                        height: `${natH}px`,
+                      }}
+                    >
+                      <StorePopArtboard
+                        spec={pageSpec}
+                        customTemplates={customTemplates}
+                        forceWide={isWideMode ? true : undefined}
+                      />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            style={{
+              width: `${Math.round(natW * previewScale)}px`,
+              height: `${Math.round(natH * previewScale)}px`,
+              position: 'relative',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.22)',
+            }}
+          >
+            <div
+              id="live-artboard-capture"
+              style={{
+                transform: `scale(${previewScale})`,
+                transformOrigin: 'top left',
+                width: `${natW}px`,
+                height: `${natH}px`,
+              }}
+            >
+              <StorePopArtboard
+                spec={spec}
+                customTemplates={customTemplates}
+                forceWide={isWideMode ? true : undefined}
+                interactive
+                selectedPkgItemId={selectedPkgItemId}
+                selectedFreeTextId={selectedFreeTextId}
+                onSelectPkgItem={setSelectedPkgItemId}
+                onUpdatePkgItemTransform={handleUpdatePkgTransform}
+                onSelectFreeText={setSelectedFreeTextId}
+                onUpdateFreeTextBox={(boxId, patch: Partial<FreePopTextBox>) => {
+                  setSpec((prev) => ({
+                    ...prev,
+                    freeTextBoxes: (prev.freeTextBoxes || []).map((b) =>
+                      b.id === boxId ? { ...b, ...patch } : b
+                    ),
+                  }));
+                }}
+                onUpdateCustomZoneRect={handleUpdateCustomZoneRect}
+                onInlineEdit={handleInlineEdit}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+})()}
 <div className="bg-white dark:bg-[#131C2E] border-t border-[#D1D6DB] dark:border-slate-800 px-3.5 py-2.5 flex items-center gap-2.5 flex-wrap">
 <button
 type="button"
