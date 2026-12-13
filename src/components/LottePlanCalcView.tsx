@@ -88,6 +88,7 @@ import { FormattedMoneyInput } from './FormattedMoneyInput';
 import { ShareQuoteLinkModal } from './ShareQuoteLinkModal';
 import { ProposalPreviewFreedGuide } from './ProposalPreviewFreedGuide';
 import { ProposalGeneralItemsPopupCard } from './ProposalItemsPopupModal';
+import { PreedPromotionTriggerBanner } from './PreedPromotionPopupModal';
 import { PreedSafetyGuideBox } from './ProposalComplianceBlocks';
 import {
   LottePlanInstallmentPopupModal,
@@ -347,6 +348,7 @@ export function evaluateLottePlanDraft(draft: LottePlanDraft) {
     installmentMonths,
     cardUsageMode: draft.cardUsageMode,
     woongjinCounts: effectiveWoongjinCounts,
+    hideWoongjinFreed: Boolean(draft.hideWoongjinFreed),
   });
 
   const mergedExtraBenefits: GeneralExtraBenefitItem[] = [
@@ -359,9 +361,7 @@ export function evaluateLottePlanDraft(draft: LottePlanDraft) {
     ...baseState.generalPlan1,
     earnedPoints,
     extraBenefits: mergedExtraBenefits,
-    hideSubPreed:
-      draft.hideWoongjinFreed ||
-      billingBreakdown.woongjinSummary.totalAccounts === 0,
+    hideSubPreed: Boolean(draft.hideWoongjinFreed),
   };
 
   return {
@@ -736,6 +736,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
       woongjinCounts: activeDraft.hideWoongjinFreed
         ? EMPTY_WOONGJIN_COUNTS
         : activeDraft.woongjinCounts,
+      hideWoongjinFreed: Boolean(activeDraft.hideWoongjinFreed),
     });
 
     const allPlanDatas = allEvaluatedPlans.map((ev) => ev.planData);
@@ -796,6 +797,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
   const [isSavePrintOpen, setIsSavePrintOpen] = useState<boolean>(false);
   const [isShareMenuOpen, setIsShareMenuOpen] = useState<boolean>(false);
   const [shareInitialMasked, setShareInitialMasked] = useState<boolean>(false);
+  const [shareInitialLock, setShareInitialLock] = useState<boolean>(false);
   const [copiedKakao, setCopiedKakao] = useState<boolean>(false);
 
   useEffect(() => {
@@ -935,9 +937,10 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
   const fmtCat = (raw?: string | null) =>
     effectiveMaskModels ? maskEmbeddedModelInCategory(raw) : (raw || '').trim();
 
-  const openShareModal = (masked: boolean) => {
+  const openShareModal = (masked: boolean, lockMod = false) => {
     setIsShareMenuOpen(false);
     setShareInitialMasked(masked);
+    setShareInitialLock(lockMod);
     setIsShareModalOpen(true);
   };
 
@@ -1063,6 +1066,21 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
       ...prev,
       hideWoongjinFreed: !prev.hideWoongjinFreed,
     }));
+  };
+
+  const handleApplyWoongjinPromo = (nextCounts: HiPlusCounts) => {
+    updateActiveDraft((prev) => {
+      const nextTotal =
+        (nextCounts.hi72 || 0) +
+        (nextCounts.hi90 || 0) +
+        (nextCounts.hi108 || 0);
+      return {
+        ...prev,
+        hideWoongjinFreed: false,
+        woongjinCounts: { ...nextCounts },
+        selectedMonths: nextTotal > 0 ? 36 : prev.selectedMonths,
+      };
+    });
   };
 
   // 제안서 제목 및 워터폴 커스텀 행 (CustomerProposalSheet.tsx 1:1 대칭)
@@ -2816,6 +2834,33 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     </div>
                   </div>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => openShareModal(false, true)}
+                  className={`w-full text-left px-3.5 py-2.5 rounded-xl border-2 transition flex items-start gap-2.5 cursor-pointer ${
+                    isDark
+                      ? 'bg-blue-950/40 hover:bg-blue-950/60 border-blue-500/50 text-slate-100'
+                      : 'bg-[#EFF6FF] hover:bg-[#DBEAFE] border-[#1D4ED8] text-[#191F28]'
+                  }`}
+                >
+                  <ShieldCheck className="w-4 h-4 text-[#1D4ED8] dark:text-blue-400 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-xs font-black flex items-center gap-1.5 flex-wrap">
+                      <span>확정 견적 조건잠금 링크 발송</span>
+                      <span className="px-1.5 py-0.5 rounded bg-[#1D4ED8] text-white text-[10.5px] font-extrabold">
+                        변경블럭
+                      </span>
+                    </div>
+                    <div
+                      className={`text-[11px] font-medium mt-0.5 ${
+                        isDark ? 'text-slate-300' : 'text-[#374151]'
+                      }`}
+                    >
+                      고객 뷰어에서 카드 사용금액·프리드 갯수 변경 차단
+                    </div>
+                  </div>
+                </button>
               </ViewportSafePopover>
             </div>
 
@@ -3197,6 +3242,20 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                   useMobileFluid={useMobileFluid}
                 />
 
+                {!activeDraft.hideWoongjinFreed && (
+                  <PreedPromotionTriggerBanner
+                    variant="woongjin"
+                    currentCounts={
+                      activeDraft.hideWoongjinFreed
+                        ? EMPTY_WOONGJIN_COUNTS
+                        : activeDraft.woongjinCounts
+                    }
+                    supportPeriodMonths={36}
+                    maxSelectableCount={MAX_FREED_ACCOUNTS}
+                    onSelectCounts={handleApplyWoongjinPromo}
+                  />
+                )}
+
                 {/* 3) STEP 1: 품목 요약 카드 (모델명 기본 숨김 + 팝업 확인 버튼) */}
                 <ProposalGeneralItemsPopupCard
                   items={activeGenSummary.displayItems}
@@ -3478,6 +3537,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
         customerName={activeCustomer?.name || ''}
         customerPhone={activeCustomer?.phone || ''}
         initialMaskModels={shareInitialMasked}
+        initialLockModification={shareInitialLock}
         isDark={isDark}
       />
 
