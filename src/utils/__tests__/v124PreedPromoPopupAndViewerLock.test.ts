@@ -6,8 +6,11 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   buildPreedPromoTierRows,
+  describeWoongjinRowBenefit,
   PreedPromotionPopupModal,
   PreedPromotionTriggerBanner,
+  resolveLotteMatchingTierKey,
+  resolveLottePlanMonthlyCharge,
 } from '../../components/PreedPromotionPopupModal';
 import {
   createDefaultLottePlanDraft,
@@ -32,8 +35,7 @@ import {
   SharedQuotePayload,
 } from '../shareQuoteCodec';
 
-test('1) Hi구독플러스 및 Hi웅진플랜 72·90·108 (1개~12개) 월 지원금(총지원금) / 월 납부액(총 납부액) 수리 검증', () => {
-  // 36개월 기준 72 구간 1~12개
+test('1) Hi구독플러스 및 Hi웅진플랜 72·90·108 (1개~12개) 수리 검증', () => {
   const hi72_36 = buildPreedPromoTierRows({
     variant: 'hiplus',
     tierKey: 'hi72',
@@ -55,7 +57,6 @@ test('1) Hi구독플러스 및 Hi웅진플랜 72·90·108 (1개~12개) 월 지�
     totalDeposit: 43_200_000,
   });
 
-  // 60개월 기준 Hi구독플러스 90 구간
   const hi90_60 = buildPreedPromoTierRows({
     variant: 'hiplus',
     tierKey: 'hi90',
@@ -66,7 +67,6 @@ test('1) Hi구독플러스 및 Hi웅진플랜 72·90·108 (1개~12개) 월 지�
   assert.equal(hi90_60.rows[0].monthlyDeposit, 50_000);
   assert.equal(hi90_60.rows[0].totalDeposit, 4_500_000);
 
-  // Hi웅진플랜 108 구간 (항상 36개월 청구할인)
   const wj108 = buildPreedPromoTierRows({
     variant: 'woongjin',
     tierKey: 'hi108',
@@ -88,41 +88,245 @@ test('1) Hi구독플러스 및 Hi웅진플랜 72·90·108 (1개~12개) 월 지�
   });
 });
 
-test('2) 프로모션 팝업 SSR: 상단 72·90·108 버튼, 1~12개 행, 90회 납입·30회 거치·120회 만기 환급 문구 및 금지어 0건 검증', () => {
-  const popupHtml = renderToStaticMarkup(
+test('2) v125 심플 표기: 프로모션 배너 및 팝업 내 총지원금·총할인액·총 납부액 완전 제거(0건) 및 월 단위 심플 표기·금지어 0건 검증', () => {
+  const hiplusPopupHtml = renderToStaticMarkup(
     React.createElement(PreedPromotionPopupModal, {
       isOpen: true,
       onClose: () => {},
       variant: 'hiplus',
-      currentCounts: { hi72: 0, hi90: 0, hi108: 0 },
+      currentCounts: { hi72: 2, hi90: 0, hi108: 0 },
       supportPeriodMonths: 36,
       onSelectCounts: () => {},
     })
   );
 
-  assert.ok(popupHtml.includes('>72<'));
-  assert.ok(popupHtml.includes('>90<'));
-  assert.ok(popupHtml.includes('>108<'));
-  for (let c = 1; c <= 12; c += 1) {
-    assert.ok(popupHtml.includes(`${c}개`), `${c}개 행이 표시되어야 함`);
-  }
-  assert.ok(popupHtml.includes('월 지원금'));
-  assert.ok(popupHtml.includes('(총지원금)'));
-  assert.ok(popupHtml.includes('월 납부액'));
-  assert.ok(popupHtml.includes('(총 납부액)'));
-  assert.ok(popupHtml.includes('90회 납입'));
-  assert.ok(popupHtml.includes('30회 거치'));
-  assert.ok(popupHtml.includes('120회 만기'));
-  assert.ok(popupHtml.includes('환급'));
+  const hiplusBannerHtml = renderToStaticMarkup(
+    React.createElement(PreedPromotionTriggerBanner, {
+      variant: 'hiplus',
+      currentCounts: { hi72: 2, hi90: 0, hi108: 0 },
+      supportPeriodMonths: 36,
+      onSelectCounts: () => {},
+    })
+  );
 
-  // v114 명칭 불변식 검증
-  assert.ok(!popupHtml.includes('상조'));
-  assert.ok(!popupHtml.includes('웅진프리드'));
-  assert.ok(!popupHtml.includes('하이프리드'));
+  assert.ok(hiplusPopupHtml.includes('>72<'));
+  assert.ok(hiplusPopupHtml.includes('>90<'));
+  assert.ok(hiplusPopupHtml.includes('>108<'));
+  for (let c = 1; c <= 12; c += 1) {
+    assert.ok(hiplusPopupHtml.includes(`${c}개`), `${c}개 행이 표시되어야 함`);
+  }
+  assert.ok(hiplusPopupHtml.includes('월 지원금'));
+  assert.ok(hiplusPopupHtml.includes('월 납부액'));
+  assert.ok(hiplusPopupHtml.includes('90회 납입'));
+  assert.ok(hiplusPopupHtml.includes('30회 거치'));
+  assert.ok(hiplusPopupHtml.includes('120회 만기'));
+  assert.ok(hiplusPopupHtml.includes('환급'));
+
+  // 총지원금 / 총할인액 / 총 납부액 / (총 ...원) / · 총 72만 완전 제거 검증
+  for (const html of [hiplusPopupHtml, hiplusBannerHtml]) {
+    assert.ok(!html.includes('총지원금'));
+    assert.ok(!html.includes('총할인액'));
+    assert.ok(!html.includes('총 납부액'));
+    assert.ok(!html.includes('(총 '));
+    assert.ok(!html.includes('· 총 '));
+    assert.ok(!html.includes('3,600,000'));
+    assert.ok(!html.includes('7,200,000'));
+    assert.ok(!html.includes('720,000'));
+    assert.ok(!html.includes('1,440,000'));
+    // v114 명칭 불변식
+    assert.ok(!html.includes('상조'));
+    assert.ok(!html.includes('웅진프리드'));
+    assert.ok(!html.includes('하이프리드'));
+  }
+
+  assert.ok(hiplusBannerHtml.includes('월 40,000원 지원'));
+  assert.ok(hiplusBannerHtml.includes('월 80,000원 납부'));
+});
+
+test('2-B) v125 롯데플랜(Hi웅진플랜) 카드 사용(36개월 회비 지원·체감 납부) vs 카드 미사용(1개 청구금 무마 · 2개+ 청구할인) 직관 해석 검증', () => {
+  // 1) 플랜 구간 매칭 및 월 미사용 청구금 해석
+  assert.equal(
+    resolveLotteMatchingTierKey({
+      isPlanApplied: true,
+      spendManwon: 70,
+      cardUsageMode: 'no_card',
+    }),
+    'hi72'
+  );
+  assert.equal(
+    resolveLotteMatchingTierKey({
+      isPlanApplied: true,
+      spendManwon: 120,
+      cardUsageMode: 'no_card',
+    }),
+    'hi90'
+  );
+  assert.equal(
+    resolveLotteMatchingTierKey({
+      isPlanApplied: true,
+      spendManwon: 200,
+      cardUsageMode: 'no_card',
+    }),
+    'hi108'
+  );
+  assert.equal(
+    resolveLottePlanMonthlyCharge({
+      isPlanApplied: true,
+      spendManwon: 70,
+      cardUsageMode: 'no_card',
+    }),
+    20_000
+  );
+  assert.equal(
+    resolveLottePlanMonthlyCharge({
+      isPlanApplied: true,
+      spendManwon: 120,
+      cardUsageMode: 'no_card',
+    }),
+    25_000
+  );
+  assert.equal(
+    resolveLottePlanMonthlyCharge({
+      isPlanApplied: true,
+      spendManwon: 200,
+      cardUsageMode: 'no_card',
+    }),
+    30_000
+  );
+
+  // 2) 카드 사용 조건: 72플랜 1개 -> 월 40,000원 중 36개월간 월 20,000원 지원 -> 36개월 체감 월 20,000원
+  const useCard72x1 = describeWoongjinRowBenefit({
+    monthlySupport: 20_000,
+    monthlyDeposit: 40_000,
+    cardUsageMode: 'use_card',
+    isPlanApplied: true,
+    planMonthlyCharge: 20_000,
+  });
+  assert.equal(useCard72x1.benefitPrimary, '월 20,000원 지원');
+  assert.equal(useCard72x1.depositPrimary, '월 40,000원');
+  assert.equal(useCard72x1.depositSub, '36개월 체감 월 20,000원');
+
+  // 3) 카드 미사용 조건: 72플랜 1개 -> 청구금 무마, 2개 -> 월 20,000원 청구할인(청구금 무마 포함), 3개 -> 월 40,000원 청구할인
+  const noCard72x1 = describeWoongjinRowBenefit({
+    monthlySupport: 20_000,
+    monthlyDeposit: 40_000,
+    cardUsageMode: 'no_card',
+    isPlanApplied: true,
+    planMonthlyCharge: 20_000,
+  });
+  assert.equal(noCard72x1.isWaiverOnly, true);
+  assert.equal(noCard72x1.benefitPrimary, '청구금 무마');
+  assert.equal(noCard72x1.depositPrimary, '월 40,000원');
+  assert.equal(noCard72x1.depositSub, '');
+
+  const noCard72x2 = describeWoongjinRowBenefit({
+    monthlySupport: 40_000,
+    monthlyDeposit: 80_000,
+    cardUsageMode: 'no_card',
+    isPlanApplied: true,
+    planMonthlyCharge: 20_000,
+  });
+  assert.equal(noCard72x2.isWaiverOnly, false);
+  assert.equal(noCard72x2.extraBillingDiscount, 20_000);
+  assert.equal(noCard72x2.benefitPrimary, '월 20,000원 청구할인');
+  assert.equal(noCard72x2.benefitSub, '청구금 무마 포함');
+  assert.equal(noCard72x2.depositPrimary, '월 80,000원');
+
+  const noCard72x3 = describeWoongjinRowBenefit({
+    monthlySupport: 60_000,
+    monthlyDeposit: 120_000,
+    cardUsageMode: 'no_card',
+    isPlanApplied: true,
+    planMonthlyCharge: 20_000,
+  });
+  assert.equal(noCard72x3.benefitPrimary, '월 40,000원 청구할인');
+  assert.equal(noCard72x3.benefitSub, '청구금 무마 포함');
+
+  // 4) SSR 검증: 카드 사용 팝업 vs 카드 미사용 팝업 및 배너 (총액 0건 + 명칭 불변식)
+  const wjUseCardPopupHtml = renderToStaticMarkup(
+    React.createElement(PreedPromotionPopupModal, {
+      isOpen: true,
+      onClose: () => {},
+      variant: 'woongjin',
+      currentCounts: { hi72: 1, hi90: 0, hi108: 0 },
+      onSelectCounts: () => {},
+      lottePlanContext: {
+        isPlanApplied: true,
+        spendManwon: 70,
+        cardUsageMode: 'use_card',
+      },
+    })
+  );
+  assert.ok(wjUseCardPopupHtml.includes('카드 사용 시'));
+  assert.ok(wjUseCardPopupHtml.includes('월 20,000원 지원'));
+  assert.ok(wjUseCardPopupHtml.includes('36개월 체감 월 20,000원'));
+
+  const wjNoCardPopupHtml = renderToStaticMarkup(
+    React.createElement(PreedPromotionPopupModal, {
+      isOpen: true,
+      onClose: () => {},
+      variant: 'woongjin',
+      currentCounts: { hi72: 0, hi90: 0, hi108: 0 },
+      onSelectCounts: () => {},
+      lottePlanContext: {
+        isPlanApplied: true,
+        spendManwon: 120, // 90 플랜 -> 자동으로 90 탭 활성화
+        cardUsageMode: 'no_card',
+      },
+    })
+  );
+  assert.ok(wjNoCardPopupHtml.includes('90 플랜 맞춤'));
+  assert.ok(wjNoCardPopupHtml.includes('청구금 무마'));
+  assert.ok(wjNoCardPopupHtml.includes('월 25,000원 청구할인'));
+  assert.ok(wjNoCardPopupHtml.includes('월 50,000원 청구할인'));
+
+  const wjNoCardBanner1Html = renderToStaticMarkup(
+    React.createElement(PreedPromotionTriggerBanner, {
+      variant: 'woongjin',
+      currentCounts: { hi72: 1, hi90: 0, hi108: 0 },
+      onSelectCounts: () => {},
+      lottePlanContext: {
+        isPlanApplied: true,
+        spendManwon: 70,
+        cardUsageMode: 'no_card',
+      },
+    })
+  );
+  assert.ok(wjNoCardBanner1Html.includes('플랜 청구금 무마(0원)'));
+  assert.ok(wjNoCardBanner1Html.includes('월 40,000원 납부'));
+
+  const wjNoCardBanner2Html = renderToStaticMarkup(
+    React.createElement(PreedPromotionTriggerBanner, {
+      variant: 'woongjin',
+      currentCounts: { hi72: 2, hi90: 0, hi108: 0 },
+      onSelectCounts: () => {},
+      lottePlanContext: {
+        isPlanApplied: true,
+        spendManwon: 70,
+        cardUsageMode: 'no_card',
+      },
+    })
+  );
+  assert.ok(wjNoCardBanner2Html.includes('청구금 무마 + 월 20,000원 청구할인'));
+  assert.ok(wjNoCardBanner2Html.includes('월 80,000원 납부'));
+
+  for (const html of [
+    wjUseCardPopupHtml,
+    wjNoCardPopupHtml,
+    wjNoCardBanner1Html,
+    wjNoCardBanner2Html,
+  ]) {
+    assert.ok(!html.includes('총지원금'));
+    assert.ok(!html.includes('총할인액'));
+    assert.ok(!html.includes('총 납부액'));
+    assert.ok(!html.includes('(총 '));
+    assert.ok(!html.includes('상조'));
+    assert.ok(!html.includes('웅진프리드'));
+    assert.ok(!html.includes('하이프리드'));
+  }
 });
 
 test('3) 입력기 프리드 0개 초기 셋팅 상태에서도 구독·혼합·롯데플랜 직원 제안서 및 고객 뷰어 모두 프로모션 버튼 노출 검증', () => {
-  // (A) 구독 0구좌 상태
   const subZero = {
     ...createInitialState('subscription'),
     items: [
@@ -167,7 +371,6 @@ test('3) 입력기 프리드 0개 초기 셋팅 상태에서도 구독·혼합·
   );
   assert.ok(staffSubHtml.includes('Hi구독플러스 프로모션 혜택 보기'));
 
-  // (B) 혼합구매 0구좌 상태
   const hybZero = {
     ...subZero,
     quoteMode: 'hybrid' as const,
@@ -209,7 +412,6 @@ test('3) 입력기 프리드 0개 초기 셋팅 상태에서도 구독·혼합·
   );
   assert.ok(staffHybHtml.includes('Hi구독플러스 프로모션 혜택 보기'));
 
-  // (C) 롯데 플랜카드 0구좌 상태 (고객 뷰어)
   const lpDraftZero = {
     ...createDefaultLottePlanDraft(),
     items: [
@@ -248,7 +450,6 @@ test('3) 입력기 프리드 0개 초기 셋팅 상태에서도 구독·혼합·
   );
   assert.ok(viewerLpHtml.includes('Hi웅진플랜 프로모션 혜택 보기'));
 
-  // 24개월 플랜에서 웅진플랜 1개 적용 시 36개월 전환 후 0개 미적용 복원 시 24개월 원복 검증
   const simWithWj = rebuildLottePlanSimState(lpState, {
     woongjinCounts: { hi72: 1, hi90: 0, hi108: 0 },
     selectedMonths: 36,
@@ -262,7 +463,6 @@ test('3) 입력기 프리드 0개 초기 셋팅 상태에서도 구독·혼합·
   });
   assert.equal(getLottePlanQuoteMeta(simReverted).months, 24);
   assert.equal(getLottePlanQuoteMeta(simReverted).woongjinTotalAccounts, 0);
-  // 원본 payload.state는 전혀 변형되지 않음
   assert.equal(getLottePlanQuoteMeta(lpPayload.state).months, 24);
   assert.equal(getLottePlanQuoteMeta(lpPayload.state).woongjinTotalAccounts, 0);
 });
@@ -307,7 +507,6 @@ test('4) 확정 견적 조건 변경 블럭(lockModification) V2 코덱 직렬�
   assert.ok(decodedLocked);
   assert.equal(decodedLocked.lockModification, true);
 
-  // 잠금 해제 상태에서는 시뮬레이터와 프로모션 선택 버튼이 모두 노출됨
   const unlockedHtml = renderToStaticMarkup(
     React.createElement(CustomerShareQuoteView, { payload: decodedUnlocked })
   );
@@ -315,7 +514,6 @@ test('4) 확정 견적 조건 변경 블럭(lockModification) V2 코덱 직렬�
   assert.ok(unlockedHtml.includes('data-testid="open-preed-promo-hiplus"'));
   assert.ok(unlockedHtml.includes('Hi구독플러스+카드'));
 
-  // 확정 잠금(lockModification: true) 상태에서는 시뮬레이터·프로모션 변경 버튼·카드 비교 탭이 모두 차단됨
   const lockedHtml = renderToStaticMarkup(
     React.createElement(CustomerShareQuoteView, { payload: decodedLocked })
   );
