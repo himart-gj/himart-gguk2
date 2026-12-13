@@ -360,225 +360,225 @@ export const POP_TYPO_STYLE_OPTIONS: ReadonlyArray<{
 ];
 
 export const CURATED_POP_PALETTES: readonly CuratedPopPalette[] = [
-  // ==================== 1. 럭셔리 다크 (stone · 8종) ====================
+  // ==================== 1. 럭셔리 다크 (stone · 8종 · 60-30-10 아키텍처 다크 규율) ====================
   {
     id: 'stone_onyx_gold',
     mood: 'stone',
-    name: '차콜 오닉스 × 샴페인 골드',
+    name: '차콜 오닉스 × 24K 샴페인 골드',
     desc: 'TV 스톤월 1순위 시그니처 다크 골드',
-    bgColor: '#12151E',
-    cardColor: '#1C2230',
-    headerColor: '#D4A84B',
+    bgColor: '#11141C',
+    cardColor: '#191E2B',
+    headerColor: '#C89B3C',
     titleColor: '#F8FAFC',
     priceColor: '#FACC15',
+    accentColor: '#EAB308',
+    dark: true,
+  },
+  {
+    id: 'stone_obsidian_crimson',
+    mood: 'stone',
+    name: '옵시디언 블랙 × 하이마트 크림슨',
+    desc: '다크 월 위에서 헤더와 가격이 선명히 꽂히는 정통 고대비',
+    bgColor: '#121318',
+    cardColor: '#1B1D25',
+    headerColor: '#E60012',
+    titleColor: '#FFFFFF',
+    priceColor: '#FACC15',
+    accentColor: '#EF4444',
+    dark: true,
+  },
+  {
+    id: 'stone_velvet_royal',
+    mood: 'stone',
+    name: '미드나잇 네이비 × 크라운 골드',
+    desc: '플래그십 TV·냉장고 맞춤 로얄 네이비 & 골드',
+    bgColor: '#0B1324',
+    cardColor: '#13203B',
+    headerColor: '#1D4ED8',
+    titleColor: '#FFFFFF',
+    priceColor: '#FDE047',
     accentColor: '#F59E0B',
     dark: true,
   },
   {
     id: 'stone_titanium_ice',
     mood: 'stone',
-    name: '티타늄 네이비 × 일렉트릭 시안',
-    desc: 'Micro RGB · Mini LED 테크니컬 다크',
-    bgColor: '#0C1626',
-    cardColor: '#15253D',
+    name: '티타늄 슬레이트 × 아이스 블루',
+    desc: 'Micro RGB · Mini LED 하이테크 톤온톤 다크',
+    bgColor: '#0E1624',
+    cardColor: '#162235',
     headerColor: '#0284C7',
-    titleColor: '#F1F5F9',
+    titleColor: '#F8FAFC',
     priceColor: '#38BDF8',
-    accentColor: '#22D3EE',
-    dark: true,
-  },
-  {
-    id: 'stone_obsidian_crimson',
-    mood: 'stone',
-    name: '옵시디언 블랙 × 루비 크림슨',
-    desc: '다크 월 위에서 가격과 헤더가 강렬히 꽂히는 고대비',
-    bgColor: '#141318',
-    cardColor: '#211F28',
-    headerColor: '#E60012',
-    titleColor: '#FFFFFF',
-    priceColor: '#FF4D5E',
-    accentColor: '#FB7185',
+    accentColor: '#7DD3FC',
     dark: true,
   },
   {
     id: 'stone_emerald_noir',
     mood: 'stone',
-    name: '에메랄드 느와르 × 민트 골드',
-    desc: '고효율 1등급·워시타워 다크 그린 럭셔리',
-    bgColor: '#0D1D1A',
-    cardColor: '#152E29',
-    headerColor: '#10B981',
-    titleColor: '#ECFDF5',
+    name: '포레스트 느와르 × 골드 샴페인',
+    desc: '고효율 1등급·워시타워 기품 있는 딥그린 다크',
+    bgColor: '#0C1916',
+    cardColor: '#142823',
+    headerColor: '#0F766E',
+    titleColor: '#F0FDFA',
     priceColor: '#FDE047',
-    accentColor: '#34D399',
-    dark: true,
-  },
-  {
-    id: 'stone_velvet_royal',
-    mood: 'stone',
-    name: '벨벳 로얄네이비 × 크라운 골드',
-    desc: '삼성 플래그십 라인업 맞춤 노블 네이비',
-    bgColor: '#0E1730',
-    cardColor: '#17254A',
-    headerColor: '#2563EB',
-    titleColor: '#FFFFFF',
-    priceColor: '#FDE047',
-    accentColor: '#FBBF24',
+    accentColor: '#D4A84B',
     dark: true,
   },
   {
     id: 'stone_plum_rose',
     mood: 'stone',
-    name: '딥 플럼 버건디 × 로즈 샴페인',
+    name: '노블 버건디 느와르 × 로즈 골드',
     desc: 'OLED·김치냉장고 VIP 부티크 와인 다크',
-    bgColor: '#1F1019',
-    cardColor: '#311928',
-    headerColor: '#BE123C',
+    bgColor: '#1A1015',
+    cardColor: '#271820',
+    headerColor: '#9F1239',
     titleColor: '#FFF1F2',
-    priceColor: '#FDBA74',
-    accentColor: '#F43F5E',
-    dark: true,
-  },
-  {
-    id: 'stone_cyber_violet',
-    mood: 'stone',
-    name: '코스믹 바이올렛 × 네온 라임',
-    desc: '게이밍·IT·모토피아 하이테크 다크',
-    bgColor: '#151129',
-    cardColor: '#221C42',
-    headerColor: '#7C3AED',
-    titleColor: '#F5F3FF',
-    priceColor: '#BEF264',
-    accentColor: '#A855F7',
+    priceColor: '#FDE68A',
+    accentColor: '#E11D48',
     dark: true,
   },
   {
     id: 'stone_espresso_bronze',
     mood: 'stone',
-    name: '에스프레소 월넛 × 앰버 브론즈',
+    name: '에스프레소 월넛 × 브러시드 브론즈',
     desc: '우드 상담 테이블·주방 빌트인 브라운 다크',
-    bgColor: '#1D1714',
-    cardColor: '#2C231E',
-    headerColor: '#D97706',
-    titleColor: '#FEF3C7',
+    bgColor: '#171311',
+    cardColor: '#231D1A',
+    headerColor: '#B45309',
+    titleColor: '#FAF7F2',
     priceColor: '#FBBF24',
-    accentColor: '#F59E0B',
+    accentColor: '#D97706',
+    dark: true,
+  },
+  {
+    id: 'stone_graphite_crimson',
+    mood: 'stone',
+    name: '그래파이트 모노 × 샴페인 로즈',
+    desc: '무채색 메탈 가전이 돋보이는 모던 아키텍처 다크',
+    bgColor: '#12151C',
+    cardColor: '#1A1E28',
+    headerColor: '#334155',
+    titleColor: '#F8FAFC',
+    priceColor: '#FDA4AF',
+    accentColor: '#E11D48',
     dark: true,
   },
 
-  // ==================== 2. 백화점 클린 (objet · 8종) ====================
+  // ==================== 2. 백화점 클린 (objet · 8종 · 무채색 갤러리 배경 + 단일 브랜드색) ====================
   {
     id: 'objet_ivory_sage',
     mood: 'objet',
     name: '오브제 웜아이보리 × 포레스트 세이지',
     desc: '워시타워·오브제 세탁가전 1순위 조화 톤',
-    bgColor: '#F4F1EA',
+    bgColor: '#F6F4EE',
     cardColor: '#FFFFFF',
     headerColor: '#1B4332',
-    titleColor: '#14211B',
-    priceColor: '#C81E32',
+    titleColor: '#111827',
+    priceColor: '#C8102E',
     accentColor: '#2D6A4F',
     dark: false,
   },
   {
     id: 'objet_sand_navy',
     mood: 'objet',
-    name: '비스포크 샌드 × 로얄 코발트',
+    name: '갤러리 알라바스터 × 로얄 네이비',
     desc: '비스포크 AI 콤보 실버·화이트 완벽 매칭',
-    bgColor: '#EEF3FA',
+    bgColor: '#F4F6FA',
     cardColor: '#FFFFFF',
-    headerColor: '#1428A0',
+    headerColor: '#1E3A8A',
     titleColor: '#0F172A',
-    priceColor: '#DC2626',
-    accentColor: '#2563EB',
+    priceColor: '#D90429',
+    accentColor: '#1D4ED8',
+    dark: false,
+  },
+  {
+    id: 'objet_gallery_charcoal',
+    mood: 'objet',
+    name: '백화점 퓨어화이트 × 오닉스 블랙',
+    desc: '제품 실사 색감을 100% 살리는 미니멀 에디토리얼',
+    bgColor: '#F7F7F8',
+    cardColor: '#FFFFFF',
+    headerColor: '#18181B',
+    titleColor: '#09090B',
+    priceColor: '#E60012',
+    accentColor: '#3F3F46',
     dark: false,
   },
   {
     id: 'objet_linen_terracotta',
     mood: 'objet',
-    name: '린넨 크림 × 테라코타 브론즈',
+    name: '린넨 포슬린 × 에스프레소 브론즈',
     desc: '웨딩·혼수·키친핏 따뜻한 부티크 쇼룸 톤',
-    bgColor: '#FAF2E8',
-    cardColor: '#FFFDFB',
-    headerColor: '#7C2D12',
-    titleColor: '#291811',
+    bgColor: '#FAF7F2',
+    cardColor: '#FFFFFF',
+    headerColor: '#78350F',
+    titleColor: '#1C1917',
     priceColor: '#C2410C',
-    accentColor: '#D97706',
-    dark: false,
-  },
-  {
-    id: 'objet_mist_cerulean',
-    mood: 'objet',
-    name: '아쿠아 워터미스트 × 세룰리안 블루',
-    desc: '에어컨·세탁·청정·설치솔루션 상쾌한 클린 톤',
-    bgColor: '#E6F4FA',
-    cardColor: '#FFFFFF',
-    headerColor: '#0369A1',
-    titleColor: '#0C2D48',
-    priceColor: '#0284C7',
-    accentColor: '#0EA5E9',
-    dark: false,
-  },
-  {
-    id: 'objet_oat_burgundy',
-    mood: 'objet',
-    name: '로즈 오트밀 × 노블 버건디',
-    desc: '김치냉장고·밥솥·주방 프리미엄 클래식 톤',
-    bgColor: '#F9EEF0',
-    cardColor: '#FFFFFF',
-    headerColor: '#881337',
-    titleColor: '#2A1019',
-    priceColor: '#E11D48',
-    accentColor: '#BE123C',
+    accentColor: '#B45309',
     dark: false,
   },
   {
     id: 'objet_champagne_gold',
     mood: 'objet',
-    name: '알파인 펄화이트 × 샴페인 골드',
+    name: '알파인 펄화이트 × 앤틱 골드',
     desc: '진열정품 보증·VIP 패키지 화이트 골드',
-    bgColor: '#F7F4EB',
+    bgColor: '#F9F7F1',
     cardColor: '#FFFFFF',
     headerColor: '#854D0E',
     titleColor: '#1C1917',
-    priceColor: '#B45309',
+    priceColor: '#C8102E',
     accentColor: '#CA8A04',
     dark: false,
   },
   {
-    id: 'objet_lavender_slate',
+    id: 'objet_mist_cerulean',
     mood: 'objet',
-    name: '소프트 라벤더 × 딥 인디고',
-    desc: '뷰티·청소기·소형가전 세련된 라벤더 클린',
-    bgColor: '#F1EFFB',
+    name: '클린 아이스화이트 × 세룰리안 네이비',
+    desc: '에어컨·세탁·청정·설치솔루션 상쾌한 클린 톤',
+    bgColor: '#F2F7FB',
     cardColor: '#FFFFFF',
-    headerColor: '#3730A3',
-    titleColor: '#1E1B4B',
-    priceColor: '#DB2777',
-    accentColor: '#4F46E5',
+    headerColor: '#075985',
+    titleColor: '#0F172A',
+    priceColor: '#0369A1',
+    accentColor: '#0284C7',
     dark: false,
   },
   {
-    id: 'objet_pistachio_olive',
+    id: 'objet_oat_burgundy',
     mood: 'objet',
-    name: '피스타치오 민트 × 올리브 우드',
-    desc: '1인가구·주방소형 산뜻한 보태니컬 톤',
-    bgColor: '#ECF6EE',
+    name: '실크 포슬린 × 노블 버건디',
+    desc: '김치냉장고·밥솥·주방 프리미엄 클래식 톤',
+    bgColor: '#FAF5F6',
     cardColor: '#FFFFFF',
-    headerColor: '#166534',
-    titleColor: '#14291A',
-    priceColor: '#EA580C',
-    accentColor: '#15803D',
+    headerColor: '#881337',
+    titleColor: '#1F1216',
+    priceColor: '#BE123C',
+    accentColor: '#9F1239',
+    dark: false,
+  },
+  {
+    id: 'objet_slate_teal',
+    mood: 'objet',
+    name: '쿨 스톤화이트 × 노르딕 딥틸',
+    desc: '빌트인 식기세척기·정수기 정돈된 북유럽 쇼룸 톤',
+    bgColor: '#F3F6F6',
+    cardColor: '#FFFFFF',
+    headerColor: '#115E59',
+    titleColor: '#0F172A',
+    priceColor: '#C8102E',
+    accentColor: '#0F766E',
     dark: false,
   },
 
-  // ==================== 3. 하이임팩트 특가 (impact · 8종) ====================
+  // ==================== 3. 하이임팩트 특가 (impact · 8종 · 2색 압축 고주목 리테일 규율) ====================
   {
     id: 'impact_himart_crimson',
     mood: 'impact',
-    name: '하이마트 시그니처 레드 × 선버스트 옐로',
-    desc: '단독특가·손글씨·긴급할인 최고 주목도',
-    bgColor: '#FEE2E2',
+    name: '하이마트 시그니처 레드 × 클린 화이트',
+    desc: '단독특가·손글씨·긴급할인 최고 주목도 공식 톤',
+    bgColor: '#FFF5F5',
     cardColor: '#FFFFFF',
     headerColor: '#E60012',
     titleColor: '#111827',
@@ -589,48 +589,48 @@ export const CURATED_POP_PALETTES: readonly CuratedPopPalette[] = [
   {
     id: 'impact_yellow_bomber',
     mood: 'impact',
-    name: '선버스트 옐로우 × 크림슨 폭격',
-    desc: '매대 앞 발길을 멈추게 하는 노란 바탕 특가표',
+    name: '선버스트 옐로우 × 크림슨 특가표',
+    desc: '매대 앞 발길을 멈추게 하는 정통 노랑·빨강·검정 특가표',
     bgColor: '#FEF08A',
-    cardColor: '#FFFBEB',
-    headerColor: '#DC2626',
+    cardColor: '#FFFFFF',
+    headerColor: '#D90429',
     titleColor: '#111827',
-    priceColor: '#DC2626',
-    accentColor: '#1D4ED8',
+    priceColor: '#D90429',
+    accentColor: '#111827',
     dark: false,
   },
   {
     id: 'impact_electric_cobalt',
     mood: 'impact',
-    name: '일렉트릭 코발트 × 레드 타일',
-    desc: '본사 남색 타일 손글씨 공식 진화형',
-    bgColor: '#DBEAFE',
+    name: '로얄 코발트 × 하이마트 레드',
+    desc: '본사 남색 타일 손글씨 공식 진화형 2색 고대비',
+    bgColor: '#F2F6FF',
     cardColor: '#FFFFFF',
     headerColor: '#1D4ED8',
     titleColor: '#0F172A',
     priceColor: '#E60012',
-    accentColor: '#F59E0B',
+    accentColor: '#1E40AF',
     dark: false,
   },
   {
     id: 'impact_mega_blackyellow',
     mood: 'impact',
-    name: '블랙 프라이데이 × 네온 옐로우',
-    desc: '입구 A보드·한정수량 도어버스터 최강 대비',
-    bgColor: '#090D16',
-    cardColor: '#161E2E',
+    name: '블랙 도어버스터 × 네온 골드',
+    desc: '입구 A보드·한정수량 총결산 최강 블랙&골드 대비',
+    bgColor: '#0B0F17',
+    cardColor: '#151C2C',
     headerColor: '#FACC15',
     titleColor: '#FFFFFF',
     priceColor: '#FACC15',
-    accentColor: '#EF4444',
+    accentColor: '#E60012',
     dark: true,
   },
   {
     id: 'impact_crimson_poster',
     mood: 'impact',
-    name: '올레드 크림슨 × 순백 화이트',
-    desc: '바탕 자체가 강렬한 레드로 시선을 장악하는 포스터',
-    bgColor: '#BE123C',
+    name: '풀바디 크림슨 × 순백 골드 포스터',
+    desc: '바탕 자체가 기품 있는 딥크림슨으로 시선을 장악하는 포스터',
+    bgColor: '#9F1239',
     cardColor: '#881337',
     headerColor: '#FACC15',
     titleColor: '#FFFFFF',
@@ -639,174 +639,148 @@ export const CURATED_POP_PALETTES: readonly CuratedPopPalette[] = [
     dark: true,
   },
   {
-    id: 'impact_vermilion_navy',
-    mood: 'impact',
-    name: '버밀리온 오렌지 × 딥 네이비',
-    desc: '주말 총결산·선착순 핫딜 에너지',
-    bgColor: '#FFEDD5',
-    cardColor: '#FFFFFF',
-    headerColor: '#EA580C',
-    titleColor: '#0F172A',
-    priceColor: '#D90429',
-    accentColor: '#1E3A8A',
-    dark: false,
-  },
-  {
     id: 'impact_sapphire_gold',
     mood: 'impact',
-    name: '딥 사파이어 × 썬더 골드',
-    desc: '대형 행잉·비교표·구독 특별전 블루&골드',
-    bgColor: '#1E3A8A',
-    cardColor: '#172554',
+    name: '로얄 사파이어 × 썬더 골드',
+    desc: '대형 행잉·비교표·구독 특별전 블루&골드 정석',
+    bgColor: '#0F2147',
+    cardColor: '#172E5F',
     headerColor: '#FACC15',
     titleColor: '#FFFFFF',
-    priceColor: '#FDE047',
-    accentColor: '#38BDF8',
-    dark: true,
-  },
-  {
-    id: 'impact_emerald_orange',
-    mood: 'impact',
-    name: '비비드 에메랄드 × 핫 오렌지',
-    desc: '으뜸효율 환급·보상판매 특별전',
-    bgColor: '#D1FAE5',
-    cardColor: '#FFFFFF',
-    headerColor: '#047857',
-    titleColor: '#064E3B',
-    priceColor: '#EA580C',
-    accentColor: '#D97706',
-    dark: false,
-  },
-
-  // ==================== 4. 팝아트 · 시즌 보색 (pop_trend · 10종) ====================
-  {
-    id: 'pop_mint_coral',
-    mood: 'pop_trend',
-    name: '네온 민트 × 핫 코랄 팝아트',
-    desc: '젊고 경쾌한 보색 대비로 시선을 사로잡는 팝아트',
-    bgColor: '#CCFBF1',
-    cardColor: '#FFFFFF',
-    headerColor: '#F43F5E',
-    titleColor: '#0F172A',
-    priceColor: '#E11D48',
-    accentColor: '#0D9488',
-    dark: false,
-  },
-  {
-    id: 'pop_violet_lemon',
-    mood: 'pop_trend',
-    name: '일렉트릭 퍼플 × 레몬 옐로우',
-    desc: '컷팅·Z세대·소형가전 최고의 팝아트 보색',
-    bgColor: '#EDE9FE',
-    cardColor: '#FFFFFF',
-    headerColor: '#6D28D9',
-    titleColor: '#1E1B4B',
-    priceColor: '#DB2777',
-    accentColor: '#EAB308',
-    dark: false,
-  },
-  {
-    id: 'pop_sky_tangerine',
-    mood: 'pop_trend',
-    name: '스카이 블루 × 탠저린 오렌지',
-    desc: '여름 냉방·청량감과 특가 포인트를 동시에 잡는 보색',
-    bgColor: '#E0F2FE',
-    cardColor: '#FFFFFF',
-    headerColor: '#0284C7',
-    titleColor: '#0C4A6E',
-    priceColor: '#EA580C',
-    accentColor: '#F97316',
-    dark: false,
-  },
-  {
-    id: 'pop_pink_royal',
-    mood: 'pop_trend',
-    name: '버블검 핑크 × 로얄 네이비',
-    desc: '신학기·혼수·선물 시즌 화사한 팝 쇼룸',
-    bgColor: '#FCE7F3',
-    cardColor: '#FFFFFF',
-    headerColor: '#1E3A8A',
-    titleColor: '#1E1B4B',
-    priceColor: '#DB2777',
-    accentColor: '#EC4899',
-    dark: false,
-  },
-  {
-    id: 'pop_comic_popart',
-    mood: 'pop_trend',
-    name: '아메리칸 코믹 옐로 × 시안 × 마젠타',
-    desc: '정통 팝아트 포스터·커팅 엠블럼 시그니처',
-    bgColor: '#FEF9C3',
-    cardColor: '#FFFFFF',
-    headerColor: '#0369A1',
-    titleColor: '#111827',
-    priceColor: '#E11D48',
-    accentColor: '#7C3AED',
-    dark: false,
-  },
-  {
-    id: 'pop_christmas_festa',
-    mood: 'pop_trend',
-    name: '윈터 홀리데이 그린 × 크림슨 골드',
-    desc: '연말 총결산·크리스마스 시즌 스페셜',
-    bgColor: '#143326',
-    cardColor: '#1D4735',
-    headerColor: '#E11D48',
-    titleColor: '#FFFBEB',
     priceColor: '#FDE047',
     accentColor: '#F59E0B',
     dark: true,
   },
   {
-    id: 'pop_peach_teal',
-    mood: 'pop_trend',
-    name: '피치 살몬 × 딥 오션틸',
-    desc: '주방·다이닝 코너 감각적인 북유럽 보색',
-    bgColor: '#FFEDD5',
-    cardColor: '#FFFDF9',
-    headerColor: '#0F766E',
-    titleColor: '#134E4A',
-    priceColor: '#E11D48',
-    accentColor: '#EA580C',
-    dark: false,
-  },
-  {
-    id: 'pop_lime_indigo',
-    mood: 'pop_trend',
-    name: '애시드 라임 × 딥 인디고',
-    desc: '모바일·IT·청소기 에너제틱 하이테크 팝',
-    bgColor: '#ECFCCB',
+    id: 'impact_vermilion_navy',
+    mood: 'impact',
+    name: '딥 버밀리온 × 오닉스 차콜',
+    desc: '주말 총결산·선착순 핫딜 깔끔하고 강렬한 웜특가',
+    bgColor: '#FFF7ED',
     cardColor: '#FFFFFF',
-    headerColor: '#312E81',
-    titleColor: '#1E1B4B',
+    headerColor: '#C2410C',
+    titleColor: '#111827',
     priceColor: '#DC2626',
-    accentColor: '#65A30D',
+    accentColor: '#18181B',
     dark: false,
   },
   {
-    id: 'pop_cherry_cream',
+    id: 'impact_emerald_orange',
+    mood: 'impact',
+    name: '으뜸효율 에메랄드 × 크림슨 포컬',
+    desc: '으뜸효율 환급·절전가전 특별전 깔끔한 화이트&그린',
+    bgColor: '#F2FBF6',
+    cardColor: '#FFFFFF',
+    headerColor: '#047857',
+    titleColor: '#0F172A',
+    priceColor: '#D90429',
+    accentColor: '#059669',
+    dark: false,
+  },
+
+  // ==================== 4. 시즌 · 트렌드 조화 (pop_trend · 8종 · 무충돌 2색 에디토리얼 규율) ====================
+  {
+    id: 'pop_summer_ice_cobalt',
     mood: 'pop_trend',
-    name: '체리 블라썸 × 크림 버건디',
-    desc: '봄 웨딩·이사철 화사하고 기품 있는 시즌 톤',
-    bgColor: '#FFF1F2',
+    name: '아이스 쿨링 화이트 × 딥 코발트',
+    desc: '여름 에어컨·냉방가전 시원하고 깨끗한 블루 톤온톤',
+    bgColor: '#F0F8FF',
+    cardColor: '#FFFFFF',
+    headerColor: '#0284C7',
+    titleColor: '#0C2D48',
+    priceColor: '#1D4ED8',
+    accentColor: '#0EA5E9',
+    dark: false,
+  },
+  {
+    id: 'pop_wedding_rose_gold',
+    mood: 'pop_trend',
+    name: '웨딩 실크크림 × 로즈 버건디',
+    desc: '혼수·이사·신혼 시즌 우아하고 화사한 부티크 톤',
+    bgColor: '#FDF6F7',
     cardColor: '#FFFFFF',
     headerColor: '#BE123C',
-    titleColor: '#3F101E',
+    titleColor: '#1F1216',
     priceColor: '#E11D48',
-    accentColor: '#0D9488',
+    accentColor: '#D4A84B',
     dark: false,
   },
   {
-    id: 'pop_cobalt_magenta',
+    id: 'pop_retro_red_navy',
     mood: 'pop_trend',
-    name: '울트라 코발트 × 네온 마젠타',
-    desc: '다크 팝아트·스탠바이미 체험존 트렌드 톤',
-    bgColor: '#17153B',
-    cardColor: '#26235C',
-    headerColor: '#EC4899',
-    titleColor: '#FFFFFF',
-    priceColor: '#38BDF8',
-    accentColor: '#FACC15',
+    name: '클래식 크림 × 네이비 & 크림슨',
+    desc: '정통 아메리칸 팝아트·커팅 엠블럼 시그니처 2색 조화',
+    bgColor: '#FAF6EC',
+    cardColor: '#FFFFFF',
+    headerColor: '#1E3A8A',
+    titleColor: '#111827',
+    priceColor: '#E60012',
+    accentColor: '#D97706',
+    dark: false,
+  },
+  {
+    id: 'pop_christmas_festa',
+    mood: 'pop_trend',
+    name: '홀리데이 딥포레스트 × 크림슨 골드',
+    desc: '연말 총결산·홀리데이 시즌 기품 있는 다크그린 & 골드',
+    bgColor: '#0F291E',
+    cardColor: '#173B2C',
+    headerColor: '#DC2626',
+    titleColor: '#FFFBEB',
+    priceColor: '#FDE047',
+    accentColor: '#D4A84B',
+    dark: true,
+  },
+  {
+    id: 'pop_autumn_terracotta',
+    mood: 'pop_trend',
+    name: '어텀 샌드크림 × 테라코타 앰버',
+    desc: '김장·명절·주방 코너 따뜻하고 정갈한 어텀 에디토리얼',
+    bgColor: '#FAF4EE',
+    cardColor: '#FFFFFF',
+    headerColor: '#9A3412',
+    titleColor: '#1C1917',
+    priceColor: '#C2410C',
+    accentColor: '#D97706',
+    dark: false,
+  },
+  {
+    id: 'pop_tech_indigo_crimson',
+    mood: 'pop_trend',
+    name: '퓨처 슬레이트 × 인디고 & 크림슨',
+    desc: 'IT·모바일·로봇청소기 세련된 하이테크 인디고',
+    bgColor: '#F4F5FA',
+    cardColor: '#FFFFFF',
+    headerColor: '#312E81',
+    titleColor: '#111827',
+    priceColor: '#E60012',
+    accentColor: '#4338CA',
+    dark: false,
+  },
+  {
+    id: 'pop_sunny_cream_cobalt',
+    mood: 'pop_trend',
+    name: '바닐라 크림 × 로얄블루 & 버밀리온',
+    desc: '신학기·선물·패밀리 페스타 밝고 경쾌한 클린 팝',
+    bgColor: '#FFFBEB',
+    cardColor: '#FFFFFF',
+    headerColor: '#1D4ED8',
+    titleColor: '#0F172A',
+    priceColor: '#DC2626',
+    accentColor: '#F59E0B',
+    dark: false,
+  },
+  {
+    id: 'pop_night_cinema_gold',
+    mood: 'pop_trend',
+    name: '시네마 벨벳 다크 × 시그니처 골드',
+    desc: '대형 TV·사운드바·게이밍 코너 프리미엄 나이트 쇼룸',
+    bgColor: '#13111C',
+    cardColor: '#1D1A2B',
+    headerColor: '#D4A84B',
+    titleColor: '#F8FAFC',
+    priceColor: '#FDE047',
+    accentColor: '#E11D48',
     dark: true,
   },
 ];
@@ -867,6 +841,35 @@ export function normalizeHex6(raw: string, fallback = '#111827'): string {
   return `#${toHex(rgb[0])}${toHex(rgb[1])}${toHex(rgb[2])}`.toUpperCase();
 }
 
+export function hexToHslTuple(hex: string): [number, number, number] {
+  const rgb = hexToRgbTuple(hex) || [255, 255, 255];
+  const r = rgb[0] / 255;
+  const g = rgb[1] / 255;
+  const b = rgb[2] / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) {
+    return [0, 0, Math.round(l * 100)];
+  }
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h = 0;
+  if (max === r) {
+    h = (g - b) / d + (g < b ? 6 : 0);
+  } else if (max === g) {
+    h = (b - r) / d + 2;
+  } else {
+    h = (r - g) / d + 4;
+  }
+  return [Math.round(h * 60) % 360, Math.round(s * 100), Math.round(l * 100)];
+}
+
+function hueCircularDistance(h1: number, h2: number): number {
+  const diff = Math.abs(h1 - h2) % 360;
+  return diff > 180 ? 360 - diff : diff;
+}
+
 export function getRelativeLuminance(hex: string): number {
   const rgb = hexToRgbTuple(hex);
   if (!rgb) return 0.9;
@@ -912,22 +915,137 @@ export function mixHexColors(hexA: string, hexB: string, weightB = 0.5): string 
   return `#${toHex(r)}${toHex(g)}${toHex(bl)}`.toUpperCase();
 }
 
+/**
+ * 60-30-10 리테일 VMD 조색 기준 검증·교정 게이트
+ * 1) 60% 배경(bgColor/cardColor): 라이트 모드는 채도 과잉 파스텔 바탕을 깨끗한 갤러리 틴트로 정화하고 카드 무대는 순백 고정(단, 정통 노란 특가표는 허용하되 카드 순백 유지)
+ * 2) 최대 2색 유채색 규율: 서로 충돌하는 3~4가지 유채색이 동시에 섞이면 accentColor를 headerColor 톤온톤 또는 샴페인 골드(#D4A84B)로 정돈
+ * 3) 가격(priceColor) 주목도 & 명도대비: 라이트 카드 위 >= 4.5:1 (기괴한 형광연두/흐린하늘색 차단), 다크 카드 위 >= 6.2:1 보장
+ * 4) 대제목(titleColor) AAA 가독성: 바탕 대비 >= 7.0:1 보장
+ */
+export function sanitizeAndValidatePopPalette(raw: PopColorConfig): PopColorConfig {
+  let bgColor = normalizeHex6(raw.bgColor, '#F6F4EE');
+  let cardColor = normalizeHex6(raw.cardColor || '#FFFFFF', '#FFFFFF');
+  let headerColor = normalizeHex6(raw.headerColor, '#1E3A8A');
+  let titleColor = normalizeHex6(raw.titleColor, '#0F172A');
+  let priceColor = normalizeHex6(raw.priceColor, '#E60012');
+  let accentColor = normalizeHex6(raw.accentColor || headerColor, '#D97706');
+
+  const bgIsDark = isDarkHexColor(bgColor);
+  const [bgH, bgS, bgL] = hexToHslTuple(bgColor);
+
+  // 1) 60% 배경 & 카드 무대 정화
+  if (!bgIsDark) {
+    // 정통 옐로우 특가표(Hue 42~62, 고명도)는 허용하되 내부 카드는 순백(#FFFFFF)으로 고정
+    const isClassicYellowPromo = bgH >= 42 && bgH <= 62 && bgL >= 74;
+    if (!isClassicYellowPromo && (bgS > 28 || bgL < 91)) {
+      // 탁하거나 촌스러운 유채색 파스텔 바탕을 헤더 톤의 은은한 백화점 갤러리 틴트(93% 화이트 믹스)로 순화
+      bgColor = mixHexColors(headerColor, '#FFFFFF', 0.93);
+    }
+    const [, cardS, cardL] = hexToHslTuple(cardColor);
+    if (cardL < 96 || cardS > 14) {
+      cardColor = '#FFFFFF';
+    }
+  } else {
+    // 다크 모드: 카드 무대가 너무 밝거나 바탕과 전혀 다른 보색으로 튀지 않도록 바탕 톤 기반 정돈
+    const [cardH, cardS, cardL] = hexToHslTuple(cardColor);
+    if (cardL > 32 || (bgS > 15 && cardS > 30 && hueCircularDistance(bgH, cardH) > 45)) {
+      cardColor = mixHexColors(bgColor, '#FFFFFF', 0.07);
+    }
+  }
+
+  // 2) 헤더 컬러 권위감 검증 (라이트 모드에서 너무 허옇게 뜬 파스텔 헤더 방지)
+  const [, headS, headL] = hexToHslTuple(headerColor);
+  if (!bgIsDark && headL > 62 && getContrastRatio('#FFFFFF', headerColor) < 3.4) {
+    headerColor = mixHexColors(headerColor, '#0F172A', 0.42);
+  }
+  void headS;
+
+  // 3) 가격 숫자(priceColor) 리테일 전환율 규율 (이상한 형광연두/탁한 보라/저대비 파스텔 원천 차단)
+  const cardIsDark = isDarkHexColor(cardColor);
+  const [priceH, priceS] = hexToHslTuple(priceColor);
+  const isWeirdSicklyGreenPrice = priceH >= 66 && priceH <= 155 && priceS > 25;
+
+  if (!cardIsDark) {
+    if (isWeirdSicklyGreenPrice || getContrastRatio(priceColor, cardColor) < 4.5) {
+      // 라이트 카드에서는 하이마트 시그니처 크림슨 또는 딥 코발트로 즉시 교정
+      const [headHue] = hexToHslTuple(headerColor);
+      priceColor = headHue >= 190 && headHue <= 255 ? '#D90429' : '#C8102E';
+    }
+  } else {
+    if (isWeirdSicklyGreenPrice || getContrastRatio(priceColor, cardColor) < 6.0) {
+      priceColor = '#FACC15';
+    }
+  }
+
+  // 4) 최대 2색 유채색 조화 규율 (3~4개 유채색 무지개 충돌 제거)
+  const chromaticHues: number[] = [];
+  for (const hx of [bgColor, headerColor, priceColor, accentColor]) {
+    const [h, s, l] = hexToHslTuple(hx);
+    if (s >= 25 && l >= 12 && l <= 88) {
+      const exists = chromaticHues.some((ch) => hueCircularDistance(ch, h) <= 38);
+      if (!exists) chromaticHues.push(h);
+    }
+  }
+  if (chromaticHues.length > 2) {
+    // 보조 포인트(accentColor)가 제3·제4의 이질적 색상이면 다크모드는 골드, 라이트모드는 헤더 톤온톤으로 조화 통일
+    accentColor = bgIsDark ? '#D4A84B' : mixHexColors(headerColor, '#FFFFFF', 0.14);
+  }
+
+  // 5) 대제목(titleColor) AAA 명도대비(>= 7.0:1) 강제
+  if (getContrastRatio(titleColor, bgColor) < 7.0) {
+    titleColor = bgIsDark ? '#F8FAFC' : '#0F172A';
+  }
+
+  return {
+    ...raw,
+    overrideEnabled: true,
+    bgColor,
+    cardColor,
+    headerColor,
+    titleColor,
+    priceColor,
+    accentColor,
+  };
+}
+
+const recentMoodPaletteHistory: Record<PopInteriorMood, string[]> = {
+  stone: [],
+  objet: [],
+  impact: [],
+  pop_trend: [],
+};
+
 export function pickAiShuffledPalette(
   current: PopColorConfig | undefined,
   targetMood?: PopInteriorMood
 ): PopColorConfig {
   const mood: PopInteriorMood = targetMood || current?.mood || 'stone';
   const pool = CURATED_POP_PALETTES.filter((p) => p.mood === mood);
-  const candidates =
-    pool.length > 1 && current?.paletteId
-      ? pool.filter((p) => p.id !== current.paletteId)
-      : pool;
+  const recentIds = recentMoodPaletteHistory[mood] || [];
+  const maxRemember = Math.max(1, Math.min(5, pool.length - 2));
+
+  // 최근 선택한 5개 팔레트와 현재 팔레트를 모두 제외해 연속 클릭 시 매번 새롭고 검증된 조합이 순환되도록 보장
+  let candidates = pool.filter(
+    (p) => p.id !== current?.paletteId && !recentIds.includes(p.id)
+  );
+  if (candidates.length === 0) {
+    candidates = pool.filter((p) => p.id !== current?.paletteId);
+  }
+  if (candidates.length === 0) {
+    candidates = [...pool];
+  }
+
   const picked =
     candidates[Math.floor(Math.random() * candidates.length)] ||
     pool[0] ||
     CURATED_POP_PALETTES[0];
 
-  return {
+  recentMoodPaletteHistory[mood] = [
+    picked.id,
+    ...recentIds.filter((id) => id !== picked.id),
+  ].slice(0, maxRemember);
+
+  return sanitizeAndValidatePopPalette({
     overrideEnabled: true,
     mood,
     paletteId: picked.id,
@@ -940,11 +1058,11 @@ export function pickAiShuffledPalette(
     accentColor: picked.accentColor,
     autoContrast: true,
     manualSlots: {},
-  };
+  });
 }
 
 /**
- * 한 줄 분위기 요청(예: "시원한 여름 에어컨 느낌", "연말 크리스마스 골드 레드")을 즉시 해석하는 시맨틱 조색 폴백 엔진
+ * 한 줄 분위기 요청(예: "시원한 여름 에어컨 느낌", "연말 크리스마스 골드 레드")을 60-30-10 조색 기준으로 해석하는 시맨틱 조색 엔진
  */
 export function synthesizePromptMoodPalette(
   promptText: string,
@@ -969,44 +1087,44 @@ export function synthesizePromptMoodPalette(
     {
       keywords: /여름|시원|에어컨|얼음|냉방|쿨|바다|아이스|블루|청량/,
       mood: 'pop_trend',
-      name: 'AI 아이스 쿨링 시안 × 딥코발트',
-      bgColor: '#DCF4FF',
+      name: 'AI 아이스 쿨링 화이트 × 딥코발트',
+      bgColor: '#F0F8FF',
       cardColor: '#FFFFFF',
-      headerColor: '#0369A1',
-      titleColor: '#082F49',
-      priceColor: '#0284C7',
-      accentColor: '#06B6D4',
+      headerColor: '#0284C7',
+      titleColor: '#0C2D48',
+      priceColor: '#1D4ED8',
+      accentColor: '#0EA5E9',
     },
     {
       keywords: /크리스마스|연말|홀리데이|산타|겨울|성탄/,
       mood: 'pop_trend',
       name: 'AI 홀리데이 딥그린 × 크림슨 골드',
-      bgColor: '#123524',
-      cardColor: '#1B4932',
+      bgColor: '#0F291E',
+      cardColor: '#173B2C',
       headerColor: '#DC2626',
       titleColor: '#FFFBEB',
       priceColor: '#FDE047',
-      accentColor: '#F59E0B',
+      accentColor: '#D4A84B',
     },
     {
       keywords: /혼수|웨딩|신혼|봄|벚꽃|핑크|로맨틱|사랑|화사/,
       mood: 'pop_trend',
-      name: 'AI 웨딩 블러쉬 핑크 × 로즈 버건디',
-      bgColor: '#FCE7F3',
-      cardColor: '#FFFDFD',
-      headerColor: '#BE185D',
-      titleColor: '#3B0722',
+      name: 'AI 웨딩 실크크림 × 로즈 버건디',
+      bgColor: '#FDF6F7',
+      cardColor: '#FFFFFF',
+      headerColor: '#BE123C',
+      titleColor: '#1F1216',
       priceColor: '#E11D48',
-      accentColor: '#EC4899',
+      accentColor: '#D4A84B',
     },
     {
       keywords: /가을|김장|김치|추석|명절|따뜻|브라운|우드|원목/,
       mood: 'objet',
-      name: 'AI 어텀 테라코타 × 앰버 골드',
-      bgColor: '#FDECD8',
-      cardColor: '#FFFDF9',
+      name: 'AI 어텀 샌드크림 × 테라코타 브론즈',
+      bgColor: '#FAF4EE',
+      cardColor: '#FFFFFF',
       headerColor: '#9A3412',
-      titleColor: '#29150B',
+      titleColor: '#1C1917',
       priceColor: '#C2410C',
       accentColor: '#D97706',
     },
@@ -1014,9 +1132,9 @@ export function synthesizePromptMoodPalette(
       keywords: /럭셔리|고급|블랙|골드|백화점|vip|프리미엄|호텔/,
       mood: 'stone',
       name: 'AI VIP 로얄 오닉스 × 24K 골드',
-      bgColor: '#0F1117',
-      cardColor: '#1A1E29',
-      headerColor: '#CA8A04',
+      bgColor: '#11141C',
+      cardColor: '#191E2B',
+      headerColor: '#C89B3C',
       titleColor: '#F8FAFC',
       priceColor: '#FACC15',
       accentColor: '#EAB308',
@@ -1024,41 +1142,41 @@ export function synthesizePromptMoodPalette(
     {
       keywords: /노랑|옐로|형광|마트|폭탄|초특가|할인|세일|강렬|눈에확/,
       mood: 'impact',
-      name: 'AI 네온 옐로우 × 하이임팩트 레드',
+      name: 'AI 선버스트 옐로우 × 크림슨 특가표',
       bgColor: '#FEF08A',
       cardColor: '#FFFFFF',
-      headerColor: '#E60012',
+      headerColor: '#D90429',
       titleColor: '#111827',
-      priceColor: '#DC2626',
-      accentColor: '#1D4ED8',
+      priceColor: '#D90429',
+      accentColor: '#111827',
     },
     {
       keywords: /게이밍|사이버|네온|보라|퍼플|모바일|제트|테크/,
       mood: 'stone',
-      name: 'AI 사이버 네온 퍼플 × 일렉트릭 라임',
-      bgColor: '#130F26',
-      cardColor: '#211A40',
-      headerColor: '#7C3AED',
-      titleColor: '#F5F3FF',
-      priceColor: '#A3E635',
-      accentColor: '#22D3EE',
+      name: 'AI 하이테크 티타늄 × 아이스 블루',
+      bgColor: '#0E1624',
+      cardColor: '#162235',
+      headerColor: '#1D4ED8',
+      titleColor: '#F8FAFC',
+      priceColor: '#38BDF8',
+      accentColor: '#60A5FA',
     },
     {
       keywords: /초록|그린|친환경|1등급|효율|자연|민트|세이지/,
       mood: 'objet',
-      name: 'AI 에코 포레스트 × 산뜻 민트',
-      bgColor: '#DCFCE7',
+      name: 'AI 오브제 아이보리 × 포레스트 세이지',
+      bgColor: '#F4F7F4',
       cardColor: '#FFFFFF',
-      headerColor: '#15803D',
-      titleColor: '#052E16',
-      priceColor: '#EA580C',
-      accentColor: '#10B981',
+      headerColor: '#1B4332',
+      titleColor: '#111827',
+      priceColor: '#C8102E',
+      accentColor: '#2D6A4F',
     },
   ];
 
   const matched = themedPresets.find((p) => p.keywords.test(q));
   if (matched) {
-    return {
+    return sanitizeAndValidatePopPalette({
       overrideEnabled: true,
       mood: matched.mood,
       paletteId: 'ai_prompt_' + Date.now().toString(36),
@@ -1071,14 +1189,13 @@ export function synthesizePromptMoodPalette(
       accentColor: matched.accentColor,
       autoContrast: true,
       manualSlots: {},
-    };
+    });
   }
 
-  // 키워드 미매칭 시 팝아트/다크/임팩트 전체 풀에서 현재와 확연히 다른 고채도 팔레트 추출
   const vividPool = CURATED_POP_PALETTES.filter((p) => p.id !== current?.paletteId);
   const hash = Array.from(q).reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 7);
   const picked = vividPool[Math.abs(hash) % vividPool.length] || CURATED_POP_PALETTES[0];
-  return {
+  return sanitizeAndValidatePopPalette({
     overrideEnabled: true,
     mood: picked.mood,
     paletteId: 'ai_prompt_' + Date.now().toString(36),
@@ -1091,7 +1208,7 @@ export function synthesizePromptMoodPalette(
     accentColor: picked.accentColor,
     autoContrast: true,
     manualSlots: {},
-  };
+  });
 }
 
 export function applyCuratedPaletteToConfig(

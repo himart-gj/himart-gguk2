@@ -1,3 +1,4 @@
+import type { StorePopFormat } from './storePopStudioConfig';
 import { PopInteriorMood } from './storePopPaletteAndTypo';
 
 export type StorePopHubMenuId =
@@ -330,7 +331,7 @@ export function createDefaultCompareBest3Fields(): CompareBest3PopFields {
           '세탁 후 세제함 자동개폐 · 69분 쾌속',
         ],
         winnerRows: [0, 2],
-        basePriceText: '419만원',
+        basePriceText: '',
         salePriceText: '374만원',
         subPeriod: 60,
         subMonthlyText: '구독 월 42,900원',
@@ -355,7 +356,7 @@ export function createDefaultCompareBest3Fields(): CompareBest3PopFields {
           '하단 +4kg 미니워시 동시 분리세탁',
         ],
         winnerRows: [1, 4],
-        basePriceText: '469만원',
+        basePriceText: '',
         salePriceText: '434만원',
         subPeriod: 60,
         subMonthlyText: '구독 월 51,900원',
@@ -380,7 +381,7 @@ export function createDefaultCompareBest3Fields(): CompareBest3PopFields {
           '세탁과 건조 동시 가동 · 트루스팀 탈취',
         ],
         winnerRows: [0, 4],
-        basePriceText: '379만원',
+        basePriceText: '',
         salePriceText: '341만원',
         subPeriod: 60,
         subMonthlyText: '구독 월 38,900원',
@@ -630,12 +631,20 @@ export interface CuttingBadgeItem {
   modelCode?: string;
   /** 글자 기울기 각도 (-15 ~ +15도) */
   tiltDeg?: number;
+  /** 칸별 개별 크기 배율 (50 ~ 160%, 기본 100) */
+  scalePct?: number;
 }
 
+export type CuttingSheetGridKind = '1up' | '2up' | '4up' | '6up';
+
 export interface EdgeCuttingPopFields {
-  sheetGrid: '6up' | '4up';
+  sheetGrid: CuttingSheetGridKind;
   /** 'duplicate_first': 1번 칸 내용을 시트 전체 칸에 동일 복제 / 'individual': 칸마다 다른 문구·순위 모아 찍기 */
   fillMode?: 'duplicate_first' | 'individual';
+  /** 시트 전체 커팅 배지 공통 크기 배율 (50 ~ 160%, 기본 100) */
+  badgeScalePct?: number;
+  /** 인쇄 시 상단 시트 안내바를 숨겨 배지 여백을 최대로 확보할지 여부 */
+  hideSheetHeader?: boolean;
   showCutLine: boolean;
   showFoldGuide: boolean;
   badges: [
@@ -652,6 +661,8 @@ export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
   return {
     sheetGrid: '6up',
     fillMode: 'individual',
+    badgeScalePct: 100,
+    hideSheetHeader: false,
     showCutLine: true,
     showFoldGuide: true,
     badges: [
@@ -1214,3 +1225,71 @@ export const ISP30_12_CORNER_PRESETS: readonly Isp30CornerPreset[] = [
     applyHint: '상시 전원 ON LIVE 체험존 액션 카드(A5 2분할) 자동 세팅',
   },
 ];
+
+/**
+ * 선택한 출력 용지 포맷과 배지 배율(%)에 따른 실제 인쇄 예상 크기(cm) 계산
+ */
+export function estimateCuttingBadgePhysicalCm(
+  fmt: StorePopFormat,
+  sheetGrid: CuttingSheetGridKind,
+  badgeScalePct = 100,
+  itemScalePct = 100
+): { widthCm: number; heightCm: number; slotCount: 1 | 2 | 4 | 6; paperSummary: string } {
+  const isA3 =
+    fmt === 'CUTTING_A3_1UP' ||
+    fmt === 'CUTTING_A3_2UP' ||
+    fmt === 'CUTTING_A3_SPLIT_A4_2UP' ||
+    fmt === 'CUTTING_A3_4UP' ||
+    fmt === 'CUTTING_A3_6UP' ||
+    fmt === 'A3' ||
+    fmt === 'A3_LANDSCAPE' ||
+    fmt === 'A3_SPLIT_A4_2UP';
+
+  const resolvedGrid: CuttingSheetGridKind =
+    fmt === 'CUTTING_A4_1UP' || fmt === 'CUTTING_A3_1UP' || fmt === 'CUTTING_A3_SPLIT_A4_2UP'
+      ? '1up'
+      : fmt === 'CUTTING_A4_2UP' || fmt === 'CUTTING_A3_2UP'
+      ? '2up'
+      : fmt === 'CUTTING_A4_4UP' || fmt === 'CUTTING_A3_4UP'
+      ? '4up'
+      : fmt === 'CUTTING_A4_6UP' || fmt === 'CUTTING_A3_6UP'
+      ? '6up'
+      : sheetGrid || '6up';
+
+  // 기준(100%) 실물 스티커 폭·높이(cm)
+  let baseW = 9.0;
+  let baseH = 7.8;
+  let slotCount: 1 | 2 | 4 | 6 = 6;
+
+  if (resolvedGrid === '1up') {
+    slotCount = 1;
+    baseW = isA3 ? 38.2 : 27.0;
+    baseH = isA3 ? 26.8 : 19.0;
+  } else if (resolvedGrid === '2up') {
+    slotCount = 2;
+    baseW = isA3 ? 26.8 : 19.0;
+    baseH = isA3 ? 18.6 : 13.2;
+  } else if (resolvedGrid === '4up') {
+    slotCount = 4;
+    baseW = isA3 ? 13.6 : 9.6;
+    baseH = isA3 ? 15.8 : 11.2;
+  } else {
+    slotCount = 6;
+    baseW = isA3 ? 13.2 : 9.3;
+    baseH = isA3 ? 11.4 : 8.1;
+  }
+
+  const ratio = Math.max(0.4, Math.min(1.8, (badgeScalePct / 100) * (itemScalePct / 100)));
+  // 용지 물리적 한계 클램프
+  const maxPaperW = resolvedGrid === '1up' ? (isA3 ? 41.2 : 29.1) : isA3 ? 28.8 : 20.4;
+  const maxPaperH = resolvedGrid === '1up' ? (isA3 ? 29.0 : 20.4) : isA3 ? 40.8 : 28.8;
+
+  const widthCm = Number(Math.min(maxPaperW, baseW * ratio).toFixed(1));
+  const heightCm = Number(Math.min(maxPaperH, baseH * ratio).toFixed(1));
+  const paperSummary =
+    fmt === 'CUTTING_A3_SPLIT_A4_2UP'
+      ? 'A4 2장 이어붙임(A3 초대형) · 1개'
+      : `${isA3 ? 'A3' : 'A4'} · ${slotCount === 1 ? '풀사이즈 1개' : `${slotCount}분할`}`;
+
+  return { widthCm, heightCm, slotCount, paperSummary };
+}
