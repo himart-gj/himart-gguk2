@@ -59,6 +59,12 @@ import { EditableSpecSection } from './StorePopVectorParts';
 import { fetchModelCutoutWithAi } from './storePopAiCutout';
 import StorePopArtboard, { getArtboardNaturalDimensions } from './StorePopArtboard';
 import {
+  applyInlineEditToExplainBlocks,
+  createInitialExplainModularBlocks,
+  sanitizeExplainModularBlocks,
+} from './storePopExplainComposer';
+import { syncSolutionWithModularBlocks } from './storePopExplainAiDirector';
+import {
 CUSTOM_TEMPLATES_CHANGED_EVENT,
 getCachedCustomTemplates,
 hydrateCustomTemplates,
@@ -202,6 +208,11 @@ parsed.colorConfig = sanitizeAndValidatePopPalette({ ...fallback.colorConfig, ..
 }
 localStorage.setItem(v121Key, '1');
 }
+const v122Key = 'himart_pop_v122_modular_explain_v1';
+if (!localStorage.getItem(v122Key)) {
+parsed.solution = fallback.solution;
+localStorage.setItem(v122Key, '1');
+}
 return {
 ...fallback,
 ...parsed,
@@ -252,7 +263,13 @@ Array.isArray(parsed.cutting?.badges) && parsed.cutting.badges.length === 6
 ? parsed.cutting.badges
 : fallback.cutting.badges,
 },
-solution: { ...fallback.solution, ...(parsed.solution || {}) },
+solution: {
+...fallback.solution,
+...(parsed.solution || {}),
+modularBlocks: Array.isArray(parsed.solution?.modularBlocks)
+? sanitizeExplainModularBlocks(parsed.solution.modularBlocks)
+: fallback.solution.modularBlocks,
+},
 pkg: syncPackageSubAutoFields({
 ...fallback.pkg,
 ...(parsed.pkg || {}),
@@ -1135,13 +1152,25 @@ return it;
 };
 const handleInlineEdit = useCallback(
 (section: EditableSpecSection, field: string, value: string) => {
-setSpec((prev) => ({
+setSpec((prev) => {
+if (section === 'solution' && field.startsWith('block::')) {
+const curBlocks = Array.isArray(prev.solution.modularBlocks)
+? sanitizeExplainModularBlocks(prev.solution.modularBlocks)
+: createInitialExplainModularBlocks();
+const nextBlocks = applyInlineEditToExplainBlocks(curBlocks, field, value);
+return {
+...prev,
+solution: syncSolutionWithModularBlocks(prev.solution, nextBlocks),
+};
+}
+return {
 ...prev,
 [section]: {
 ...prev[section],
 [field]: value,
 },
-}));
+};
+});
 },
 []
 );
@@ -1453,6 +1482,8 @@ const a = document.createElement('a');
 const label =
 (spec.tpl === 'package'
 ? spec.pkg.title
+: spec.tpl === 'solution_exp'
+? spec.solution.mainHeadline
 : spec.tpl === 'display'
 ? spec.display.modelCode
 : spec.single.modelCode) || '양식';
