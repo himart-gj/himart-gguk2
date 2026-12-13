@@ -506,6 +506,7 @@ export interface LottePlanQuoteBuildInput {
   installmentMonths?: LottePlanInstallmentMonths;
   cardUsageMode?: LottePlanCardUsageMode;
   woongjinCounts?: Partial<HiPlusCounts> | null;
+  hideWoongjinFreed?: boolean;
 }
 
 export interface LottePlanQuoteMeta {
@@ -1192,7 +1193,9 @@ export function applyLottePlanSimPatch(
     cardUsageMode?: LottePlanCardUsageMode;
     woongjinCounts?: Partial<HiPlusCounts>;
     selectedSpend?: 70 | 120 | 200;
+    selectedMonths?: 12 | 24 | 36;
     installmentMonths?: LottePlanInstallmentMonths;
+    hideSubPreed?: boolean;
   },
   extractPlanFn: (s: ProposalState) => GeneralPlanData
 ): ProposalState {
@@ -1210,7 +1213,8 @@ export function applyLottePlanSimPatch(
   const nextUsageMode: LottePlanCardUsageMode =
     patch.cardUsageMode ?? meta.cardUsageMode;
   const nextSpend = patch.selectedSpend ?? (meta.spendManwon || 120);
-  const nextMonths = nextTotalAcc > 0 ? 36 : meta.months || 36;
+  const nextMonths =
+    nextTotalAcc > 0 ? 36 : patch.selectedMonths ?? (meta.months || 36);
   const nextInstallmentMonths: LottePlanInstallmentMonths =
     patch.installmentMonths !== undefined
       ? normalizeLottePlanInstallmentMonths(patch.installmentMonths)
@@ -1280,7 +1284,12 @@ export function applyLottePlanSimPatch(
     extraBenefits: nextExtraBenefits,
     subscriptionPeriod: 36,
     hiPlusCounts: nextCounts,
-    hideSubPreed: nextTotalAcc === 0,
+    hideSubPreed:
+      patch.hideSubPreed !== undefined
+        ? Boolean(patch.hideSubPreed)
+        : nextTotalAcc > 0
+        ? false
+        : Boolean(prev.hideSubPreed),
   };
 
   const rawPlans = Array.isArray(prev.generalPlans)

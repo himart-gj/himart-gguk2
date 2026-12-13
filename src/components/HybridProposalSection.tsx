@@ -10,10 +10,13 @@ import {
   getLottePlanQuoteMeta,
   getSubCardBenefitLabel,
   getSubscriptionSurplusMeta,
+  HiPlusCounts,
   HiPlusPayoutMethod,
+  MAX_FREED_ACCOUNTS,
   normalizeSubscriptionPeriod,
   SubscriptionPhaseSegment,
 } from '../types/proposal';
+import { PreedPromotionTriggerBanner } from './PreedPromotionPopupModal';
 import {
   PreedSafetyGuideBox,
   SubscriptionCardSpendGaugeCard,
@@ -48,6 +51,11 @@ export interface HybridProposalSectionProps {
   hybridTotalDiscountAndSupport: number;
   hybridCombinedNetTotal: number;
   onSelectPayoutMethod?: (method: HiPlusPayoutMethod) => void;
+  onApplyHiPlusPromo?: (counts: HiPlusCounts) => void;
+  onApplyWoongjinPromo?: (counts: HiPlusCounts) => void;
+  isQuoteLocked?: boolean;
+  isModifiedFromOrigin?: boolean;
+  onResetOrigin?: () => void;
   fmtCat?: (raw?: string | null) => string;
   fmtModel?: (raw?: string | null) => string;
 }
@@ -74,6 +82,11 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
   hybridTotalDiscountAndSupport,
   hybridCombinedNetTotal,
   onSelectPayoutMethod,
+  onApplyHiPlusPromo,
+  onApplyWoongjinPromo,
+  isQuoteLocked = false,
+  isModifiedFromOrigin = false,
+  onResetOrigin,
   fmtCat,
   fmtModel,
 }) => {
@@ -393,6 +406,43 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
           </div>
         </div>
       </section>
+
+      {(!planState.hideSubPreed || isQuoteLocked) &&
+        (Boolean(onApplyHiPlusPromo) || isQuoteLocked) && (
+          <PreedPromotionTriggerBanner
+            variant="hiplus"
+            currentCounts={planState.hiPlusCounts}
+            supportPeriodMonths={
+              Number(subSummary.effectiveHiPlusPeriod) || representativePeriod
+            }
+            maxSelectableCount={
+              !planState.hideHiPreed
+                ? Math.max(0, MAX_FREED_ACCOUNTS - generalHiPreedAcc)
+                : MAX_FREED_ACCOUNTS
+            }
+            onSelectCounts={onApplyHiPlusPromo}
+            isLocked={isQuoteLocked}
+            isCustomerViewer={!isStaff}
+            isModifiedFromOrigin={isModifiedFromOrigin}
+            onResetOrigin={onResetOrigin}
+          />
+        )}
+
+      {isLottePlanQuote &&
+        (!planState.hideSubPreed || isQuoteLocked) &&
+        (Boolean(onApplyWoongjinPromo) || isQuoteLocked) && (
+          <PreedPromotionTriggerBanner
+            variant="woongjin"
+            currentCounts={lottePlanMeta.woongjinCounts}
+            supportPeriodMonths={36}
+            maxSelectableCount={MAX_FREED_ACCOUNTS}
+            onSelectCounts={onApplyWoongjinPromo}
+            isLocked={isQuoteLocked}
+            isCustomerViewer={!isStaff}
+            isModifiedFromOrigin={isModifiedFromOrigin}
+            onResetOrigin={onResetOrigin}
+          />
+        )}
 
       {/* 3. ① 일반구매 / ② 구독구매 상세 산출 내역 (A4 문서 2단 명세표) */}
       <div
