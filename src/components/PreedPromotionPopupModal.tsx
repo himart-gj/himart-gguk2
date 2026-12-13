@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   Check,
   ChevronRight,
+  CreditCard,
   Lock,
   RotateCcw,
   ShieldCheck,
@@ -20,6 +21,17 @@ import {
 } from '../types/proposal';
 
 export type PreedPromoVariant = 'hiplus' | 'woongjin';
+export type LottePromoCardUsageMode = 'use_card' | 'no_card';
+
+export interface LottePlanPromoContext {
+  isPlanApplied: boolean;
+  spendManwon: number;
+  cardUsageMode: LottePromoCardUsageMode;
+}
+
+export interface PreedPromoSelectOptions {
+  cardUsageMode?: LottePromoCardUsageMode;
+}
 
 export interface PreedPromoTierRow {
   count: number;
@@ -29,14 +41,52 @@ export interface PreedPromoTierRow {
   totalDeposit: number;
 }
 
+export interface WoongjinRowBenefitDisplay {
+  benefitPrimary: string;
+  benefitSub: string;
+  depositPrimary: string;
+  depositSub: string;
+  isWaiverOnly: boolean;
+  extraBillingDiscount: number;
+  netEffectiveDeposit36: number;
+}
+
 export function getPreedPromoPlans(
   variant: PreedPromoVariant
 ): HiPlusPlanSpec[] {
   return variant === 'woongjin' ? WOONGJIN_PLAN_FREED_PLANS : HI_PLUS_PLANS;
 }
 
+export function resolveLotteMatchingTierKey(
+  ctx?: LottePlanPromoContext | null
+): HiPlusKey {
+  if (!ctx || !ctx.isPlanApplied) return 'hi72';
+  if (ctx.spendManwon >= 200) return 'hi108';
+  if (ctx.spendManwon >= 120) return 'hi90';
+  return 'hi72';
+}
+
+export function resolveLottePlanMonthlyCharge(
+  ctx?: LottePlanPromoContext | null,
+  fallbackUnitSupport = 20_000
+): number {
+  if (!ctx) return fallbackUnitSupport;
+  if (!ctx.isPlanApplied) return 0;
+  if (ctx.spendManwon >= 200) return 30_000;
+  if (ctx.spendManwon >= 120) return 25_000;
+  if (ctx.spendManwon > 0) return 20_000;
+  return fallbackUnitSupport;
+}
+
+export function resolveLottePlanCodeLabelByCharge(charge: number): string {
+  if (charge >= 30_000) return '108';
+  if (charge >= 25_000) return '90';
+  return '72';
+}
+
 export function resolveDefaultPromoTierKey(
-  counts?: Partial<HiPlusCounts> | null
+  counts?: Partial<HiPlusCounts> | null,
+  fallbackTier: HiPlusKey = 'hi72'
 ): HiPlusKey {
   const c72 = Math.max(0, Math.floor(Number(counts?.hi72) || 0));
   const c90 = Math.max(0, Math.floor(Number(counts?.hi90) || 0));
@@ -47,7 +97,82 @@ export function resolveDefaultPromoTierKey(
   if (c72 > 0) return 'hi72';
   if (c90 > 0) return 'hi90';
   if (c108 > 0) return 'hi108';
-  return 'hi72';
+  return fallbackTier;
+}
+
+export function describeWoongjinRowBenefit(params: {
+  monthlySupport: number;
+  monthlyDeposit: number;
+  cardUsageMode: LottePromoCardUsageMode;
+  isPlanApplied: boolean;
+  planMonthlyCharge: number;
+}): WoongjinRowBenefitDisplay {
+  const {
+    monthlySupport,
+    monthlyDeposit,
+    cardUsageMode,
+    isPlanApplied,
+    planMonthlyCharge,
+  } = params;
+  const netEffectiveDeposit36 = Math.max(0, monthlyDeposit - monthlySupport);
+
+  if (cardUsageMode === 'use_card') {
+    return {
+      benefitPrimary: `월 ${monthlySupport.toLocaleString()}원 지원`,
+      benefitSub: '',
+      depositPrimary: `월 ${monthlyDeposit.toLocaleString()}원`,
+      depositSub: `36개월 체감 월 ${netEffectiveDeposit36.toLocaleString()}원`,
+      isWaiverOnly: false,
+      extraBillingDiscount: 0,
+      netEffectiveDeposit36,
+    };
+  }
+
+  if (isPlanApplied && planMonthlyCharge > 0) {
+    if (monthlySupport === planMonthlyCharge) {
+      return {
+        benefitPrimary: '청구금 무마',
+        benefitSub: '미사용 청구 0원',
+        depositPrimary: `월 ${monthlyDeposit.toLocaleString()}원`,
+        depositSub: '',
+        isWaiverOnly: true,
+        extraBillingDiscount: 0,
+        netEffectiveDeposit36,
+      };
+    }
+    if (monthlySupport > planMonthlyCharge) {
+      const extra = monthlySupport - planMonthlyCharge;
+      return {
+        benefitPrimary: `월 ${extra.toLocaleString()}원 청구할인`,
+        benefitSub: '청구금 무마 포함',
+        depositPrimary: `월 ${monthlyDeposit.toLocaleString()}원`,
+        depositSub: '',
+        isWaiverOnly: false,
+        extraBillingDiscount: extra,
+        netEffectiveDeposit36,
+      };
+    }
+    const remaining = planMonthlyCharge - monthlySupport;
+    return {
+      benefitPrimary: `월 ${monthlySupport.toLocaleString()}원 상쇄`,
+      benefitSub: `잔여 청구 ${remaining.toLocaleString()}원`,
+      depositPrimary: `월 ${monthlyDeposit.toLocaleString()}원`,
+      depositSub: '',
+      isWaiverOnly: false,
+      extraBillingDiscount: 0,
+      netEffectiveDeposit36,
+    };
+  }
+
+  return {
+    benefitPrimary: `월 ${monthlySupport.toLocaleString()}원 청구할인`,
+    benefitSub: '',
+    depositPrimary: `월 ${monthlyDeposit.toLocaleString()}원`,
+    depositSub: '',
+    isWaiverOnly: false,
+    extraBillingDiscount: monthlySupport,
+    netEffectiveDeposit36,
+  };
 }
 
 export function buildPreedPromoTierRows(params: {
@@ -99,6 +224,13 @@ export function buildPreedPromoTierRows(params: {
   };
 }
 
+function formatManwonClean(won: number): string {
+  if (won % 1_000 === 0) {
+    return `${(won / 10_000).toLocaleString()}만`;
+  }
+  return `${won.toLocaleString()}원`;
+}
+
 export interface PreedPromotionPopupModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -106,10 +238,14 @@ export interface PreedPromotionPopupModalProps {
   currentCounts?: Partial<HiPlusCounts> | null;
   supportPeriodMonths?: number;
   maxSelectableCount?: number;
-  onSelectCounts: (nextCounts: HiPlusCounts) => void;
+  onSelectCounts: (
+    nextCounts: HiPlusCounts,
+    options?: PreedPromoSelectOptions
+  ) => void;
   isCustomerViewer?: boolean;
   isModifiedFromOrigin?: boolean;
   onResetOrigin?: () => void;
+  lottePlanContext?: LottePlanPromoContext | null;
 }
 
 export const PreedPromotionPopupModal: React.FC<
@@ -125,16 +261,35 @@ export const PreedPromotionPopupModal: React.FC<
   isCustomerViewer = false,
   isModifiedFromOrigin = false,
   onResetOrigin,
+  lottePlanContext,
 }) => {
+  const defaultTierForContext: HiPlusKey =
+    variant === 'woongjin'
+      ? resolveLotteMatchingTierKey(lottePlanContext)
+      : 'hi72';
+
   const [selectedTier, setSelectedTier] = useState<HiPlusKey>(() =>
-    resolveDefaultPromoTierKey(currentCounts)
+    resolveDefaultPromoTierKey(currentCounts, defaultTierForContext)
   );
+
+  const [activeCardMode, setActiveCardMode] =
+    useState<LottePromoCardUsageMode>(
+      () => lottePlanContext?.cardUsageMode ?? 'use_card'
+    );
 
   useEffect(() => {
     if (isOpen) {
-      setSelectedTier(resolveDefaultPromoTierKey(currentCounts));
+      setSelectedTier(
+        resolveDefaultPromoTierKey(currentCounts, defaultTierForContext)
+      );
+      setActiveCardMode(lottePlanContext?.cardUsageMode ?? 'use_card');
     }
-  }, [isOpen, currentCounts]);
+  }, [
+    isOpen,
+    currentCounts,
+    defaultTierForContext,
+    lottePlanContext?.cardUsageMode,
+  ]);
 
   useEffect(() => {
     if (!isOpen || typeof document === 'undefined') return;
@@ -164,7 +319,13 @@ export const PreedPromotionPopupModal: React.FC<
 
   const plans = getPreedPromoPlans(variant);
   const brandTitle = variant === 'woongjin' ? 'Hi웅진플랜' : 'Hi구독플러스';
-  const supportNoun = variant === 'woongjin' ? '청구할인' : '지원금';
+  const isWoongjin = variant === 'woongjin';
+  const isLottePlanApplied = lottePlanContext
+    ? Boolean(lottePlanContext.isPlanApplied)
+    : true;
+  const matchingLotteTierKey = isWoongjin && lottePlanContext?.isPlanApplied
+    ? resolveLotteMatchingTierKey(lottePlanContext)
+    : null;
 
   const tierTable = useMemo(
     () =>
@@ -177,6 +338,14 @@ export const PreedPromotionPopupModal: React.FC<
     [variant, selectedTier, supportPeriodMonths]
   );
 
+  const popupPlanMonthlyCharge = resolveLottePlanMonthlyCharge(
+    lottePlanContext,
+    tierTable.unitMonthlySupport
+  );
+  const popupPlanCodeLabel = resolveLottePlanCodeLabelByCharge(
+    popupPlanMonthlyCharge
+  );
+
   if (!isOpen) return null;
 
   const isSingleTierExactMatch = (tier: HiPlusKey, count: number): boolean => {
@@ -184,7 +353,11 @@ export const PreedPromotionPopupModal: React.FC<
       (tier === 'hi72' ? 0 : safeCounts.hi72) +
       (tier === 'hi90' ? 0 : safeCounts.hi90) +
       (tier === 'hi108' ? 0 : safeCounts.hi108);
-    return otherSum === 0 && safeCounts[tier] === count;
+    if (otherSum !== 0 || safeCounts[tier] !== count) return false;
+    if (isWoongjin && lottePlanContext) {
+      return activeCardMode === lottePlanContext.cardUsageMode;
+    }
+    return true;
   };
 
   const handleChooseRow = (tier: HiPlusKey, count: number) => {
@@ -194,12 +367,23 @@ export const PreedPromotionPopupModal: React.FC<
       hi90: tier === 'hi90' ? count : 0,
       hi108: tier === 'hi108' ? count : 0,
     };
-    onSelectCounts(next);
+    if (isWoongjin) {
+      onSelectCounts(next, { cardUsageMode: activeCardMode });
+    } else {
+      onSelectCounts(next);
+    }
     onClose();
   };
 
   const handleClearZero = () => {
-    onSelectCounts({ hi72: 0, hi90: 0, hi108: 0 });
+    if (isWoongjin) {
+      onSelectCounts(
+        { hi72: 0, hi90: 0, hi108: 0 },
+        { cardUsageMode: activeCardMode }
+      );
+    } else {
+      onSelectCounts({ hi72: 0, hi90: 0, hi108: 0 });
+    }
     onClose();
   };
 
@@ -209,30 +393,27 @@ export const PreedPromotionPopupModal: React.FC<
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={`${brandTitle} 프로모션 72·90·108 지원금 및 납부액 선택`}
+      aria-label={`${brandTitle} 프로모션 72·90·108 월 혜택 및 납부액 선택`}
     >
       <div
         className="w-full sm:max-w-2xl max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-[#131C2E] border border-[#CBD5E1] dark:border-slate-700 border-t-4 border-t-[#1D4ED8] shadow-2xl overflow-hidden text-[#111827] dark:text-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 상단 타이틀 헤더 */}
-        <div className="px-4 sm:px-5 py-3.5 bg-[#F8FAFC] dark:bg-slate-800/90 border-b border-[#E5E7EB] dark:border-slate-700 flex items-start justify-between gap-2.5 shrink-0">
+        <div className="px-4 sm:px-5 py-3 bg-[#F8FAFC] dark:bg-slate-800/90 border-b border-[#E5E7EB] dark:border-slate-700 flex items-center justify-between gap-2.5 shrink-0">
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#1D4ED8] text-white text-[10.5px] font-extrabold whitespace-nowrap">
                 <Sparkles className="w-3 h-3 shrink-0" />
-                <span>만기 100% 환급 프로모션</span>
+                <span>만기 100% 환급</span>
               </span>
-              <span className="text-[11px] font-bold text-[#4B5563] dark:text-slate-300 font-mono tabular-nums">
+              <span className="text-[11px] font-bold text-[#4B5563] dark:text-slate-300 tabular-nums tracking-tight">
                 {tierTable.effectiveSupportMonths}개월 혜택 기준
               </span>
             </div>
             <h3 className="text-sm sm:text-base font-black text-[#111827] dark:text-white break-keep leading-snug">
-              {brandTitle} 72 · 90 · 108 구간별 지원 혜택표
+              {brandTitle} 72 · 90 · 108 월 혜택표
             </h3>
-            <p className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 break-keep leading-tight">
-              상단 72 · 90 · 108 버튼을 누르고 1개~12개 중 원하는 구성을 선택하면 견적에 즉시 반영됩니다
-            </p>
           </div>
           <button
             type="button"
@@ -244,34 +425,124 @@ export const PreedPromotionPopupModal: React.FC<
           </button>
         </div>
 
-        {/* 상단 72 / 90 / 108 구간 선택 탭 바 */}
-        <div className="px-4 sm:px-5 py-3 bg-white dark:bg-[#131C2E] border-b border-[#E5E7EB] dark:border-slate-700 shrink-0 space-y-2">
+        {/* 상단 컨트롤 영역: (롯데플랜 전용) 카드 사용/미사용 전환 + 72 / 90 / 108 탭 */}
+        <div className="px-3.5 sm:px-5 py-2.5 bg-white dark:bg-[#131C2E] border-b border-[#E5E7EB] dark:border-slate-700 shrink-0 space-y-2">
+          {isWoongjin && (
+            <div
+              className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F1F5F9] dark:bg-slate-800/90 border border-[#E2E8F0] dark:border-slate-700"
+              role="tablist"
+              aria-label="롯데 플랜 카드 사용 여부 기준"
+            >
+              <button
+                type="button"
+                data-testid="woongjin-mode-use-card"
+                onClick={() => setActiveCardMode('use_card')}
+                className={`py-2 px-2.5 rounded-lg text-left transition cursor-pointer flex items-center justify-between gap-1.5 ${
+                  activeCardMode === 'use_card'
+                    ? 'bg-white dark:bg-[#1D4ED8] text-[#111827] dark:text-white shadow-xs border border-[#CBD5E1] dark:border-blue-400'
+                    : 'text-[#4B5563] dark:text-slate-300 hover:text-[#111827]'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-black flex items-center gap-1 leading-tight">
+                    <CreditCard className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-blue-200 shrink-0" />
+                    <span>카드 사용 시</span>
+                  </div>
+                  <div
+                    className={`text-[10.5px] font-bold mt-0.5 leading-tight break-keep ${
+                      activeCardMode === 'use_card'
+                        ? 'text-[#1D4ED8] dark:text-blue-100'
+                        : 'text-[#6B7280] dark:text-slate-400'
+                    }`}
+                  >
+                    36개월간 매월 회비 지원
+                  </div>
+                </div>
+                {activeCardMode === 'use_card' && (
+                  <Check className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-white stroke-[3] shrink-0" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                data-testid="woongjin-mode-no-card"
+                onClick={() => setActiveCardMode('no_card')}
+                className={`py-2 px-2.5 rounded-lg text-left transition cursor-pointer flex items-center justify-between gap-1.5 ${
+                  activeCardMode === 'no_card'
+                    ? 'bg-white dark:bg-[#1D4ED8] text-[#111827] dark:text-white shadow-xs border border-[#CBD5E1] dark:border-blue-400'
+                    : 'text-[#4B5563] dark:text-slate-300 hover:text-[#111827]'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-black leading-tight">
+                    카드 미사용 시
+                  </div>
+                  <div
+                    className={`text-[10.5px] font-bold mt-0.5 leading-tight break-keep ${
+                      activeCardMode === 'no_card'
+                        ? 'text-[#1D4ED8] dark:text-blue-100'
+                        : 'text-[#6B7280] dark:text-slate-400'
+                    }`}
+                  >
+                    {isLottePlanApplied
+                      ? '1개 청구무마 · 2개+ 청구할인'
+                      : '36개월간 매월 청구할인'}
+                  </div>
+                </div>
+                {activeCardMode === 'no_card' && (
+                  <Check className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-white stroke-[3] shrink-0" />
+                )}
+              </button>
+            </div>
+          )}
+
+          {/* 72 / 90 / 108 구간 탭 */}
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
             {plans.map((p) => {
               const isSelected = selectedTier === p.id;
               const activeCntInTier = safeCounts[p.id] || 0;
-              const unitMonthly =
-                variant === 'woongjin'
-                  ? p.monthlySupport36
-                  : getHiPlusUnitMonthlySupport(p, tierTable.effectiveSupportMonths);
+              const isMatchingPlan =
+                matchingLotteTierKey === p.id && activeCntInTier === 0;
+              const unitMonthly = isWoongjin
+                ? p.monthlySupport36
+                : getHiPlusUnitMonthlySupport(p, tierTable.effectiveSupportMonths);
+              const unitNet36 = Math.max(
+                0,
+                p.monthlyDeposit1to90 - p.monthlySupport36
+              );
+              const thisTabCharge = resolveLottePlanMonthlyCharge(
+                lottePlanContext,
+                unitMonthly
+              );
+
+              const subCaption = !isWoongjin
+                ? `1개 월 ${unitMonthly.toLocaleString()}원`
+                : activeCardMode === 'use_card'
+                ? `월 ${formatManwonClean(unitMonthly)} 지원·체감 ${formatManwonClean(unitNet36)}`
+                : isLottePlanApplied && unitMonthly === thisTabCharge
+                ? `1개 무마 · +월 ${formatManwonClean(unitMonthly)}`
+                : isLottePlanApplied
+                ? `월 ${formatManwonClean(unitMonthly)} 상쇄·할인`
+                : `월 ${formatManwonClean(unitMonthly)} 청구할인`;
+
               return (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => setSelectedTier(p.id)}
-                  className={`relative py-2.5 px-2 sm:px-3 rounded-xl border-2 text-center transition cursor-pointer ${
+                  className={`relative py-2 px-1.5 sm:px-3 rounded-xl border-2 text-center transition cursor-pointer ${
                     isSelected
                       ? 'bg-[#111827] dark:bg-[#1D4ED8] border-[#111827] dark:border-blue-400 text-white shadow-xs'
                       : 'bg-[#F8FAFC] dark:bg-slate-800/80 border-[#D1D5DB] dark:border-slate-700 text-[#111827] dark:text-slate-200 hover:border-[#1D4ED8]'
                   }`}
                 >
                   <div className="flex items-center justify-center gap-1 flex-wrap">
-                    <span className="text-base sm:text-lg font-black font-mono tabular-nums leading-none">
+                    <span className="text-base sm:text-lg font-black tabular-nums tracking-tight leading-none">
                       {p.planCode}
                     </span>
-                    {activeCntInTier > 0 && (
+                    {activeCntInTier > 0 ? (
                       <span
-                        className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold font-mono tabular-nums ${
+                        className={`px-1.5 py-0.2 rounded-full text-[10px] font-extrabold tabular-nums tracking-tight ${
                           isSelected
                             ? 'bg-white text-[#111827]'
                             : 'bg-[#1D4ED8] text-white'
@@ -279,17 +550,26 @@ export const PreedPromotionPopupModal: React.FC<
                       >
                         {activeCntInTier}개
                       </span>
-                    )}
+                    ) : isMatchingPlan ? (
+                      <span
+                        className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-extrabold ${
+                          isSelected
+                            ? 'bg-blue-500/30 text-blue-100'
+                            : 'bg-[#DBEAFE] text-[#1D4ED8]'
+                        }`}
+                      >
+                        플랜맞춤
+                      </span>
+                    ) : null}
                   </div>
                   <div
-                    className={`text-[10.5px] sm:text-[11px] font-bold mt-1 font-mono tabular-nums break-keep leading-tight ${
+                    className={`text-[10px] sm:text-[11px] font-bold mt-1 tabular-nums tracking-tight whitespace-nowrap leading-tight ${
                       isSelected
                         ? 'text-blue-200 dark:text-blue-100'
                         : 'text-[#1D4ED8] dark:text-blue-300'
                     }`}
                   >
-                    1개 월 {(unitMonthly / 10000).toLocaleString()}만 · 총{' '}
-                    {Math.round(p.totalSupport / 10000).toLocaleString()}만
+                    {subCaption}
                   </div>
                 </button>
               );
@@ -298,12 +578,51 @@ export const PreedPromotionPopupModal: React.FC<
 
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
             <span className="font-bold text-[#374151] dark:text-slate-300 break-keep">
-              선택 구간:{' '}
-              <strong className="font-black text-[#1D4ED8] dark:text-blue-300">
-                {tierTable.plan.name}
-              </strong>{' '}
-              (1개당 월 {tierTable.unitMonthlySupport.toLocaleString()}원 {supportNoun} / 월{' '}
-              {tierTable.plan.monthlyDeposit1to90.toLocaleString()}원 납부)
+              {!isWoongjin ? (
+                <>
+                  <strong className="font-black text-[#1D4ED8] dark:text-blue-300">
+                    {tierTable.plan.name}
+                  </strong>{' '}
+                  · 1개당 월 {tierTable.unitMonthlySupport.toLocaleString()}원 지원 / 월{' '}
+                  {tierTable.plan.monthlyDeposit1to90.toLocaleString()}원 납부
+                </>
+              ) : activeCardMode === 'use_card' ? (
+                <>
+                  <strong className="font-black text-[#1D4ED8] dark:text-blue-300">
+                    {tierTable.plan.name}
+                  </strong>{' '}
+                  · 36개월간 1개당 월 {tierTable.unitMonthlySupport.toLocaleString()}원 지원 (체감 월{' '}
+                  {Math.max(
+                    0,
+                    tierTable.plan.monthlyDeposit1to90 - tierTable.unitMonthlySupport
+                  ).toLocaleString()}
+                  원)
+                </>
+              ) : isLottePlanApplied && popupPlanMonthlyCharge > 0 ? (
+                tierTable.unitMonthlySupport === popupPlanMonthlyCharge ? (
+                  <>
+                    <strong className="font-black text-[#1D4ED8] dark:text-blue-300">
+                      {popupPlanCodeLabel} 플랜 맞춤
+                    </strong>{' '}
+                    · 1개 청구금 무마, 2개부터 월 {tierTable.unitMonthlySupport.toLocaleString()}원씩 청구할인
+                  </>
+                ) : (
+                  <>
+                    <strong className="font-black text-[#1D4ED8] dark:text-blue-300">
+                      현재 {popupPlanCodeLabel} 플랜(미사용 월 {popupPlanMonthlyCharge.toLocaleString()}원)
+                    </strong>{' '}
+                    · {tierTable.plan.name} (1개당 월 {tierTable.unitMonthlySupport.toLocaleString()}원 상쇄·할인)
+                  </>
+                )
+              ) : (
+                <>
+                  <strong className="font-black text-[#1D4ED8] dark:text-blue-300">
+                    {tierTable.plan.name}
+                  </strong>{' '}
+                  · 1개당 월 {tierTable.unitMonthlySupport.toLocaleString()}원 청구할인 / 월{' '}
+                  {tierTable.plan.monthlyDeposit1to90.toLocaleString()}원 납부
+                </>
+              )}
             </span>
 
             <div className="flex items-center gap-1.5 ml-auto">
@@ -333,17 +652,27 @@ export const PreedPromotionPopupModal: React.FC<
           </div>
         </div>
 
-        {/* 중앙 스크롤 테이블: 1개 ~ 12개 월 지원금(총지원금) / 월 납부액(총 납부액) */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-5 py-3 space-y-2">
+        {/* 중앙 스크롤 테이블: 1개 ~ 12개 심플 월 혜택 / 월 납부액 */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-5 py-2.5 space-y-2">
           <div className="rounded-xl border border-[#CBD5E1] dark:border-slate-700 overflow-hidden">
-            <div className="grid grid-cols-[52px_1fr_1fr_58px] sm:grid-cols-[68px_1fr_1fr_76px] items-center bg-[#111827] dark:bg-slate-800 text-white px-2.5 sm:px-3.5 py-2 text-[10.5px] sm:text-xs font-extrabold">
+            <div
+              className={`grid ${
+                !isWoongjin
+                  ? 'grid-cols-[46px_1fr_1fr_52px] sm:grid-cols-[64px_1fr_1fr_74px]'
+                  : activeCardMode === 'use_card'
+                  ? 'grid-cols-[44px_0.92fr_1.18fr_50px] sm:grid-cols-[64px_1fr_1.1fr_74px]'
+                  : 'grid-cols-[44px_1.18fr_0.92fr_50px] sm:grid-cols-[64px_1.1fr_1fr_74px]'
+              } items-center bg-[#111827] dark:bg-slate-800 text-white px-2.5 sm:px-3.5 py-2 text-[10.5px] sm:text-xs font-extrabold`}
+            >
               <div>갯수</div>
               <div className="text-right pr-1.5 sm:pr-3">
-                월 지원금 <span className="font-semibold text-blue-200">(총지원금)</span>
+                {!isWoongjin
+                  ? '월 지원금'
+                  : activeCardMode === 'use_card'
+                  ? '36개월 월 지원'
+                  : '36개월 청구 혜택'}
               </div>
-              <div className="text-right pr-1.5 sm:pr-3">
-                월 납부액 <span className="font-semibold text-slate-300">(총 납부액)</span>
-              </div>
+              <div className="text-right pr-1.5 sm:pr-3">월 납부액</div>
               <div className="text-center">선택</div>
             </div>
 
@@ -354,14 +683,30 @@ export const PreedPromotionPopupModal: React.FC<
                   row.count
                 );
                 const isOverCap = row.count > maxSelectableCount;
+                const wjDisplay = isWoongjin
+                  ? describeWoongjinRowBenefit({
+                      monthlySupport: row.monthlySupport,
+                      monthlyDeposit: row.monthlyDeposit,
+                      cardUsageMode: activeCardMode,
+                      isPlanApplied: isLottePlanApplied,
+                      planMonthlyCharge: popupPlanMonthlyCharge,
+                    })
+                  : null;
 
                 return (
                   <button
                     key={`${selectedTier}-${row.count}`}
                     type="button"
+                    data-testid={`promo-row-${selectedTier}-${row.count}`}
                     disabled={isOverCap}
                     onClick={() => handleChooseRow(selectedTier, row.count)}
-                    className={`w-full grid grid-cols-[52px_1fr_1fr_58px] sm:grid-cols-[68px_1fr_1fr_76px] items-center px-2.5 sm:px-3.5 py-2.5 text-left transition ${
+                    className={`w-full grid ${
+                      !isWoongjin
+                        ? 'grid-cols-[46px_1fr_1fr_52px] sm:grid-cols-[64px_1fr_1fr_74px]'
+                        : activeCardMode === 'use_card'
+                        ? 'grid-cols-[44px_0.92fr_1.18fr_50px] sm:grid-cols-[64px_1fr_1.1fr_74px]'
+                        : 'grid-cols-[44px_1.18fr_0.92fr_50px] sm:grid-cols-[64px_1.1fr_1fr_74px]'
+                    } items-center px-2.5 sm:px-3.5 py-2.5 text-left transition ${
                       isOverCap
                         ? 'opacity-40 cursor-not-allowed bg-[#F9FAFB] dark:bg-slate-900/50'
                         : isCurrentRow
@@ -370,9 +715,9 @@ export const PreedPromotionPopupModal: React.FC<
                     }`}
                   >
                     {/* 1열: 1개 ~ 12개 */}
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center">
                       <span
-                        className={`inline-flex items-center justify-center min-w-[36px] sm:min-w-[44px] px-1.5 py-0.5 rounded-md text-[11px] sm:text-xs font-black font-mono tabular-nums ${
+                        className={`inline-flex items-center justify-center min-w-[36px] sm:min-w-[44px] px-1.5 py-0.5 rounded-md text-[11px] sm:text-xs font-black tabular-nums tracking-tight ${
                           isCurrentRow
                             ? 'bg-[#1D4ED8] text-white'
                             : 'bg-[#F3F4F6] dark:bg-slate-800 text-[#111827] dark:text-slate-100 border border-[#D1D5DB] dark:border-slate-700'
@@ -382,24 +727,49 @@ export const PreedPromotionPopupModal: React.FC<
                       </span>
                     </div>
 
-                    {/* 2열: 월 지원금 (총지원금) */}
-                    <div className="text-right pr-1.5 sm:pr-3 font-mono tabular-nums min-w-0">
-                      <div className="text-xs sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 leading-tight whitespace-nowrap">
-                        월 {row.monthlySupport.toLocaleString()}원
-                      </div>
-                      <div className="text-[10px] sm:text-[11px] font-bold text-[#1E40AF] dark:text-blue-200/90 leading-tight whitespace-nowrap">
-                        (총 {row.totalSupport.toLocaleString()}원)
-                      </div>
+                    {/* 2열: 월 지원금 또는 롯데플랜 카드사용/미사용 맞춤 월 혜택 */}
+                    <div className="text-right pr-1.5 sm:pr-3 tabular-nums tracking-tight min-w-0">
+                      {!wjDisplay ? (
+                        <div className="text-xs sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 leading-tight whitespace-nowrap">
+                          월 {row.monthlySupport.toLocaleString()}원
+                        </div>
+                      ) : wjDisplay.isWaiverOnly ? (
+                        <div className="space-y-0.5">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-700 text-[#047857] dark:text-emerald-300 text-[11.5px] sm:text-xs font-black leading-tight whitespace-nowrap">
+                            {wjDisplay.benefitPrimary}
+                          </span>
+                          {wjDisplay.benefitSub && (
+                            <div className="text-[10px] sm:text-[10.5px] font-bold text-[#059669] dark:text-emerald-400 leading-tight whitespace-nowrap">
+                              {wjDisplay.benefitSub}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="space-y-0.5">
+                          <div className="text-[11.5px] sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 leading-tight whitespace-nowrap">
+                            {wjDisplay.benefitPrimary}
+                          </div>
+                          {wjDisplay.benefitSub && (
+                            <div className="text-[10px] sm:text-[10.5px] font-bold text-[#047857] dark:text-emerald-300 leading-tight whitespace-nowrap">
+                              {wjDisplay.benefitSub}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
 
-                    {/* 3열: 월 납부액 (총 납부액) */}
-                    <div className="text-right pr-1.5 sm:pr-3 font-mono tabular-nums min-w-0">
+                    {/* 3열: 월 납부액 (카드 사용 시 36개월 체감 병기) */}
+                    <div className="text-right pr-1.5 sm:pr-3 tabular-nums tracking-tight min-w-0">
                       <div className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-slate-100 leading-tight whitespace-nowrap">
-                        월 {row.monthlyDeposit.toLocaleString()}원
+                        {wjDisplay
+                          ? wjDisplay.depositPrimary
+                          : `월 ${row.monthlyDeposit.toLocaleString()}원`}
                       </div>
-                      <div className="text-[10px] sm:text-[11px] font-semibold text-[#4B5563] dark:text-slate-400 leading-tight whitespace-nowrap">
-                        (총 {row.totalDeposit.toLocaleString()}원)
-                      </div>
+                      {wjDisplay?.depositSub && (
+                        <div className="text-[10px] sm:text-[10.5px] font-extrabold text-[#1D4ED8] dark:text-blue-300 leading-tight whitespace-nowrap mt-0.5">
+                          {wjDisplay.depositSub}
+                        </div>
+                      )}
                     </div>
 
                     {/* 4열: 선택 CTA */}
@@ -409,7 +779,7 @@ export const PreedPromotionPopupModal: React.FC<
                           한도초과
                         </span>
                       ) : isCurrentRow ? (
-                        <span className="inline-flex items-center gap-0.5 px-2 py-1 rounded-md bg-[#1D4ED8] text-white text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap">
+                        <span className="inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-1 rounded-md bg-[#1D4ED8] text-white text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap">
                           <Check className="w-3 h-3 stroke-[3] shrink-0" />
                           <span>적용중</span>
                         </span>
@@ -427,23 +797,23 @@ export const PreedPromotionPopupModal: React.FC<
 
           {maxSelectableCount < MAX_FREED_ACCOUNTS && (
             <p className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-400 break-keep px-1">
-              ※ 일반구매 Hi프리드 구좌와 합산하여 최대 {MAX_FREED_ACCOUNTS}개까지 선택 가능합니다 (현재 {brandTitle} 최대 {maxSelectableCount}개 선택 가능).
+              ※ 일반구매 Hi프리드와 합산 최대 {MAX_FREED_ACCOUNTS}개까지 선택 가능합니다 (현재 {maxSelectableCount}개 선택 가능).
             </p>
           )}
         </div>
 
         {/* 하단 필수 고지: 90회 납입 · 30회 거치 · 120회 만기 시 100% 환급 */}
-        <div className="px-4 sm:px-5 py-3 bg-[#F8FAFC] dark:bg-slate-800/95 border-t-2 border-[#111827] dark:border-blue-500 shrink-0 space-y-1.5">
+        <div className="px-4 sm:px-5 py-2.5 bg-[#F8FAFC] dark:bg-slate-800/95 border-t-2 border-[#111827] dark:border-blue-500 shrink-0">
           <div className="flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 text-[#1D4ED8] dark:text-blue-400 shrink-0 mt-0.5" />
             <div className="min-w-0 space-y-0.5">
               <div className="text-xs sm:text-[13px] font-black text-[#111827] dark:text-white break-keep leading-snug">
-                90회 납입 · 30회 거치(월 0원) · 120회 만기 시 총 납부액 100% 전액 환급
+                90회 납입 · 30회 거치(월 0원) · 120회 만기 시 납부원금 100% 전액 환급
               </div>
               <p className="text-[10.5px] sm:text-[11px] font-medium text-[#4B5563] dark:text-slate-300 break-keep leading-snug">
-                1~90회 정기 납입 후 91~120회(30회)는 월 0원 거치하며, 120회 만기 시 라이프케어 미이용 해약 신청 시 납부원금 100% 전액 환급됩니다.
+                라이프케어 미이용 만기 해약 신청 기준
                 {isCustomerViewer
-                  ? ' (고객 뷰어에서 변경해 보셔도 새로고침하거나 초기 셋팅 복귀 시 원래 제안 조건으로 돌아옵니다)'
+                  ? ' · 고객 뷰어 변경분은 새로고침 시 초기 셋팅으로 돌아옵니다'
                   : ''}
               </p>
             </div>
@@ -463,11 +833,15 @@ export interface PreedPromotionTriggerBannerProps {
   currentCounts?: Partial<HiPlusCounts> | null;
   supportPeriodMonths?: number;
   maxSelectableCount?: number;
-  onSelectCounts?: (nextCounts: HiPlusCounts) => void;
+  onSelectCounts?: (
+    nextCounts: HiPlusCounts,
+    options?: PreedPromoSelectOptions
+  ) => void;
   isLocked?: boolean;
   isCustomerViewer?: boolean;
   isModifiedFromOrigin?: boolean;
   onResetOrigin?: () => void;
+  lottePlanContext?: LottePlanPromoContext | null;
   className?: string;
 }
 
@@ -483,6 +857,7 @@ export const PreedPromotionTriggerBanner: React.FC<
   isCustomerViewer = false,
   isModifiedFromOrigin = false,
   onResetOrigin,
+  lottePlanContext,
   className = '',
 }) => {
   const [isPopupOpen, setIsPopupOpen] = useState(false);
@@ -497,39 +872,74 @@ export const PreedPromotionTriggerBanner: React.FC<
 
   const plans = getPreedPromoPlans(variant);
   const brandTitle = variant === 'woongjin' ? 'Hi웅진플랜' : 'Hi구독플러스';
-  const effectiveMonths =
-    variant === 'woongjin'
-      ? 36
-      : supportPeriodMonths === 36 ||
-        supportPeriodMonths === 48 ||
-        supportPeriodMonths === 60
-      ? supportPeriodMonths
-      : 60;
+  const isWoongjin = variant === 'woongjin';
+  const effectiveMonths = isWoongjin
+    ? 36
+    : supportPeriodMonths === 36 ||
+      supportPeriodMonths === 48 ||
+      supportPeriodMonths === 60
+    ? supportPeriodMonths
+    : 60;
 
   let activeMonthlySupport = 0;
-  let activeTotalSupport = 0;
   let activeMonthlyDeposit = 0;
-  let activeTotalRefund = 0;
+  let firstActiveUnitSupport = 20_000;
   const comboParts: string[] = [];
 
   plans.forEach((p) => {
     const cnt = safeCounts[p.id] || 0;
     if (cnt > 0) {
-      const unitMonthly =
-        variant === 'woongjin'
-          ? p.monthlySupport36
-          : getHiPlusUnitMonthlySupport(p, effectiveMonths);
+      const unitMonthly = isWoongjin
+        ? p.monthlySupport36
+        : getHiPlusUnitMonthlySupport(p, effectiveMonths);
+      if (comboParts.length === 0) {
+        firstActiveUnitSupport = unitMonthly;
+      }
       activeMonthlySupport += unitMonthly * cnt;
-      activeTotalSupport += p.totalSupport * cnt;
       activeMonthlyDeposit += p.monthlyDeposit1to90 * cnt;
-      activeTotalRefund += p.maturityRefund * cnt;
       comboParts.push(`${p.name} × ${cnt}개`);
     }
   });
 
   const comboText = comboParts.join(' + ');
+  const cardMode: LottePromoCardUsageMode =
+    lottePlanContext?.cardUsageMode ?? 'use_card';
+  const isPlanApplied = lottePlanContext
+    ? Boolean(lottePlanContext.isPlanApplied)
+    : true;
+  const quotePlanCharge = resolveLottePlanMonthlyCharge(
+    lottePlanContext,
+    firstActiveUnitSupport
+  );
+
+  const activeWjSummary = isWoongjin && totalAccounts > 0
+    ? describeWoongjinRowBenefit({
+        monthlySupport: activeMonthlySupport,
+        monthlyDeposit: activeMonthlyDeposit,
+        cardUsageMode: cardMode,
+        isPlanApplied,
+        planMonthlyCharge: quotePlanCharge,
+      })
+    : null;
 
   if (isLocked) {
+    let lockedSummaryText =
+      '상담 확정된 공식 견적입니다 (카드 사용금액 · 프리드 갯수 변경 잠금)';
+    if (totalAccounts > 0) {
+      if (!isWoongjin) {
+        lockedSummaryText = `${comboText} 확정 적용 (월 ${activeMonthlySupport.toLocaleString()}원 지원 · 월 ${activeMonthlyDeposit.toLocaleString()}원 납부)`;
+      } else if (activeWjSummary) {
+        lockedSummaryText =
+          cardMode === 'use_card'
+            ? `${comboText} 확정 적용 (36개월 ${activeWjSummary.benefitPrimary} · ${activeWjSummary.depositSub})`
+            : activeWjSummary.isWaiverOnly
+            ? `${comboText} 확정 적용 (청구금 무마 · ${activeWjSummary.depositPrimary} 납부)`
+            : activeWjSummary.extraBillingDiscount > 0 && isPlanApplied && quotePlanCharge > 0
+            ? `${comboText} 확정 적용 (청구금 무마 + ${activeWjSummary.benefitPrimary} · ${activeWjSummary.depositPrimary} 납부)`
+            : `${comboText} 확정 적용 (${activeWjSummary.benefitPrimary} · ${activeWjSummary.depositPrimary} 납부)`;
+      }
+    }
+
     return (
       <div
         className={`no-print rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs ${className}`}
@@ -540,9 +950,7 @@ export const PreedPromotionTriggerBanner: React.FC<
             <span>확정 견적 잠금</span>
           </span>
           <span className="font-bold text-[#111827] dark:text-slate-100 break-keep">
-            {totalAccounts > 0
-              ? `${comboText} 확정 적용 (월 -${activeMonthlySupport.toLocaleString()}원 · 120회 만기 ${activeTotalRefund.toLocaleString()}원 환급)`
-              : '상담 확정된 공식 견적입니다 (카드 사용금액 · 프리드 갯수 변경 잠금)'}
+            {lockedSummaryText}
           </span>
         </div>
       </div>
@@ -561,10 +969,14 @@ export const PreedPromotionTriggerBanner: React.FC<
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#1D4ED8] text-white text-[10.5px] font-extrabold whitespace-nowrap">
                 <Sparkles className="w-3 h-3 shrink-0" />
-                <span>{brandTitle} 특별 프로모션</span>
+                <span>{brandTitle} 프로모션</span>
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-white dark:bg-slate-800 border border-[#BFDBFE] dark:border-blue-700 text-[#1D4ED8] dark:text-blue-300 text-[10.5px] font-extrabold font-mono tabular-nums whitespace-nowrap">
-                72 · 90 · 108 (1~12개)
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-white dark:bg-slate-800 border border-[#BFDBFE] dark:border-blue-700 text-[#1D4ED8] dark:text-blue-300 text-[10.5px] font-extrabold tabular-nums tracking-tight whitespace-nowrap">
+                {isWoongjin
+                  ? cardMode === 'use_card'
+                    ? '카드 사용 · 36개월 회비지원'
+                    : '카드 미사용 · 청구금 무마'
+                  : '72 · 90 · 108 (1~12개)'}
               </span>
               <span className="text-[10.5px] font-bold text-[#374151] dark:text-slate-300 break-keep">
                 90회 납입 · 30회 거치 · 120회 만기 100% 환급
@@ -572,34 +984,66 @@ export const PreedPromotionTriggerBanner: React.FC<
             </div>
 
             {totalAccounts > 0 ? (
-              <div className="space-y-0.5">
+              !isWoongjin ? (
                 <div className="text-xs sm:text-sm font-black text-[#111827] dark:text-white break-keep leading-snug">
-                  현재 <span className="text-[#1D4ED8] dark:text-blue-300">{comboText}</span> 적용중 ·{' '}
-                  <span className="font-mono tabular-nums text-[#1D4ED8] dark:text-blue-300">
-                    월 -{activeMonthlySupport.toLocaleString()}원
+                  <span className="text-[#1D4ED8] dark:text-blue-300">
+                    {comboText}
                   </span>{' '}
-                  <span className="font-mono tabular-nums text-xs font-extrabold">
-                    (총 -{activeTotalSupport.toLocaleString()}원)
+                  ·{' '}
+                  <span className="tabular-nums tracking-tight text-[#1D4ED8] dark:text-blue-300">
+                    월 {activeMonthlySupport.toLocaleString()}원 지원
+                  </span>{' '}
+                  <span className="text-[#6B7280] dark:text-slate-400 font-semibold">
+                    /
+                  </span>{' '}
+                  <span className="tabular-nums tracking-tight">
+                    월 {activeMonthlyDeposit.toLocaleString()}원 납부
                   </span>
                 </div>
-                <div className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-300 font-mono tabular-nums break-keep">
-                  별도 납부 월 {activeMonthlyDeposit.toLocaleString()}원 × 90회 → 30회 거치 후 120회 만기 시{' '}
-                  <strong className="font-extrabold text-[#111827] dark:text-white">
-                    {activeTotalRefund.toLocaleString()}원 100% 환급
-                  </strong>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-0.5">
+              ) : activeWjSummary && cardMode === 'use_card' ? (
                 <div className="text-xs sm:text-sm font-black text-[#111827] dark:text-white break-keep leading-snug">
-                  {variant === 'woongjin'
-                    ? '36개월 카드 청구할인 받고 120회 만기 시 납부원금 100% 전액 환급!'
-                    : '매월 구독료 지원금 받고 120회 만기 시 납부원금 100% 전액 환급!'}
+                  <span className="text-[#1D4ED8] dark:text-blue-300">
+                    {comboText}
+                  </span>{' '}
+                  ·{' '}
+                  <span className="tabular-nums tracking-tight text-[#1D4ED8] dark:text-blue-300">
+                    36개월 {activeWjSummary.benefitPrimary}
+                  </span>{' '}
+                  <span className="text-xs font-bold text-[#374151] dark:text-slate-300 tabular-nums tracking-tight">
+                    ({activeWjSummary.depositPrimary} → {activeWjSummary.depositSub})
+                  </span>
                 </div>
-                <div className="text-[11px] font-semibold text-[#4B5563] dark:text-slate-300 break-keep">
-                  버튼을 눌러 <strong className="text-[#1D4ED8] dark:text-blue-300">72 · 90 · 108</strong> 구간별{' '}
-                  <strong className="text-[#111827] dark:text-white">1개~12개 월 지원금·납부액</strong>을 비교하고 바로 적용해 보세요
+              ) : (
+                <div className="text-xs sm:text-sm font-black text-[#111827] dark:text-white break-keep leading-snug">
+                  <span className="text-[#1D4ED8] dark:text-blue-300">
+                    {comboText}
+                  </span>{' '}
+                  ·{' '}
+                  <span className="tabular-nums tracking-tight text-[#047857] dark:text-emerald-300">
+                    {activeWjSummary?.isWaiverOnly
+                      ? '플랜 청구금 무마(0원)'
+                      : activeWjSummary &&
+                        activeWjSummary.extraBillingDiscount > 0 &&
+                        isPlanApplied &&
+                        quotePlanCharge > 0
+                      ? `청구금 무마 + ${activeWjSummary.benefitPrimary}`
+                      : activeWjSummary?.benefitPrimary}
+                  </span>{' '}
+                  <span className="text-[#6B7280] dark:text-slate-400 font-semibold">
+                    /
+                  </span>{' '}
+                  <span className="tabular-nums tracking-tight">
+                    월 {activeMonthlyDeposit.toLocaleString()}원 납부
+                  </span>
                 </div>
+              )
+            ) : (
+              <div className="text-xs sm:text-sm font-black text-[#111827] dark:text-white break-keep leading-snug">
+                {!isWoongjin
+                  ? '72 · 90 · 108 구간별 월 지원금 · 월 납부액 비교 및 선택'
+                  : cardMode === 'use_card'
+                  ? '카드 사용 시 36개월간 매월 2만~3만원 회비 지원 (1~12개 비교)'
+                  : '카드 미사용 시 1개 청구금 무마 · 2개부터 추가 청구할인 (1~12개 비교)'}
               </div>
             )}
           </div>
@@ -643,6 +1087,7 @@ export const PreedPromotionTriggerBanner: React.FC<
         isCustomerViewer={isCustomerViewer}
         isModifiedFromOrigin={isModifiedFromOrigin}
         onResetOrigin={onResetOrigin}
+        lottePlanContext={lottePlanContext}
       />
     </>
   );
