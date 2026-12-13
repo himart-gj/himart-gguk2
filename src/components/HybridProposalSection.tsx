@@ -199,7 +199,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
     subSummary.phaseSegments
   )
     ? subSummary.phaseSegments
-  : [];
+    : [];
   const isMixed = Boolean(subSummary.isMixedPeriod) && phaseSegments.length >= 2;
   const isPreed36On60Sub = Boolean(subSummary.isPreed36On60Sub);
   const hasMultiPhaseFeel =
