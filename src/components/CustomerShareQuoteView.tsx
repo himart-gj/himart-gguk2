@@ -82,6 +82,7 @@ import {
   ExternalLink,
   Gift,
   Layers,
+  Lock,
   Loader2,
   MapPin,
   MessageSquare,
@@ -151,6 +152,7 @@ export interface CustomerShareQuoteViewProps {
 export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   payload,
 }) => {
+  const isQuoteLocked = Boolean(payload.lockModification);
   const [simState, setSimState] = useState<ProposalState>(() =>
     buildInitialViewerSimState(payload.state)
   );
@@ -253,6 +255,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   const hasBothPlans = originAllPlans.length >= 2 && validSharePlans.length >= 2;
 
   const handleSelectSharePlan = (targetPlanNum: number) => {
+    if (isQuoteLocked) return;
     setShowCustomControls(false);
     setViewerDocTab('proposal');
     const cleanBase = switchGeneralPlanInState(
@@ -319,6 +322,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   const canAddMoreLifecare = combinedLifecareAccounts < MAX_FREED_ACCOUNTS;
 
   const handleAdjustHiPreed = (key: GeneralHiPreedKey, delta: number) => {
+    if (isQuoteLocked) return;
     setSimState((prev) => {
       const counts = prev.generalHiPreedCounts;
       const genTotal =
@@ -349,6 +353,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   };
 
   const handleAdjustHiPlus = (key: HiPlusKey, delta: number) => {
+    if (isQuoteLocked) return;
     setSimState((prev) => {
       const counts = prev.hiPlusCounts;
       const subTotal =
@@ -379,6 +384,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   };
 
   const handleSelectPayoutMethod = (method: HiPlusPayoutMethod) => {
+    if (isQuoteLocked) return;
     setSimState((prev) => ({
       ...prev,
       hiPlusPayoutMethod: method,
@@ -386,6 +392,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   };
 
   const handleToggleSelectedSubCard = (cardId: AffiliateCardId) => {
+    if (isQuoteLocked) return;
     const normCardId = normalizeAffiliateCardId(cardId);
     setSimState((prev) => {
       if (normalizeAffiliateCardId(prev.selectedCardId) === normCardId) {
@@ -465,12 +472,16 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
     (!currentLotteMetaForCompare.isLottePlan ||
       (currentLotteMetaForCompare.cardUsageMode === originLotteMeta.cardUsageMode &&
         currentLotteMetaForCompare.installmentMonths ===
-          originLotteMeta.installmentMonths));
+          originLotteMeta.installmentMonths &&
+        currentLotteMetaForCompare.months === originLotteMeta.months &&
+        currentLotteMetaForCompare.woongjinTotalAccounts ===
+          originLotteMeta.woongjinTotalAccounts));
 
   const isOriginPresetActive = !showCustomControls && isOriginPlanUnchanged;
   const isModifiedFromOriginal = !isOriginPlanUnchanged;
 
   const handleResetToOriginal = () => {
+    if (isQuoteLocked) return;
     setShowCustomControls(false);
     if (payloadCompareModes.length >= 2) {
       setSimState((prev) => ({
@@ -497,6 +508,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
       simState.generalCardType === '일반카드');
 
   const handleApplyOriginPlanPreset = () => {
+    if (isQuoteLocked) return;
     setShowCustomControls(false);
     setSimState((prev) => ({
       ...prev,
@@ -505,6 +517,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   };
 
   const handleApplyNoCardPreset = () => {
+    if (isQuoteLocked) return;
     setShowCustomControls(false);
     const base = extractGeneralPlanData(originPlanData);
     setSimState((prev) => ({
@@ -522,8 +535,18 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   };
 
   const handleSetHiPlusCounts = (nextCounts: HiPlusCounts) => {
+    if (isQuoteLocked) return;
     setSimState((prev) => ({
       ...prev,
+      hiPlusCounts: { ...nextCounts },
+    }));
+  };
+
+  const handleApplyHiPlusPromo = (nextCounts: HiPlusCounts) => {
+    if (isQuoteLocked) return;
+    setSimState((prev) => ({
+      ...prev,
+      hideSubPreed: false,
       hiPlusCounts: { ...nextCounts },
     }));
   };
@@ -715,6 +738,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   const handleSelectSubCompareMode = (
     mode: 'both' | 'preed' | 'card' | 'base'
   ) => {
+    if (isQuoteLocked) return;
     if (curSubAccountsForMode > 0) {
       savedSubCompareRef.current.hiPlusCounts = { ...simState.hiPlusCounts };
     }
@@ -798,6 +822,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   };
 
   const handleSetLotteCardUsageMode = (nextMode: LottePlanCardUsageMode) => {
+    if (isQuoteLocked) return;
     setSimState((prev) => {
       const curMeta = getLottePlanQuoteMeta(prev);
       const shouldAutoFillOne =
@@ -820,18 +845,40 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   const handleSetLotteInstallmentMonths = (
     nextMonths: LottePlanInstallmentMonths
   ) => {
+    if (isQuoteLocked) return;
     setSimState((prev) =>
       rebuildLottePlanSimState(prev, { installmentMonths: nextMonths })
     );
   };
 
   const handleSetLotteWoongjinCounts = (nextCounts: HiPlusCounts) => {
+    if (isQuoteLocked) return;
     setSimState((prev) =>
       rebuildLottePlanSimState(prev, { woongjinCounts: nextCounts })
     );
   };
 
+  const handleApplyWoongjinPromo = (nextCounts: HiPlusCounts) => {
+    if (isQuoteLocked) return;
+    const nextTotal =
+      (nextCounts.hi72 || 0) +
+      (nextCounts.hi90 || 0) +
+      (nextCounts.hi108 || 0);
+    const restoredMonths: 12 | 24 | 36 =
+      originLotteMeta.months === 12 || originLotteMeta.months === 24
+        ? originLotteMeta.months
+        : 36;
+    setSimState((prev) =>
+      rebuildLottePlanSimState(prev, {
+        woongjinCounts: nextCounts,
+        selectedMonths: nextTotal > 0 ? 36 : restoredMonths,
+        hideSubPreed: false,
+      })
+    );
+  };
+
   const handleAdjustLotteWoongjin = (key: HiPlusKey, delta: number) => {
+    if (isQuoteLocked) return;
     setSimState((prev) => {
       const curMeta = getLottePlanQuoteMeta(prev);
       const curCounts = curMeta.woongjinCounts;
@@ -855,7 +902,8 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   const hasLottePlanSim = isLottePlanQuote;
   const hasSubSim =
     showSub && (Boolean(originSubAffiliateCard) || hasEverSubPreedInPlan);
-  const showSimulatorSection = hasGeneralSim || hasSubSim || hasLottePlanSim;
+  const showSimulatorSection =
+    !isQuoteLocked && (hasGeneralSim || hasSubSim || hasLottePlanSim);
 
   const hasActiveGenPreedGuide =
     showGeneral && !isLottePlanQuote && hasEverGenPreedInPlan;
@@ -980,7 +1028,12 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
               <Printer className="w-3.5 h-3.5 shrink-0" />
               <span>A4 인쇄</span>
             </button>
-            {isModifiedFromOriginal ? (
+            {isQuoteLocked ? (
+              <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-[4px] bg-[#111827] dark:bg-blue-600 text-white text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap">
+                <Lock className="w-3 h-3 shrink-0" />
+                <span>확정 견적 (변경 잠금)</span>
+              </span>
+            ) : isModifiedFromOriginal ? (
               <button
                 type="button"
                 onClick={handleResetToOriginal}
@@ -1001,7 +1054,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
 
       <main className={`${containerMaxW} mx-auto px-2 sm:px-4 pt-2.5 sm:pt-4 space-y-3`}>
         {/* 복수 구매방식 비교 탭 */}
-        {activeCompareModes.length >= 2 && (
+        {!isQuoteLocked && activeCompareModes.length >= 2 && (
           <MultiModeTabSwitcherBanner
             state={simState}
             onSelectMode={(m) =>
@@ -1011,7 +1064,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
         )}
 
         {/* 다중 안(1안 ~ N안) 비교 탭 바 */}
-        {activeCompareModes.length < 2 && hasBothPlans && (
+        {!isQuoteLocked && activeCompareModes.length < 2 && hasBothPlans && (
           <div className="no-print rounded-[4px] bg-white dark:bg-[#131C2E] border border-[#CBD5E1] dark:border-slate-700 p-3 space-y-2 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-extrabold text-[#111827] dark:text-white flex items-center gap-1.5 whitespace-nowrap shrink-0">
@@ -1311,14 +1364,25 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                 hiPlusSummary={hiPlusSummary}
                 hybridCombinedNetTotal={hybridCombinedNetTotal}
                 hybridTotalDiscountAndSupport={hybridTotalDiscountAndSupport}
+                isModifiedFromOrigin={isModifiedFromOriginal}
+                isQuoteLocked={isQuoteLocked}
+                onApplyHiPlusPromo={
+                  isQuoteLocked ? undefined : handleApplyHiPlusPromo
+                }
+                onApplyWoongjinPromo={
+                  isQuoteLocked ? undefined : handleApplyWoongjinPromo
+                }
                 onOpenSubGuide={
                   hasAnyActivePreedGuide
                     ? () => setViewerDocTab('freed-guide')
                     : undefined
                 }
-                onSelectPayoutMethod={handleSelectPayoutMethod}
+                onResetOrigin={isQuoteLocked ? undefined : handleResetToOriginal}
+                onSelectPayoutMethod={
+                  isQuoteLocked ? undefined : handleSelectPayoutMethod
+                }
                 onSelectSubCompareMode={
-                  simState.quoteMode === 'subscription'
+                  !isQuoteLocked && simState.quoteMode === 'subscription'
                     ? handleSelectSubCompareMode
                     : undefined
                 }

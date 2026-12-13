@@ -3027,6 +3027,7 @@ export function buildProposalStateFromLottePlan(
   };
   const wjTotalAccounts =
     safeWjCounts.hi72 + safeWjCounts.hi90 + safeWjCounts.hi108;
+  void wjTotalAccounts;
 
   const extraBenefits = buildLottePlanExtraBenefits({
     cardPayAmount,
@@ -3059,7 +3060,7 @@ export function buildProposalStateFromLottePlan(
     hideHiPreed: true,
     subscriptionPeriod: 36,
     hiPlusCounts: safeWjCounts,
-    hideSubPreed: wjTotalAccounts === 0,
+    hideSubPreed: Boolean(input.hideWoongjinFreed),
   };
 
   return {
@@ -3078,7 +3079,9 @@ export function rebuildLottePlanSimState(
     cardUsageMode?: LottePlanCardUsageMode;
     woongjinCounts?: Partial<HiPlusCounts>;
     selectedSpend?: 70 | 120 | 200;
+    selectedMonths?: 12 | 24 | 36;
     installmentMonths?: LottePlanInstallmentMonths;
+    hideSubPreed?: boolean;
   }
 ): ProposalState {
   return applyLottePlanSimPatch(prev, patch, extractGeneralPlanData);

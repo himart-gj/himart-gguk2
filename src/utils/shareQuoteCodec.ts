@@ -56,6 +56,7 @@ export interface SharedQuotePayload {
   customerName?: string;
   consultant: ConsultantProfile;
   state: ProposalState;
+  lockModification?: boolean;
 }
 
 export interface EncodedQuoteLinks {
@@ -857,6 +858,7 @@ export function packCompactQuoteV2(payload: SharedQuotePayload): any[] {
     compareMask,
     modeConfigsTuple,
     extraPlanTuples,
+    payload.lockModification ? 1 : 0,
   ]);
 }
 
@@ -950,12 +952,15 @@ export function unpackCompactQuoteV2(arr: any[]): SharedQuotePayload | null {
       ? switchQuoteModeInState(baseState, compareModes[0])
       : baseState;
 
+  const lockModification = Boolean(arr[11]);
+
   return {
     v: 1,
     createdAt,
     ...(customerName ? { customerName } : {}),
     consultant,
     state,
+    ...(lockModification ? { lockModification: true } : {}),
   };
 }
 
