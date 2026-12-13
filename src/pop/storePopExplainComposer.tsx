@@ -8,7 +8,15 @@ import {
   PopInteriorMood,
 } from './storePopPaletteAndTypo';
 
-export type ExplainMasterFrameCode = 'A' | 'B' | 'C' | 'D';
+export type ExplainMasterFrameCode = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H';
+
+export type ExplainFreeformTiltLevel = 'subtle' | 'dynamic' | 'extreme';
+
+export type ExplainBubbleTailDir = 'bottom_left' | 'bottom_center' | 'bottom_right' | 'none';
+
+export function isFreeformExplainFrame(frame?: string | null): boolean {
+  return frame === 'E' || frame === 'F' || frame === 'G' || frame === 'H';
+}
 
 export type ExplainLandscapeLayoutMode = 'auto' | 'golden_split' | 'top_down';
 
@@ -873,6 +881,120 @@ export const EXPLAIN_DIRECTOR_STARTER_CHIPS: readonly ExplainDirectorStarterChip
         arrowDir: 'none',
         badgeText: '맞춤 설계 상담',
         calloutText: '더 궁금하신 점은 언제든 옆 매니저에게 편하게 말씀해 주세요!',
+        subNote: '',
+      },
+    ],
+  },
+  {
+    id: 'popart_burst_cut',
+    label: '💥 팝아트 폭발 컷팅 설명형',
+    badge: '자유 컷팅 E',
+    recommendedFrame: 'E',
+    recommendedMood: 'pop_trend',
+    recommendedLandscape: false,
+    promptSample:
+      '네모난 A4 틀 말고 컷팅 POP처럼 화려하고 자유분방한 팝아트 폭발 콜라주 모양으로 AI 가전 전기세 1등급 절약 3대 비결을 설명해줘',
+    buildBlocks: () => [
+      {
+        id: nextExplainUid('hero'),
+        kind: 'hero_header',
+        eyebrow: 'POP-ART DIE-CUT GUIDE',
+        keyMetricBadge: '1등급',
+        mainTitle: '365일 켜놔도 전기세 걱정 끝!',
+        highlightPill: 'AI 절전 3대 비결',
+        subDesc: '오려서 제품 옆에 착! 한눈에 꽂히는 팝아트 콜라주 기술 가이드',
+        iconId: 'bolt',
+      },
+      {
+        id: nextExplainUid('metric'),
+        kind: 'big_metric',
+        prefixLabel: '최대',
+        bigValue: '60',
+        unitText: '% 절감',
+        rightBadge: 'AI 절약모드',
+        caption: '사용 패턴을 스스로 학습해 불필요한 전력 낭비를 실시간 차단',
+        subMetricLabel: '으뜸효율 등급',
+        subMetricValue: '에너지 1등급',
+        iconId: 'leaf',
+      },
+      {
+        id: nextExplainUid('grid'),
+        kind: 'feature_grid',
+        sectionLabel: '알아서 아껴주는 핵심 포인트',
+        cards: [
+          {
+            id: nextExplainUid('c'),
+            iconId: 'cpu',
+            tag: 'AI 맞춤센서',
+            title: '실시간 부하 자동 감지',
+            desc: '양과 온도에 맞춰 필요한 만큼만 정밀 운전',
+          },
+          {
+            id: nextExplainUid('c'),
+            iconId: 'shield_check',
+            tag: '고효율 컴프레서',
+            title: '초저소음 · 초절전 설계',
+            desc: '밤에도 조용하고 핵심 부품 무상보증까지 안심',
+          },
+          {
+            id: nextExplainUid('c'),
+            iconId: 'coins',
+            tag: '매장 추가혜택',
+            title: '1등급 캐시백 · 구독 결합',
+            desc: '제휴카드와 36·60개월 구독 결합으로 초기 부담 ZERO',
+          },
+        ],
+      },
+      {
+        id: nextExplainUid('foot'),
+        kind: 'footer_wayfinding',
+        arrowDir: 'down',
+        badgeText: '실물 확인!',
+        calloutText: '바로 아래 에너지 소비효율 1등급 라벨과 체감 혜택을 직접 확인하세요!',
+        subNote: '',
+      },
+    ],
+  },
+  {
+    id: 'cloud_bubble_cut',
+    label: '💬 구름 말풍선 컷팅 설명형',
+    badge: '말풍선 컷팅 F',
+    recommendedFrame: 'F',
+    recommendedMood: 'impact',
+    recommendedLandscape: false,
+    promptSample:
+      '가전이 직접 말을 거는 입체 구름 말풍선 컷팅 모양으로 정수기 타공 없는 슬림수전 설치 원리와 장점을 자유분방하게 만들어줘',
+    buildBlocks: () => [
+      {
+        id: nextExplainUid('hero'),
+        kind: 'hero_header',
+        eyebrow: 'APPLIANCE VOICE CALLOUT',
+        keyMetricBadge: '구멍 0개',
+        mainTitle: '"싱크대 구멍 뚫지 마세요!"',
+        highlightPill: '무타공 슬림수전 해결',
+        subDesc: '전셋집·신축 대리석 상판도 손상 없이 깔끔하게 직수 연결됩니다',
+        iconId: 'droplet',
+      },
+      {
+        id: nextExplainUid('vs'),
+        kind: 'vs_compare',
+        sectionLabel: '상판 손상 없는 깔끔한 배관 차이',
+        leftTag: '기존 일반 설치',
+        leftTitle: '상판 3cm 타공 필요',
+        leftDesc: '인조대리석 타공 흔적 발생으로 전세 퇴거 시 복구 부담',
+        leftIconId: 'diagram_drill_hole',
+        centerBadge: '해결!',
+        rightTag: '하이마트 맞춤시공',
+        rightTitle: '수전 일체형 슬림 분기',
+        rightDesc: '타공 ZERO · 퇴거 시 100% 원상복구 가능한 깔끔 마감',
+        rightIconId: 'diagram_faucet_slim',
+      },
+      {
+        id: nextExplainUid('foot'),
+        kind: 'footer_wayfinding',
+        arrowDir: 'left',
+        badgeText: '즉시 상담',
+        calloutText: '우리 집 싱크대 사진만 보여주시면 설치 가능 여부를 1분 만에 안내해 드립니다!',
         subNote: '',
       },
     ],

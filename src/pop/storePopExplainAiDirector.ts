@@ -12,6 +12,7 @@ import {
   ExplainMasterFrameCode,
   ExplainModularBlock,
   ExplainReferenceMode,
+  isFreeformExplainFrame,
   nextExplainUid,
   normalizeExplainIconId,
   sanitizeExplainModularBlocks,
@@ -213,7 +214,40 @@ export function syncSolutionWithModularBlocks(
  * 오프라인 또는 API 키 미설정 환경에서도 사용자의 한국어 지시어와 참고 사진 비율·색상을 정밀 분석하여
  * 4대 골격 + 8종 황금비율 블록을 디자이너 기준으로 즉시 조립하는 결정론적 컴포저
  */
-export function composeExplainPopDeterministic(params: {
+/**
+ * 프롬프트 내 '컷팅/자유분방/팝아트/말풍선/방패/전구마키' 키워드 또는 현재 선택된 자유 조형(E~H) 감지
+ */
+export function resolvePreferredFreeformFrame(
+  promptText: string,
+  currentFrame?: ExplainMasterFrameCode
+): ExplainMasterFrameCode | null {
+  const q = String(promptText || '').trim();
+  if (/정형\s*포스터|네모\s*포스터|사각\s*액자|아크릴\s*스탠드용\s*정형/i.test(q)) {
+    return null;
+  }
+  if (/말풍선|구름|콜아웃|말\s*거는/i.test(q)) return 'F';
+  if (/방패|월계수|왕관|크레스트|로얄\s*실드|명품\s*컷팅|기품.*컷팅/i.test(q)) return 'G';
+  if (/전구|마키|브로드웨이|극장\s*간판|쇼타임|티켓\s*컷팅/i.test(q)) return 'H';
+  if (/컷팅|커팅|다이컷|오려|자유분방|자유형|팝아트|폭발|화려하게|콜라주|스티커|네모\s*말고|모양/i.test(q)) {
+    return isFreeformExplainFrame(currentFrame) ? (currentFrame as ExplainMasterFrameCode) : 'E';
+  }
+  if (isFreeformExplainFrame(currentFrame)) {
+    return currentFrame as ExplainMasterFrameCode;
+  }
+  return null;
+}
+
+function stripStyleAndOrientationMetaFromPrompt(raw: string): string {
+  return String(raw || '')
+    .replace(
+      /(?:네모난?\s*A4\s*(?:틀|모양)?\s*말고|컷팅\s*(?:POP|디자인)?\s*처럼|자유분방하고\s*화려하게|자유분방하게|화려하고\s*기품\s*있게|화려하게|팝아트\s*(?:폭발\s*콜라주\s*)?(?:모양|컷팅|스타일)?으로?|구름\s*말풍선\s*(?:컷팅|모양)?으로?|입체\s*말풍선\s*(?:모양)?으로?|로얄\s*(?:방패|실드)\s*(?:월계수)?\s*(?:크레스트)?\s*(?:컷팅|모양)?으로?|브로드웨이\s*전구\s*마키\s*(?:간판|티켓)?\s*(?:컷팅|모양)?으로?|전구\s*마키\s*간판으로?|가로\s*(?:와이드|보드)?로|세로\s*(?:포스터)?로)\s*/gi,
+      ' '
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function composeExplainPopBaseDeterministic(params: {
   spec: StorePopSpec;
   promptText: string;
   referenceMeta?: Partial<ExplainReferenceImageMeta>;
@@ -227,15 +261,16 @@ export function composeExplainPopDeterministic(params: {
   summary: string;
 } {
   const { spec, promptText, referenceMeta } = params;
-  const q = String(promptText || '').trim();
+  const rawQ = String(promptText || '').trim();
+  const q = stripStyleAndOrientationMetaFromPrompt(rawQ) || rawQ;
   const curFrame = ((spec.solutionVariant as ExplainMasterFrameCode) || 'A');
 
   // 참고 이미지 비율이나 텍스트 내 방향 지시 감지
   const asksLandscape =
-    /가로|와이드|옆으로|상단\s*보드|세탁기\s*위|냉장고\s*위/i.test(q) ||
+    /가로|와이드|옆으로|상단\s*보드|세탁기\s*위|냉장고\s*위/i.test(rawQ) ||
     Boolean(referenceMeta?.aspectRatio && referenceMeta.aspectRatio >= 1.15);
   const asksPortrait =
-    /세로|스탠드|벽면\s*포스터/i.test(q) ||
+    /세로|스탠드|벽면\s*포스터/i.test(rawQ) ||
     Boolean(referenceMeta?.aspectRatio && referenceMeta.aspectRatio <= 0.88);
   const recommendedOrientation: 'portrait' | 'landscape' | null = asksLandscape
     ? 'landscape'
@@ -507,14 +542,23 @@ export function composeExplainPopDeterministic(params: {
   const cleanedTopic = q
     .replace(/만들어\s*줘|설명해\s*줘|짜\s*줘|깔끔하게|보기\s*좋게|가로형으로|세로형으로|팝|POP/gi, '')
     .trim();
+  const joinWholeWordsUpTo = (arr: string[], maxChars: number): string => {
+    const out: string[] = [];
+    for (const w of arr) {
+      const next = out.length === 0 ? w : `${out.join(' ')} ${w}`;
+      if (next.length > maxChars && out.length > 0) break;
+      out.push(w);
+    }
+    return out.join(' ');
+  };
   const words = cleanedTopic.split(/\s+/).filter(Boolean);
   const pillText =
     words.length >= 3
-      ? words.slice(-2).join(' ').slice(0, 16)
-      : cleanedTopic.slice(0, 14) || '핵심 기술 가이드';
+      ? joinWholeWordsUpTo(words.slice(-2), 16)
+      : joinWholeWordsUpTo(words, 16) || '핵심 기술 가이드';
   const titlePrefix =
     words.length >= 3
-      ? words.slice(0, -2).join(' ').slice(0, 22)
+      ? joinWholeWordsUpTo(words.slice(0, -2), 26)
       : '한눈에 이해하는 프리미엄';
 
   const isHeatOrDry = /열교환|부스터|건조|세탁|스팀|살균|열풍/i.test(q);
@@ -587,6 +631,61 @@ export function composeExplainPopDeterministic(params: {
         subNote: '',
       },
     ],
+  };
+}
+
+export function composeExplainPopDeterministic(params: {
+  spec: StorePopSpec;
+  promptText: string;
+  referenceMeta?: Partial<ExplainReferenceImageMeta>;
+  referenceMode?: ExplainReferenceMode;
+}): ReturnType<typeof composeExplainPopBaseDeterministic> {
+  const curFrame = (params.spec.solutionVariant as ExplainMasterFrameCode) || 'A';
+  const q = String(params.promptText || '').trim();
+  const preferredFreeform = resolvePreferredFreeformFrame(q, curFrame);
+
+  if (!q && preferredFreeform) {
+    const freeChip =
+      preferredFreeform === 'F'
+        ? EXPLAIN_DIRECTOR_STARTER_CHIPS.find((c) => c.id === 'cloud_bubble_cut') || EXPLAIN_DIRECTOR_STARTER_CHIPS[0]
+        : EXPLAIN_DIRECTOR_STARTER_CHIPS.find((c) => c.id === 'popart_burst_cut') || EXPLAIN_DIRECTOR_STARTER_CHIPS[0];
+    return {
+      frame: preferredFreeform,
+      blocks: freeChip.buildBlocks(),
+      recommendedOrientation:
+        params.referenceMeta?.aspectRatio && params.referenceMeta.aspectRatio >= 1.15
+          ? 'landscape'
+          : params.referenceMeta?.aspectRatio && params.referenceMeta.aspectRatio <= 0.88
+          ? 'portrait'
+          : null,
+      landscapeLayoutMode: 'auto',
+      mood: preferredFreeform === 'G' ? 'objet' : preferredFreeform === 'H' ? 'impact' : 'pop_trend',
+      summary: `자유형 다이컷 조형(${preferredFreeform}) 황금비율 블록 구성 완료`,
+    };
+  }
+
+  const baseRes = composeExplainPopBaseDeterministic(params);
+  if (!preferredFreeform) return baseRes;
+
+  const shapeLabel =
+    preferredFreeform === 'E'
+      ? '팝아트 폭발 콜라주 컷팅(E)'
+      : preferredFreeform === 'F'
+      ? '구름 말풍선 컷팅(F)'
+      : preferredFreeform === 'G'
+      ? '로얄 방패·월계수 컷팅(G)'
+      : '브로드웨이 전구 마키 컷팅(H)';
+
+  return {
+    ...baseRes,
+    frame: preferredFreeform,
+    mood:
+      preferredFreeform === 'G'
+        ? 'objet'
+        : preferredFreeform === 'H'
+        ? 'impact'
+        : 'pop_trend',
+    summary: `${shapeLabel} · ${baseRes.blocks.length}블록 자유 조형 조립 완료`,
   };
 }
 
@@ -667,11 +766,15 @@ ${cleanPrompt ? `- 추가 반영할 사용자 수정 지시: "${cleanPrompt}"` :
 1. 블록 개수: 한 장의 POP가 가장 아름답고 여유로운 황금비율을 유지하도록 **3개 ~ 4개 블록**(최대 5개 이내)만 엄선해 위에서 아래 순서로 조립하세요. 보통 맨 위는 "hero_header", 맨 아래는 "footer_wayfinding"을 배치하면 안정감이 뛰어납니다.
 2. 가격 허위 생성 절대 금지: 설명형 POP이므로 인터넷 판매가나 임의 할인가를 절대 지어내지 마세요. 단, 사용자 요청이나 참고 이미지에 명시된 보상금(예: 최대 52만원), 시공비(예: 99,000원), 용량·시간·개수(예: 20kg, 69분, 타공 0개) 등 사실적 수치는 적극 강조하세요. 하이마트 가전 구독 기간 언급 시에는 **36개월, 60개월** 두 가지만 존재합니다.
 3. 카피 호흡: 2m 밖에서도 2초 만에 읽히도록 모든 제목은 18자 이내, 설명은 38자 이내의 단단하고 세련된 한국어 구어·리테일 카피로 다듬으세요.
-4. 4대 마스터 골격("masterFrame"):
+4. 8대 마스터 골격("masterFrame" — 정형 포스터 A~D 및 네모 틀을 깬 자유형 다이컷·팝아트 조형 E~H):
    - "A": 에디토리얼 갤러리 (기술 원리·신기능·깔끔한 화이트 여백 카드)
    - "B": 인포그래픽 배너 (보상판매·프로모션·상단 풀컬러 배너+빅넘버 강조)
    - "C": 건축 테크 그리드 (전·후 비교 도해, 무타공·슬림수전·구조 해부)
    - "D": 고대비 사인이지 (LIVE 체험 유도, 층별·코너 동선 화살표, 1분 체크)
+   - "E": 자유컷팅 · 팝아트 폭발 스타버스트 & 기울어진 스티커 콜라주 (화려하고 자유분방한 팝아트·컷팅 요청 시 최우선 선택)
+   - "F": 자유컷팅 · 자이언트 구름 스칼럽 말풍선 콜아웃 (제품이 말을 거는 말풍선·친근한 원리 설명 요청 시 선택)
+   - "G": 자유컷팅 · 로얄 크라운 방패 & 황금 월계수 크레스트 (화려하면서도 기품 있는 명품·보증 컷팅 요청 시 선택)
+   - "H": 자유컷팅 · 브로드웨이 전구 마키 아치 & 쇼타임 티켓 (극장 간판·전구·화려한 이벤트 컷팅 요청 시 선택)
 5. 사용 가능한 아이콘/도해 ID ("iconId", "leftIconId", "rightIconId"):
    - 단면 도해: "diagram_heat_booster"(듀얼 부스터 열교환기), "diagram_heat_basic"(일반 단일 열교환기), "diagram_nodrill_slim"(무타공 밀착), "diagram_drill_hole"(일반 타공 손상), "diagram_faucet_slim"(슬림수전 밀착), "diagram_faucet_out"(돌출 수전 간섭)
    - 아이콘: "sparkles", "bolt", "wind", "droplet", "thermometer", "cpu", "shield_check", "volume_clear", "maximize", "leaf", "coins", "gift", "truck", "wrench", "hand_touch", "award", "clock", "check_badge", "compass", "chat_qa", "none"
@@ -687,7 +790,7 @@ ${cleanPrompt ? `- 추가 반영할 사용자 수정 지시: "${cleanPrompt}"` :
 
 반드시 아래 JSON 객체만 출력하세요(마크다운 부연설명 금지):
 {
-  "masterFrame": "A|B|C|D",
+  "masterFrame": "A|B|C|D|E|F|G|H",
   "recommendedOrientation": "portrait|landscape",
   "landscapeLayoutMode": "auto|golden_split|top_down",
   "summary": "어떤 골격과 블록들로 조립했는지 28자 이내 한국어 요약",
@@ -751,12 +854,17 @@ ${cleanPrompt ? `- 추가 반영할 사용자 수정 지시: "${cleanPrompt}"` :
       if (parsed && Array.isArray(parsed.blocks) && parsed.blocks.length > 0) {
         const sanitizedBlocks = sanitizeExplainModularBlocks(parsed.blocks);
         if (sanitizedBlocks.length > 0) {
-          const validFrames: ExplainMasterFrameCode[] = ['A', 'B', 'C', 'D'];
-          const nextFrame: ExplainMasterFrameCode = validFrames.includes(
+          const validFrames: ExplainMasterFrameCode[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+          const explicitFree = resolvePreferredFreeformFrame(
+            cleanPrompt,
+            (spec.solutionVariant as ExplainMasterFrameCode) || 'A'
+          );
+          const parsedFrame: ExplainMasterFrameCode = validFrames.includes(
             parsed.masterFrame as ExplainMasterFrameCode
           )
             ? (parsed.masterFrame as ExplainMasterFrameCode)
             : 'A';
+          const nextFrame: ExplainMasterFrameCode = explicitFree || parsedFrame;
 
           const recOri: 'portrait' | 'landscape' | null =
             parsed.recommendedOrientation === 'landscape'

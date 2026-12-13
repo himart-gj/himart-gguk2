@@ -245,7 +245,7 @@ test('1. 7대 대표 카테고리 및 모든 하위 서브그룹의 시안 개�
     sub_set: 6,
     compare: 6,
     cutting: 10,
-    explain: 4,
+    explain: 8,
   };
 
   for (const catMeta of POP_PRIMARY_CATEGORIES) {
@@ -324,7 +324,7 @@ test('2. 기본 스펙 및 12개월 시즌 테마에 고정 날짜("08.01 — 08
     { cat: 'sub_set', tpl: 'package', variants: ['A', 'B', 'C', 'D', 'E', 'F'] },
     { cat: 'compare', tpl: 'compare_best3', variants: ['A', 'B', 'C', 'D', 'E', 'F'] },
     { cat: 'cutting', tpl: 'edge_cutting', variants: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'] },
-    { cat: 'explain', tpl: 'solution_exp', variants: ['A', 'B', 'C', 'D'] },
+    { cat: 'explain', tpl: 'solution_exp', variants: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] },
   ];
 
   for (const combo of allCombos) {

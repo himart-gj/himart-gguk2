@@ -15,7 +15,10 @@ import {
   ExplainVisualSpotlightBlock,
   ExplainVsCompareBlock,
   createInitialExplainModularBlocks,
+  ExplainBubbleTailDir,
+  ExplainFreeformTiltLevel,
   isExplainBlockMeaningful,
+  isFreeformExplainFrame,
   resolveBlockTextStyle,
   sanitizeExplainModularBlocks,
 } from './storePopExplainComposer';
@@ -64,6 +67,159 @@ function blockIntrinsicWeight(blk: ExplainModularBlock, isWide: boolean): number
   }
 }
 
+type FreeformContourPass = 'cutline' | 'sticker_margin' | 'extrude_3d' | 'keyline' | 'foreground';
+
+function buildPopArtBurstPath(W: number, H: number): string {
+  const mx = Math.round(W * 0.052);
+  const my = Math.round(H * 0.042);
+  return [
+    `M ${mx + 24} ${my + 12}`,
+    `L ${Math.round(W * 0.49)} ${my - 6}`,
+    `L ${W - mx - 20} ${my + 14}`,
+    `L ${W - mx + 6} ${Math.round(H * 0.48)}`,
+    `L ${W - mx - 16} ${H - my - 10}`,
+    `L ${Math.round(W * 0.51)} ${H - my + 6}`,
+    `L ${mx + 16} ${H - my - 14}`,
+    `L ${mx - 6} ${Math.round(H * 0.51)}`,
+    'Z',
+  ].join(' ');
+}
+
+function buildCloudBubblePath(W: number, H: number, tailDir: ExplainBubbleTailDir): string {
+  const x0 = Math.round(W * 0.064);
+  const x1 = W - x0;
+  const y0 = Math.round(H * 0.052);
+  const y1 = H - Math.round(H * (tailDir === 'none' ? 0.054 : 0.082));
+  const bTop = Math.round(H * 0.026);
+  const bSide = Math.round(W * 0.032);
+
+  const wSpan = x1 - x0;
+  const hSpan = y1 - y0;
+
+  const t1x = x0 + Math.round(wSpan * 0.33);
+  const t2x = x0 + Math.round(wSpan * 0.67);
+  const r1y = y0 + Math.round(hSpan * 0.33);
+  const r2y = y0 + Math.round(hSpan * 0.67);
+
+  let bottomSeg = [
+    `Q ${x0 + Math.round(wSpan * 0.84)} ${y1 + bTop} ${t2x} ${y1}`,
+    `Q ${x0 + Math.round(wSpan * 0.5)} ${y1 + Math.round(bTop * 1.18)} ${t1x} ${y1}`,
+    `Q ${x0 + Math.round(wSpan * 0.16)} ${y1 + bTop} ${x0 + 28} ${y1 - 8}`,
+  ].join(' ');
+
+  if (tailDir === 'bottom_left') {
+    const baseR = x0 + Math.round(wSpan * 0.34);
+    const baseL = x0 + Math.round(wSpan * 0.20);
+    const tipX = x0 + Math.round(wSpan * 0.12);
+    const tipY = H - 22;
+    bottomSeg = [
+      `Q ${x0 + Math.round(wSpan * 0.84)} ${y1 + bTop} ${t2x} ${y1}`,
+      `Q ${x0 + Math.round(wSpan * 0.5)} ${y1 + bTop} ${baseR} ${y1}`,
+      `L ${tipX} ${tipY}`,
+      `L ${baseL} ${y1 - 2}`,
+      `Q ${x0 + Math.round(wSpan * 0.1)} ${y1 + Math.round(bTop * 0.6)} ${x0 + 28} ${y1 - 8}`,
+    ].join(' ');
+  } else if (tailDir === 'bottom_center') {
+    const mid = Math.round(W * 0.5);
+    bottomSeg = [
+      `Q ${x0 + Math.round(wSpan * 0.84)} ${y1 + bTop} ${t2x} ${y1}`,
+      `L ${mid + 34} ${y1}`,
+      `L ${mid - 10} ${H - 20}`,
+      `L ${mid - 30} ${y1}`,
+      `L ${t1x} ${y1}`,
+      `Q ${x0 + Math.round(wSpan * 0.16)} ${y1 + bTop} ${x0 + 28} ${y1 - 8}`,
+    ].join(' ');
+  } else if (tailDir === 'bottom_right') {
+    const baseR = x0 + Math.round(wSpan * 0.80);
+    const baseL = x0 + Math.round(wSpan * 0.66);
+    const tipX = x0 + Math.round(wSpan * 0.88);
+    const tipY = H - 22;
+    bottomSeg = [
+      `Q ${x0 + Math.round(wSpan * 0.9)} ${y1 + Math.round(bTop * 0.6)} ${baseR} ${y1 - 2}`,
+      `L ${tipX} ${tipY}`,
+      `L ${baseL} ${y1}`,
+      `Q ${x0 + Math.round(wSpan * 0.5)} ${y1 + bTop} ${t1x} ${y1}`,
+      `Q ${x0 + Math.round(wSpan * 0.16)} ${y1 + bTop} ${x0 + 28} ${y1 - 8}`,
+    ].join(' ');
+  }
+
+  return [
+    `M ${x0 + 28} ${y0 + 10}`,
+    `Q ${x0 + Math.round(wSpan * 0.16)} ${y0 - bTop} ${t1x} ${y0}`,
+    `Q ${x0 + Math.round(wSpan * 0.5)} ${y0 - Math.round(bTop * 1.22)} ${t2x} ${y0}`,
+    `Q ${x0 + Math.round(wSpan * 0.84)} ${y0 - bTop} ${x1 - 28} ${y0 + 10}`,
+    `Q ${x1 + bSide} ${y0 + Math.round(hSpan * 0.16)} ${x1} ${r1y}`,
+    `Q ${x1 + Math.round(bSide * 1.15)} ${y0 + Math.round(hSpan * 0.5)} ${x1} ${r2y}`,
+    `Q ${x1 + bSide} ${y0 + Math.round(hSpan * 0.84)} ${x1 - 28} ${y1 - 8}`,
+    bottomSeg,
+    `Q ${x0 - bSide} ${y0 + Math.round(hSpan * 0.84)} ${x0} ${r2y}`,
+    `Q ${x0 - Math.round(bSide * 1.15)} ${y0 + Math.round(hSpan * 0.5)} ${x0} ${r1y}`,
+    `Q ${x0 - bSide} ${y0 + Math.round(hSpan * 0.16)} ${x0 + 28} ${y0 + 10}`,
+    'Z',
+  ].join(' ');
+}
+
+function buildRoyalShieldPath(W: number, H: number): string {
+  const mx = Math.round(W * 0.058);
+  const topApexY = Math.round(H * 0.072);
+  const shoulderY = Math.round(H * 0.122);
+  const waistY = Math.round(H * 0.865);
+  const bottomTipY = H - Math.round(H * 0.026);
+  const midX = Math.round(W * 0.5);
+
+  return [
+    `M ${midX} ${topApexY}`,
+    `Q ${W - mx - 64} ${topApexY + 2} ${W - mx - 22} ${shoulderY - 10}`,
+    `Q ${W - mx + 6} ${shoulderY + 8} ${W - mx} ${shoulderY + 42}`,
+    `L ${W - mx - 4} ${waistY}`,
+    `Q ${W - mx - 12} ${H - Math.round(H * 0.055)} ${midX} ${bottomTipY}`,
+    `Q ${mx + 12} ${H - Math.round(H * 0.055)} ${mx + 4} ${waistY}`,
+    `L ${mx} ${shoulderY + 42}`,
+    `Q ${mx - 6} ${shoulderY + 8} ${mx + 22} ${shoulderY - 10}`,
+    `Q ${mx + 64} ${topApexY + 2} ${midX} ${topApexY}`,
+    'Z',
+  ].join(' ');
+}
+
+function buildBroadwayMarqueePath(W: number, H: number): string {
+  const mx = Math.round(W * 0.058);
+  const archBaseY = Math.round(H * 0.128);
+  const archApexY = Math.round(H * 0.024);
+  const midY = Math.round(H * 0.52);
+  const notchR = 26;
+  const botY = H - Math.round(H * 0.042);
+
+  return [
+    `M ${mx} ${archBaseY}`,
+    `Q ${Math.round(W * 0.5)} ${archApexY} ${W - mx} ${archBaseY}`,
+    `L ${W - mx} ${midY - notchR}`,
+    `A ${notchR} ${notchR} 0 0 0 ${W - mx} ${midY + notchR}`,
+    `L ${W - mx} ${botY - 26}`,
+    `L ${W - mx - 26} ${botY}`,
+    `L ${mx + 26} ${botY}`,
+    `L ${mx} ${botY - 26}`,
+    `L ${mx} ${midY + notchR}`,
+    `A ${notchR} ${notchR} 0 0 0 ${mx} ${midY - notchR}`,
+    'Z',
+  ].join(' ');
+}
+
+function buildStarPolygonPoints(
+  cx: number,
+  cy: number,
+  spikes: number,
+  rOuter: number,
+  rInner: number
+): string {
+  const pts: string[] = [];
+  for (let i = 0; i < spikes * 2; i++) {
+    const ang = (Math.PI * i) / spikes - Math.PI / 2;
+    const r = i % 2 === 0 ? rOuter : rInner;
+    pts.push(`${(cx + Math.cos(ang) * r).toFixed(1)},${(cy + Math.sin(ang) * r).toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
 export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({ ctx }) => {
   const {
     spec,
@@ -91,9 +247,14 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
   const frame: ExplainMasterFrameCode =
     spec.solutionVariant === 'B' ||
     spec.solutionVariant === 'C' ||
-    spec.solutionVariant === 'D'
+    spec.solutionVariant === 'D' ||
+    spec.solutionVariant === 'E' ||
+    spec.solutionVariant === 'F' ||
+    spec.solutionVariant === 'G' ||
+    spec.solutionVariant === 'H'
       ? spec.solutionVariant
       : 'A';
+  const isFreeform = isFreeformExplainFrame(frame);
 
   const sl = spec.solution;
   const rawBlocks = Array.isArray(sl.modularBlocks)
@@ -121,12 +282,15 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
     (acc, b) => acc + blockIntrinsicWeight(b, isWide),
     0
   );
-  const density =
+  const rawDensity =
     totalWeight <= 3.4
       ? 1.07
       : totalWeight <= 4.7
       ? 0.98
       : Math.max(0.75, Number((4.55 / totalWeight).toFixed(3)));
+  const density = isFreeform
+    ? Number(Math.max(0.70, Math.min(0.97, rawDensity * 0.90)).toFixed(3))
+    : rawDensity;
 
   // 가로 와이드형(A4 가로 / A3 가로)일 때 좌·우 38.2 : 61.8 황금분할 vs 상·하 와이드 파노라마 결정
   const heroBlocks = activeBlocks.filter((b) => b.kind === 'hero_header');
@@ -1704,7 +1868,7 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
           <div
             {...edBlock(blk.id, 'subNote')}
             style={{
-              textAlign: 'right',
+              textAlign: isFreeform ? 'center' : 'right',
               fontSize: `${Math.round(11.5 * density)}px`,
               fontWeight: 700,
               color: subColor,
@@ -1762,6 +1926,568 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
   const remainingTopDownBlocks = bannerHero
     ? activeBlocks.slice(1)
     : activeBlocks;
+
+  // 자유형 다이컷·팝아트 조형(E~H) 전용 블록 틸트 및 5패스 벡터 실루엣 렌더러
+  const tiltLevel: ExplainFreeformTiltLevel = sl.freeformTiltLevel || 'dynamic';
+  const tiltMul =
+    tiltLevel === 'subtle' ? 0.32 : tiltLevel === 'extreme' ? 1.55 : 1.0;
+  const showDieCutLine = sl.showDieCutLine !== false;
+  const freeformScale = Math.max(
+    0.65,
+    Math.min(1.25, (Number(sl.freeformScalePct) || 100) / 100)
+  );
+  const bubbleTailDir: ExplainBubbleTailDir = sl.bubbleTailDir || 'bottom_left';
+
+  const wrapFreeformBlock = (
+    node: React.ReactNode,
+    key: string,
+    idx: number
+  ): React.ReactNode => {
+    if (!isFreeform) return node;
+    const baseAngles =
+      frame === 'E'
+        ? [-1.65, 1.35, -1.15, 1.45, -0.95]
+        : frame === 'F'
+        ? [-0.8, 0.7, -0.6, 0.65]
+        : frame === 'H'
+        ? [-0.85, 0.75, -0.65, 0.7]
+        : tiltLevel === 'extreme'
+        ? [-0.85, 0.85]
+        : [0];
+    const deg = Number((baseAngles[idx % baseAngles.length] * tiltMul).toFixed(2));
+    return (
+      <div
+        key={`ff_wrap_${key}`}
+        style={{
+          transform: deg !== 0 ? `rotate(${deg}deg)` : undefined,
+          transformOrigin: 'center center',
+
+        }}
+      >
+        {node}
+      </div>
+    );
+  };
+
+  if (isFreeform) {
+    const natW = isWide ? (spec.fmt === 'TV_16_9' ? 1280 : 1188) : 840;
+    const natH = isWide ? (spec.fmt === 'TV_16_9' ? 720 : 840) : 1188;
+    const hasAnyVisibleContent =
+      activeBlocks.length > 0 || isMeaningfulPopValue(spec.store.branchName);
+
+    const keylineCol = isDarkHexColor(headerBg)
+      ? headerBg
+      : mixHexColors(headerBg, '#0F172A', 0.42);
+    const extrudeCol = mixHexColors(keylineCol, '#000000', 0.42);
+    const bodyFill = theme.bg;
+    const ornamentGold = theme.gold;
+    const ornamentAccent = priceColor;
+
+    const mainPath =
+      frame === 'E'
+        ? buildPopArtBurstPath(natW, natH)
+        : frame === 'F'
+        ? buildCloudBubblePath(natW, natH, bubbleTailDir)
+        : frame === 'G'
+        ? buildRoyalShieldPath(natW, natH)
+        : buildBroadwayMarqueePath(natW, natH);
+
+    const renderFreeformPass = (pass: FreeformContourPass) => {
+      const isFg = pass === 'foreground';
+      const strokeProps =
+        pass === 'cutline'
+          ? {
+              fill: 'none',
+              stroke: '#64748B',
+              strokeWidth: 44,
+              strokeLinejoin: 'round' as const,
+              strokeLinecap: 'round' as const,
+              strokeDasharray: '14 10',
+            }
+          : pass === 'sticker_margin'
+          ? {
+              fill: '#FFFFFF',
+              stroke: '#FFFFFF',
+              strokeWidth: 36,
+              strokeLinejoin: 'round' as const,
+              strokeLinecap: 'round' as const,
+            }
+          : pass === 'extrude_3d'
+          ? {
+              fill: extrudeCol,
+              stroke: extrudeCol,
+              strokeWidth: 18,
+              strokeLinejoin: 'round' as const,
+              strokeLinecap: 'round' as const,
+            }
+          : pass === 'keyline'
+          ? {
+              fill: keylineCol,
+              stroke: keylineCol,
+              strokeWidth: 16,
+              strokeLinejoin: 'round' as const,
+              strokeLinecap: 'round' as const,
+            }
+          : {
+              fill: bodyFill,
+              stroke: keylineCol,
+              strokeWidth: frame === 'E' ? 9 : 7,
+              strokeLinejoin: 'round' as const,
+              strokeLinecap: 'round' as const,
+            };
+
+      return (
+        <g
+          transform={
+            pass === 'extrude_3d' ? 'translate(9, 13)' : undefined
+          }
+        >
+          <path d={mainPath} {...strokeProps} />
+
+          {/* 조형 E: 팝아트 폭발 스타버스트 + 좌우 번개 윙 + 스파클 */}
+          {frame === 'E' && (
+            <>
+              <polygon
+                points={buildStarPolygonPoints(natW - 86, 76, 14, 48, 30)}
+                {...strokeProps}
+                fill={isFg ? ornamentGold : strokeProps.fill}
+              />
+              <polygon
+                points={`44,${Math.round(natH * 0.24)} 10,${Math.round(natH * 0.21)} 28,${Math.round(natH * 0.27)} 6,${Math.round(natH * 0.29)} 48,${Math.round(natH * 0.33)}`}
+                {...strokeProps}
+                fill={isFg ? ornamentAccent : strokeProps.fill}
+              />
+              <polygon
+                points={`${natW - 44},${Math.round(natH * 0.68)} ${natW - 8},${Math.round(natH * 0.65)} ${natW - 26},${Math.round(natH * 0.71)} ${natW - 6},${Math.round(natH * 0.74)} ${natW - 48},${Math.round(natH * 0.77)}`}
+                {...strokeProps}
+                fill={isFg ? ornamentAccent : strokeProps.fill}
+              />
+              <polygon
+                points={buildStarPolygonPoints(76, natH - 72, 4, 26, 10)}
+                {...strokeProps}
+                fill={isFg ? ornamentGold : strokeProps.fill}
+              />
+            </>
+          )}
+
+          {/* 조형 F: 자이언트 구름 말풍선 상단 따옴표 벌룬 + 우측 외침 광선 */}
+          {frame === 'F' && (
+            <>
+              <circle
+                cx={84}
+                cy={76}
+                r={30}
+                {...strokeProps}
+                fill={isFg ? ornamentAccent : strokeProps.fill}
+              />
+              {isFg && (
+                <path
+                  d="M 74 71 q 0 -10 8 -12 l 2 4 q -4 2 -4 6 h 4 v 10 h -10 z M 88 71 q 0 -10 8 -12 l 2 4 q -4 2 -4 6 h 4 v 10 h -10 z"
+                  fill="#FFFFFF"
+                />
+              )}
+              <polygon
+                points={buildStarPolygonPoints(natW - 82, 74, 8, 32, 16)}
+                {...strokeProps}
+                fill={isFg ? ornamentGold : strokeProps.fill}
+              />
+            </>
+          )}
+
+          {/* 조형 G: 로얄 크라운 실드 상단 5봉 황금 왕관 + 좌우 월계수 날개 */}
+          {frame === 'G' && (
+            <>
+              <g transform={`translate(${Math.round(natW * 0.5)}, 66) scale(0.86)`}>
+                <path
+                  d="M -46 18 L -56 -20 L -22 -4 L 0 -34 L 22 -4 L 56 -20 L 46 18 Z"
+                  {...strokeProps}
+                  fill={isFg ? 'url(#exp_royal_gold)' : strokeProps.fill}
+                />
+                <circle cx="-56" cy="-23" r="6" {...strokeProps} fill={isFg ? '#FFFFFF' : strokeProps.fill} />
+                <circle cx="0" cy="-38" r="7.5" {...strokeProps} fill={isFg ? '#FFFFFF' : strokeProps.fill} />
+                <circle cx="56" cy="-23" r="6" {...strokeProps} fill={isFg ? '#FFFFFF' : strokeProps.fill} />
+              </g>
+              {[-54, -18, 18, 54].map((dy, i) => (
+                <React.Fragment key={`laurel_${i}`}>
+                  <ellipse
+                    cx={48}
+                    cy={Math.round(natH * 0.36) + dy}
+                    rx="18"
+                    ry="8.5"
+                    transform={`rotate(-32 48 ${Math.round(natH * 0.36) + dy})`}
+                    {...strokeProps}
+                    fill={isFg ? 'url(#exp_royal_gold)' : strokeProps.fill}
+                  />
+                  <ellipse
+                    cx={natW - 48}
+                    cy={Math.round(natH * 0.36) + dy}
+                    rx="18"
+                    ry="8.5"
+                    transform={`rotate(32 ${natW - 48} ${Math.round(natH * 0.36) + dy})`}
+                    {...strokeProps}
+                    fill={isFg ? 'url(#exp_royal_gold)' : strokeProps.fill}
+                  />
+                </React.Fragment>
+              ))}
+            </>
+          )}
+
+          {/* 조형 H: 브로드웨이 전구 마키 아치 15구 전구 + 좌우 쇼타임 스타 */}
+          {frame === 'H' && (
+            <>
+              {[-0.84, -0.7, -0.56, -0.42, -0.28, -0.14, 0, 0.14, 0.28, 0.42, 0.56, 0.7, 0.84].map(
+                (t, idx) => {
+                  const mx = Math.round(natW * 0.058);
+                  const halfSpan = natW / 2 - mx - 18;
+                  const bx = natW / 2 + t * halfSpan;
+                  const archBaseY = Math.round(natH * 0.128);
+                  const archApexY = Math.round(natH * 0.024);
+                  const curveTop = (archBaseY + archApexY) / 2 - (archBaseY - archApexY) * 0.02;
+                  const by = curveTop + t * t * (archBaseY - curveTop) + 8;
+                  return (
+                    <circle
+                      key={`bulb_${idx}`}
+                      cx={bx}
+                      cy={by}
+                      r={isFg ? 9.5 : 10.5}
+                      {...strokeProps}
+                      fill={
+                        isFg
+                          ? idx % 2 === 0
+                            ? '#FEF08A'
+                            : '#FFFFFF'
+                          : strokeProps.fill
+                      }
+                      stroke={isFg ? '#B45309' : strokeProps.stroke}
+                      strokeWidth={isFg ? 3 : strokeProps.strokeWidth}
+                    />
+                  );
+                }
+              )}
+              <polygon
+                points={buildStarPolygonPoints(58, Math.round(natH * 0.16), 4, 24, 9)}
+                {...strokeProps}
+                fill={isFg ? ornamentGold : strokeProps.fill}
+              />
+              <polygon
+                points={buildStarPolygonPoints(natW - 58, Math.round(natH * 0.16), 4, 24, 9)}
+                {...strokeProps}
+                fill={isFg ? ornamentAccent : strokeProps.fill}
+              />
+            </>
+          )}
+
+          {/* 전경(foreground) 내부 디테일: 팝아트 망점 / 로얄 이중 인그레이빙 / 브로드웨이 핀조명 */}
+          {isFg && frame === 'E' && (
+            <>
+              <rect
+                x={Math.round(natW * 0.06)}
+                y={Math.round(natH * 0.05)}
+                width={220}
+                height={180}
+                fill="url(#exp_halftone_dots)"
+                opacity={0.22}
+              />
+              <rect
+                x={natW - Math.round(natW * 0.06) - 220}
+                y={natH - Math.round(natH * 0.05) - 180}
+                width={220}
+                height={180}
+                fill="url(#exp_halftone_dots)"
+                opacity={0.22}
+              />
+            </>
+          )}
+          {isFg && frame === 'G' && (
+            <g transform={`translate(${natW * 0.026}, ${natH * 0.024}) scale(0.948, 0.952)`}>
+              <path
+                d={mainPath}
+                fill="none"
+                stroke={ornamentGold}
+                strokeWidth="2.4"
+                strokeDasharray="none"
+                opacity={0.78}
+              />
+            </g>
+          )}
+          {isFg && frame === 'H' && (
+            <ellipse
+              cx={natW / 2}
+              cy={Math.round(natH * 0.22)}
+              rx={Math.round(natW * 0.36)}
+              ry={Math.round(natH * 0.16)}
+              fill="url(#exp_stage_glow)"
+            />
+          )}
+        </g>
+      );
+    };
+
+    const padTop = isWide
+      ? frame === 'H'
+        ? 82
+        : frame === 'G'
+        ? 78
+        : frame === 'F'
+        ? 58
+        : 50
+      : frame === 'G'
+      ? 106
+      : frame === 'H'
+      ? 98
+      : frame === 'F'
+      ? 72
+      : 62;
+
+    const padSide = isWide
+      ? frame === 'F' || frame === 'G'
+        ? 94
+        : 84
+      : frame === 'G'
+      ? 86
+      : frame === 'F'
+      ? 82
+      : 72;
+
+    const padBot = isWide
+      ? frame === 'F' && bubbleTailDir !== 'none'
+        ? 76
+        : frame === 'G'
+        ? 78
+        : 54
+      : frame === 'G'
+      ? 112
+      : frame === 'F' && bubbleTailDir !== 'none'
+      ? 106
+      : 72;
+
+    return (
+      <article
+        className="store-pop-artboard"
+        data-explain-frame={frame}
+        data-explain-freeform="true"
+        style={{
+          ...baseBoardStyle,
+          background: '#FFFFFF',
+          border: 'none',
+          boxSizing: 'border-box',
+          overflow: 'hidden',
+        }}
+      >
+        {hasAnyVisibleContent && (
+          <div
+            style={{
+              position: 'relative',
+              width: '100%',
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              transform: freeformScale !== 1 ? `scale(${freeformScale})` : undefined,
+              transformOrigin: 'center center',
+            }}
+          >
+            {/* 5-Pass 다이컷 외곽 조형 실루엣 벡터 레이어 (고정 텍스트 0건 · 순수 기하학 SVG) */}
+            <svg
+              aria-hidden="true"
+              viewBox={`0 0 ${natW} ${natH}`}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                pointerEvents: 'none',
+                zIndex: 1,
+                overflow: 'visible',
+              }}
+            >
+              <defs>
+                <linearGradient id="exp_royal_gold" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop
+                    offset="0%"
+                    stopColor={mixHexColors(
+                      isDarkHexColor(ornamentGold) ? '#D4A84B' : ornamentGold,
+                      '#FFFFFF',
+                      0.45
+                    )}
+                  />
+                  <stop
+                    offset="55%"
+                    stopColor={isDarkHexColor(ornamentGold) ? '#D4A84B' : ornamentGold}
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor={mixHexColors(
+                      isDarkHexColor(ornamentGold) ? '#D4A84B' : ornamentGold,
+                      '#78350F',
+                      0.38
+                    )}
+                  />
+                </linearGradient>
+                <radialGradient id="exp_stage_glow" cx="50%" cy="30%" r="70%">
+                  <stop offset="0%" stopColor={ornamentGold} stopOpacity="0.24" />
+                  <stop offset="100%" stopColor={ornamentGold} stopOpacity="0" />
+                </radialGradient>
+                <pattern
+                  id="exp_halftone_dots"
+                  width="16"
+                  height="16"
+                  patternUnits="userSpaceOnUse"
+                >
+                  <circle cx="5" cy="5" r="3" fill={ornamentAccent} />
+                </pattern>
+                <filter id="exp_diecut_shadow" x="-12%" y="-12%" width="124%" height="126%">
+                  <feDropShadow
+                    dx="0"
+                    dy="10"
+                    stdDeviation="9"
+                    floodColor="#0F172A"
+                    floodOpacity="0.16"
+                  />
+                </filter>
+              </defs>
+
+              {showDieCutLine && renderFreeformPass('cutline')}
+              <g filter="url(#exp_diecut_shadow)">
+                {renderFreeformPass('sticker_margin')}
+              </g>
+              {renderFreeformPass('extrude_3d')}
+              {renderFreeformPass('keyline')}
+              {renderFreeformPass('foreground')}
+            </svg>
+
+            {/* 자유 조형 내부 안전 스테이지 */}
+            <div
+              style={{
+                position: 'relative',
+                zIndex: 2,
+                flex: 1,
+                minHeight: 0,
+                padding: `${padTop}px ${padSide}px ${padBot}px`,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                gap: `${Math.round(11 * density)}px`,
+              }}
+            >
+              {showMasthead && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '10px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '10px',
+                      padding: '5px 16px',
+                      borderRadius: '999px',
+                      background: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.88)',
+                      border: `1.5px solid ${lineColor}`,
+                    }}
+                  >
+                    <HimartOfficialCiSvg white={isDark} heightPx={19} />
+                    {isMeaningfulPopValue(spec.store.branchName) && (
+                      <span
+                        {...makeEdProps('store', 'branchName')}
+                        style={{
+                          fontSize: '14.5px',
+                          fontWeight: 900,
+                          color: titleColor,
+                          paddingLeft: '10px',
+                          borderLeft: `1.5px solid ${lineColor}`,
+                        }}
+                      >
+                        {spec.store.branchName}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {useGoldenSplitInWide ? (
+                <div
+                  style={{
+                    flex: 1,
+                    minHeight: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: `${Math.round(12 * density)}px`,
+                  }}
+                >
+                  <div
+                    style={{
+                      flex: 1,
+                      minHeight: 0,
+                      display: 'grid',
+                      gridTemplateColumns: '0.382fr 0.618fr',
+                      gap: `${Math.round(20 * density)}px`,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'center',
+                        gap: `${Math.round(14 * density)}px`,
+                      }}
+                    >
+                      {heroBlocks.map((hb, idx) =>
+                        wrapFreeformBlock(
+                          renderAnyBlock(hb, { compactColumn: true }),
+                          hb.id,
+                          idx
+                        )
+                      )}
+                      {leftAnchorExtras.map((eb, idx) =>
+                        wrapFreeformBlock(renderAnyBlock(eb), eb.id, idx + 1)
+                      )}
+                    </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        gap: `${Math.round(12 * density)}px`,
+                        minWidth: 0,
+                      }}
+                    >
+                      {rightDetailBlocks.map((rb, idx) =>
+                        wrapFreeformBlock(renderAnyBlock(rb), rb.id, idx + 2)
+                      )}
+                    </div>
+                  </div>
+                  {footerBlocks.map((fb, idx) =>
+                    wrapFreeformBlock(renderAnyBlock(fb), fb.id, idx + 5)
+                  )}
+                </div>
+              ) : (
+                <div
+                  style={{
+                    flex: 1,
+                    minHeight: 0,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: `${Math.round(12 * density)}px`,
+                  }}
+                >
+                  {activeBlocks.map((blk, idx) =>
+                    wrapFreeformBlock(renderAnyBlock(blk), blk.id, idx)
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </article>
+    );
+  }
 
   return (
     <article

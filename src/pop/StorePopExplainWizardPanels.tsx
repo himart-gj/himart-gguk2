@@ -30,10 +30,13 @@ import {
   ExplainArrowDir,
   ExplainBlockKind,
   ExplainBlockStyleOverride,
+  ExplainBubbleTailDir,
+  ExplainFreeformTiltLevel,
   ExplainMasterFrameCode,
   ExplainModularBlock,
   ExplainReferenceMode,
   ExplainVectorIconId,
+  isFreeformExplainFrame,
   nextExplainUid,
   sanitizeExplainModularBlocks,
 } from './storePopExplainComposer';
@@ -46,33 +49,66 @@ import { cutoutUploadedFile, StorePopSpec } from './storePopStudioConfig';
 
 const EXPLAIN_MASTER_FRAMES: ReadonlyArray<{
   code: ExplainMasterFrameCode;
+  group: 'standard' | 'freeform';
   badge: string;
   title: string;
   desc: string;
 }> = [
   {
     code: 'A',
+    group: 'standard',
     badge: '골격 A · 매거진',
     title: '에디토리얼 갤러리 골격',
     desc: '여유로운 화이트 갤러리 여백과 원형 수치 배지 (기술 원리·신기능 소개 최적)',
   },
   {
     code: 'B',
+    group: 'standard',
     badge: '골격 B · 배너형',
     title: '인포그래픽 풀배너 골격',
     desc: '상단 풀컬러 임팩트 헤더와 핵심 금액·수치 부각 (보상판매·혜택 안내 최적)',
   },
   {
     code: 'C',
+    group: 'standard',
     badge: '골격 C · 테크도면',
     title: '건축 그리드 & 도해 골격',
     desc: '정교한 더블 키라인과 건축 그리드 구획 (전·후 비교 도해·시공 해결 최적)',
   },
   {
     code: 'D',
+    group: 'standard',
     badge: '골격 D · 고대비',
     title: '고시인성 사인이지 골격',
     desc: '5m 밖에서도 꽂히는 굵은 프레임과 액션 배지 (LIVE 체험·층별 동선 최적)',
+  },
+  {
+    code: 'E',
+    group: 'freeform',
+    badge: '자유컷팅 E · 팝아트 폭발',
+    title: '팝아트 액션 버스트 & 콜라주',
+    desc: '네모 틀 탈피! 폭발 스타버스트·번개 윙 다이컷과 기울어진 스티커 콜라주',
+  },
+  {
+    code: 'F',
+    group: 'freeform',
+    badge: '자유컷팅 F · 구름 말풍선',
+    title: '자이언트 구름 말풍선 콜아웃',
+    desc: '가전이 직접 말을 거는 스칼럽 구름 말풍선 실루엣과 입체 꼬리 포인터',
+  },
+  {
+    code: 'G',
+    group: 'freeform',
+    badge: '자유컷팅 G · 로얄 방패',
+    title: '로얄 크라운 실드 & 월계수',
+    desc: '상단 황금 왕관과 좌우 월계수 날개가 감싸는 기품 있는 방패 크레스트',
+  },
+  {
+    code: 'H',
+    group: 'freeform',
+    badge: '자유컷팅 H · 전구 마키',
+    title: '브로드웨이 전구 마키 & 티켓',
+    desc: '반짝이는 극장 아치 전구 마키 간판과 좌우 티켓 노치·스타 스파클 컷팅',
   },
 ];
 
@@ -128,9 +164,14 @@ export const StorePopExplainStep1Director: React.FC<{
   const curFrame: ExplainMasterFrameCode =
     spec.solutionVariant === 'B' ||
     spec.solutionVariant === 'C' ||
-    spec.solutionVariant === 'D'
+    spec.solutionVariant === 'D' ||
+    spec.solutionVariant === 'E' ||
+    spec.solutionVariant === 'F' ||
+    spec.solutionVariant === 'G' ||
+    spec.solutionVariant === 'H'
       ? spec.solutionVariant
       : 'A';
+  const isCurFreeform = isFreeformExplainFrame(curFrame);
 
   const curRefMode: ExplainReferenceMode =
     spec.solution.referenceMode || 'reconstruct';
@@ -468,54 +509,246 @@ export const StorePopExplainStep1Director: React.FC<{
         </div>
       </div>
 
-      {/* 5. 4대 황금비율 마스터 골격 선택 (블록 내용은 유지한 채 외곽 골격만 즉시 교체) */}
-      <div className="pt-1 border-t border-[#E5E8EB] dark:border-slate-800 space-y-1.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-black text-[#191F28] dark:text-white">
-            마스터 골격 프레임 선택 (조립된 블록 내용 100% 유지)
-          </span>
+      {/* 5. 정형 포스터 골격(4종) & 네모 틀 탈피 자유형 다이컷·팝아트 조형(4종) 선택 */}
+      <div className="pt-1 border-t border-[#E5E8EB] dark:border-slate-800 space-y-2">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-black text-[#191F28] dark:text-white">
+              ① 아크릴 스탠드용 정형 황금비율 골격 (4종)
+            </span>
+            <span className="text-[9.5px] font-bold text-[#6B7684]">블록 내용 100% 유지</span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {EXPLAIN_MASTER_FRAMES.filter((f) => f.group === 'standard').map((fr) => {
+              const selected = curFrame === fr.code;
+              return (
+                <button
+                  key={fr.code}
+                  type="button"
+                  onClick={() =>
+                    setSpec((prev) => ({
+                      ...prev,
+                      tpl: 'solution_exp',
+                      solutionVariant: fr.code,
+                    }))
+                  }
+                  className={`p-2 rounded-xl border text-left transition cursor-pointer ${
+                    selected
+                      ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28] dark:border-blue-500'
+                      : 'bg-[#F8FAFC] dark:bg-slate-800/80 text-[#191F28] dark:text-slate-100 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
+                  }`}
+                >
+                  <div
+                    className={`text-[9.5px] font-black mb-0.5 ${
+                      selected ? 'text-[#FACC15]' : 'text-[#E60012]'
+                    }`}
+                  >
+                    {fr.badge}
+                  </div>
+                  <div className="text-[11.5px] font-black leading-tight truncate">
+                    {fr.title}
+                  </div>
+                  <div
+                    className={`text-[10px] font-medium leading-tight mt-0.5 line-clamp-2 ${
+                      selected ? 'text-slate-200' : 'text-[#6B7684] dark:text-slate-400'
+                    }`}
+                  >
+                    {fr.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          {EXPLAIN_MASTER_FRAMES.map((fr) => {
-            const selected = curFrame === fr.code;
-            return (
+
+        <div className="space-y-1.5 pt-1">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-black text-[#E60012] dark:text-rose-400">
+              ② 네모 틀 탈피! 자유형 다이컷 · 팝아트 조형 (4종)
+            </span>
+            <span className="px-1.5 py-0.5 rounded bg-[#FFF1F2] dark:bg-rose-500/20 text-[#E60012] dark:text-rose-300 text-[9.5px] font-black">
+              ✂ 외곽 모양 컷팅 지원
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {EXPLAIN_MASTER_FRAMES.filter((f) => f.group === 'freeform').map((fr) => {
+              const selected = curFrame === fr.code;
+              return (
+                <button
+                  key={fr.code}
+                  type="button"
+                  onClick={() =>
+                    setSpec((prev) => ({
+                      ...prev,
+                      tpl: 'solution_exp',
+                      solutionVariant: fr.code,
+                    }))
+                  }
+                  className={`p-2 rounded-xl border text-left transition cursor-pointer ${
+                    selected
+                      ? 'bg-gradient-to-br from-[#E60012] to-[#191F28] text-white border-[#E60012] shadow-xs'
+                      : 'bg-[#FFFDF5] dark:bg-slate-800/90 text-[#191F28] dark:text-slate-100 border-[#FDE68A] dark:border-amber-500/40 hover:border-[#E60012]'
+                  }`}
+                >
+                  <div
+                    className={`text-[9.5px] font-black mb-0.5 ${
+                      selected ? 'text-[#FACC15]' : 'text-[#D97706]'
+                    }`}
+                  >
+                    {fr.badge}
+                  </div>
+                  <div className="text-[11.5px] font-black leading-tight truncate">
+                    {fr.title}
+                  </div>
+                  <div
+                    className={`text-[10px] font-medium leading-tight mt-0.5 line-clamp-2 ${
+                      selected ? 'text-amber-50' : 'text-[#6B7684] dark:text-slate-400'
+                    }`}
+                  >
+                    {fr.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 자유형 다이컷 조형(E~H) 선택 시 전용 역동감·칼선·꼬리·배율 즉시 조절 바 */}
+        {isCurFreeform && (
+          <div className="p-2.5 rounded-xl bg-[#FFFBEB] dark:bg-amber-950/30 border border-[#FCD34D] dark:border-amber-700/60 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-black text-[#92400E] dark:text-amber-200">
+                ✂ 자유 조형 컷팅 · 콜라주 연출 설정
+              </span>
               <button
-                key={fr.code}
                 type="button"
                 onClick={() =>
                   setSpec((prev) => ({
                     ...prev,
-                    tpl: 'solution_exp',
-                    solutionVariant: fr.code,
+                    solution: {
+                      ...prev.solution,
+                      showDieCutLine: prev.solution.showDieCutLine === false,
+                    },
                   }))
                 }
-                className={`p-2 rounded-xl border text-left transition cursor-pointer ${
-                  selected
-                    ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28] dark:border-blue-500'
-                    : 'bg-[#F8FAFC] dark:bg-slate-800/80 text-[#191F28] dark:text-slate-100 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
+                className={`px-2 py-0.5 rounded-lg text-[10px] font-black border cursor-pointer ${
+                  spec.solution.showDieCutLine !== false
+                    ? 'bg-[#191F28] text-[#FACC15] border-[#191F28]'
+                    : 'bg-white text-[#6B7684] border-[#CBD5E1]'
                 }`}
               >
-                <div
-                  className={`text-[9.5px] font-black mb-0.5 ${
-                    selected ? 'text-[#FACC15]' : 'text-[#E60012]'
-                  }`}
-                >
-                  {fr.badge}
-                </div>
-                <div className="text-[11.5px] font-black leading-tight truncate">
-                  {fr.title}
-                </div>
-                <div
-                  className={`text-[10px] font-medium leading-tight mt-0.5 line-clamp-2 ${
-                    selected ? 'text-slate-200' : 'text-[#6B7684] dark:text-slate-400'
-                  }`}
-                >
-                  {fr.desc}
-                </div>
+                ✂ 외곽 오림점선 {spec.solution.showDieCutLine !== false ? 'ON' : 'OFF'}
               </button>
-            );
-          })}
-        </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1">
+              {(
+                [
+                  { id: 'subtle', label: '기품 정돈형' },
+                  { id: 'dynamic', label: '자유분방 콜라주' },
+                  { id: 'extreme', label: '파격 팝아트' },
+                ] as Array<{ id: ExplainFreeformTiltLevel; label: string }>
+              ).map((tl) => {
+                const act = (spec.solution.freeformTiltLevel || 'dynamic') === tl.id;
+                return (
+                  <button
+                    key={tl.id}
+                    type="button"
+                    onClick={() =>
+                      setSpec((prev) => ({
+                        ...prev,
+                        solution: { ...prev.solution, freeformTiltLevel: tl.id },
+                      }))
+                    }
+                    className={`py-1.5 px-1.5 rounded-lg text-[10px] font-black border cursor-pointer ${
+                      act
+                        ? 'bg-[#E60012] text-white border-[#E60012]'
+                        : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#CBD5E1]'
+                    }`}
+                  >
+                    {tl.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {curFrame === 'F' && (
+              <div className="space-y-1">
+                <span className="block text-[10px] font-extrabold text-[#92400E] dark:text-amber-200">
+                  💬 말풍선 포인터 꼬리 방향 (제품 위치에 맞춰 선택)
+                </span>
+                <div className="grid grid-cols-4 gap-1">
+                  {(
+                    [
+                      { id: 'bottom_left', label: '↙ 좌하단' },
+                      { id: 'bottom_center', label: '↓ 중앙' },
+                      { id: 'bottom_right', label: '↘ 우하단' },
+                      { id: 'none', label: '구름(꼬리X)' },
+                    ] as Array<{ id: ExplainBubbleTailDir; label: string }>
+                  ).map((td) => {
+                    const act = (spec.solution.bubbleTailDir || 'bottom_left') === td.id;
+                    return (
+                      <button
+                        key={td.id}
+                        type="button"
+                        onClick={() =>
+                          setSpec((prev) => ({
+                            ...prev,
+                            solution: { ...prev.solution, bubbleTailDir: td.id },
+                          }))
+                        }
+                        className={`py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                          act
+                            ? 'bg-[#1B64DA] text-white border-[#1B64DA]'
+                            : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#CBD5E1]'
+                        }`}
+                      >
+                        {td.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className="flex items-center justify-between text-[10px] font-extrabold text-[#92400E] dark:text-amber-200">
+                <span>조형 전체 출력 크기 배율 ({spec.solution.freeformScalePct ?? 100}%)</span>
+                {(spec.solution.freeformScalePct ?? 100) !== 100 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSpec((prev) => ({
+                        ...prev,
+                        solution: { ...prev.solution, freeformScalePct: 100 },
+                      }))
+                    }
+                    className="underline cursor-pointer"
+                  >
+                    100% 복원
+                  </button>
+                )}
+              </div>
+              <input
+                type="range"
+                min={68}
+                max={118}
+                step={2}
+                value={spec.solution.freeformScalePct ?? 100}
+                onChange={(e) =>
+                  setSpec((prev) => ({
+                    ...prev,
+                    solution: {
+                      ...prev.solution,
+                      freeformScalePct: Number(e.target.value),
+                    },
+                  }))
+                }
+                className="w-full accent-[#E60012] cursor-pointer"
+              />
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

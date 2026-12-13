@@ -195,10 +195,17 @@ export function getDesignsForPrimaryCategory(cat: PopPrimaryCategory): CategoryD
   }
 
   return [
-    { id: 'exp_a', groupLabel: '황금비율 마스터 골격 4종', tpl: 'solution_exp', variant: 'A', badge: '골격 A · 매거진', title: '에디토리얼 갤러리 골격', desc: '여유로운 화이트 갤러리 여백과 원형 배지 (기술 원리·신기능 소개 최적)' },
-    { id: 'exp_b', groupLabel: '황금비율 마스터 골격 4종', tpl: 'solution_exp', variant: 'B', badge: '골격 B · 배너형', title: '인포그래픽 풀배너 골격', desc: '상단 풀컬러 임팩트 헤더와 빅넘버 강조 (보상판매·프로모션 안내 최적)' },
-    { id: 'exp_c', groupLabel: '황금비율 마스터 골격 4종', tpl: 'solution_exp', variant: 'C', badge: '골격 C · 테크도면', title: '건축 그리드 & 도해 골격', desc: '정교한 더블 키라인과 단면 도해 구획 (일반 vs 신기술·전후 비교 최적)' },
-    { id: 'exp_d', groupLabel: '황금비율 마스터 골격 4종', tpl: 'solution_exp', variant: 'D', badge: '골격 D · 고대비', title: '고시인성 사인이지 골격', desc: '원거리 시인성 극대화 외곽 프레임 (LIVE 체험 유도·층별 동선 최적)' },
+    // 그룹 1: 황금비율 정형 포스터 골격 (4종 짝수)
+    { id: 'exp_a', groupLabel: '황금비율 정형 포스터 골격 (4종)', tpl: 'solution_exp', variant: 'A', badge: '골격 A · 매거진', title: '에디토리얼 갤러리 골격', desc: '여유로운 화이트 갤러리 여백과 원형 배지 (기술 원리·신기능 소개 최적)' },
+    { id: 'exp_b', groupLabel: '황금비율 정형 포스터 골격 (4종)', tpl: 'solution_exp', variant: 'B', badge: '골격 B · 배너형', title: '인포그래픽 풀배너 골격', desc: '상단 풀컬러 임팩트 헤더와 빅넘버 강조 (보상판매·프로모션 안내 최적)' },
+    { id: 'exp_c', groupLabel: '황금비율 정형 포스터 골격 (4종)', tpl: 'solution_exp', variant: 'C', badge: '골격 C · 테크도면', title: '건축 그리드 & 도해 골격', desc: '정교한 더블 키라인과 단면 도해 구획 (일반 vs 신기술·전후 비교 최적)' },
+    { id: 'exp_d', groupLabel: '황금비율 정형 포스터 골격 (4종)', tpl: 'solution_exp', variant: 'D', badge: '골격 D · 고대비', title: '고시인성 사인이지 골격', desc: '원거리 시인성 극대화 외곽 프레임 (LIVE 체험 유도·층별 동선 최적)' },
+
+    // 그룹 2: 자유형 다이컷 · 팝아트 조형 (4종 짝수 — 네모 틀 탈피 외곽 오림 칼선 지원!)
+    { id: 'exp_e', groupLabel: '자유형 다이컷 · 팝아트 조형 (4종)', tpl: 'solution_exp', variant: 'E', badge: 'NEW · 자유컷팅 E', title: '팝아트 액션 버스트 & 스티커 콜라주', desc: '사각 틀 탈피! 폭발 스타버스트·번개 윙 다이컷과 기울어진 팝아트 스티커 콜라주' },
+    { id: 'exp_f', groupLabel: '자유형 다이컷 · 팝아트 조형 (4종)', tpl: 'solution_exp', variant: 'F', badge: 'NEW · 자유컷팅 F', title: '자이언트 입체 구름 말풍선 콜아웃', desc: '가전이 직접 말을 거는 구름 스칼럽 말풍선 외곽 모양과 입체 꼬리 포인터 컷팅' },
+    { id: 'exp_g', groupLabel: '자유형 다이컷 · 팝아트 조형 (4종)', tpl: 'solution_exp', variant: 'G', badge: 'NEW · 자유컷팅 G', title: '로얄 크라운 실드 & 황금 월계수 컷팅', desc: '상단 왕관 돔 아치와 좌우 황금 월계수 날개가 감싸는 기품 있는 방패 다이컷' },
+    { id: 'exp_h', groupLabel: '자유형 다이컷 · 팝아트 조형 (4종)', tpl: 'solution_exp', variant: 'H', badge: 'NEW · 자유컷팅 H', title: '브로드웨이 전구 마키 & 쇼타임 티켓 컷팅', desc: '극장 아치 전구 마키 간판과 좌우 티켓 노치·스파클 별이 터지는 쇼타임 다이컷' },
   ];
 }
 

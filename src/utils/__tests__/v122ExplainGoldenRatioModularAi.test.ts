@@ -187,9 +187,14 @@ test('v122 3. 조립된 블록에 맞춘 동적 개별 수정 필드·블록 추
   assert.ok(html.includes('#1D4ED8'));
 });
 
-test('v122 4. PWA 서비스워커 캐시 및 APP_BUILD_VERSION이 v122로 1:1 동기화되어 있다', () => {
+test('v122 4. PWA 서비스워커 캐시 및 APP_BUILD_VERSION이 v122 이상으로 1:1 동기화되어 있다', () => {
   const swText = fs.readFileSync(path.resolve('public/sw.js'), 'utf-8');
   const mainText = fs.readFileSync(path.resolve('src/main.tsx'), 'utf-8');
-  assert.ok(swText.includes('himart-shell-v122') && swText.includes('himart-data-v122'));
-  assert.ok(mainText.includes("APP_BUILD_VERSION = 'v122'") && mainText.includes('./sw.js?v=122'));
+  const swMatch = swText.match(/himart-shell-v(\d+)/);
+  const mainMatch = mainText.match(/APP_BUILD_VERSION = 'v(\d+)'/);
+  assert.ok(swMatch && mainMatch);
+  assert.equal(swMatch[1], mainMatch[1]);
+  assert.ok(Number(swMatch[1]) >= 122);
+  assert.ok(swText.includes(`himart-data-v${swMatch[1]}`));
+  assert.ok(mainText.includes(`./sw.js?v=${mainMatch[1]}`));
 });
