@@ -7,6 +7,7 @@ import {
   calculateGeneralPurchaseSummary,
   calculateHiPlusSummary,
   calculateSubscriptionSummary,
+  confirmActiveGeneralPlanInState,
   GeneralPlanData,
   getActiveCompareModes,
   getAllGeneralPlanSummaries,
@@ -260,6 +261,7 @@ export interface ShareQuoteLinkModalProps {
   customerName?: string;
   customerPhone?: string;
   initialMaskModels?: boolean;
+  initialLockModification?: boolean;
   isDark?: boolean;
 }
 
@@ -410,6 +412,7 @@ export function composeCustomerShareMessages(params: {
   activeCompareList: QuoteMode[];
   activeUrl: string;
   includeIphoneLinkTip?: boolean;
+  lockModification?: boolean;
 }): { sms: string; kakao: string; preedMeta: SharedQuotePreedMeta } {
   const {
     profile,
@@ -418,6 +421,7 @@ export function composeCustomerShareMessages(params: {
     activeCompareList,
     activeUrl,
     includeIphoneLinkTip = false,
+    lockModification = false,
   } = params;
   const preedMeta = detectSharedQuotePreedMeta(
     effectiveShareState,
@@ -618,7 +622,9 @@ export function composeCustomerShareMessages(params: {
           : []),
         ...(preedMeta.hasAnyPreed ? [preedMeta.kakaoGuideLine] : []),
         ``,
-        hasMultipleGeneralPlans
+        lockModification
+          ? `아래 전용 링크에서 상담 확정하신 최종 견적 내역을 확인하실 수 있습니다. (확정 조건 보호 적용)`
+          : hasMultipleGeneralPlans
           ? `아래 전용 링크에서 [${planRangeText}] 조건별 체감가를 직접 전환 비교하실 수 있습니다.`
           : `아래 전용 링크에서 상세 혜택과 제휴카드·구좌별 조건을 확인하실 수 있습니다.`,
         ``,
@@ -645,6 +651,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
   customerName = '',
   customerPhone = '',
   initialMaskModels = false,
+  initialLockModification = false,
   isDark = false,
 }) => {
   const [profile, setProfile] = useState<ConsultantProfile>(() =>
@@ -660,6 +667,12 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
   );
   const [maskSharedModels, setMaskSharedModels] = useState<boolean>(
     initialMaskModels
+  );
+  const [lockModification, setLockModification] = useState<boolean>(
+    Boolean(initialLockModification)
+  );
+  const [lockedTargetPlanNum, setLockedTargetPlanNum] = useState<number>(
+    () => state.activeGeneralPlan || 1
   );
   const [selectedCompareModes, setSelectedCompareModes] = useState<QuoteMode[]>(
     () => resolveInitialShareModes(state)
@@ -698,6 +711,8 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
     setCustInput(customerName || '');
     setCustPhoneInput(customerPhone || '');
     setMaskSharedModels(Boolean(initialMaskModels));
+    setLockModification(Boolean(initialLockModification));
+    setLockedTargetPlanNum(state.activeGeneralPlan || 1);
     setSelectedCompareModes(resolveInitialShareModes(state));
     setCopiedType(null);
     setCardActionNotice(null);
@@ -735,7 +750,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
       );
       window.removeEventListener(CONSULTANT_CARD_UPDATED_EVENT, onCardUpdated);
     };
-  }, [isOpen, customerName, customerPhone, initialMaskModels]);
+  }, [isOpen, customerName, customerPhone, initialMaskModels, initialLockModification]);
 
   const handleUploadBusinessCard = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -810,12 +825,12 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
   };
 
   const activeCompareList = useMemo<QuoteMode[]>(() => {
-    if (isMultiPlanQuote) {
+    if (lockModification || isMultiPlanQuote) {
       return [state.quoteMode];
     }
     const ordered = MODE_ORDER.filter((m) => selectedCompareModes.includes(m));
     return ordered.length > 0 ? ordered : [state.quoteMode];
-  }, [isMultiPlanQuote, selectedCompareModes, state.quoteMode]);
+  }, [lockModification, isMultiPlanQuote, selectedCompareModes, state.quoteMode]);
 
   const emptyModeWarnings = useMemo<string[]>(() => {
     const warnings: string[] = [];
@@ -853,6 +868,21 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
       const validPlans = getAllGeneralPlanSummaries(switched).filter(
         (p) => p.hasData
       );
+      if (lockModification && validPlans.length >= 2) {
+        const chosenPlan = validPlans.some(
+          (p) => p.planNum === lockedTargetPlanNum
+        )
+          ? lockedTargetPlanNum
+          : validPlans[0].planNum;
+        const singleConfirmed = confirmActiveGeneralPlanInState(
+          switched,
+          chosenPlan
+        );
+        return {
+          ...singleConfirmed,
+          compareModes: undefined,
+        };
+      }
       const normalized =
         validPlans.length >= 2 &&
         switched.activeGeneralPlan !== validPlans[0].planNum
@@ -880,7 +910,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
       compareModes: activeCompareList,
       modeConfigs: nextModeConfigs,
     };
-  }, [activeCompareList, state]);
+  }, [activeCompareList, state, lockModification, lockedTargetPlanNum]);
 
   const sampleRawModel = useMemo(() => {
     const genMod = (composedShareBaseState.generalItems || [])
@@ -913,6 +943,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
       customerName: custInput.trim() || undefined,
       consultant: profile,
       state: effectiveShareState,
+      ...(lockModification ? { lockModification: true } : {}),
     };
 
     const delayMs = linkBundle ? 300 : 0;
@@ -933,7 +964,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [isOpen, profile, custInput, effectiveShareState]);
+  }, [isOpen, profile, custInput, effectiveShareState, lockModification]);
 
   if (!isOpen) return null;
 
@@ -946,6 +977,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
     activeCompareList,
     activeUrl,
     includeIphoneLinkTip: includeIphoneTip,
+    lockModification,
   });
   const preedMeta = composedMessages.preedMeta;
   const buildSmsShareMessage = () => composedMessages.sms;
@@ -1171,6 +1203,120 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
                 </div>
               </button>
             </div>
+          </div>
+
+          {/* STEP 1-2: 확정 견적 고객 조건 변경 블럭 (카드 사용금액 · 프리드 갯수 잠금) */}
+          <div
+            className={`rounded-xl border p-3.5 space-y-2.5 ${
+              lockModification
+                ? isDark
+                  ? 'bg-blue-950/35 border-blue-500/50'
+                  : 'bg-[#EFF6FF] border-[#1D4ED8]'
+                : isDark
+                ? 'bg-[#0B1120] border-white/10'
+                : 'bg-[#F8FAFC] border-[#E5E8EB]'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-black flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-blue-400" />
+                <span>STEP 1-2 · 고객 뷰어 조건 변경 블럭 (확정 견적 잠금)</span>
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded text-[10.5px] font-extrabold ${
+                  lockModification
+                    ? 'bg-[#1D4ED8] text-white'
+                    : isDark
+                    ? 'bg-slate-800 text-slate-300'
+                    : 'bg-white border border-[#D1D5DB] text-[#4E5968]'
+                }`}
+              >
+                {lockModification ? '🔒 변경 차단 활성' : '비교 시뮬레이션 허용'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setLockModification(false);
+                  setCopiedType(null);
+                }}
+                className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                  !lockModification
+                    ? isDark
+                      ? 'bg-[#1E293B] border-[#60A5FA] text-white'
+                      : 'bg-white border-2 border-[#111827] text-[#191F28]'
+                    : isDark
+                    ? 'bg-[#0B1120] border-white/10 text-slate-400'
+                    : 'bg-white/70 border-[#D1D6DB] text-[#4E5968]'
+                }`}
+              >
+                <div className="text-xs font-black">조건 비교 허용 (기본)</div>
+                <div className="text-[11px] opacity-80 mt-0.5 break-keep leading-tight">
+                  고객이 프로모션·카드 구간 비교 가능 (새로고침 시 초기 셋팅 복귀)
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setLockModification(true);
+                  setCopiedType(null);
+                }}
+                className={`p-2.5 rounded-lg border text-left transition cursor-pointer ${
+                  lockModification
+                    ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white shadow-xs'
+                    : isDark
+                    ? 'bg-[#0B1120] border-white/10 text-slate-300 hover:text-white'
+                    : 'bg-white border-[#D1D6DB] text-[#191F28] hover:border-[#1D4ED8]'
+                }`}
+              >
+                <div className="text-xs font-black flex items-center gap-1">
+                  <Lock className="w-3 h-3 shrink-0" />
+                  <span>확정 견적 조건 변경 블럭</span>
+                </div>
+                <div
+                  className={`text-[11px] mt-0.5 break-keep leading-tight ${
+                    lockModification ? 'text-blue-100' : 'opacity-80'
+                  }`}
+                >
+                  확정 건 · 카드 사용금액 및 프리드 갯수 변경을 완전 차단
+                </div>
+              </button>
+            </div>
+
+            {lockModification && isMultiPlanQuote && (
+              <div className="pt-1.5 border-t border-current/10 space-y-1.5">
+                <div className="text-[11px] font-extrabold break-keep">
+                  확정하여 단독 발송할 설계안을 선택해 주세요:
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {validMultiPlans.map((p) => {
+                    const isPicked = lockedTargetPlanNum === p.planNum;
+                    const desc = describePlanBenefitShort(p.data, state.quoteMode);
+                    return (
+                      <button
+                        key={p.planNum}
+                        type="button"
+                        onClick={() => {
+                          setLockedTargetPlanNum(p.planNum);
+                          setCopiedType(null);
+                        }}
+                        className={`px-2.5 py-1.5 rounded-lg border text-xs font-extrabold cursor-pointer transition ${
+                          isPicked
+                            ? 'bg-[#111827] text-white border-[#111827]'
+                            : 'bg-white text-[#191F28] border-[#CBD5E1]'
+                        }`}
+                      >
+                        {isPicked ? '✓ ' : ''}
+                        {p.planNum}안{desc ? ` (${desc})` : ''} 확정
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* STEP 2: 함께 보낼 견적탭 구성 */}
