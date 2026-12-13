@@ -3,6 +3,12 @@ import {
   PopPrimaryCategory,
   PopPrimaryCategoryMeta,
 } from './storePopIspConfig';
+import {
+  applyInlineEditToExplainBlocks,
+  createInitialExplainModularBlocks,
+  sanitizeExplainModularBlocks,
+} from './storePopExplainComposer';
+import { syncSolutionWithModularBlocks } from './storePopExplainAiDirector';
 import { PopColorSlotKey, PopSectorKey } from './storePopPaletteAndTypo';
 import {
   resolvePrimaryCategoryForSpec,
@@ -44,9 +50,9 @@ export function getWizardStepsForCategory(cat: PopPrimaryCategory): PopWizardSte
   }
   if (cat === 'explain') {
     return [
-      { key: 'type_design_color', stepNum: 1, shortTitle: '디자인·색상', fullTitle: '1단계 · 설명형 4스타일 및 색상 선택' },
-      { key: 'copy_font_freetext', stepNum: 2, shortTitle: '안내문구·글꼴', fullTitle: '2단계 · 설명 문구 · 인기 글꼴 · 자유 텍스트' },
-      { key: 'paper_output', stepNum: 3, shortTitle: '크기·인쇄', fullTitle: '3단계 · 용지 크기 및 인쇄' },
+      { key: 'type_design_color', stepNum: 1, shortTitle: 'AI조립·색상', fullTitle: '1단계 · AI 황금비율 조립 · 참고사진 분석 · 색상' },
+      { key: 'copy_font_freetext', stepNum: 2, shortTitle: '블록수정·글꼴', fullTitle: '2단계 · 조립 블록별 개별 수정 · 글꼴 · 자유 텍스트' },
+      { key: 'paper_output', stepNum: 3, shortTitle: '크기·방향·인쇄', fullTitle: '3단계 · 용지 크기 · 세로/가로 방향 및 인쇄' },
     ];
   }
   if (cat === 'compare') {
@@ -189,10 +195,10 @@ export function getDesignsForPrimaryCategory(cat: PopPrimaryCategory): CategoryD
   }
 
   return [
-    { id: 'exp_a', groupLabel: '설치 · 체험 · 동선 · Q&A 4스타일', tpl: 'solution_exp', variant: 'A', badge: '스타일 1 · 시공 도해', title: '설치 고민 해결 도해 보드 (슬림수전·무타공)', desc: '시공 전·후 단면 벡터 도해와 확정 시공비를 명쾌히 안내' },
-    { id: 'exp_b', groupLabel: '설치 · 체험 · 동선 · Q&A 4스타일', tpl: 'solution_exp', variant: 'B', badge: '스타일 2 · LIVE 체험', title: 'LIVE ON 상시 작동 체험존 액션 카드', desc: '스탠바이미·미라이 스피커 등 직접 작동 체험 유도 스탠드 카드' },
-    { id: 'exp_c', groupLabel: '설치 · 체험 · 동선 · Q&A 4스타일', tpl: 'solution_exp', variant: 'C', badge: '스타일 3 · 층별 동선', title: '1F·2F 층별 매장 동선 & 상담존 안내 보드', desc: '입구·계단·엘리베이터·모바일 상담존 방향 화살표 안내 보드' },
-    { id: 'exp_d', groupLabel: '설치 · 체험 · 동선 · Q&A 4스타일', tpl: 'solution_exp', variant: 'D', badge: 'NEW · 스타일 4 · Q&A', title: '매니저 1분 핵심 Q&A 체크카드 (3문 3답)', desc: '설치·구독·폐가전 수거 등 최다 질문 3가지를 말풍선 카드로 해결' },
+    { id: 'exp_a', groupLabel: '황금비율 마스터 골격 4종', tpl: 'solution_exp', variant: 'A', badge: '골격 A · 매거진', title: '에디토리얼 갤러리 골격', desc: '여유로운 화이트 갤러리 여백과 원형 배지 (기술 원리·신기능 소개 최적)' },
+    { id: 'exp_b', groupLabel: '황금비율 마스터 골격 4종', tpl: 'solution_exp', variant: 'B', badge: '골격 B · 배너형', title: '인포그래픽 풀배너 골격', desc: '상단 풀컬러 임팩트 헤더와 빅넘버 강조 (보상판매·프로모션 안내 최적)' },
+    { id: 'exp_c', groupLabel: '황금비율 마스터 골격 4종', tpl: 'solution_exp', variant: 'C', badge: '골격 C · 테크도면', title: '건축 그리드 & 도해 골격', desc: '정교한 더블 키라인과 단면 도해 구획 (일반 vs 신기술·전후 비교 최적)' },
+    { id: 'exp_d', groupLabel: '황금비율 마스터 골격 4종', tpl: 'solution_exp', variant: 'D', badge: '골격 D · 고대비', title: '고시인성 사인이지 골격', desc: '원거리 시인성 극대화 외곽 프레임 (LIVE 체험 유도·층별 동선 최적)' },
   ];
 }
 
@@ -243,12 +249,12 @@ export function getManualColorSlotsForSpec(spec: StorePopSpec): ManualColorSlotM
 
   if (cat === 'explain') {
     return [
-      { slot: 'bgColor', label: '① 안내 보드 전체 바탕 배경색', hint: '포스터 전체 배경 색상' },
-      { slot: 'cardColor', label: '② 도해 · Q&A · 구역 카드 배경색', hint: '시공 전·후 박스 및 Q&A·층별 카드 안쪽 배경' },
-      { slot: 'headerColor', label: '③ 상단 헤더 · 질문 배너 색상', hint: '상단 강조 박스 및 메인 구조 테두리색' },
-      { slot: 'titleColor', label: '④ 메인 헤드라인 글씨색', hint: '핵심 안내 대제목 텍스트 색상' },
-      { slot: 'priceColor', label: '⑤ 시공비 · 핵심 수치 강조색', hint: '99,000원 / 299,000원 등 핵심 금액·Q번호 강조색' },
-      { slot: 'accentColor', label: '⑥ SOLUTION 해결 · LIVE 배지 포인트', hint: '시공 후 해결 도해 및 답변(A) 강조색' },
+      { slot: 'bgColor', label: '① 설명 보드 전체 바탕 배경색', hint: '포스터 전체 베이스 벽면·여백 색상' },
+      { slot: 'cardColor', label: '② 조립 블록 카드 내부 배경색', hint: '도해·포인트 카드·체크리스트 안쪽 스테이지 색상' },
+      { slot: 'headerColor', label: '③ 마스터 골격 헤더 · 하단 안내바색', hint: '상단 배너·외곽 프레임 및 하단 액션 콜아웃 바 색상' },
+      { slot: 'titleColor', label: '④ 히어로 메인 대제목 글씨색', hint: '상단 핵심 대제목 및 섹션 소제목 글자색' },
+      { slot: 'priceColor', label: '⑤ 핵심 캡슐 · 빅넘버 · 우위 도해 강조색', hint: '원형 수치 배지·강조 캡슐·빅넘버·신기술 카드 테두리색' },
+      { slot: 'accentColor', label: '⑥ 보조 배지 · 골드 키라인 포인트색', hint: '하단 콜아웃 좌측 배지 및 골격 구분선 포인트색' },
     ];
   }
 
@@ -361,273 +367,109 @@ export function getOrderedTextFieldsForSpec(spec: StorePopSpec): OrderedTextFiel
   }
 
   if (cat === 'explain') {
-    const sv = spec.solutionVariant || 'A';
-    const base: OrderedTextFieldDescriptor[] = [
-      {
-        id: 'sol_kick',
-        sector: 'kicker',
-        label: '① 상단 카테고리 배지 (비우면 숨김)',
-        placeholder: '예: SPACE & INSTALL SOLUTION',
-        getValue: (s) => s.solution.topKicker,
-        setValue: (s, v) => ({ ...s, solution: { ...s.solution, topKicker: v } }),
-      },
-    ];
-    if (sv === 'B') {
-      base.push({
-        id: 'sol_live_badge',
-        sector: 'kicker',
-        label: '①-2 LIVE 작동 상태 배지 (비우면 숨김)',
-        placeholder: '예: LIVE ON · 지금 바로 손으로 체험 가능',
-        getValue: (s) => s.solution.liveStatusBadge || '',
-        setValue: (s, v) => ({ ...s, solution: { ...s.solution, liveStatusBadge: v } }),
+    const blocks = Array.isArray(spec.solution.modularBlocks)
+      ? sanitizeExplainModularBlocks(spec.solution.modularBlocks)
+      : createInitialExplainModularBlocks();
+    const fields: OrderedTextFieldDescriptor[] = [];
+
+    const pushBlkField = (
+      blockId: string,
+      pathSuffix: string,
+      sector: PopSectorKey,
+      label: string,
+      placeholder: string,
+      getVal: (blk: any) => string,
+      multiline = false
+    ) => {
+      const encoded = `block::${blockId}::${pathSuffix}`;
+      fields.push({
+        id: `exp_${blockId}_${pathSuffix.replace(/::/g, '_')}`,
+        sector,
+        label,
+        placeholder,
+        multiline,
+        getValue: (s) => {
+          const list = Array.isArray(s.solution.modularBlocks)
+            ? s.solution.modularBlocks
+            : blocks;
+          const found = list.find((x) => x.id === blockId);
+          return found ? getVal(found) : '';
+        },
+        setValue: (s, v) => {
+          const list = Array.isArray(s.solution.modularBlocks)
+            ? sanitizeExplainModularBlocks(s.solution.modularBlocks)
+            : createInitialExplainModularBlocks();
+          const updated = applyInlineEditToExplainBlocks(list, encoded, v);
+          return {
+            ...s,
+            solution: syncSolutionWithModularBlocks(s.solution, updated),
+          };
+        },
       });
-    }
-    base.push(
-      {
-        id: 'sol_q',
-        sector: 'subhead',
-        label: '② 고객 공감 질문 / 상단 리드 (비우면 숨김)',
-        placeholder: '예: 좁은 다용도실 수도꼭지 때문에 설치 포기하셨나요?',
-        getValue: (s) => s.solution.painQuestion,
-        setValue: (s, v) => ({ ...s, solution: { ...s.solution, painQuestion: v } }),
-      },
-      {
-        id: 'sol_head',
-        sector: 'headline',
-        label: '③ 메인 핵심 헤드라인 (비우면 숨김)',
-        placeholder: '예: 슬림수전 맞춤 시공으로 깔끔 설치!',
-        getValue: (s) => s.solution.mainHeadline,
-        setValue: (s, v) => ({ ...s, solution: { ...s.solution, mainHeadline: v } }),
-      },
-      {
-        id: 'sol_lead',
-        sector: 'body',
-        label: '④ 상세 보조 설명 (비우면 숨김)',
-        placeholder: '벽면 돌출 폭을 확 줄여 빌트인처럼 맞춰 드립니다',
-        multiline: true,
-        getValue: (s) => s.solution.subLead,
-        setValue: (s, v) => ({ ...s, solution: { ...s.solution, subLead: v } }),
+    };
+
+    blocks.forEach((blk, idx) => {
+      const pfx = `[블록 ${idx + 1}]`;
+      if (blk.kind === 'hero_header') {
+        pushBlkField(blk.id, 'eyebrow', 'kicker', `${pfx} 상단 서브 태그`, '예: CORE TECHNOLOGY', (b) => b.eyebrow);
+        pushBlkField(blk.id, 'keyMetricBadge', 'kicker', `${pfx} 원형 수치 배지`, '예: 20kg', (b) => b.keyMetricBadge);
+        pushBlkField(blk.id, 'mainTitle', 'headline', `${pfx} 메인 대제목`, '예: 대용량 건조를 완성하는', (b) => b.mainTitle);
+        pushBlkField(blk.id, 'highlightPill', 'headline', `${pfx} 강조 캡슐 키워드`, '예: 부스터 열교환기', (b) => b.highlightPill);
+        pushBlkField(blk.id, 'subDesc', 'subhead', `${pfx} 요약 리드`, '한 줄 보조 설명', (b) => b.subDesc);
+      } else if (blk.kind === 'big_metric') {
+        pushBlkField(blk.id, 'prefixLabel', 'priceLabel', `${pfx} 앞 라벨`, '예: 최대', (b) => b.prefixLabel);
+        pushBlkField(blk.id, 'bigValue', 'finalPrice', `${pfx} 핵심 수치`, '예: 52', (b) => b.bigValue);
+        pushBlkField(blk.id, 'unitText', 'priceLabel', `${pfx} 단위`, '예: 만원', (b) => b.unitText);
+        pushBlkField(blk.id, 'rightBadge', 'kicker', `${pfx} 우측 배지`, '예: 빠른 현금 지급', (b) => b.rightBadge);
+        pushBlkField(blk.id, 'subMetricLabel', 'body', `${pfx} 보조 항목명`, '예: 소요기간', (b) => b.subMetricLabel);
+        pushBlkField(blk.id, 'subMetricValue', 'body', `${pfx} 보조 항목값`, '예: 7일 이내', (b) => b.subMetricValue);
+        pushBlkField(blk.id, 'caption', 'body', `${pfx} 하단 부연 설명`, '조건 설명', (b) => b.caption);
+      } else if (blk.kind === 'vs_compare') {
+        pushBlkField(blk.id, 'sectionLabel', 'subhead', `${pfx} 비교 소제목`, '비교 소제목', (b) => b.sectionLabel);
+        pushBlkField(blk.id, 'leftTag', 'kicker', `${pfx} 좌측 태그`, '기존 일반 구조', (b) => b.leftTag);
+        pushBlkField(blk.id, 'leftTitle', 'body', `${pfx} 좌측 제목`, '단일 열교환기', (b) => b.leftTitle);
+        pushBlkField(blk.id, 'leftDesc', 'body', `${pfx} 좌측 설명`, '좌측 설명', (b) => b.leftDesc, true);
+        pushBlkField(blk.id, 'centerBadge', 'kicker', `${pfx} 중앙 배지`, 'UPGRADE', (b) => b.centerBadge);
+        pushBlkField(blk.id, 'rightTag', 'kicker', `${pfx} 우측 태그`, '핵심 신기술', (b) => b.rightTag);
+        pushBlkField(blk.id, 'rightTitle', 'headline', `${pfx} 우측 강조 제목`, '부스터 열교환기 탑재', (b) => b.rightTitle);
+        pushBlkField(blk.id, 'rightDesc', 'body', `${pfx} 우측 설명`, '우측 설명', (b) => b.rightDesc, true);
+      } else if (blk.kind === 'feature_grid') {
+        pushBlkField(blk.id, 'sectionLabel', 'subhead', `${pfx} 그리드 소제목`, '핵심 특장점', (b) => b.sectionLabel);
+        blk.cards.forEach((_, cIdx) => {
+          pushBlkField(blk.id, `cards::${cIdx}::tag`, 'kicker', `${pfx} 카드${cIdx + 1} 태그`, 'POINT', (b) => b.cards?.[cIdx]?.tag || '');
+          pushBlkField(blk.id, `cards::${cIdx}::title`, 'body', `${pfx} 카드${cIdx + 1} 제목`, '제목', (b) => b.cards?.[cIdx]?.title || '');
+          pushBlkField(blk.id, `cards::${cIdx}::desc`, 'body', `${pfx} 카드${cIdx + 1} 설명`, '설명', (b) => b.cards?.[cIdx]?.desc || '');
+        });
+      } else if (blk.kind === 'step_flow') {
+        pushBlkField(blk.id, 'sectionLabel', 'subhead', `${pfx} 순서도 소제목`, '진행 순서', (b) => b.sectionLabel);
+        blk.steps.forEach((_, sIdx) => {
+          pushBlkField(blk.id, `steps::${sIdx}::stepBadge`, 'kicker', `${pfx} 단계${sIdx + 1} 배지`, 'STEP', (b) => b.steps?.[sIdx]?.stepBadge || '');
+          pushBlkField(blk.id, `steps::${sIdx}::title`, 'body', `${pfx} 단계${sIdx + 1} 제목`, '제목', (b) => b.steps?.[sIdx]?.title || '');
+          pushBlkField(blk.id, `steps::${sIdx}::desc`, 'body', `${pfx} 단계${sIdx + 1} 설명`, '설명', (b) => b.steps?.[sIdx]?.desc || '');
+        });
+      } else if (blk.kind === 'visual_spotlight') {
+        pushBlkField(blk.id, 'spotlightBadge', 'kicker', `${pfx} 상단 배지`, 'CORE TECH', (b) => b.spotlightBadge);
+        pushBlkField(blk.id, 'modelCode', 'model', `${pfx} 모델코드`, '모델코드', (b) => b.modelCode);
+        pushBlkField(blk.id, 'spotlightTitle', 'headline', `${pfx} 타이틀`, '제품 타이틀', (b) => b.spotlightTitle);
+        pushBlkField(blk.id, 'spotlightDesc', 'body', `${pfx} 설명`, '보조 설명', (b) => b.spotlightDesc);
+        blk.callouts.forEach((_, pIdx) => {
+          pushBlkField(blk.id, `callouts::${pIdx}::label`, 'body', `${pfx} 핀${pIdx + 1} 항목`, '항목', (b) => b.callouts?.[pIdx]?.label || '');
+          pushBlkField(blk.id, `callouts::${pIdx}::value`, 'body', `${pfx} 핀${pIdx + 1} 값`, '강조 값', (b) => b.callouts?.[pIdx]?.value || '');
+        });
+      } else if (blk.kind === 'checklist_qa') {
+        pushBlkField(blk.id, 'sectionLabel', 'subhead', `${pfx} 소제목`, '핵심 체크', (b) => b.sectionLabel);
+        blk.rows.forEach((_, rIdx) => {
+          pushBlkField(blk.id, `rows::${rIdx}::titleOrQ`, 'subhead', `${pfx} 항목${rIdx + 1} 제목/질문`, '질문/항목', (b) => b.rows?.[rIdx]?.titleOrQ || '');
+          pushBlkField(blk.id, `rows::${rIdx}::detailOrA`, 'body', `${pfx} 항목${rIdx + 1} 설명/답변`, '답변/설명', (b) => b.rows?.[rIdx]?.detailOrA || '', true);
+        });
+      } else if (blk.kind === 'footer_wayfinding') {
+        pushBlkField(blk.id, 'badgeText', 'kicker', `${pfx} 안내 배지`, '상담 안내', (b) => b.badgeText);
+        pushBlkField(blk.id, 'calloutText', 'footer', `${pfx} 행동 유도 멘트`, '안내 문구', (b) => b.calloutText);
+        pushBlkField(blk.id, 'subNote', 'footer', `${pfx} 하단 유의사항`, '유의사항', (b) => b.subNote);
       }
-    );
-
-    if (sv === 'A') {
-      base.push(
-        {
-          id: 'sol_bf_t',
-          sector: 'body',
-          label: '⑤-1 시공 전(BEFORE) 제목 (비우면 숨김)',
-          placeholder: '예: 시공 전 · 일반 돌출 수전',
-          getValue: (s) => s.solution.beforeTitle,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, beforeTitle: v } }),
-        },
-        {
-          id: 'sol_bf',
-          sector: 'body',
-          label: '⑤-2 시공 전(BEFORE) 설명 (비우면 숨김)',
-          placeholder: '일반 돌출 수전 문제점',
-          getValue: (s) => s.solution.beforeDesc,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, beforeDesc: v } }),
-        },
-        {
-          id: 'sol_af_t',
-          sector: 'body',
-          label: '⑥-1 시공 후(SOLUTION) 제목 (비우면 숨김)',
-          placeholder: '예: 시공 후 · 경기광주점 슬림수전',
-          getValue: (s) => s.solution.afterTitle,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, afterTitle: v } }),
-        },
-        {
-          id: 'sol_af',
-          sector: 'body',
-          label: '⑥-2 시공 후(SOLUTION) 설명 (비우면 숨김)',
-          placeholder: '슬림수전 교체 후 해결점',
-          getValue: (s) => s.solution.afterDesc,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, afterDesc: v } }),
-        },
-        {
-          id: 'sol_pl1',
-          sector: 'priceLabel',
-          label: '⑦-1 안내 금액 1 항목명 (비우면 숨김)',
-          placeholder: '예: 슬림수전 맞춤제작 · 전문시공',
-          getValue: (s) => s.solution.priceLabel1,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, priceLabel1: v } }),
-        },
-        {
-          id: 'sol_p1',
-          sector: 'finalPrice',
-          label: '⑦-2 핵심 시공비 / 안내 금액 1 (비우면 숨김)',
-          placeholder: '예: 99,000원',
-          getValue: (s) => s.solution.priceValue1,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, priceValue1: v } }),
-        },
-        {
-          id: 'sol_pl2',
-          sector: 'priceLabel',
-          label: '⑦-3 안내 금액 2 항목명 (비우면 숨김)',
-          placeholder: '예: 사전 방문 공간 실측 상담',
-          getValue: (s) => s.solution.priceLabel2,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, priceLabel2: v } }),
-        },
-        {
-          id: 'sol_p2',
-          sector: 'finalPrice',
-          label: '⑦-4 안내 금액 2 값 (비우면 숨김)',
-          placeholder: '예: 무료 지원',
-          getValue: (s) => s.solution.priceValue2,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, priceValue2: v } }),
-        },
-        {
-          id: 'sol_chk',
-          sector: 'benefit',
-          label: '⑦-5 안심 체크 포인트 (쉼표 구분 · 비우면 숨김)',
-          placeholder: '예: 정품 자재 사용, 누수 방지 시공',
-          getValue: (s) => s.solution.trustChecklist,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, trustChecklist: v } }),
-        }
-      );
-    } else if (sv === 'B') {
-      base.push(
-        {
-          id: 'sol_b_chk',
-          sector: 'body',
-          label: '⑤ 체험 가이드 포인트 (쉼표 구분 · 비우면 숨김)',
-          placeholder: '예: 가로·세로 회전 테스트, 터치 조작 체험',
-          getValue: (s) => s.solution.trustChecklist,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, trustChecklist: v } }),
-        },
-        {
-          id: 'sol_b_pl1',
-          sector: 'priceLabel',
-          label: '⑥-1 하단 혜택/상태 라벨 (비우면 숨김)',
-          placeholder: '예: 제휴카드 + 구독 결합 월 체감가',
-          getValue: (s) => s.solution.priceLabel1,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, priceLabel1: v } }),
-        },
-        {
-          id: 'sol_b_pv1',
-          sector: 'finalPrice',
-          label: '⑥-2 하단 혜택/상태 강조값 (비우면 숨김)',
-          placeholder: '예: 월 22,600원대~',
-          getValue: (s) => s.solution.priceValue1,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, priceValue1: v } }),
-        }
-      );
-    } else if (sv === 'C') {
-      base.push(
-        {
-          id: 'sol_z1b',
-          sector: 'kicker',
-          label: '⑤-1 1번 층/구역 배지 (비우면 숨김)',
-          placeholder: '예: 2F · 프리미엄 대형가전관',
-          getValue: (s) => s.solution.zone1Badge,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, zone1Badge: v } }),
-        },
-        {
-          id: 'sol_z1',
-          sector: 'body',
-          label: '⑤-2 1번 층/구역 제목 (비우면 숨김)',
-          placeholder: '빌트인 · 냉장고 · 세탁건조기',
-          getValue: (s) => s.solution.zone1Title,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, zone1Title: v } }),
-        },
-        {
-          id: 'sol_z1d',
-          sector: 'body',
-          label: '⑤-3 1번 층/구역 상세 설명 (비우면 숨김)',
-          placeholder: '웨딩·입주 다품목 패키지 상담',
-          getValue: (s) => s.solution.zone1Desc,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, zone1Desc: v } }),
-        },
-        {
-          id: 'sol_z2b',
-          sector: 'kicker',
-          label: '⑥-1 2번 층/구역 배지 (비우면 숨김)',
-          placeholder: '예: 1F · 모토피아 & IT 체험관',
-          getValue: (s) => s.solution.zone2Badge,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, zone2Badge: v } }),
-        },
-        {
-          id: 'sol_z2',
-          sector: 'body',
-          label: '⑥-2 2번 층/구역 제목 (비우면 숨김)',
-          placeholder: '모바일 휴대폰 상담존 · PC · 타건샵',
-          getValue: (s) => s.solution.zone2Title,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, zone2Title: v } }),
-        },
-        {
-          id: 'sol_z2d',
-          sector: 'body',
-          label: '⑥-3 2번 층/구역 상세 설명 (비우면 숨김)',
-          placeholder: '통신 3사 즉시개통 · 중고폰 보상',
-          getValue: (s) => s.solution.zone2Desc,
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, zone2Desc: v } }),
-        }
-      );
-    } else if (sv === 'D') {
-      base.push(
-        {
-          id: 'sol_fq1',
-          sector: 'subhead',
-          label: '⑤-1 Q1 질문 (비우면 카드 숨김)',
-          placeholder: '예: 우리 집 다용도실에 딱 맞게 들어갈까요?',
-          getValue: (s) => s.solution.faq1Q || '',
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, faq1Q: v } }),
-        },
-        {
-          id: 'sol_fa1',
-          sector: 'body',
-          label: '⑤-2 A1 답변',
-          placeholder: '전문 기사 사전 무료 방문 실측으로 점검해 드립니다.',
-          multiline: true,
-          getValue: (s) => s.solution.faq1A || '',
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, faq1A: v } }),
-        },
-        {
-          id: 'sol_fq2',
-          sector: 'subhead',
-          label: '⑥-1 Q2 질문 (비우면 카드 숨김)',
-          placeholder: '예: 일시불과 36·60개월 구독 중 무엇이 유리한가요?',
-          getValue: (s) => s.solution.faq2Q || '',
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, faq2Q: v } }),
-        },
-        {
-          id: 'sol_fa2',
-          sector: 'body',
-          label: '⑥-2 A2 답변',
-          placeholder: '카드 실적과 무상케어 혜택을 비교해 더 유리한 쪽으로 설계합니다.',
-          multiline: true,
-          getValue: (s) => s.solution.faq2A || '',
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, faq2A: v } }),
-        },
-        {
-          id: 'sol_fq3',
-          sector: 'subhead',
-          label: '⑦-1 Q3 질문 (비우면 카드 숨김)',
-          placeholder: '예: 쓰던 가전 수거와 희망일 배송도 되나요?',
-          getValue: (s) => s.solution.faq3Q || '',
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, faq3Q: v } }),
-        },
-        {
-          id: 'sol_fa3',
-          sector: 'body',
-          label: '⑦-2 A3 답변',
-          placeholder: '지정일 맞춤 배송과 기존 폐가전 무상 수거까지 원스톱 지원합니다.',
-          multiline: true,
-          getValue: (s) => s.solution.faq3A || '',
-          setValue: (s, v) => ({ ...s, solution: { ...s.solution, faq3A: v } }),
-        }
-      );
-    }
-
-    base.push({
-      id: 'sol_act',
-      sector: 'footer',
-      label: '⑧ 하단 행동 유도 멘트 (비우면 숨김)',
-      placeholder: '예: 지금 매니저에게 우리 집 설치 가능 여부를 문의하세요!',
-      getValue: (s) => s.solution.actionCallout,
-      setValue: (s, v) => ({ ...s, solution: { ...s.solution, actionCallout: v } }),
     });
-    return base;
+
+    return fields;
   }
 
   if (cat === 'general_set' || cat === 'sub_set') {

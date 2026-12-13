@@ -807,27 +807,27 @@ export const THEME_VARIANT_OPTIONS: Record<StorePopMasterKind, VariantDesignMeta
   solution_exp: [
     {
       v: 'A',
-      badge: '스타일 1 · BEFORE → AFTER 도해',
-      title: '설치 고민 해결 솔루션 보드 (슬림수전·무타공)',
-      desc: '슬림수전(9.9만)과 무타공 TV(29.9만)의 시공 전·후 구조 도해와 확정 시공가를 명쾌히 안내',
+      badge: '골격 A · 에디토리얼 매거진',
+      title: '에디토리얼 갤러리 황금비율 골격',
+      desc: '여유로운 화이트 갤러리 여백과 원형 배지 스테이지 (신기술 원리·기능 해부 최적)',
     },
     {
       v: 'B',
-      badge: '스타일 2 · LIVE 체험 유도',
-      title: 'LIVE 상시 작동 체험존 액션 카드',
-      desc: '상시 전원 ON 인디케이터와 직접 조작·청음 유도 카피로 고객 체험을 상담으로 즉시 연결',
+      badge: '골격 B · 인포그래픽 배너',
+      title: '인포그래픽 풀배너 임팩트 골격',
+      desc: '상단 풀컬러 헤더와 빅넘버·보상 혜택 부각 (보상판매·프로모션·제도 안내 최적)',
     },
     {
       v: 'C',
-      badge: '스타일 3 · 층별 동선 안내',
-      title: '1F·2F 층별 동선 & 모바일 상담존 안내 보드',
-      desc: '1F 모토피아·통신비 절약 상담존과 2F 대형가전관 동선을 큼직한 방향 화살표로 안내',
+      badge: '골격 C · 건축 테크 도면',
+      title: '건축 그리드 & 단면 도해 골격',
+      desc: '정교한 더블 키라인과 단면 도해 구획 (일반 vs 신기술·시공 전후 비교 최적)',
     },
     {
       v: 'D',
-      badge: 'NEW · 스타일 4 · 1분 핵심 Q&A',
-      title: '매니저 1분 핵심 Q&A 체크카드 (3문 3답)',
-      desc: '고객이 구매 전 가장 망설이는 설치·구독·수거 3대 질문을 말풍선 Q&A 카드로 시원하게 해결하는 파격 인포그래픽',
+      badge: '골격 D · 고시인성 사인이지',
+      title: '고대비 사인이지 액션 골격',
+      desc: '원거리 시인성 극대화 외곽 프레임 (LIVE 체험 유도·층별 동선·핵심 Q&A 최적)',
     },
   ],
 };
@@ -1272,16 +1272,7 @@ export function applySmartThemeVariantTransition(
   const th = MONTHLY_THEMES_12.find((t) => t.m === nextMonth) || MONTHLY_THEMES_12[11];
 
   if (prev.tpl === nextTpl) {
-    let nextSolution = prev.solution;
-    if (nextTpl === 'solution_exp' && nextVariant !== prev.solutionVariant) {
-      const presetHeadlines = new Set(SOLUTION_EXP_PRESETS.map((p) => p.patch.mainHeadline));
-      if (!prev.solution.mainHeadline || presetHeadlines.has(prev.solution.mainHeadline)) {
-        const defaultMatch = SOLUTION_EXP_PRESETS.find((p) => p.recommendedVariant === nextVariant);
-        if (defaultMatch) {
-          nextSolution = { ...prev.solution, ...defaultMatch.patch };
-        }
-      }
-    }
+    const nextSolution = prev.solution;
     const nextPkg =
       nextTpl === 'package' && nextVariant === 'D'
         ? { ...prev.pkg, zeroAddonEnabled: true }

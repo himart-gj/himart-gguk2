@@ -23,6 +23,8 @@ import {
 } from '../types/proposal';
 import { generateAiCopyForActivePop } from './storePopAiAssistant';
 import { fetchModelCutoutWithAi } from './storePopAiCutout';
+import { ExplainLandscapeLayoutMode } from './storePopExplainComposer';
+import { StorePopExplainStep2BlockEditor } from './StorePopExplainWizardPanels';
 import {
   buildCompanionCuttingFromCompare,
   CuttingPopStyleCode,
@@ -950,7 +952,11 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
         ) : (
           <Sparkles className="w-4 h-4 text-[#FACC15]" />
         )}
-        <span>AI 맞춤 문구 자동 완성 (입력한 모델·혜택에 어울리게)</span>
+        <span>
+          {activeCat === 'explain'
+            ? 'AI 설명 문구 · 황금비율 블록 다시 다듬기'
+            : 'AI 맞춤 문구 자동 완성 (입력한 모델·혜택에 어울리게)'}
+        </span>
       </button>
 
       {/* 전체 기본 글꼴 1클릭 빠른 선택 */}
@@ -977,37 +983,10 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
         </select>
       </div>
 
-      {/* 설명형 전용: 6종 현장 프리셋 빠른 불러오기 */}
-      {activeCat === 'explain' && (
-        <div className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-2.5 space-y-1.5">
-          <div className="text-[11px] font-black text-[#4E5968]">설명형 주제 빠른 선택</div>
-          <div className="grid grid-cols-2 gap-1">
-            {SOLUTION_EXP_PRESETS.map((pr) => (
-              <button
-                key={pr.id}
-                type="button"
-                onClick={() =>
-                  setSpec((prev) => ({
-                    ...prev,
-                    solutionVariant: pr.recommendedVariant,
-                    solution: { ...prev.solution, ...pr.patch },
-                  }))
-                }
-                className={`py-1.5 px-2 rounded-lg text-[10.5px] font-extrabold border text-left truncate cursor-pointer ${
-                  spec.solution.diagramKind === pr.id
-                    ? 'bg-[#191F28] text-white border-[#191F28]'
-                    : 'bg-[#F8FAFC] dark:bg-slate-800 border-[#D1D6DB]'
-                }`}
-              >
-                {pr.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 커팅 POP 전용: 출력 크기(초대형 1구 ~ 소형 6구) & 자유 크기 배율(50%~160%) + 칸별 에디터 */}
-      {activeCat === 'cutting' ? (
+      {/* 설명형 POP 전용: AI가 조립한 황금비율 블록별 1:1 동적 수정 · 글꼴 · 순서이동 · 추가 에디터 */}
+      {activeCat === 'explain' ? (
+        <StorePopExplainStep2BlockEditor spec={spec} setSpec={setSpec} notify={notify} />
+      ) : activeCat === 'cutting' ? (
         <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2.5">
           {(() => {
             const curScalePct = spec.cutting.badgeScalePct ?? 100;
@@ -1621,30 +1600,28 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
           })}
 
           {/* 최종 가격 숫자 전용 크기·글꼴·색상 접이식 조절칸 */}
-          {activeCat !== 'explain' && (
-            <div className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-black text-[#E60012]">
-                  가격 숫자 전용 글꼴 · 크기 · 굵기 · 색상 조절
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenSectorMap((p) => ({ ...p, price_only: !p.price_only }))
-                  }
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-extrabold border bg-[#F8FAFC] dark:bg-slate-800 border-[#D1D6DB] cursor-pointer"
-                >
-                  <span>조절 열기</span>
-                  {openSectorMap.price_only ? (
-                    <ChevronUp className="w-3 h-3" />
-                  ) : (
-                    <ChevronDown className="w-3 h-3" />
-                  )}
-                </button>
-              </div>
-              {renderCollapsedStyleDrawer('price_only', 'finalPrice')}
+          <div className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-black text-[#E60012]">
+                가격 숫자 전용 글꼴 · 크기 · 굵기 · 색상 조절
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenSectorMap((p) => ({ ...p, price_only: !p.price_only }))
+                }
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-extrabold border bg-[#F8FAFC] dark:bg-slate-800 border-[#D1D6DB] cursor-pointer"
+              >
+                <span>조절 열기</span>
+                {openSectorMap.price_only ? (
+                  <ChevronUp className="w-3 h-3" />
+                ) : (
+                  <ChevronDown className="w-3 h-3" />
+                )}
+              </button>
             </div>
-          )}
+            {renderCollapsedStyleDrawer('price_only', 'finalPrice')}
+          </div>
         </section>
       )}
 
@@ -1906,9 +1883,110 @@ export const StorePopWizardStep5: React.FC<StorePopWizardStep5Props> = ({
       {/* 1. 선택한 유형에 맞는 용지 크기·분할 규격 선택 */}
       <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-black">① 출력 용지 · 분할 규격 선택</span>
+          <span className="text-xs font-black">
+            ① 출력 용지 크기 · {activeCat === 'explain' ? '세로/가로 방향 선택' : '분할 규격 선택'}
+          </span>
           <span className="text-[10.5px] font-bold text-[#1B64DA]">{catMeta.shortLabel} 맞춤</span>
         </div>
+
+        {activeCat === 'explain' && (
+          <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#CBD5E1] dark:border-slate-700 space-y-2">
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  handleSelectFmt(spec.fmt === 'A3_LANDSCAPE' ? 'A3' : 'A4')
+                }
+                className={`py-2 px-2.5 rounded-xl text-[11px] font-black border cursor-pointer ${
+                  spec.fmt !== 'A4_LANDSCAPE' &&
+                  spec.fmt !== 'A3_LANDSCAPE' &&
+                  spec.fmt !== 'A3_SPLIT_A4_2UP'
+                    ? 'bg-[#E60012] text-white border-[#E60012]'
+                    : 'bg-white dark:bg-slate-900 text-[#191F28] dark:text-slate-100 border-[#D1D6DB]'
+                }`}
+              >
+                📄 세로형 (스탠드 · 벽면용)
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleSelectFmt(spec.fmt === 'A3' ? 'A3_LANDSCAPE' : 'A4_LANDSCAPE')
+                }
+                className={`py-2 px-2.5 rounded-xl text-[11px] font-black border cursor-pointer ${
+                  spec.fmt === 'A4_LANDSCAPE' ||
+                  spec.fmt === 'A3_LANDSCAPE' ||
+                  spec.fmt === 'A3_SPLIT_A4_2UP'
+                    ? 'bg-[#E60012] text-white border-[#E60012]'
+                    : 'bg-white dark:bg-slate-900 text-[#191F28] dark:text-slate-100 border-[#D1D6DB]'
+                }`}
+              >
+                🖥 가로 와이드형 (가전 상단용)
+              </button>
+            </div>
+
+            {(spec.fmt === 'A4_LANDSCAPE' ||
+              spec.fmt === 'A3_LANDSCAPE' ||
+              spec.fmt === 'A3_SPLIT_A4_2UP') && (
+              <div className="space-y-1">
+                <div className="text-[10px] font-extrabold text-[#4E5968] dark:text-slate-300">
+                  가로형 황금비율 블록 재배치 방식
+                </div>
+                <div className="grid grid-cols-3 gap-1">
+                  {(
+                    [
+                      { id: 'auto', label: '자동 황금비율' },
+                      { id: 'golden_split', label: '좌우 38:62 분할' },
+                      { id: 'top_down', label: '상하 파노라마' },
+                    ] as Array<{ id: ExplainLandscapeLayoutMode; label: string }>
+                  ).map((lm) => (
+                    <button
+                      key={lm.id}
+                      type="button"
+                      onClick={() =>
+                        setSpec((p) => ({
+                          ...p,
+                          solution: { ...p.solution, landscapeLayoutMode: lm.id },
+                        }))
+                      }
+                      className={`py-1.5 px-1.5 rounded-lg text-[10px] font-black border cursor-pointer ${
+                        (spec.solution.landscapeLayoutMode || 'auto') === lm.id
+                          ? 'bg-[#191F28] text-white border-[#191F28]'
+                          : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#D1D6DB]'
+                      }`}
+                    >
+                      {lm.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between pt-0.5">
+              <span className="text-[10.5px] font-extrabold text-[#4E5968] dark:text-slate-300">
+                상단 하이마트 로고바 · 하단 푸터 숨김 (블록 여백 최대화)
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setSpec((p) => ({
+                    ...p,
+                    solution: {
+                      ...p.solution,
+                      hideTopMasthead: !p.solution.hideTopMasthead,
+                    },
+                  }))
+                }
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                  spec.solution.hideTopMasthead
+                    ? 'bg-[#1B64DA] text-white border-[#1B64DA]'
+                    : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#D1D6DB]'
+                }`}
+              >
+                {spec.solution.hideTopMasthead ? '여백최대 ON' : '기본 표시'}
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="space-y-1.5">
           {allowedFormats.map((f) => {

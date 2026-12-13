@@ -234,6 +234,9 @@ test('v121 SSR Artboard: 커팅 POP 특대형 1구(CUTTING_A4_1UP)·대형 2구(
 
   const swText = fs.readFileSync(path.resolve('public/sw.js'), 'utf-8');
   const mainText = fs.readFileSync(path.resolve('src/main.tsx'), 'utf-8');
-  assert.ok(swText.includes('himart-shell-v121') && swText.includes('himart-data-v121'));
-  assert.ok(mainText.includes("APP_BUILD_VERSION = 'v121'") && mainText.includes('./sw.js?v=121'));
+  const swMatch = swText.match(/himart-shell-v(\d+)/);
+  assert.ok(swMatch && Number(swMatch[1]) >= 121);
+  const verNum = swMatch[1];
+  assert.ok(swText.includes(`himart-data-v${verNum}`));
+  assert.ok(mainText.includes(`APP_BUILD_VERSION = 'v${verNum}'`) && mainText.includes(`./sw.js?v=${verNum}`));
 });
