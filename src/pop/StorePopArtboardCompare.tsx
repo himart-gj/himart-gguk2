@@ -1,3 +1,4 @@
+import { isValidHigherBasePrice } from './storePopStudioConfig';
 import React from 'react';
 import { CompareModelColumn } from './storePopIspConfig';
 import {
@@ -562,7 +563,10 @@ const sideCol = isLeft ? leftAccent : rightAccent;
 const sideFg = ensureReadableTextOnBg('#FFFFFF', sideCol, 4.0);
 const hasSale = isMeaningfulPopValue(m.salePriceText);
 const hasSub = isMeaningfulPopValue(m.subMonthlyText);
-const hasBase = isMeaningfulPopValue(m.basePriceText);
+const hasBase =
+  hasSale &&
+  isMeaningfulPopValue(m.basePriceText) &&
+  isValidHigherBasePrice(m.basePriceText, m.salePriceText);
 return (
 <div
 style={{
@@ -1420,8 +1424,7 @@ const labelW = isWide ? '170px' : '138px';
 const hasPriceRowA = models3.some(
 (m) =>
 isMeaningfulPopValue(m.salePriceText) ||
-isMeaningfulPopValue(m.subMonthlyText) ||
-isMeaningfulPopValue(m.basePriceText)
+isMeaningfulPopValue(m.subMonthlyText)
 );
 return (
 <div style={baseBoardStyle}>
@@ -1648,7 +1651,10 @@ padding: '10px 14px', background: headerBg, color: headerFg, display: 'flex', al
 {models3.map((m, mIdx) => {
 const hasSale = isMeaningfulPopValue(m.salePriceText);
 const hasSub = isMeaningfulPopValue(m.subMonthlyText);
-const hasBase = isMeaningfulPopValue(m.basePriceText);
+const hasBase =
+  hasSale &&
+  isMeaningfulPopValue(m.basePriceText) &&
+  isValidHigherBasePrice(m.basePriceText, m.salePriceText);
 return (
 <div
 key={mIdx}

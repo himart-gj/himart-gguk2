@@ -53,8 +53,13 @@ export type StorePopFormat =
   | 'A3'
   | 'A3_LANDSCAPE'
   | 'A3_SPLIT_A4_2UP'
+  | 'CUTTING_A4_1UP'
+  | 'CUTTING_A4_2UP'
   | 'CUTTING_A4_4UP'
   | 'CUTTING_A4_6UP'
+  | 'CUTTING_A3_1UP'
+  | 'CUTTING_A3_2UP'
+  | 'CUTTING_A3_SPLIT_A4_2UP'
   | 'CUTTING_A3_4UP'
   | 'CUTTING_A3_6UP'
   | 'TV_16_9';
@@ -372,36 +377,76 @@ export const STORE_POP_FORMAT_OPTIONS: FormatOptionMeta[] = [
     detail: 'A3 프린터가 없어도 A4 용지 2장에 좌·우 절반을 정밀 분할 인쇄해 A3 투명 코팅지·홀더에 딱 맞게 합칠 수 있습니다.',
   },
   {
-    id: 'CUTTING_A4_4UP',
-    title: '커팅 POP · A4 4분할 (큼직한 중대형 4개)',
-    shortLabel: '커팅 A4 4분할',
-    dimLabel: 'A4 1장 · 2×2 대형 4개',
-    sub: '일반 A4 프린터로 뽑는 큼직한 주력 가전 커팅',
-    detail: 'A4 한 장에 큼직한 팝아트 다이컷 커팅 POP 4개를 오릴 점선과 함께 출력합니다.',
+    id: 'CUTTING_A3_1UP',
+    title: '커팅 POP · A3 1장 풀사이즈 초대형 (1개 · 약 39×27cm)',
+    shortLabel: '커팅 A3 초대형(1개)',
+    dimLabel: 'A3 가로 1장 전체 · 약 39×27cm',
+    sub: '85인치 TV · 쇼룸 최상단 아일랜드 멀리서도 꽂히는 초대형 1구',
+    detail: 'A3 가로 용지 한 장 전체에 팝아트 다이컷 커팅 엠블럼 1개를 초대형(약 39×27cm)으로 꽉 채워 출력합니다.',
   },
   {
-    id: 'CUTTING_A4_6UP',
-    title: '커팅 POP · A4 6분할 (소형·다품목 알뜰 6개)',
-    shortLabel: '커팅 A4 6분할',
-    dimLabel: 'A4 1장 · 2×3 실속 6개',
-    sub: '밥솥·주방·생활소형 코너에 딱 맞는 A4 6분할',
-    detail: 'A4 한 장에 소형·주방가전 모서리용 팝아트 다이컷 커팅 POP 6개를 알차게 모아 출력합니다.',
+    id: 'CUTTING_A3_SPLIT_A4_2UP',
+    title: '커팅 POP · A4 2장 이어붙이기 초대형 (1개 · 약 39×27cm)',
+    shortLabel: 'A4×2장 초대형(1개)',
+    dimLabel: 'A4 세로 2장 합침 (420×297mm)',
+    sub: 'A4 프린터만 있을 때 A3 초대형 커팅 1개를 2장으로 분할 인쇄',
+    detail: 'A3 프린터 없이도 일반 A4 용지 2장에 좌·우 절반을 분할 인쇄해 이어붙이면 약 39×27cm 초대형 커팅 POP가 완성됩니다.',
+  },
+  {
+    id: 'CUTTING_A4_1UP',
+    title: '커팅 POP · A4 1장 풀사이즈 특대형 (1개 · 약 27×19cm)',
+    shortLabel: '커팅 A4 특대형(1개)',
+    dimLabel: 'A4 가로 1장 전체 · 약 27×19cm',
+    sub: '일반 A4 프린터 한 장에 꽉 차게 뽑는 큼직한 특대형 주력 토퍼',
+    detail: 'A4 가로 한 장 전체에 팝아트 다이컷 커팅 엠블럼 1개를 큼직한 특대형(약 27×19cm)으로 출력합니다.',
+  },
+  {
+    id: 'CUTTING_A3_2UP',
+    title: '커팅 POP · A3 2분할 특대형 (2개 · 개당 약 27×19cm)',
+    shortLabel: '커팅 A3 2분할(특대)',
+    dimLabel: 'A3 1장 · 상·하 2개 (약 27×19cm)',
+    sub: '대형 TV·냉장고·워시타워 상단 토퍼 2개를 한 번에 특대형 출력',
+    detail: 'A3 세로 한 장을 위·아래 2칸으로 나눠 A4 풀사이즈급 특대형 커팅 POP 2개를 한 번에 출력합니다.',
+  },
+  {
+    id: 'CUTTING_A4_2UP',
+    title: '커팅 POP · A4 2분할 대형 (2개 · 개당 약 19×13cm)',
+    shortLabel: '커팅 A4 2분할(대형)',
+    dimLabel: 'A4 1장 · 상·하 2개 (약 19×13cm)',
+    sub: '세탁건조기·냉장고·에어컨 전면 부착에 가장 인기 있는 대형 2구',
+    detail: 'A4 세로 한 장에 큼직한 대형 팝아트 다이컷 커팅 POP 2개(개당 약 19×13cm)를 여유 있게 출력합니다.',
   },
   {
     id: 'CUTTING_A3_4UP',
-    title: '커팅 POP · A3 4분할 (특대형 대형가전 4개)',
+    title: '커팅 POP · A3 4분할 대형 (4개 · 개당 약 19×13cm)',
     shortLabel: '커팅 A3 4분할',
-    dimLabel: 'A3 1장 · 2×2 특대형 4개',
-    sub: '85인치 TV · 4도어 냉장고 · 워시타워 원거리 강조용',
-    detail: 'A3 한 장에 멀리서도 한눈에 튀는 특대형 팝아트 커팅 POP 4개를 큼직하게 출력합니다.',
+    dimLabel: 'A3 1장 · 2×2 대형 4개',
+    sub: '85인치 TV · 4도어 냉장고 · 워시타워 원거리 강조용 4구',
+    detail: 'A3 한 장에 멀리서도 한눈에 튀는 대형 팝아트 커팅 POP 4개를 큼직하게 출력합니다.',
+  },
+  {
+    id: 'CUTTING_A4_4UP',
+    title: '커팅 POP · A4 4분할 중형 (4개 · 개당 약 13×9.5cm)',
+    shortLabel: '커팅 A4 4분할',
+    dimLabel: 'A4 1장 · 2×2 중형 4개',
+    sub: '일반 A4 프린터로 뽑는 실속 주력 가전 모서리 커팅',
+    detail: 'A4 한 장에 팝아트 다이컷 커팅 POP 4개를 오릴 점선과 함께 출력합니다.',
   },
   {
     id: 'CUTTING_A3_6UP',
-    title: '커팅 POP · A3 6분할 (본사 ISP 130mm 표준 6개)',
+    title: '커팅 POP · A3 6분할 표준 (6개 · 본사 ISP 13cm급)',
     shortLabel: '커팅 A3 6분할',
-    dimLabel: 'A3 1장 · 130×130mm 6개',
+    dimLabel: 'A3 1장 · 130×130mm급 6개',
     sub: '본사 ISP 17p 공식 표준 규격 · 오릴선+1/3 부착가이드',
     detail: '본사 가이드 표준인 A3 6분할(130×130mm급) 팝아트 다이컷 커팅 POP 6개를 한 장에 출력합니다.',
+  },
+  {
+    id: 'CUTTING_A4_6UP',
+    title: '커팅 POP · A4 6분할 소형 (6개 · 개당 약 9×8cm)',
+    shortLabel: '커팅 A4 6분할',
+    dimLabel: 'A4 1장 · 2×3 소형 6개',
+    sub: '밥솥·주방·생활소형 코너에 딱 맞는 A4 알뜰 6분할',
+    detail: 'A4 한 장에 소형·주방가전 모서리용 팝아트 다이컷 커팅 POP 6개를 알차게 모아 출력합니다.',
   },
   {
     id: 'TV_16_9',
@@ -2230,4 +2275,86 @@ export function resolvePrimaryCategoryForSpec(spec: StorePopSpec): PopPrimaryCat
     return spec.pkg?.saleMode === 'sub' ? 'sub_set' : 'general_set';
   }
   return spec.singleSaleKind === 'sub' ? 'sub_single' : 'general_single';
+}
+
+/**
+ * 한국 매장 POP 가격 문자열을 원(KRW) 단위 숫자로 유연하게 파싱
+ * - '419만원' -> 4_190_000 / '54.9만원' -> 549_000
+ * - '3,740,000원' / '64,900원' -> 3_740_000 / 64_900
+ * - '374' (단품 만원 축약 입력) -> 3_740_000
+ */
+export function parseFlexibleKoreanPriceWon(raw?: string | null): number {
+  const txt = String(raw || '').trim();
+  if (!txt) return 0;
+
+  // '억' + '만' 복합 또는 '만원'/'만' 단위 명시
+  const eokMatch = txt.match(/([0-9]+(?:\.[0-9]+)?)\s*억/);
+  const manMatch = txt.match(/([0-9,]+(?:\.[0-9]+)?)\s*만(?:원)?/);
+  if (eokMatch || manMatch) {
+    const eokVal = eokMatch ? parseFloat(eokMatch[1]) * 100_000_000 : 0;
+    const manVal = manMatch ? parseFloat(manMatch[1].replace(/,/g, '')) * 10_000 : 0;
+    const sum = Math.round(eokVal + manVal);
+    return Number.isFinite(sum) && sum > 0 ? sum : 0;
+  }
+
+  // '천원' 명시
+  const cheonMatch = txt.match(/([0-9,]+(?:\.[0-9]+)?)\s*천원/);
+  if (cheonMatch) {
+    const v = Math.round(parseFloat(cheonMatch[1].replace(/,/g, '')) * 1_000);
+    return Number.isFinite(v) && v > 0 ? v : 0;
+  }
+
+  // 숫자만 추출
+  const numMatch = txt.replace(/,/g, '').match(/[0-9]+(?:\.[0-9]+)?/);
+  if (!numMatch) return 0;
+  const n = parseFloat(numMatch[0]);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+
+  // '원'이 명시되어 있거나 10,000 이상이면 원(KRW) 단위로 해석, 그 외(예: '374', '54.9')는 만원 축약 단위로 해석
+  if (/원/.test(txt) || n >= 10_000) {
+    return Math.round(n);
+  }
+  return Math.round(n * 10_000);
+}
+
+/**
+ * 취소선 기준가(정가/출고가)가 실제 행사가보다 엄격히 높은 정상 할인 상태인지 검증
+ * - 기준가가 비어 있거나, 행사가보다 싸거나 같으면(base <= sale) 절대 취소선 가격을 표시하지 않음!
+ */
+export function isValidHigherBasePrice(
+  baseRaw?: string | null,
+  saleRaw?: string | null
+): boolean {
+  const baseTxt = String(baseRaw || '').trim();
+  const saleTxt = String(saleRaw || '').trim();
+  if (!baseTxt) return false;
+  if (!saleTxt) return false;
+
+  const baseWon = parseFlexibleKoreanPriceWon(baseTxt);
+  const saleWon = parseFlexibleKoreanPriceWon(saleTxt);
+  if (baseWon <= 0 || saleWon <= 0) return false;
+  return baseWon > saleWon;
+}
+
+/**
+ * AI 제품 스펙/요약 검색 결과에 인터넷 최저가·출고가·판매가 등 가격 문구가 섞여 들어오면 완전 제거
+ */
+export function stripPriceTokensFromSpecText(raw?: string | null): string {
+  const txt = String(raw || '').trim();
+  if (!txt) return '';
+  // 숫자 천단위 콤마(4,190,000원)가 먼저 지워지도록 전체 문자열에서 가격 표현을 선제 제거한 뒤 구분자(,·|)로 정리 ('/'는 25kg / 20kg 보존)
+  const preCleaned = txt
+    .replace(
+      /(?:인터넷|온라인|다나와|네이버|쿠팡|공식)?\s*(?:최저가|출고가|판매가|정가|할인가|행사가|구독가|구독료|가격|금액|시세)\s*[:：~약]?\s*[0-9,]+(?:\.[0-9]+)?\s*(?:만원|만\s*원|천원|원)?/gi,
+      ''
+    )
+    .replace(/(?:약|최저|월)\s*[0-9,]+(?:\.[0-9]+)?\s*(?:만원|만\s*원|원)/gi, '')
+    .replace(/[1-9][0-9]{0,3}(?:,[0-9]{3})+\s*원/g, '')
+    .replace(/[1-9][0-9]{1,3}(?:\.[0-9]+)?\s*만\s*원/g, '');
+
+  const parts = preCleaned
+    .split(/[,·|\n]+/)
+    .map((seg) => seg.trim())
+    .filter((seg) => seg.length > 0 && !/^(?:최저가|출고가|판매가|정가|가격)$/i.test(seg));
+  return parts.join(', ');
 }

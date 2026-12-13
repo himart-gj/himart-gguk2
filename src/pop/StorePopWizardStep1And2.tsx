@@ -52,7 +52,9 @@ import {
   cutoutUploadedFile,
   estimateApplianceBaseWidth,
   getActiveVariantForSpec,
+  isValidHigherBasePrice,
   normalizePackageSubPeriod,
+  stripPriceTokensFromSpecText,
   resolvePrimaryCategoryForSpec,
   StorePopFormat,
   StorePopSpec,
@@ -509,6 +511,9 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
           <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#191F28] dark:text-white">
             <Palette className="w-3.5 h-3.5 text-[#E60012]" />
             <span>③ AI 색감 조합 & 세밀 수동 색상</span>
+            <span className="px-1.5 py-0.5 rounded-md bg-[#EFF6FF] dark:bg-blue-500/20 text-[#1B64DA] dark:text-blue-300 text-[9.5px] font-black">
+              60·30·10 조색기준
+            </span>
           </span>
           <div className="flex items-center gap-1">
             {colorHistory.length > 0 && (
@@ -863,18 +868,27 @@ export const StorePopWizardStep2: React.FC<StorePopWizardStep2Props> = ({
       try {
         const res = await fetchModelCutoutWithAi(q);
         setSpec((prev) => {
-          const nextModels = prev.compare.models.map((m, i) =>
-            i === mIdx
-              ? {
-                  ...m,
-                  brand: res.brandCat ? res.brandCat.split(' ')[0] : m.brand,
-                  modelName: res.productName || m.modelName || q,
-                  modelCode: res.modelCode || m.modelCode,
-                  customImg: res.cutoutDataUrl || m.customImg,
-                  summaryChips: res.specs || m.summaryChips,
-                }
-              : m
-          );
+          const nextModels = prev.compare.models.map((m, i) => {
+            if (i !== mIdx) return m;
+            const prevCode = (m.modelCode || '').trim().toUpperCase();
+            const nextCode = (res.modelCode || m.modelCode || '').trim().toUpperCase();
+            const modelChanged = Boolean(prevCode && nextCode && prevCode !== nextCode);
+            const keepBase =
+              !modelChanged && isValidHigherBasePrice(m.basePriceText, m.salePriceText)
+                ? m.basePriceText
+                : '';
+            return {
+              ...m,
+              brand: res.brandCat ? res.brandCat.split(' ')[0] : m.brand,
+              modelName:
+                stripPriceTokensFromSpecText(res.productName) || m.modelName || q,
+              modelCode: res.modelCode || m.modelCode,
+              customImg: res.cutoutDataUrl || m.customImg,
+              summaryChips:
+                stripPriceTokensFromSpecText(res.specs) || m.summaryChips,
+              basePriceText: keepBase,
+            };
+          });
           return {
             ...prev,
             compare: { ...prev.compare, models: nextModels },
@@ -1133,6 +1147,60 @@ export const StorePopWizardStep2: React.FC<StorePopWizardStep2Props> = ({
                   className={inputCls}
                 />
               </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[10.5px] font-extrabold text-[#6B7684] dark:text-slate-400">
+                  취소선 정가/기준가 (선택 · 비우면 행사가만 깔끔하게 표시)
+                </label>
+                {Boolean(m.basePriceText && m.basePriceText.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSpec((prev) => ({
+                        ...prev,
+                        compare: {
+                          ...prev.compare,
+                          models: prev.compare.models.map((it, i) =>
+                            i === idx ? { ...it, basePriceText: '' } : it
+                          ),
+                        },
+                      }))
+                    }
+                    className="text-[10px] font-black text-[#E60012] underline cursor-pointer"
+                  >
+                    기준가 지우기 ×
+                  </button>
+                )}
+              </div>
+              <input
+                type="text"
+                value={m.basePriceText || ''}
+                onChange={(e) =>
+                  setSpec((prev) => ({
+                    ...prev,
+                    compare: {
+                      ...prev.compare,
+                      models: prev.compare.models.map((it, i) =>
+                        i === idx ? { ...it, basePriceText: e.target.value } : it
+                      ),
+                    },
+                  }))
+                }
+                placeholder="비워두면 미표시 (행사가보다 높을 때만 취소선 노출)"
+                className={inputCls}
+              />
+              {Boolean(
+                m.basePriceText &&
+                  m.basePriceText.trim() &&
+                  m.salePriceText &&
+                  !isValidHigherBasePrice(m.basePriceText, m.salePriceText)
+              ) && (
+                <p className="mt-1 text-[10px] font-extrabold text-[#D97706]">
+                  ※ 행사가보다 낮거나 같은 기준가는 POP에 노출되지 않도록 자동 차단됩니다.
+                </p>
+              )}
             </div>
           </div>
         ))}

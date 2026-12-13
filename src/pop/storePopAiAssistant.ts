@@ -15,11 +15,14 @@ import {
   pickAiShuffledPalette,
   PopColorConfig,
   PopInteriorMood,
+  sanitizeAndValidatePopPalette,
   synthesizePromptMoodPalette,
 } from './storePopPaletteAndTypo';
 import {
+  isValidHigherBasePrice,
   resolvePrimaryCategoryForSpec,
   StorePopSpec,
+  stripPriceTokensFromSpecText,
 } from './storePopStudioConfig';
 
 function extractJsonFromText<T>(raw: string): T | null {
@@ -68,20 +71,23 @@ export async function generateAiColorPaletteForSpec(params: {
         spec.pkg.title ||
         '가전 매장 POP';
 
-      const prompt = `당신은 백화점 플래그십 가전 매장 수석 컬러 디렉터입니다.
+      const prompt = `당신은 신세계·롯데백화점 플래그십 가전 매장 수석 VMD 컬러 디렉터입니다.
 사용자 분위기 요청: "${trimmedPrompt}"
 현재 POP 종류: "${cat}", 상품/주제: "${productHint}"
 
-위 분위기가 확연하게 느껴지면서도 글자 가독성(명도 대비 4.5:1 이상)이 완벽한 6슬롯 HEX 색상 조합을 JSON으로만 출력하세요:
+반드시 아래 [60-30-10 리테일 조색 3대 기준]을 엄격히 지켜 6슬롯 HEX 색상 조합을 JSON으로만 출력하세요:
+1. 60% 바탕(bgColor/cardColor): 라이트 모드는 채도가 낮은 깨끗한 갤러리 화이트/아이보리(명도 93% 이상) 바탕에 순백(#FFFFFF) 카드를 쓰고, 다크 모드는 깊이 있는 저채도 다크(명도 15% 이하)만 사용하세요. 촌스러운 형광/파스텔 바탕은 절대 금지합니다.
+2. 최대 2색 유채색 규율: 상단 하이마트 레드 로고와 충돌하지 않도록 메인 브랜드색(headerColor)과 가격 포인트색(priceColor) 외에 제3·제4의 무지개색을 섞지 마세요.
+3. 가격(priceColor) 가독성: 라이트 카드 위에서는 크림슨 레드(#E60012/#C8102E) 또는 로얄 코발트(#1D4ED8)/버밀리온(#C2410C) 계열, 다크 카드 위에서는 골드(#FACC15/#FDE047) 계열로 명도 대비 5.0:1 이상을 확보하세요.
 {
   "paletteName": "한국어 배색 이름 (16자 이내)",
   "mood": "stone 또는 objet 또는 impact 또는 pop_trend",
-  "bgColor": "#RRGGBB (전체 바탕 배경)",
-  "cardColor": "#RRGGBB (내부 카드·무대 배경, 바탕과 조화롭게 구분)",
-  "headerColor": "#RRGGBB (상단 헤더바·입체 외곽선·강조 박스)",
-  "titleColor": "#RRGGBB (바탕 위에서 선명하게 읽히는 대제목 글자색)",
-  "priceColor": "#RRGGBB (카드 위에서 가장 강렬하게 튀는 가격·핵심 강조색)",
-  "accentColor": "#RRGGBB (왕관·리본·배지 포인트 보조색)"
+  "bgColor": "#RRGGBB",
+  "cardColor": "#RRGGBB",
+  "headerColor": "#RRGGBB",
+  "titleColor": "#RRGGBB",
+  "priceColor": "#RRGGBB",
+  "accentColor": "#RRGGBB"
 }`;
 
       const models = [...GEMINI_MODELS, 'gemini-2.5-flash'];
@@ -111,7 +117,7 @@ export async function generateAiColorPaletteForSpec(params: {
                 ? parsed.mood
                 : mood || 'pop_trend';
             return {
-              colorConfig: {
+              colorConfig: sanitizeAndValidatePopPalette({
                 overrideEnabled: true,
                 mood: validMood,
                 paletteId: 'ai_gemini_' + Date.now().toString(36),
@@ -124,7 +130,7 @@ export async function generateAiColorPaletteForSpec(params: {
                 accentColor: normalizeHex6(parsed.accentColor || parsed.headerColor, '#F59E0B'),
                 autoContrast: true,
                 manualSlots: {},
-              },
+              }),
               usedGemini: true,
             };
           }
@@ -426,7 +432,12 @@ export async function fetchCompareModelsSpecsWithAi(params: {
   let nextTitle = compare.boardTitle;
   let nextSubtitle = compare.boardSubtitle;
   let nextRowLabels: [string, string, string, string, string] = [...compare.specRowLabels];
-  const nextModels: CompareModelColumn[] = compare.models.map((m) => ({ ...m }));
+  const nextModels: CompareModelColumn[] = compare.models.map((m) => ({
+    ...m,
+    basePriceText: isValidHigherBasePrice(m.basePriceText, m.salePriceText)
+      ? m.basePriceText
+      : '',
+  }));
 
   const apiKey = await ensureEffectiveGeminiApiKey();
   if (apiKey) {
@@ -441,6 +452,7 @@ export async function fetchCompareModelsSpecsWithAi(params: {
 
       const prompt = `당신은 롯데하이마트 가전 매장의 수석 상품 비교 큐레이터입니다.
 다음 ${activeModels.length}개 비교 대상 모델을 분석하여, 해당 품목에 딱 맞는 비교항목 5줄과 각 모델별 실제 핵심 스펙·추천 대상을 한국어 JSON으로만 작성하세요.
+절대 금지 규칙: 인터넷 최저가·출고가·판매가·할인가 등 가격(원/만원) 숫자는 절대 검색하거나 스펙·칩·제목 어디에도 포함하지 마세요(매장 행사가만 별도 입력함).
 
 ${modelListPrompt}
 
@@ -514,15 +526,16 @@ ${modelListPrompt}
               nextModels[i] = {
                 ...nextModels[i],
                 brand: pm.brand || nextModels[i].brand,
-                modelName: pm.modelName || nextModels[i].modelName,
+                modelName: stripPriceTokensFromSpecText(pm.modelName) || nextModels[i].modelName,
                 modelCode: pm.modelCode || nextModels[i].modelCode,
-                summaryChips: pm.summaryChips || nextModels[i].summaryChips,
+                summaryChips:
+                  stripPriceTokensFromSpecText(pm.summaryChips) || nextModels[i].summaryChips,
                 specValues: [
-                  sv[0] || nextModels[i].specValues[0] || '',
-                  sv[1] || nextModels[i].specValues[1] || '',
-                  sv[2] || nextModels[i].specValues[2] || '',
-                  sv[3] || nextModels[i].specValues[3] || '',
-                  sv[4] || nextModels[i].specValues[4] || '',
+                  stripPriceTokensFromSpecText(sv[0]) || nextModels[i].specValues[0] || '',
+                  stripPriceTokensFromSpecText(sv[1]) || nextModels[i].specValues[1] || '',
+                  stripPriceTokensFromSpecText(sv[2]) || nextModels[i].specValues[2] || '',
+                  stripPriceTokensFromSpecText(sv[3]) || nextModels[i].specValues[3] || '',
+                  stripPriceTokensFromSpecText(sv[4]) || nextModels[i].specValues[4] || '',
                 ],
                 winnerRows: Array.isArray(pm.winnerRows)
                   ? pm.winnerRows.filter((n) => n >= 0 && n <= 4)

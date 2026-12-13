@@ -26,6 +26,8 @@ import { fetchModelCutoutWithAi } from './storePopAiCutout';
 import {
   buildCompanionCuttingFromCompare,
   CuttingPopStyleCode,
+  CuttingSheetGridKind,
+  estimateCuttingBadgePhysicalCm,
   SOLUTION_EXP_PRESETS,
 } from './storePopIspConfig';
 import {
@@ -1004,60 +1006,281 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
         </div>
       )}
 
-      {/* 커팅 POP 전용: [칸별 서로 다른 문구 모아 찍기] vs [전체 동일 복사] + 칸별 에디터 */}
+      {/* 커팅 POP 전용: 출력 크기(초대형 1구 ~ 소형 6구) & 자유 크기 배율(50%~160%) + 칸별 에디터 */}
       {activeCat === 'cutting' ? (
         <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2.5">
-          <div className="grid grid-cols-2 gap-1.5">
-            {(
-              [
-                { id: 'individual', label: '칸별 각각 다르게 구성' },
-                { id: 'duplicate_first', label: '1번 칸으로 전체 동일 복사' },
-              ] as const
-            ).map((fm) => (
-              <button
-                key={fm.id}
-                type="button"
-                onClick={() =>
-                  setSpec((prev) => ({
-                    ...prev,
-                    cutting: { ...prev.cutting, fillMode: fm.id },
-                  }))
-                }
-                className={`py-2 px-2 rounded-xl text-[11px] font-black border cursor-pointer ${
-                  (spec.cutting.fillMode || 'individual') === fm.id
-                    ? 'bg-[#E60012] text-white border-[#E60012]'
-                    : 'bg-[#F8FAFC] dark:bg-slate-800 text-[#4E5968] border-[#D1D6DB]'
-                }`}
-              >
-                {fm.label}
-              </button>
-            ))}
-          </div>
+          {(() => {
+            const curScalePct = spec.cutting.badgeScalePct ?? 100;
+            const curGrid: CuttingSheetGridKind =
+              spec.fmt === 'CUTTING_A4_1UP' ||
+              spec.fmt === 'CUTTING_A3_1UP' ||
+              spec.fmt === 'CUTTING_A3_SPLIT_A4_2UP'
+                ? '1up'
+                : spec.fmt === 'CUTTING_A4_2UP' || spec.fmt === 'CUTTING_A3_2UP'
+                ? '2up'
+                : spec.fmt === 'CUTTING_A4_4UP' || spec.fmt === 'CUTTING_A3_4UP'
+                ? '4up'
+                : spec.fmt === 'CUTTING_A4_6UP' || spec.fmt === 'CUTTING_A3_6UP'
+                ? '6up'
+                : spec.cutting.sheetGrid || '6up';
+            const slotCount =
+              curGrid === '1up' ? 1 : curGrid === '2up' ? 2 : curGrid === '4up' ? 4 : 6;
+            const safeCellIdx = slotCount === 1 ? 0 : Math.min(activeCutCellIdx, slotCount - 1);
+            const activeItemScale = spec.cutting.badges[safeCellIdx]?.scalePct ?? 100;
+            const phys = estimateCuttingBadgePhysicalCm(
+              spec.fmt,
+              curGrid,
+              curScalePct,
+              activeItemScale
+            );
 
-          {(spec.cutting.fillMode || 'individual') === 'individual' && (
-            <div className="grid grid-cols-6 gap-1">
-              {[0, 1, 2, 3, 4, 5].map((idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setActiveCutCellIdx(idx)}
-                  className={`py-1.5 rounded-lg text-[11px] font-black border cursor-pointer ${
-                    activeCutCellIdx === idx
-                      ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28]'
-                      : 'bg-[#F8FAFC] dark:bg-slate-800 text-[#4E5968] border-[#D1D6DB]'
-                  }`}
-                >
-                  {idx + 1}번칸
-                </button>
-              ))}
-            </div>
-          )}
+            const applyQuickCuttingSize = (fmtId: StorePopFormat, grid: CuttingSheetGridKind) => {
+              setSpec((prev) => ({
+                ...prev,
+                fmt: fmtId,
+                cutting: {
+                  ...prev.cutting,
+                  sheetGrid: grid,
+                },
+              }));
+              if (grid === '1up') setActiveCutCellIdx(0);
+            };
+
+            return (
+              <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#CBD5E1] dark:border-slate-700 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11.5px] font-black text-[#191F28] dark:text-white">
+                    📐 커팅 출력 크기 · 배지 확대/축소
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-[#191F28] text-[#FACC15] text-[10px] font-black">
+                    약 {phys.widthCm} × {phys.heightCm}cm ({phys.paperSummary})
+                  </span>
+                </div>
+
+                {/* 원클릭 크기 규격 프리셋 (소형 6개 ~ 초대형 1개까지 한 번에!) */}
+                <div className="grid grid-cols-3 gap-1">
+                  {[
+                    {
+                      label: '초대형 1개 (A3)',
+                      sub: '약 38×27cm',
+                      fmt: 'CUTTING_A3_1UP' as StorePopFormat,
+                      grid: '1up' as CuttingSheetGridKind,
+                    },
+                    {
+                      label: '초대형 (A4×2장)',
+                      sub: 'A4프린터 합침',
+                      fmt: 'CUTTING_A3_SPLIT_A4_2UP' as StorePopFormat,
+                      grid: '1up' as CuttingSheetGridKind,
+                    },
+                    {
+                      label: '특대형 1개 (A4)',
+                      sub: '약 27×19cm',
+                      fmt: 'CUTTING_A4_1UP' as StorePopFormat,
+                      grid: '1up' as CuttingSheetGridKind,
+                    },
+                    {
+                      label: '특대 2개 (A3)',
+                      sub: '약 27×19cm',
+                      fmt: 'CUTTING_A3_2UP' as StorePopFormat,
+                      grid: '2up' as CuttingSheetGridKind,
+                    },
+                    {
+                      label: '대형 2개 (A4)',
+                      sub: '약 19×13cm',
+                      fmt: 'CUTTING_A4_2UP' as StorePopFormat,
+                      grid: '2up' as CuttingSheetGridKind,
+                    },
+                    {
+                      label: '대형 4개 (A3)',
+                      sub: '약 14×16cm',
+                      fmt: 'CUTTING_A3_4UP' as StorePopFormat,
+                      grid: '4up' as CuttingSheetGridKind,
+                    },
+                    {
+                      label: '중형 4개 (A4)',
+                      sub: '약 10×11cm',
+                      fmt: 'CUTTING_A4_4UP' as StorePopFormat,
+                      grid: '4up' as CuttingSheetGridKind,
+                    },
+                    {
+                      label: '표준 6개 (A3)',
+                      sub: '본사 13cm급',
+                      fmt: 'CUTTING_A3_6UP' as StorePopFormat,
+                      grid: '6up' as CuttingSheetGridKind,
+                    },
+                    {
+                      label: '소형 6개 (A4)',
+                      sub: '약 9×8cm',
+                      fmt: 'CUTTING_A4_6UP' as StorePopFormat,
+                      grid: '6up' as CuttingSheetGridKind,
+                    },
+                  ].map((opt) => {
+                    const active = spec.fmt === opt.fmt;
+                    return (
+                      <button
+                        key={opt.fmt}
+                        type="button"
+                        onClick={() => applyQuickCuttingSize(opt.fmt, opt.grid)}
+                        className={`p-1.5 rounded-lg border text-left transition cursor-pointer ${
+                          active
+                            ? 'bg-[#E60012] text-white border-[#E60012]'
+                            : 'bg-white dark:bg-slate-900 text-[#191F28] dark:text-slate-100 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
+                        }`}
+                      >
+                        <div className="text-[10.5px] font-black leading-tight truncate">
+                          {opt.label}
+                        </div>
+                        <div
+                          className={`text-[9.5px] font-bold truncate ${
+                            active ? 'text-amber-200' : 'text-[#6B7684] dark:text-slate-400'
+                          }`}
+                        >
+                          {opt.sub}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 전체 배지 크기 자유 배율 슬라이더 (50% ~ 160%) */}
+                <div className="pt-1 space-y-1">
+                  <div className="flex items-center justify-between text-[10.5px] font-extrabold">
+                    <span>전체 커팅 크기 미세 조절 ({curScalePct}%)</span>
+                    <div className="flex items-center gap-1">
+                      {[75, 100, 115, 130, 145].map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() =>
+                            setSpec((prev) => ({
+                              ...prev,
+                              cutting: { ...prev.cutting, badgeScalePct: pct },
+                            }))
+                          }
+                          className={`px-1.5 py-0.5 rounded text-[9.5px] font-black border cursor-pointer ${
+                            curScalePct === pct
+                              ? 'bg-[#191F28] text-white border-[#191F28]'
+                              : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#D1D6DB]'
+                          }`}
+                        >
+                          {pct}%
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min={50}
+                    max={160}
+                    step={2}
+                    value={curScalePct}
+                    onChange={(e) =>
+                      setSpec((prev) => ({
+                        ...prev,
+                        cutting: { ...prev.cutting, badgeScalePct: Number(e.target.value) },
+                      }))
+                    }
+                    className="w-full accent-[#E60012] cursor-pointer"
+                  />
+                </div>
+              </div>
+            );
+          })()}
 
           {(() => {
+            const curGrid: CuttingSheetGridKind =
+              spec.fmt === 'CUTTING_A4_1UP' ||
+              spec.fmt === 'CUTTING_A3_1UP' ||
+              spec.fmt === 'CUTTING_A3_SPLIT_A4_2UP'
+                ? '1up'
+                : spec.fmt === 'CUTTING_A4_2UP' || spec.fmt === 'CUTTING_A3_2UP'
+                ? '2up'
+                : spec.fmt === 'CUTTING_A4_4UP' || spec.fmt === 'CUTTING_A3_4UP'
+                ? '4up'
+                : spec.fmt === 'CUTTING_A4_6UP' || spec.fmt === 'CUTTING_A3_6UP'
+                ? '6up'
+                : spec.cutting.sheetGrid || '6up';
+            const slotCount =
+              curGrid === '1up' ? 1 : curGrid === '2up' ? 2 : curGrid === '4up' ? 4 : 6;
+            if (slotCount <= 1) return null;
+            return (
+              <>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { id: 'individual', label: '칸별 각각 다르게 구성' },
+                      { id: 'duplicate_first', label: '1번 칸으로 전체 동일 복사' },
+                    ] as const
+                  ).map((fm) => (
+                    <button
+                      key={fm.id}
+                      type="button"
+                      onClick={() =>
+                        setSpec((prev) => ({
+                          ...prev,
+                          cutting: { ...prev.cutting, fillMode: fm.id },
+                        }))
+                      }
+                      className={`py-2 px-2 rounded-xl text-[11px] font-black border cursor-pointer ${
+                        (spec.cutting.fillMode || 'individual') === fm.id
+                          ? 'bg-[#E60012] text-white border-[#E60012]'
+                          : 'bg-[#F8FAFC] dark:bg-slate-800 text-[#4E5968] border-[#D1D6DB]'
+                      }`}
+                    >
+                      {fm.label}
+                    </button>
+                  ))}
+                </div>
+
+                {(spec.cutting.fillMode || 'individual') === 'individual' && (
+                  <div
+                    className={`grid gap-1 ${
+                      slotCount === 2
+                        ? 'grid-cols-2'
+                        : slotCount === 4
+                        ? 'grid-cols-4'
+                        : 'grid-cols-6'
+                    }`}
+                  >
+                    {Array.from({ length: slotCount }, (_, idx) => idx).map((idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setActiveCutCellIdx(idx)}
+                        className={`py-1.5 rounded-lg text-[11px] font-black border cursor-pointer ${
+                          Math.min(activeCutCellIdx, slotCount - 1) === idx
+                            ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28]'
+                            : 'bg-[#F8FAFC] dark:bg-slate-800 text-[#4E5968] border-[#D1D6DB]'
+                        }`}
+                      >
+                        {idx + 1}번칸
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            );
+          })()}
+
+          {(() => {
+            const curGrid: CuttingSheetGridKind =
+              spec.fmt === 'CUTTING_A4_1UP' ||
+              spec.fmt === 'CUTTING_A3_1UP' ||
+              spec.fmt === 'CUTTING_A3_SPLIT_A4_2UP'
+                ? '1up'
+                : spec.fmt === 'CUTTING_A4_2UP' || spec.fmt === 'CUTTING_A3_2UP'
+                ? '2up'
+                : spec.fmt === 'CUTTING_A4_4UP' || spec.fmt === 'CUTTING_A3_4UP'
+                ? '4up'
+                : spec.fmt === 'CUTTING_A4_6UP' || spec.fmt === 'CUTTING_A3_6UP'
+                ? '6up'
+                : spec.cutting.sheetGrid || '6up';
+            const slotCount =
+              curGrid === '1up' ? 1 : curGrid === '2up' ? 2 : curGrid === '4up' ? 4 : 6;
             const targetIdx =
-              (spec.cutting.fillMode || 'individual') === 'duplicate_first'
+              slotCount === 1 || (spec.cutting.fillMode || 'individual') === 'duplicate_first'
                 ? 0
-                : activeCutCellIdx;
+                : Math.min(activeCutCellIdx, slotCount - 1);
             const b = spec.cutting.badges[targetIdx] || spec.cutting.badges[0];
             const effStyle =
               b.styleOverride || (spec.cuttingVariant as CuttingPopStyleCode) || 'A';
@@ -1121,6 +1344,56 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                         </button>
                       ))}
                     </div>
+                  </div>
+                </div>
+
+                {/* 이 칸 개별 배지 크기 & 기울기 미세 조절 */}
+                <div className="grid grid-cols-2 gap-2 px-2 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E5E8EB] dark:border-slate-700">
+                  <div>
+                    <div className="flex items-center justify-between text-[10px] font-extrabold">
+                      <span>이 칸 개별 크기 ({b.scalePct ?? 100}%)</span>
+                      {(b.scalePct ?? 100) !== 100 && (
+                        <button
+                          type="button"
+                          onClick={() => patchBadge({ scalePct: 100 })}
+                          className="text-[#1B64DA] underline cursor-pointer"
+                        >
+                          100%
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="range"
+                      min={55}
+                      max={155}
+                      step={5}
+                      value={b.scalePct ?? 100}
+                      onChange={(e) => patchBadge({ scalePct: Number(e.target.value) })}
+                      className="w-full accent-[#1B64DA] cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between text-[10px] font-extrabold">
+                      <span>기울기 각도 ({b.tiltDeg ?? -5}°)</span>
+                      {(b.tiltDeg ?? -5) !== -5 && (
+                        <button
+                          type="button"
+                          onClick={() => patchBadge({ tiltDeg: -5 })}
+                          className="text-[#1B64DA] underline cursor-pointer"
+                        >
+                          기본
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="range"
+                      min={-16}
+                      max={16}
+                      step={1}
+                      value={b.tiltDeg ?? -5}
+                      onChange={(e) => patchBadge({ tiltDeg: Number(e.target.value) })}
+                      className="w-full accent-[#1B64DA] cursor-pointer"
+                    />
                   </div>
                 </div>
 
@@ -1605,8 +1878,14 @@ export const StorePopWizardStep5: React.FC<StorePopWizardStep5Props> = ({
 
   const handleSelectFmt = (fmtId: StorePopFormat) => {
     setSpec((prev) => {
-      const nextGrid =
-        fmtId === 'CUTTING_A4_4UP' || fmtId === 'CUTTING_A3_4UP'
+      const nextGrid: CuttingSheetGridKind =
+        fmtId === 'CUTTING_A4_1UP' ||
+        fmtId === 'CUTTING_A3_1UP' ||
+        fmtId === 'CUTTING_A3_SPLIT_A4_2UP'
+          ? '1up'
+          : fmtId === 'CUTTING_A4_2UP' || fmtId === 'CUTTING_A3_2UP'
+          ? '2up'
+          : fmtId === 'CUTTING_A4_4UP' || fmtId === 'CUTTING_A3_4UP'
           ? '4up'
           : fmtId === 'CUTTING_A4_6UP' || fmtId === 'CUTTING_A3_6UP'
           ? '6up'
@@ -1707,41 +1986,96 @@ export const StorePopWizardStep5: React.FC<StorePopWizardStep5Props> = ({
           </div>
         )}
 
-        {/* 커팅 POP 전용 오릴 점선 & 모서리 1/3 돌출 가이드 스위치 */}
+        {/* 커팅 POP 전용 배지 전체 크기 슬라이더 + 오릴 점선 · 부착선 · 상단 안내줄 여백 스위치 */}
         {activeCat === 'cutting' && (
-          <div className="pt-1 grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() =>
-                setSpec((p) => ({
-                  ...p,
-                  cutting: { ...p.cutting, showCutLine: !p.cutting.showCutLine },
-                }))
-              }
-              className={`py-2 px-2 rounded-xl text-[11px] font-black border cursor-pointer ${
-                spec.cutting.showCutLine
-                  ? 'bg-[#EFF6FF] border-[#1B64DA] text-[#1B64DA]'
-                  : 'bg-[#F8FAFC] border-[#D1D6DB] text-[#6B7684]'
-              }`}
-            >
-              ✂ 오릴 점선 {spec.cutting.showCutLine ? 'ON' : 'OFF'}
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setSpec((p) => ({
-                  ...p,
-                  cutting: { ...p.cutting, showFoldGuide: !p.cutting.showFoldGuide },
-                }))
-              }
-              className={`py-2 px-2 rounded-xl text-[11px] font-black border cursor-pointer ${
-                spec.cutting.showFoldGuide
-                  ? 'bg-[#EFF6FF] border-[#1B64DA] text-[#1B64DA]'
-                  : 'bg-[#F8FAFC] border-[#D1D6DB] text-[#6B7684]'
-              }`}
-            >
-              ▲ 돌출 부착선 {spec.cutting.showFoldGuide ? 'ON' : 'OFF'}
-            </button>
+          <div className="pt-1 space-y-2">
+            {(() => {
+              const curScalePct = spec.cutting.badgeScalePct ?? 100;
+              const phys = estimateCuttingBadgePhysicalCm(
+                spec.fmt,
+                spec.cutting.sheetGrid || '6up',
+                curScalePct,
+                spec.cutting.badges[0]?.scalePct ?? 100
+              );
+              return (
+                <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#CBD5E1] dark:border-slate-700 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-black">
+                    <span>📐 커팅 배지 출력 배율 ({curScalePct}%)</span>
+                    <span className="text-[#E60012]">
+                      실물 약 {phys.widthCm} × {phys.heightCm}cm
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={50}
+                    max={160}
+                    step={2}
+                    value={curScalePct}
+                    onChange={(e) =>
+                      setSpec((p) => ({
+                        ...p,
+                        cutting: { ...p.cutting, badgeScalePct: Number(e.target.value) },
+                      }))
+                    }
+                    className="w-full accent-[#E60012] cursor-pointer"
+                  />
+                </div>
+              );
+            })()}
+
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setSpec((p) => ({
+                    ...p,
+                    cutting: { ...p.cutting, showCutLine: !p.cutting.showCutLine },
+                  }))
+                }
+                className={`py-2 px-1.5 rounded-xl text-[10.5px] font-black border cursor-pointer ${
+                  spec.cutting.showCutLine
+                    ? 'bg-[#EFF6FF] border-[#1B64DA] text-[#1B64DA]'
+                    : 'bg-[#F8FAFC] border-[#D1D6DB] text-[#6B7684]'
+                }`}
+              >
+                ✂ 점선 {spec.cutting.showCutLine ? 'ON' : 'OFF'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSpec((p) => ({
+                    ...p,
+                    cutting: { ...p.cutting, showFoldGuide: !p.cutting.showFoldGuide },
+                  }))
+                }
+                className={`py-2 px-1.5 rounded-xl text-[10.5px] font-black border cursor-pointer ${
+                  spec.cutting.showFoldGuide
+                    ? 'bg-[#EFF6FF] border-[#1B64DA] text-[#1B64DA]'
+                    : 'bg-[#F8FAFC] border-[#D1D6DB] text-[#6B7684]'
+                }`}
+              >
+                ▲ 부착선 {spec.cutting.showFoldGuide ? 'ON' : 'OFF'}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSpec((p) => ({
+                    ...p,
+                    cutting: {
+                      ...p.cutting,
+                      hideSheetHeader: !p.cutting.hideSheetHeader,
+                    },
+                  }))
+                }
+                className={`py-2 px-1.5 rounded-xl text-[10.5px] font-black border cursor-pointer ${
+                  spec.cutting.hideSheetHeader
+                    ? 'bg-[#EFF6FF] border-[#1B64DA] text-[#1B64DA]'
+                    : 'bg-[#F8FAFC] border-[#D1D6DB] text-[#6B7684]'
+                }`}
+              >
+                여백최대 {spec.cutting.hideSheetHeader ? 'ON' : 'OFF'}
+              </button>
+            </div>
           </div>
         )}
       </section>

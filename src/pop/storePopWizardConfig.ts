@@ -271,8 +271,18 @@ export function getAllowedFormatsForCategory(
 ) {
   let ids: StorePopFormat[];
 
-  if (cat === 'cutting') {
-    ids = ['CUTTING_A4_4UP', 'CUTTING_A4_6UP', 'CUTTING_A3_4UP', 'CUTTING_A3_6UP'];
+  if (cat === 'cutting' || tpl === 'edge_cutting') {
+    ids = [
+      'CUTTING_A4_1UP',
+      'CUTTING_A4_2UP',
+      'CUTTING_A4_4UP',
+      'CUTTING_A4_6UP',
+      'CUTTING_A3_1UP',
+      'CUTTING_A3_SPLIT_A4_2UP',
+      'CUTTING_A3_2UP',
+      'CUTTING_A3_4UP',
+      'CUTTING_A3_6UP',
+    ];
   } else if (cat === 'explain') {
     ids = ['A4', 'A5_2UP', 'A3', 'A4_LANDSCAPE', 'A3_LANDSCAPE', 'A3_SPLIT_A4_2UP'];
   } else if (cat === 'compare') {

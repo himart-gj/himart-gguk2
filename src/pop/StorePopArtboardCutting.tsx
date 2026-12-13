@@ -1,5 +1,5 @@
 import React from 'react';
-import { CuttingBadgeItem, CuttingPopStyleCode } from './storePopIspConfig';
+import { CuttingBadgeItem, CuttingPopStyleCode, CuttingSheetGridKind } from './storePopIspConfig';
 import {
   ensureReadableTextOnBg,
   getContrastRatio,
@@ -50,24 +50,57 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
   const sheetVariant = ((spec.cuttingVariant as CuttingPopStyleCode) || 'A') as CuttingPopStyleCode;
   const ct = spec.cutting;
 
-  const is4Up =
-    spec.fmt === 'CUTTING_A4_4UP' ||
-    spec.fmt === 'CUTTING_A3_4UP' ||
-    (spec.fmt !== 'CUTTING_A4_6UP' &&
-      spec.fmt !== 'CUTTING_A3_6UP' &&
-      ct.sheetGrid === '4up');
+  const resolvedGrid: CuttingSheetGridKind =
+    spec.fmt === 'CUTTING_A4_1UP' ||
+    spec.fmt === 'CUTTING_A3_1UP' ||
+    spec.fmt === 'CUTTING_A3_SPLIT_A4_2UP'
+      ? '1up'
+      : spec.fmt === 'CUTTING_A4_2UP' || spec.fmt === 'CUTTING_A3_2UP'
+      ? '2up'
+      : spec.fmt === 'CUTTING_A4_4UP' || spec.fmt === 'CUTTING_A3_4UP'
+      ? '4up'
+      : spec.fmt === 'CUTTING_A4_6UP' || spec.fmt === 'CUTTING_A3_6UP'
+      ? '6up'
+      : ct.sheetGrid || '6up';
 
-  const slotCount = is4Up ? 4 : 6;
+  const slotCount =
+    resolvedGrid === '1up' ? 1 : resolvedGrid === '2up' ? 2 : resolvedGrid === '4up' ? 4 : 6;
+
   const rawBadges =
-    ct.fillMode === 'duplicate_first'
+    ct.fillMode === 'duplicate_first' || slotCount === 1
       ? Array.from({ length: slotCount }, (_, idx) => ({
           ...ct.badges[0],
           id: `dup_${idx}`,
         }))
       : ct.badges.slice(0, slotCount);
 
-  const cols = isWide ? (is4Up ? 2 : 3) : 2;
-  const rows = isWide ? 2 : is4Up ? 2 : 3;
+  const cols =
+    resolvedGrid === '1up'
+      ? 1
+      : resolvedGrid === '2up'
+      ? isWide
+        ? 2
+        : 1
+      : resolvedGrid === '4up'
+      ? 2
+      : isWide
+      ? 3
+      : 2;
+  const rows =
+    resolvedGrid === '1up'
+      ? 1
+      : resolvedGrid === '2up'
+      ? isWide
+        ? 1
+        : 2
+      : resolvedGrid === '4up'
+      ? 2
+      : isWide
+      ? 2
+      : 3;
+
+  const globalBadgeScale = Math.max(0.45, Math.min(1.65, (ct.badgeScalePct ?? 100) / 100));
+  const showHeaderGuide = !ct.hideSheetHeader && resolvedGrid !== '1up';
 
   const cc = spec.colorConfig;
   const manual = cc?.manualSlots || {};
@@ -862,6 +895,13 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
 
     const arcSpan = Math.max(150, textSpanHalf + 34);
 
+    const itemScale = Math.max(0.45, Math.min(1.65, (b.scalePct ?? 100) / 100));
+    const effectiveBadgeScale = Number((globalBadgeScale * itemScale).toFixed(3));
+    const baseSvgW =
+      resolvedGrid === '1up' ? '96%' : resolvedGrid === '2up' ? '95%' : '93%';
+    const baseSvgH =
+      resolvedGrid === '1up' ? '94%' : resolvedGrid === '2up' ? '91%' : '88%';
+
     return (
       <div
         key={`${b.id}_${cellIdx}`}
@@ -878,9 +918,11 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         <svg
           viewBox="-24 0 508 368"
           style={{
-            width: '93%',
-            height: '88%',
+            width: baseSvgW,
+            height: baseSvgH,
             overflow: 'visible',
+            transform: effectiveBadgeScale !== 1 ? `scale(${effectiveBadgeScale})` : undefined,
+            transformOrigin: 'center center',
           }}
         >
           <defs>
@@ -945,39 +987,41 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         padding: isWide ? '18px 26px' : '22px 26px',
       }}
     >
-      <div
-        className="cutting-sheet-guide-bar"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingBottom: '10px',
-          borderBottom: '1.5px dashed #CBD5E1',
-          marginBottom: '6px',
-          gap: '10px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-          <HimartOfficialCiSvg heightPx={19} />
-          <span style={{ fontSize: '13.5px', fontWeight: 900, color: '#0F172A', whiteSpace: 'nowrap' }}>
-            {spec.store.branchName ? `${spec.store.branchName} · ` : ''}팝아트 다이컷 커팅 시트 ({slotCount}분할 · 10스타일)
-          </span>
-        </div>
+      {showHeaderGuide && (
         <div
+          className="cutting-sheet-guide-bar"
           style={{
-            fontSize: '11.5px',
-            fontWeight: 800,
-            color: '#475569',
-            background: '#F1F5F9',
-            padding: '4px 12px',
-            borderRadius: '99px',
-            whiteSpace: 'nowrap',
-            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingBottom: '10px',
+            borderBottom: '1.5px dashed #CBD5E1',
+            marginBottom: '6px',
+            gap: '10px',
           }}
         >
-          ✂ 코팅 후 글자 바깥 흰 테두리(점선)를 따라 오려 상품 모서리 밖으로 튀어나오게 부착
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+            <HimartOfficialCiSvg heightPx={19} />
+            <span style={{ fontSize: '13.5px', fontWeight: 900, color: '#0F172A', whiteSpace: 'nowrap' }}>
+              {spec.store.branchName ? `${spec.store.branchName} · ` : ''}팝아트 다이컷 커팅 시트 ({slotCount === 1 ? '풀사이즈 1구' : `${slotCount}분할`} · 10스타일)
+            </span>
+          </div>
+          <div
+            style={{
+              fontSize: '11.5px',
+              fontWeight: 800,
+              color: '#475569',
+              background: '#F1F5F9',
+              padding: '4px 12px',
+              borderRadius: '99px',
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+            }}
+          >
+            ✂ 코팅 후 글자 바깥 흰 테두리(점선)를 따라 오려 상품 모서리 밖으로 튀어나오게 부착
+          </div>
         </div>
-      </div>
+      )}
 
       <div
         style={{
@@ -985,7 +1029,7 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           display: 'grid',
           gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
-          gap: is4Up ? '24px' : '14px',
+          gap: resolvedGrid === '1up' ? '0px' : resolvedGrid === '2up' || resolvedGrid === '4up' ? '22px' : '14px',
           alignItems: 'center',
           justifyItems: 'center',
         }}
