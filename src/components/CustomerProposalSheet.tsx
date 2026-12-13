@@ -39,6 +39,7 @@ import {
   ProposalGeneralItemsPopupCard,
   ProposalSubscriptionItemsPopupCard,
 } from './ProposalItemsPopupModal';
+import { PreedPromotionTriggerBanner } from './PreedPromotionPopupModal';
 
 const sanitizeFiveYearText = (text?: string): string => {
   if (!text) return '';
@@ -967,7 +968,12 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
   hiPlusSummary,
   hybridCombinedNetTotal,
   hybridTotalDiscountAndSupport,
+  isModifiedFromOrigin = false,
+  isQuoteLocked = false,
+  onApplyHiPlusPromo,
+  onApplyWoongjinPromo,
   onOpenSubGuide,
+  onResetOrigin,
   onSelectPayoutMethod,
   onSelectSubCompareMode,
   originHasSubCard,
@@ -1200,7 +1206,23 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
 
           {/* A4 원페이지 상단 요약표 */}
           {isLottePlanQuote ? (
-            <LottePlanTopThreeStageBanner state={simState} useMobileFluid />
+            <>
+              <LottePlanTopThreeStageBanner state={simState} useMobileFluid />
+              {(!simState.hideSubPreed || isQuoteLocked) &&
+                (Boolean(onApplyWoongjinPromo) || isQuoteLocked) && (
+                  <PreedPromotionTriggerBanner
+                    variant="woongjin"
+                    currentCounts={lottePlanMeta.woongjinCounts}
+                    supportPeriodMonths={36}
+                    maxSelectableCount={MAX_FREED_ACCOUNTS}
+                    onSelectCounts={onApplyWoongjinPromo}
+                    isLocked={Boolean(isQuoteLocked)}
+                    isCustomerViewer={true}
+                    isModifiedFromOrigin={Boolean(isModifiedFromOrigin)}
+                    onResetOrigin={onResetOrigin}
+                  />
+                )}
+            </>
           ) : (
             <div className="border-y-2 border-[#111827] dark:border-slate-500 bg-white dark:bg-[#131C2E]">
               <div className="grid grid-cols-1 @min-[580px]:grid-cols-3 mobile-keep-grid divide-y @min-[580px]:divide-y-0 @min-[580px]:divide-x divide-[#E5E7EB] dark:divide-slate-700">
@@ -1408,7 +1430,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
             </div>
 
             <div className="border-y-2 border-[#111827] dark:border-blue-500 bg-[#FAFAFA] dark:bg-slate-900/70 p-3.5 sm:p-4 space-y-3 overflow-hidden">
-              {onSelectSubCompareMode && (effectiveOriginHasPreed || effectiveOriginHasCard) && (
+              {!isQuoteLocked && onSelectSubCompareMode && (effectiveOriginHasPreed || effectiveOriginHasCard) && (
                 <div className="no-print">
                   {effectiveOriginHasPreed && effectiveOriginHasCard ? (
                     <div className="grid grid-cols-3 mobile-keep-grid gap-1.5 bg-[#E5E7EB]/70 dark:bg-slate-800 p-1 rounded-[4px]">
@@ -1557,6 +1579,24 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
               </div>
             </div>
           </div>
+
+          {(!simState.hideSubPreed || isQuoteLocked) &&
+            (Boolean(onApplyHiPlusPromo) || isQuoteLocked) && (
+              <PreedPromotionTriggerBanner
+                variant="hiplus"
+                currentCounts={simState.hiPlusCounts}
+                supportPeriodMonths={
+                  Number(subSummary.effectiveHiPlusPeriod) ||
+                  representativePeriod
+                }
+                maxSelectableCount={MAX_FREED_ACCOUNTS}
+                onSelectCounts={onApplyHiPlusPromo}
+                isLocked={Boolean(isQuoteLocked)}
+                isCustomerViewer={true}
+                isModifiedFromOrigin={Boolean(isModifiedFromOrigin)}
+                onResetOrigin={onResetOrigin}
+              />
+            )}
 
           {/* 3. [섹션 2] 월 할인 산출 및 웅진프리드 상조결합 조건 */}
           {(hasPreedBenefit || hasSubCardActive) && (
@@ -1949,6 +1989,11 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
           hybridTotalDiscountAndSupport={hybridTotalDiscountAndSupport}
           hybridCombinedNetTotal={hybridCombinedNetTotal}
           onSelectPayoutMethod={handlePayoutSelect}
+          onApplyHiPlusPromo={onApplyHiPlusPromo}
+          onApplyWoongjinPromo={onApplyWoongjinPromo}
+          isQuoteLocked={Boolean(isQuoteLocked)}
+          isModifiedFromOrigin={Boolean(isModifiedFromOrigin)}
+          onResetOrigin={onResetOrigin}
         />
       )}
     </section>
