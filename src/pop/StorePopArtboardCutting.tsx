@@ -1,5 +1,11 @@
 import React from 'react';
-import { CuttingBadgeItem, CuttingPopStyleCode, CuttingSheetGridKind } from './storePopIspConfig';
+import {
+  buildCuttingSequentialPages,
+  CuttingBadgeItem,
+  CuttingPopStyleCode,
+  CuttingSheetGridKind,
+  resolveCuttingSlotCount,
+} from './storePopIspConfig';
 import {
   ensureReadableTextOnBg,
   getContrastRatio,
@@ -50,29 +56,22 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
   const sheetVariant = ((spec.cuttingVariant as CuttingPopStyleCode) || 'A') as CuttingPopStyleCode;
   const ct = spec.cutting;
 
+  const slotCount = resolveCuttingSlotCount(spec.fmt, ct.sheetGrid);
   const resolvedGrid: CuttingSheetGridKind =
-    spec.fmt === 'CUTTING_A4_1UP' ||
-    spec.fmt === 'CUTTING_A3_1UP' ||
-    spec.fmt === 'CUTTING_A3_SPLIT_A4_2UP'
-      ? '1up'
-      : spec.fmt === 'CUTTING_A4_2UP' || spec.fmt === 'CUTTING_A3_2UP'
-      ? '2up'
-      : spec.fmt === 'CUTTING_A4_4UP' || spec.fmt === 'CUTTING_A3_4UP'
-      ? '4up'
-      : spec.fmt === 'CUTTING_A4_6UP' || spec.fmt === 'CUTTING_A3_6UP'
-      ? '6up'
-      : ct.sheetGrid || '6up';
+    slotCount === 1 ? '1up' : slotCount === 2 ? '2up' : slotCount === 4 ? '4up' : '6up';
 
-  const slotCount =
-    resolvedGrid === '1up' ? 1 : resolvedGrid === '2up' ? 2 : resolvedGrid === '4up' ? 4 : 6;
-
-  const rawBadges =
-    ct.fillMode === 'duplicate_first' || slotCount === 1
-      ? Array.from({ length: slotCount }, (_, idx) => ({
-          ...ct.badges[0],
-          id: `dup_${idx}`,
-        }))
-      : ct.badges.slice(0, slotCount);
+  const sequentialPages = buildCuttingSequentialPages(ct, spec.fmt);
+  const safePageIdx = Math.min(
+    Math.max(0, Number(ct.previewPageIndex) || 0),
+    Math.max(0, sequentialPages.length - 1)
+  );
+  const activePage = sequentialPages[safePageIdx] || sequentialPages[0];
+  const rawBadges: CuttingBadgeItem[] =
+    activePage && activePage.badges.length > 0
+      ? activePage.badges
+      : thumbnailMode && ct.badges[0]
+      ? [ct.badges[0]]
+      : [];
 
   const cols =
     resolvedGrid === '1up'
@@ -1003,7 +1002,7 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
             <HimartOfficialCiSvg heightPx={19} />
             <span style={{ fontSize: '13.5px', fontWeight: 900, color: '#0F172A', whiteSpace: 'nowrap' }}>
-              {spec.store.branchName ? `${spec.store.branchName} · ` : ''}팝아트 다이컷 커팅 시트 ({slotCount === 1 ? '풀사이즈 1구' : `${slotCount}분할`} · 10스타일)
+              {spec.store.branchName ? `${spec.store.branchName} · ` : ''}팝아트 다이컷 커팅 시트 ({slotCount === 1 ? '풀사이즈 1구' : `${slotCount}분할`}{activePage && activePage.totalPages > 1 ? ` · 연속 ${activePage.pageIndex + 1}/${activePage.totalPages}장` : ''})
             </span>
           </div>
           <div

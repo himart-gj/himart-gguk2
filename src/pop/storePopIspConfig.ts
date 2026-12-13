@@ -1,7 +1,9 @@
 import type { StorePopFormat } from './storePopStudioConfig';
-import { PopInteriorMood } from './storePopPaletteAndTypo';
+import { isMeaningfulPopValue, PopInteriorMood } from './storePopPaletteAndTypo';
 import {
   createInitialExplainModularBlocks,
+  ExplainBubbleTailDir,
+  ExplainFreeformTiltLevel,
   ExplainLandscapeLayoutMode,
   ExplainModularBlock,
   ExplainReferenceMode,
@@ -171,8 +173,8 @@ export const STORE_POP_HUB_MENUS: readonly StorePopHubMenuMeta[] = [
   {
     id: 'solution_exp',
     num: '05',
-    badge: '설치고민 해결 · 상시 체험 · 동선 · Q&A 4종',
-    variantCountLabel: '4종 시안',
+    badge: 'AI 황금비율 조립 · 정형 4종 + 자유컷팅 조형 4종',
+    variantCountLabel: '8종 시안',
     title: '설치솔루션 · 체험 · 동선 · Q&A 안내',
     subtitle: '슬림수전·무타공 TV 도해 · LIVE 체험존 카드 · 1F/2F 동선 보드 · 매니저 1분 핵심 Q&A',
     desc: '설치 고민 비포·애프터 도해, 상시 작동 체험 유도, 층별 동선 안내, 고객 최다 질문 3문 3답 카드를 제공합니다.',
@@ -645,22 +647,145 @@ export type CuttingSheetGridKind = '1up' | '2up' | '4up' | '6up';
 
 export interface EdgeCuttingPopFields {
   sheetGrid: CuttingSheetGridKind;
-  /** 'duplicate_first': 1번 칸 내용을 시트 전체 칸에 동일 복제 / 'individual': 칸마다 다른 문구·순위 모아 찍기 */
+  /** 'duplicate_first': 1번 칸 내용을 시트 전체 칸에 동일 복제 / 'individual': 칸마다 다른 문구·순위 연속 출력 */
   fillMode?: 'duplicate_first' | 'individual';
   /** 시트 전체 커팅 배지 공통 크기 배율 (50 ~ 160%, 기본 100) */
   badgeScalePct?: number;
   /** 인쇄 시 상단 시트 안내바를 숨겨 배지 여백을 최대로 확보할지 여부 */
   hideSheetHeader?: boolean;
+  /** 큰 사이즈(1UP/2UP/4UP) 연속 페이지 분할 시 미리보기에서 현재 보고 있는 시트 번호(0-base) */
+  previewPageIndex?: number;
   showCutLine: boolean;
   showFoldGuide: boolean;
-  badges: [
-    CuttingBadgeItem,
-    CuttingBadgeItem,
-    CuttingBadgeItem,
-    CuttingBadgeItem,
-    CuttingBadgeItem,
-    CuttingBadgeItem,
-  ];
+  /** 최소 1개 ~ 최대 12개 가변 커팅 배지 배열 (기본 6개, 4모델 비교 연동 시 최대 8개 자동 확장) */
+  badges: CuttingBadgeItem[];
+}
+
+export function createEmptyCuttingBadge(index: number): CuttingBadgeItem {
+  return {
+    id: `cut_extra_${index + 1}_${Date.now().toString(36)}`,
+    rankNum: 0,
+    topKicker: '',
+    categoryLabel: '추가 강조 배지',
+    mainTitle: `추천 POINT ${index + 1}`,
+    subCopy: '매장 단독 특별 혜택',
+    metricBig: 'PICK!',
+    tiltDeg: -4,
+  };
+}
+
+export function resolveCuttingSlotCount(
+  fmt: StorePopFormat | string,
+  sheetGrid?: CuttingSheetGridKind
+): 1 | 2 | 4 | 6 {
+  if (
+    fmt === 'CUTTING_A4_1UP' ||
+    fmt === 'CUTTING_A3_1UP' ||
+    fmt === 'CUTTING_A3_SPLIT_A4_2UP'
+  ) {
+    return 1;
+  }
+  if (fmt === 'CUTTING_A4_2UP' || fmt === 'CUTTING_A3_2UP') return 2;
+  if (fmt === 'CUTTING_A4_4UP' || fmt === 'CUTTING_A3_4UP') return 4;
+  if (fmt === 'CUTTING_A4_6UP' || fmt === 'CUTTING_A3_6UP') return 6;
+  const g = sheetGrid || '6up';
+  return g === '1up' ? 1 : g === '2up' ? 2 : g === '4up' ? 4 : 6;
+}
+
+export function isCuttingBadgeMeaningful(b?: CuttingBadgeItem | null): boolean {
+  if (!b) return false;
+  return (
+    isMeaningfulPopValue(b.mainTitle) ||
+    isMeaningfulPopValue(b.categoryLabel) ||
+    isMeaningfulPopValue(b.topKicker) ||
+    isMeaningfulPopValue(b.subCopy) ||
+    Boolean(b.customImg && String(b.customImg).trim())
+  );
+}
+
+export interface CuttingSequentialPage {
+  pageIndex: number;
+  totalPages: number;
+  slotCount: 1 | 2 | 4 | 6;
+  badges: CuttingBadgeItem[];
+  sourceIndices: number[];
+  pageSummary: string;
+}
+
+/**
+ * 큰 사이즈(1UP/2UP/4UP) 출력 시에도 2위·3위·4위 및 나머지 입력된 배지가 절대 사라지지 않고
+ * 연속 시트(Page 1, Page 2, ... Page N)로 자동 분할되도록 계산
+ */
+export function buildCuttingSequentialPages(
+  cutting: EdgeCuttingPopFields,
+  fmt: StorePopFormat | string
+): CuttingSequentialPage[] {
+  const slotCount = resolveCuttingSlotCount(fmt, cutting.sheetGrid);
+  const allBadges = Array.isArray(cutting.badges) ? cutting.badges : [];
+
+  if (cutting.fillMode === 'duplicate_first') {
+    const first = allBadges[0];
+    const filled = first
+      ? Array.from({ length: slotCount }, (_, idx) => ({
+          ...first,
+          id: `dup_${idx}`,
+        }))
+      : [];
+    return [
+      {
+        pageIndex: 0,
+        totalPages: 1,
+        slotCount,
+        badges: filled,
+        sourceIndices: first ? [0] : [],
+        pageSummary: first?.mainTitle?.trim() || '1번 동일 복사',
+      },
+    ];
+  }
+
+  const activeEntries: Array<{ badge: CuttingBadgeItem; origIdx: number }> = [];
+  allBadges.forEach((b, idx) => {
+    if (isCuttingBadgeMeaningful(b)) {
+      activeEntries.push({ badge: b, origIdx: idx });
+    }
+  });
+
+  if (activeEntries.length === 0) {
+    return [
+      {
+        pageIndex: 0,
+        totalPages: 1,
+        slotCount,
+        badges: [],
+        sourceIndices: [],
+        pageSummary: '빈 시트',
+      },
+    ];
+  }
+
+  const rawChunks: Array<Array<{ badge: CuttingBadgeItem; origIdx: number }>> = [];
+  for (let i = 0; i < activeEntries.length; i += slotCount) {
+    rawChunks.push(activeEntries.slice(i, i + slotCount));
+  }
+
+  const totalPages = rawChunks.length;
+  return rawChunks.map((chunk, pIdx) => {
+    const titles = chunk
+      .map((c) => c.badge.mainTitle?.trim() || c.badge.categoryLabel?.trim() || `${c.origIdx + 1}번`)
+      .filter(Boolean);
+    const pageSummary =
+      titles.length <= 2
+        ? titles.join(' · ')
+        : `${titles[0]} 외 ${titles.length - 1}개`;
+    return {
+      pageIndex: pIdx,
+      totalPages,
+      slotCount,
+      badges: chunk.map((c) => c.badge),
+      sourceIndices: chunk.map((c) => c.origIdx),
+      pageSummary,
+    };
+  });
 }
 
 export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
@@ -742,98 +867,123 @@ export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
 /**
  * 비교표의 1·2·3위 모델을 1초 만에 팝아트 다이컷 커팅 POP 시트로 복제 연동
  */
+export type CompareToCuttingLinkMode = 'rank_and_point' | 'rank_only';
+
 export function buildCompanionCuttingFromCompare(
   cmp: CompareBest3PopFields,
   branchName = '경기광주점',
-  prevCutting?: EdgeCuttingPopFields
+  prevCutting?: EdgeCuttingPopFields,
+  mode: CompareToCuttingLinkMode = 'rank_and_point'
 ): EdgeCuttingPopFields {
   const base = prevCutting || createDefaultEdgeCuttingFields();
   const shortCat =
-    cmp.boardTitle
-      .replace(/BEST\s*3.*/i, '')
-      .replace(/인기|정밀|패널별|라인업|한눈에|비교/g, '')
+    (cmp.boardTitle || '')
+      .replace(/BEST\s*\d.*/i, '')
+      .replace(/인기|정밀|패널별|라인업|한눈에|비교|백화점|바잉|가이드/g, '')
       .trim() || '주력가전';
-  const m1 = cmp.models[0] || createDefaultCompareBest3Fields().models[0];
-  const m2 = cmp.models[1] || createDefaultCompareBest3Fields().models[1];
-  const m3 = cmp.models[2] || createDefaultCompareBest3Fields().models[2];
+
+  const targetCount = Math.max(2, Math.min(4, Number(cmp.modelCount) || 3));
+  const fallbackModels = createDefaultCompareBest3Fields().models;
+  const candidateSlice = (Array.isArray(cmp.models) ? cmp.models : fallbackModels).slice(
+    0,
+    targetCount
+  );
+
+  // 실제 입력된 유효 모델 추출 (비어있지 않은 모델 전부 보존, 모두 비어있으면 기본 3모델)
+  const activeModels = candidateSlice.filter(
+    (m) =>
+      isMeaningfulPopValue(m?.brand) ||
+      isMeaningfulPopValue(m?.modelName) ||
+      isMeaningfulPopValue(m?.modelCode) ||
+      isMeaningfulPopValue(m?.salePriceText)
+  );
+  const resolvedModels =
+    activeModels.length > 0 ? activeModels : fallbackModels.slice(0, targetCount);
+
+  const rankBadges: CuttingBadgeItem[] = resolvedModels.map((m, idx) => {
+    const rankNum: 0 | 1 | 2 | 3 =
+      idx === 0 ? 1 : idx === 1 ? 2 : idx === 2 ? 3 : 0;
+    const rankTitle =
+      (m.rankBadge || '').trim() ||
+      (idx < 3 ? `판매 ${idx + 1}위` : `인기 ${idx + 1}위`);
+    const modelLabel = [m.brand, m.modelName || m.modelCode]
+      .map((x) => String(x || '').trim())
+      .filter(Boolean)
+      .join(' ');
+    const priceTail = isMeaningfulPopValue(m.salePriceText)
+      ? `혜택가 ${m.salePriceText.trim()}`
+      : isMeaningfulPopValue(m.subMonthlyText)
+      ? m.subMonthlyText.trim()
+      : '';
+    const subLine = [modelLabel, priceTail].filter(Boolean).join(' · ');
+
+    return {
+      id: `cut_rank_${idx + 1}`,
+      rankNum,
+      topKicker: branchName ? `${branchName} BEST` : '',
+      categoryLabel: [m.brand, shortCat].filter(Boolean).join(' · ') || shortCat,
+      mainTitle: rankTitle,
+      subCopy: subLine || m.recommendReason || '',
+      metricBig: `BEST ${idx + 1}`,
+      customImg: m.customImg || '',
+      modelCode: m.modelCode || '',
+      styleOverride: m.customImg ? 'F' : idx === 3 ? 'C' : 'A',
+      tiltDeg: idx % 2 === 0 ? -5 : -4,
+    };
+  });
+
+  if (mode === 'rank_only') {
+    return {
+      ...base,
+      fillMode: 'individual',
+      previewPageIndex: 0,
+      badges: rankBadges,
+    };
+  }
+
+  const pointStyles: CuttingPopStyleCode[] = ['G', 'H', 'I', 'J'];
+  const pointBadges: CuttingBadgeItem[] = resolvedModels.map((m, idx) => {
+    const firstChip = (m.summaryChips || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)[0];
+    const winSpecIdx = Array.isArray(m.winnerRows) && m.winnerRows.length > 0 ? m.winnerRows[0] : -1;
+    const winSpecVal =
+      winSpecIdx >= 0 && m.specValues?.[winSpecIdx]
+        ? String(m.specValues[winSpecIdx]).split('·')[0].trim()
+        : '';
+    const killerCopy =
+      firstChip ||
+      winSpecVal ||
+      (m.tierTag || '').trim() ||
+      `${idx + 1}위 핵심강점!`;
+
+    const subBenefit = isMeaningfulPopValue(m.salePriceText)
+      ? `특별혜택가 ${m.salePriceText.trim()}`
+      : isMeaningfulPopValue(m.subMonthlyText)
+      ? m.subMonthlyText.trim()
+      : (m.recommendReason || m.recommendTarget || '').trim();
+
+    return {
+      id: `cut_pt_${idx + 1}`,
+      rankNum: 0,
+      topKicker: m.brand || `${idx + 1}위 PICK`,
+      categoryLabel: m.modelName || m.modelCode || shortCat,
+      mainTitle: killerCopy,
+      subCopy: subBenefit,
+      metricBig: `PICK ${idx + 1}`,
+      customImg: m.customImg || '',
+      modelCode: m.modelCode || '',
+      styleOverride: pointStyles[idx % pointStyles.length],
+      tiltDeg: idx % 2 === 0 ? -4 : -3,
+    };
+  });
 
   return {
     ...base,
     fillMode: 'individual',
-    badges: [
-      {
-        id: 'cut_1',
-        rankNum: 1,
-        topKicker: `${branchName} BEST`,
-        categoryLabel: shortCat,
-        mainTitle: '판매 1위',
-        subCopy: `${m1.brand} ${m1.modelName}`.trim(),
-        metricBig: 'BEST 1',
-        customImg: m1.customImg || '',
-        modelCode: m1.modelCode || '',
-        styleOverride: m1.customImg ? 'F' : 'A',
-        tiltDeg: -5,
-      },
-      {
-        id: 'cut_2',
-        rankNum: 2,
-        topKicker: `${branchName} BEST`,
-        categoryLabel: shortCat,
-        mainTitle: '판매 2위',
-        subCopy: `${m2.brand} ${m2.modelName}`.trim(),
-        metricBig: 'BEST 2',
-        customImg: m2.customImg || '',
-        modelCode: m2.modelCode || '',
-        styleOverride: m2.customImg ? 'F' : 'A',
-        tiltDeg: -4,
-      },
-      {
-        id: 'cut_3',
-        rankNum: 3,
-        topKicker: `${branchName} BEST`,
-        categoryLabel: shortCat,
-        mainTitle: '판매 3위',
-        subCopy: `${m3.brand} ${m3.modelName}`.trim(),
-        metricBig: 'BEST 3',
-        customImg: m3.customImg || '',
-        modelCode: m3.modelCode || '',
-        styleOverride: m3.customImg ? 'F' : 'A',
-        tiltDeg: -4,
-      },
-      {
-        id: 'cut_4',
-        rankNum: 0,
-        topKicker: m1.brand,
-        categoryLabel: m1.modelName,
-        mainTitle: (m1.summaryChips.split(',')[0] || '점장 강력추천!').trim(),
-        subCopy: m1.salePriceText ? `특별혜택가 ${m1.salePriceText}` : m1.recommendReason,
-        metricBig: 'PICK!',
-        styleOverride: 'G',
-        tiltDeg: -4,
-      },
-      {
-        id: 'cut_5',
-        rankNum: 0,
-        topKicker: m2.brand,
-        categoryLabel: m2.modelName,
-        mainTitle: (m2.summaryChips.split(',')[0] || '인기 급상승!').trim(),
-        subCopy: m2.salePriceText ? `특별혜택가 ${m2.salePriceText}` : m2.recommendReason,
-        metricBig: 'HOT!',
-        styleOverride: 'H',
-        tiltDeg: -5,
-      },
-      {
-        id: 'cut_6',
-        rankNum: 0,
-        topKicker: `${branchName} 보증`,
-        categoryLabel: shortCat,
-        mainTitle: '점장추천!',
-        subCopy: '실물 비교 후 맞춤 혜택 상담',
-        metricBig: 'VIP',
-        styleOverride: 'I',
-        tiltDeg: -3,
-      },
-    ],
+    previewPageIndex: 0,
+    badges: [...rankBadges, ...pointBadges],
   };
 }
 
@@ -884,6 +1034,11 @@ export interface SolutionExpPopFields {
   referenceMode?: ExplainReferenceMode;
   landscapeLayoutMode?: ExplainLandscapeLayoutMode;
   hideTopMasthead?: boolean;
+  /** v123 자유형 다이컷·팝아트 조형(E~H) 전용 제어 옵션 */
+  showDieCutLine?: boolean;
+  freeformTiltLevel?: ExplainFreeformTiltLevel;
+  freeformScalePct?: number;
+  bubbleTailDir?: ExplainBubbleTailDir;
   lastComposedSummary?: string;
   modularBlocks?: ExplainModularBlock[];
 }
@@ -924,6 +1079,10 @@ export function createDefaultSolutionExpFields(): SolutionExpPopFields {
     referenceMode: 'reconstruct',
     landscapeLayoutMode: 'auto',
     hideTopMasthead: false,
+    showDieCutLine: true,
+    freeformTiltLevel: 'dynamic',
+    freeformScalePct: 100,
+    bubbleTailDir: 'bottom_left',
     lastComposedSummary: '황금비율 4블록 기본 세팅 (히어로 + 2단 도해 비교 + 3포인트 카드 + 안내바)',
     modularBlocks,
   };
