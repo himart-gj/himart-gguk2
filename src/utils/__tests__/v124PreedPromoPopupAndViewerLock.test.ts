@@ -88,7 +88,7 @@ test('1) Hi구독플러스 및 Hi웅진플랜 72·90·108 (1개~12개) 수리 �
   });
 });
 
-test('2) v125 심플 표기: 프로모션 배너 및 팝업 내 총지원금·총할인액·총 납부액 완전 제거(0건) 및 월 단위 심플 표기·금지어 0건 검증', () => {
+test('2) v125·v126 심플 표기: 프로모션 버튼 "프리드 명칭 + 프로모션" 큰 글자 단독 표기(간략 설명 0건) 및 팝업 총액 제거·금지어 0건 검증', () => {
   const hiplusPopupHtml = renderToStaticMarkup(
     React.createElement(PreedPromotionPopupModal, {
       isOpen: true,
@@ -139,11 +139,18 @@ test('2) v125 심플 표기: 프로모션 배너 및 팝업 내 총지원금·�
     assert.ok(!html.includes('하이프리드'));
   }
 
-  assert.ok(hiplusBannerHtml.includes('월 40,000원 지원'));
-  assert.ok(hiplusBannerHtml.includes('월 80,000원 납부'));
+  // v126: 프로모션 트리거 버튼은 간략 설명 없이 큰 글자로 'Hi구독플러스 프로모션'만 표시
+  const strippedHiplusText = hiplusBannerHtml.replace(/<[^>]+>/g, '').trim();
+  assert.equal(strippedHiplusText, 'Hi구독플러스 프로모션');
+  assert.ok(hiplusBannerHtml.includes('text-lg sm:text-xl font-black'));
+  assert.ok(!hiplusBannerHtml.includes('월 40,000원 지원'));
+  assert.ok(!hiplusBannerHtml.includes('월 80,000원 납부'));
+  assert.ok(!hiplusBannerHtml.includes('90회 납입'));
+  assert.ok(!hiplusBannerHtml.includes('혜택 보기'));
+  assert.ok(!hiplusBannerHtml.includes('갯수 변경'));
 });
 
-test('2-B) v125 롯데플랜(Hi웅진플랜) 카드 사용(36개월 회비 지원·체감 납부) vs 카드 미사용(1개 청구금 무마 · 2개+ 청구할인) 직관 해석 검증', () => {
+test('2-B) v125·v126 롯데플랜(Hi웅진플랜) 팝업 카드 사용/미사용 직관 해석 및 트리거 버튼 "Hi웅진플랜 프로모션" 단독 표기 검증', () => {
   // 1) 플랜 구간 매칭 및 월 미사용 청구금 해석
   assert.equal(
     resolveLotteMatchingTierKey({
@@ -242,7 +249,7 @@ test('2-B) v125 롯데플랜(Hi웅진플랜) 카드 사용(36개월 회비 지�
   assert.equal(noCard72x3.benefitPrimary, '월 40,000원 청구할인');
   assert.equal(noCard72x3.benefitSub, '청구금 무마 포함');
 
-  // 4) SSR 검증: 카드 사용 팝업 vs 카드 미사용 팝업 및 배너 (총액 0건 + 명칭 불변식)
+  // 4) SSR 검증: 카드 사용 팝업 vs 카드 미사용 팝업 및 v126 미니멀 버튼
   const wjUseCardPopupHtml = renderToStaticMarkup(
     React.createElement(PreedPromotionPopupModal, {
       isOpen: true,
@@ -292,8 +299,13 @@ test('2-B) v125 롯데플랜(Hi웅진플랜) 카드 사용(36개월 회비 지�
       },
     })
   );
-  assert.ok(wjNoCardBanner1Html.includes('플랜 청구금 무마(0원)'));
-  assert.ok(wjNoCardBanner1Html.includes('월 40,000원 납부'));
+  assert.equal(
+    wjNoCardBanner1Html.replace(/<[^>]+>/g, '').trim(),
+    'Hi웅진플랜 프로모션'
+  );
+  assert.ok(wjNoCardBanner1Html.includes('text-lg sm:text-xl font-black'));
+  assert.ok(!wjNoCardBanner1Html.includes('플랜 청구금 무마'));
+  assert.ok(!wjNoCardBanner1Html.includes('월 40,000원 납부'));
 
   const wjNoCardBanner2Html = renderToStaticMarkup(
     React.createElement(PreedPromotionTriggerBanner, {
@@ -307,8 +319,12 @@ test('2-B) v125 롯데플랜(Hi웅진플랜) 카드 사용(36개월 회비 지�
       },
     })
   );
-  assert.ok(wjNoCardBanner2Html.includes('청구금 무마 + 월 20,000원 청구할인'));
-  assert.ok(wjNoCardBanner2Html.includes('월 80,000원 납부'));
+  assert.equal(
+    wjNoCardBanner2Html.replace(/<[^>]+>/g, '').trim(),
+    'Hi웅진플랜 프로모션'
+  );
+  assert.ok(!wjNoCardBanner2Html.includes('청구할인'));
+  assert.ok(!wjNoCardBanner2Html.includes('월 80,000원 납부'));
 
   for (const html of [
     wjUseCardPopupHtml,
@@ -326,7 +342,7 @@ test('2-B) v125 롯데플랜(Hi웅진플랜) 카드 사용(36개월 회비 지�
   }
 });
 
-test('3) 입력기 프리드 0개 초기 셋팅 상태에서도 구독·혼합·롯데플랜 직원 제안서 및 고객 뷰어 모두 프로모션 버튼 노출 검증', () => {
+test('3) 입력기 프리드 0개 초기 셋팅 상태에서도 구독·혼합·롯데플랜 직원 제안서 및 고객 뷰어 모두 "프리드명칭 + 프로모션" 버튼 노출 검증', () => {
   const subZero = {
     ...createInitialState('subscription'),
     items: [
@@ -369,7 +385,9 @@ test('3) 입력기 프리드 0개 초기 셋팅 상태에서도 구독·혼합·
       onApplyHiPlusPromo: () => {},
     })
   );
-  assert.ok(staffSubHtml.includes('Hi구독플러스 프로모션 혜택 보기'));
+  assert.ok(staffSubHtml.includes('data-testid="open-preed-promo-hiplus"'));
+  assert.ok(staffSubHtml.includes('Hi구독플러스 프로모션'));
+  assert.ok(!staffSubHtml.includes('프로모션 혜택 보기'));
 
   const hybZero = {
     ...subZero,
@@ -410,7 +428,9 @@ test('3) 입력기 프리드 0개 초기 셋팅 상태에서도 구독·혼합·
       onApplyHiPlusPromo: () => {},
     })
   );
-  assert.ok(staffHybHtml.includes('Hi구독플러스 프로모션 혜택 보기'));
+  assert.ok(staffHybHtml.includes('data-testid="open-preed-promo-hiplus"'));
+  assert.ok(staffHybHtml.includes('Hi구독플러스 프로모션'));
+  assert.ok(!staffHybHtml.includes('프로모션 혜택 보기'));
 
   const lpDraftZero = {
     ...createDefaultLottePlanDraft(),
@@ -448,7 +468,9 @@ test('3) 입력기 프리드 0개 초기 셋팅 상태에서도 구독·혼합·
   const viewerLpHtml = renderToStaticMarkup(
     React.createElement(CustomerShareQuoteView, { payload: lpPayload })
   );
-  assert.ok(viewerLpHtml.includes('Hi웅진플랜 프로모션 혜택 보기'));
+  assert.ok(viewerLpHtml.includes('data-testid="open-preed-promo-woongjin"'));
+  assert.ok(viewerLpHtml.includes('Hi웅진플랜 프로모션'));
+  assert.ok(!viewerLpHtml.includes('프로모션 혜택 보기'));
 
   const simWithWj = rebuildLottePlanSimState(lpState, {
     woongjinCounts: { hi72: 1, hi90: 0, hi108: 0 },
