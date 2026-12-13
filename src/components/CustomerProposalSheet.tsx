@@ -1220,6 +1220,11 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                     isCustomerViewer={true}
                     isModifiedFromOrigin={Boolean(isModifiedFromOrigin)}
                     onResetOrigin={onResetOrigin}
+                    lottePlanContext={{
+                      isPlanApplied: lottePlanMeta.isPlanApplied,
+                      spendManwon: lottePlanMeta.spendManwon,
+                      cardUsageMode: lottePlanMeta.cardUsageMode,
+                    }}
                   />
                 )}
             </>
