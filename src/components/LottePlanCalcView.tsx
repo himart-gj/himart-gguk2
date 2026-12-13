@@ -1068,7 +1068,10 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
     }));
   };
 
-  const handleApplyWoongjinPromo = (nextCounts: HiPlusCounts) => {
+  const handleApplyWoongjinPromo = (
+    nextCounts: HiPlusCounts,
+    options?: { cardUsageMode?: LottePlanCardUsageMode }
+  ) => {
     updateActiveDraft((prev) => {
       const nextTotal =
         (nextCounts.hi72 || 0) +
@@ -1078,6 +1081,9 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
         ...prev,
         hideWoongjinFreed: false,
         woongjinCounts: { ...nextCounts },
+        ...(options?.cardUsageMode
+          ? { cardUsageMode: options.cardUsageMode }
+          : {}),
         selectedMonths: nextTotal > 0 ? 36 : prev.selectedMonths,
       };
     });
@@ -3253,6 +3259,11 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     supportPeriodMonths={36}
                     maxSelectableCount={MAX_FREED_ACCOUNTS}
                     onSelectCounts={handleApplyWoongjinPromo}
+                    lottePlanContext={{
+                      isPlanApplied: activeDraft.isPlanServiceApplied,
+                      spendManwon: activeDraft.selectedSpend,
+                      cardUsageMode: activeDraft.cardUsageMode,
+                    }}
                   />
                 )}
 
