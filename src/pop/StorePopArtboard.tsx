@@ -16,6 +16,7 @@ import {
   CustomPopTemplateDef,
   getActiveVariantForSpec,
   isBuiltinVariant,
+  isValidHigherBasePrice,
   MONTHLY_THEMES_12,
   MonthlyThemeToken,
   PackageStageItem,
@@ -50,7 +51,10 @@ export function getArtboardNaturalDimensions(
     forceWide !== false &&
     (spec.fmt === 'A3_LANDSCAPE' ||
       spec.fmt === 'A4_LANDSCAPE' ||
-      spec.fmt === 'A3_SPLIT_A4_2UP');
+      spec.fmt === 'A3_SPLIT_A4_2UP' ||
+      spec.fmt === 'CUTTING_A4_1UP' ||
+      spec.fmt === 'CUTTING_A3_1UP' ||
+      spec.fmt === 'CUTTING_A3_SPLIT_A4_2UP');
 
   if (wantsLandscape) {
     return { boardW: 1188, boardH: 840, isWide: true, isA3Landscape: true };
@@ -82,8 +86,63 @@ export interface StorePopArtboardProps {
   ) => void;
 }
 
+function sanitizeSpecBasePricesForRender(raw: StorePopSpec): StorePopSpec {
+  const dispHero =
+    raw.display?.showExtraCard && raw.display?.extraCardPrice
+      ? raw.display.extraCardPrice
+      : raw.display?.displayPrice;
+  return {
+    ...raw,
+    single: raw.single
+      ? {
+          ...raw.single,
+          basePrice: isValidHigherBasePrice(raw.single.basePrice, raw.single.finalPrice)
+            ? raw.single.basePrice
+            : '',
+        }
+      : raw.single,
+    display: raw.display
+      ? {
+          ...raw.display,
+          listPrice: isValidHigherBasePrice(raw.display.listPrice, dispHero)
+            ? raw.display.listPrice
+            : '',
+        }
+      : raw.display,
+    dockHand: raw.dockHand
+      ? {
+          ...raw.dockHand,
+          listPrice: isValidHigherBasePrice(raw.dockHand.listPrice, raw.dockHand.salePrice)
+            ? raw.dockHand.listPrice
+            : '',
+        }
+      : raw.dockHand,
+    pkg: raw.pkg
+      ? {
+          ...raw.pkg,
+          baseTotal: isValidHigherBasePrice(raw.pkg.baseTotal, raw.pkg.finalTotal)
+            ? raw.pkg.baseTotal
+            : '',
+        }
+      : raw.pkg,
+    compare: raw.compare
+      ? {
+          ...raw.compare,
+          models: Array.isArray(raw.compare.models)
+            ? raw.compare.models.map((m) => ({
+                ...m,
+                basePriceText: isValidHigherBasePrice(m.basePriceText, m.salePriceText)
+                  ? m.basePriceText
+                  : '',
+              }))
+            : raw.compare.models,
+        }
+      : raw.compare,
+  };
+}
+
 export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
-  spec,
+  spec: rawSpec,
   forceWide,
   interactive = false,
   thumbnailMode = false,
@@ -97,6 +156,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
   onUpdateCustomZoneRect,
   onInlineEdit,
 }) => {
+  const spec = sanitizeSpecBasePricesForRender(rawSpec);
   const rootBoardRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dragStateRef = useRef<{
