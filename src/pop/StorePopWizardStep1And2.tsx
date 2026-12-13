@@ -21,6 +21,7 @@ import {
   fetchCompareModelsSpecsWithAi,
 } from './storePopAiAssistant';
 import { fetchModelCutoutWithAi } from './storePopAiCutout';
+import { StorePopExplainStep1Director } from './StorePopExplainWizardPanels';
 import {
   COMPARE_CATEGORY_PRESETS,
   POP_PRIMARY_CATEGORIES,
@@ -361,7 +362,10 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
         </div>
       </section>
 
-      {/* 2. 해당 유형에 속하는 POP 디자인 시안 선택 (개별 삭제 · 기본으로 저장 · 복원 지원) */}
+      {/* 2. 설명형일 때는 AI 황금비율 블록 조립 + 참고사진 비전 역설계 패널 발동 / 그 외 유형은 디자인 시안 선택 */}
+      {activeCat === 'explain' ? (
+        <StorePopExplainStep1Director spec={spec} setSpec={setSpec} notify={notify} />
+      ) : (
       <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-1.5 flex-wrap">
           <span className="text-xs font-black text-[#191F28] dark:text-white">
@@ -504,6 +508,7 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
           </div>
         )}
       </section>
+      )}
 
       {/* 3. AI 4대 느낌 버튼 + 한 줄 분위기 요청 + POP 맞춤 수동 조색 */}
       <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2.5">
