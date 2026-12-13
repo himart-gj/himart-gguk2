@@ -11,17 +11,23 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AFFILIATE_CARDS,
+  AffiliateCardId,
   getHiPlusUnitMonthlySupport,
   HI_PLUS_PLANS,
   HiPlusCounts,
   HiPlusKey,
+  HiPlusPayoutMethod,
   HiPlusPlanSpec,
   MAX_FREED_ACCOUNTS,
+  normalizeAffiliateCardId,
+  normalizeSelectedCardTierId,
   WOONGJIN_PLAN_FREED_PLANS,
 } from '../types/proposal';
 
 export type PreedPromoVariant = 'hiplus' | 'woongjin';
 export type LottePromoCardUsageMode = 'use_card' | 'no_card';
+export type PreedPromoRecommendationKind = 'card_spend_met' | 'max_saving';
 
 export interface LottePlanPromoContext {
   isPlanApplied: boolean;
@@ -31,6 +37,7 @@ export interface LottePlanPromoContext {
 
 export interface PreedPromoSelectOptions {
   cardUsageMode?: LottePromoCardUsageMode;
+  autoActivateSubCard?: boolean;
 }
 
 export interface PreedPromoTierRow {
@@ -39,6 +46,12 @@ export interface PreedPromoTierRow {
   totalSupport: number;
   monthlyDeposit: number;
   totalDeposit: number;
+}
+
+export interface PreedPromoRowRecommendation {
+  kind: PreedPromoRecommendationKind;
+  badgeLabel: string;
+  starOnDeposit: boolean;
 }
 
 export interface WoongjinRowBenefitDisplay {
@@ -55,6 +68,141 @@ export function getPreedPromoPlans(
   variant: PreedPromoVariant
 ): HiPlusPlanSpec[] {
   return variant === 'woongjin' ? WOONGJIN_PLAN_FREED_PLANS : HI_PLUS_PLANS;
+}
+
+export function getHiPlusCardSpendRecommendedCount(tierKey: HiPlusKey): number {
+  if (tierKey === 'hi72') return 8; // 8 * 40,000 = 320,000원 (32만원)
+  if (tierKey === 'hi90') return 6; // 6 * 50,000 = 300,000원 (30만원)
+  return 5; // 5 * 60,000 = 300,000원 (30만원)
+}
+
+export function isHiPlusCardSpendMetCounts(
+  counts?: Partial<HiPlusCounts> | null
+): boolean {
+  const c72 = Math.max(0, Math.floor(Number(counts?.hi72) || 0));
+  const c90 = Math.max(0, Math.floor(Number(counts?.hi90) || 0));
+  const c108 = Math.max(0, Math.floor(Number(counts?.hi108) || 0));
+  if (c72 >= getHiPlusCardSpendRecommendedCount('hi72')) return true;
+  if (c90 >= getHiPlusCardSpendRecommendedCount('hi90')) return true;
+  if (c108 >= getHiPlusCardSpendRecommendedCount('hi108')) return true;
+  const totalMonthlyDeposit = c72 * 40_000 + c90 * 50_000 + c108 * 60_000;
+  return totalMonthlyDeposit >= 300_000;
+}
+
+export function getPreedPromoRowRecommendation(params: {
+  variant: PreedPromoVariant;
+  tierKey: HiPlusKey;
+  count: number;
+}): PreedPromoRowRecommendation | null {
+  const { variant, tierKey, count } = params;
+  if (count === MAX_FREED_ACCOUNTS) {
+    return {
+      kind: 'max_saving',
+      badgeLabel: '★ 추천 최대 적립구간',
+      starOnDeposit: false,
+    };
+  }
+  if (
+    variant === 'hiplus' &&
+    count === getHiPlusCardSpendRecommendedCount(tierKey)
+  ) {
+    return {
+      kind: 'card_spend_met',
+      badgeLabel: '★ 추천 카드 사용실적충족',
+      starOnDeposit: true,
+    };
+  }
+  return null;
+}
+
+export function applyHiPlusPromoWithCardRule<
+  T extends {
+    hideSubPreed?: boolean;
+    hiPlusCounts?: HiPlusCounts;
+    selectedCardId?: AffiliateCardId;
+    selectedCardTierId?: string;
+    subLotteBilling5p?: boolean;
+    subAutoTierCashback?: boolean;
+    countPreedTowardCardSpend?: boolean;
+    hiPlusPayoutMethod?: HiPlusPayoutMethod;
+  }
+>(
+  prev: T,
+  nextCounts: HiPlusCounts,
+  options?: PreedPromoSelectOptions,
+  fallbackCardSource?: {
+    selectedCardId?: AffiliateCardId;
+    selectedCardTierId?: string;
+    subLotteBilling5p?: boolean;
+  } | null
+): T {
+  const shouldActivateCard =
+    options?.autoActivateSubCard ?? isHiPlusCardSpendMetCounts(nextCounts);
+
+  if (!shouldActivateCard) {
+    return {
+      ...prev,
+      hideSubPreed: false,
+      hiPlusCounts: { ...nextCounts },
+    };
+  }
+
+  const curCardId = normalizeAffiliateCardId(prev.selectedCardId);
+  const curCardSpec = AFFILIATE_CARDS.find((c) => c.id === curCardId);
+  if (curCardSpec && curCardSpec.tiers.length > 0) {
+    const validTierId =
+      normalizeSelectedCardTierId(curCardId, prev.selectedCardTierId) ||
+      curCardSpec.tiers[0].id;
+    return {
+      ...prev,
+      hideSubPreed: false,
+      hiPlusCounts: { ...nextCounts },
+      selectedCardId: curCardId,
+      selectedCardTierId: validTierId,
+      countPreedTowardCardSpend: true,
+    };
+  }
+
+  const fallbackCardId = normalizeAffiliateCardId(
+    fallbackCardSource?.selectedCardId
+  );
+  const fallbackCardSpec = AFFILIATE_CARDS.find((c) => c.id === fallbackCardId);
+  if (fallbackCardSpec && fallbackCardSpec.tiers.length > 0) {
+    const validTierId =
+      normalizeSelectedCardTierId(
+        fallbackCardId,
+        fallbackCardSource?.selectedCardTierId
+      ) || fallbackCardSpec.tiers[0].id;
+    return {
+      ...prev,
+      hideSubPreed: false,
+      hiPlusCounts: { ...nextCounts },
+      selectedCardId: fallbackCardId,
+      selectedCardTierId: validTierId,
+      subLotteBilling5p:
+        fallbackCardId === 'lotte'
+          ? Boolean(fallbackCardSource?.subLotteBilling5p ?? true)
+          : false,
+      subAutoTierCashback: prev.subAutoTierCashback ?? true,
+      countPreedTowardCardSpend: true,
+    };
+  }
+
+  const defaultLotte =
+    AFFILIATE_CARDS.find((c) => c.id === 'lotte') || AFFILIATE_CARDS[0];
+  const defaultTierId = defaultLotte?.tiers?.[0]?.id || 'lotte-30';
+
+  return {
+    ...prev,
+    hideSubPreed: false,
+    hiPlusCounts: { ...nextCounts },
+    selectedCardId: (defaultLotte?.id || 'lotte') as AffiliateCardId,
+    selectedCardTierId: defaultTierId,
+    subLotteBilling5p: (defaultLotte?.id || 'lotte') === 'lotte',
+    subAutoTierCashback: prev.subAutoTierCashback ?? true,
+    countPreedTowardCardSpend: true,
+    hiPlusPayoutMethod: prev.hiPlusPayoutMethod || 'card_bank',
+  };
 }
 
 export function resolveLotteMatchingTierKey(
@@ -370,7 +518,9 @@ export const PreedPromotionPopupModal: React.FC<
     if (isWoongjin) {
       onSelectCounts(next, { cardUsageMode: activeCardMode });
     } else {
-      onSelectCounts(next);
+      onSelectCounts(next, {
+        autoActivateSubCard: isHiPlusCardSpendMetCounts(next),
+      });
     }
     onClose();
   };
@@ -382,10 +532,19 @@ export const PreedPromotionPopupModal: React.FC<
         { cardUsageMode: activeCardMode }
       );
     } else {
-      onSelectCounts({ hi72: 0, hi90: 0, hi108: 0 });
+      onSelectCounts(
+        { hi72: 0, hi90: 0, hi108: 0 },
+        { autoActivateSubCard: false }
+      );
     }
     onClose();
   };
+
+  const rowGridColsClass = !isWoongjin
+    ? 'grid-cols-[54px_1fr_1fr_52px] sm:grid-cols-[72px_1fr_1fr_74px]'
+    : activeCardMode === 'use_card'
+    ? 'grid-cols-[52px_0.92fr_1.18fr_50px] sm:grid-cols-[72px_1fr_1.1fr_74px]'
+    : 'grid-cols-[52px_1.18fr_0.92fr_50px] sm:grid-cols-[72px_1.1fr_1fr_74px]';
 
   const modalNode = (
     <div
@@ -656,13 +815,7 @@ export const PreedPromotionPopupModal: React.FC<
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-5 py-2.5 space-y-2">
           <div className="rounded-xl border border-[#CBD5E1] dark:border-slate-700 overflow-hidden">
             <div
-              className={`grid ${
-                !isWoongjin
-                  ? 'grid-cols-[46px_1fr_1fr_52px] sm:grid-cols-[64px_1fr_1fr_74px]'
-                  : activeCardMode === 'use_card'
-                  ? 'grid-cols-[44px_0.92fr_1.18fr_50px] sm:grid-cols-[64px_1fr_1.1fr_74px]'
-                  : 'grid-cols-[44px_1.18fr_0.92fr_50px] sm:grid-cols-[64px_1.1fr_1fr_74px]'
-              } items-center bg-[#111827] dark:bg-slate-800 text-white px-2.5 sm:px-3.5 py-2 text-[10.5px] sm:text-xs font-extrabold`}
+              className={`grid ${rowGridColsClass} items-center bg-[#111827] dark:bg-slate-800 text-white px-2.5 sm:px-3.5 py-2 text-[10.5px] sm:text-xs font-extrabold`}
             >
               <div>갯수</div>
               <div className="text-right pr-1.5 sm:pr-3">
@@ -683,6 +836,11 @@ export const PreedPromotionPopupModal: React.FC<
                   row.count
                 );
                 const isOverCap = row.count > maxSelectableCount;
+                const recommendation = getPreedPromoRowRecommendation({
+                  variant,
+                  tierKey: selectedTier,
+                  count: row.count,
+                });
                 const wjDisplay = isWoongjin
                   ? describeWoongjinRowBenefit({
                       monthlySupport: row.monthlySupport,
@@ -693,6 +851,16 @@ export const PreedPromotionPopupModal: React.FC<
                     })
                   : null;
 
+                const rowHighlightClass = isOverCap
+                  ? 'opacity-40 cursor-not-allowed bg-[#F9FAFB] dark:bg-slate-900/50'
+                  : isCurrentRow
+                  ? 'bg-[#EFF6FF] dark:bg-blue-950/45 border-l-4 border-l-[#1D4ED8] cursor-pointer'
+                  : recommendation?.kind === 'card_spend_met'
+                  ? 'bg-[#FFFBEB]/85 hover:bg-[#FEF3C7]/70 dark:bg-amber-950/20 dark:hover:bg-amber-950/35 border-l-4 border-l-[#D97706] cursor-pointer'
+                  : recommendation?.kind === 'max_saving'
+                  ? 'bg-[#F0F7FF]/85 hover:bg-[#E0F2FE]/70 dark:bg-blue-950/25 dark:hover:bg-blue-950/40 border-l-4 border-l-[#1D4ED8] cursor-pointer'
+                  : 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60 cursor-pointer';
+
                 return (
                   <button
                     key={`${selectedTier}-${row.count}`}
@@ -700,94 +868,112 @@ export const PreedPromotionPopupModal: React.FC<
                     data-testid={`promo-row-${selectedTier}-${row.count}`}
                     disabled={isOverCap}
                     onClick={() => handleChooseRow(selectedTier, row.count)}
-                    className={`w-full grid ${
-                      !isWoongjin
-                        ? 'grid-cols-[46px_1fr_1fr_52px] sm:grid-cols-[64px_1fr_1fr_74px]'
-                        : activeCardMode === 'use_card'
-                        ? 'grid-cols-[44px_0.92fr_1.18fr_50px] sm:grid-cols-[64px_1fr_1.1fr_74px]'
-                        : 'grid-cols-[44px_1.18fr_0.92fr_50px] sm:grid-cols-[64px_1.1fr_1fr_74px]'
-                    } items-center px-2.5 sm:px-3.5 py-2.5 text-left transition ${
-                      isOverCap
-                        ? 'opacity-40 cursor-not-allowed bg-[#F9FAFB] dark:bg-slate-900/50'
-                        : isCurrentRow
-                        ? 'bg-[#EFF6FF] dark:bg-blue-950/45 cursor-pointer'
-                        : 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60 cursor-pointer'
-                    }`}
+                    className={`w-full px-2.5 sm:px-3.5 ${
+                      recommendation ? 'pt-2 pb-2.5' : 'py-2.5'
+                    } text-left transition ${rowHighlightClass}`}
                   >
-                    {/* 1열: 1개 ~ 12개 */}
-                    <div className="flex items-center">
-                      <span
-                        className={`inline-flex items-center justify-center min-w-[36px] sm:min-w-[44px] px-1.5 py-0.5 rounded-md text-[11px] sm:text-xs font-black tabular-nums tracking-tight ${
-                          isCurrentRow
-                            ? 'bg-[#1D4ED8] text-white'
-                            : 'bg-[#F3F4F6] dark:bg-slate-800 text-[#111827] dark:text-slate-100 border border-[#D1D5DB] dark:border-slate-700'
-                        }`}
-                      >
-                        {row.count}개
-                      </span>
-                    </div>
-
-                    {/* 2열: 월 지원금 또는 롯데플랜 카드사용/미사용 맞춤 월 혜택 */}
-                    <div className="text-right pr-1.5 sm:pr-3 tabular-nums tracking-tight min-w-0">
-                      {!wjDisplay ? (
-                        <div className="text-xs sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 leading-tight whitespace-nowrap">
-                          월 {row.monthlySupport.toLocaleString()}원
-                        </div>
-                      ) : wjDisplay.isWaiverOnly ? (
-                        <div className="space-y-0.5">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-700 text-[#047857] dark:text-emerald-300 text-[11.5px] sm:text-xs font-black leading-tight whitespace-nowrap">
-                            {wjDisplay.benefitPrimary}
-                          </span>
-                          {wjDisplay.benefitSub && (
-                            <div className="text-[10px] sm:text-[10.5px] font-bold text-[#059669] dark:text-emerald-400 leading-tight whitespace-nowrap">
-                              {wjDisplay.benefitSub}
-                            </div>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="space-y-0.5">
-                          <div className="text-[11.5px] sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 leading-tight whitespace-nowrap">
-                            {wjDisplay.benefitPrimary}
-                          </div>
-                          {wjDisplay.benefitSub && (
-                            <div className="text-[10px] sm:text-[10.5px] font-bold text-[#047857] dark:text-emerald-300 leading-tight whitespace-nowrap">
-                              {wjDisplay.benefitSub}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* 3열: 월 납부액 (카드 사용 시 36개월 체감 병기) */}
-                    <div className="text-right pr-1.5 sm:pr-3 tabular-nums tracking-tight min-w-0">
-                      <div className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-slate-100 leading-tight whitespace-nowrap">
-                        {wjDisplay
-                          ? wjDisplay.depositPrimary
-                          : `월 ${row.monthlyDeposit.toLocaleString()}원`}
+                    {recommendation && (
+                      <div className="mb-1 flex items-center justify-between gap-1.5 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] sm:text-[11px] font-black tracking-tight leading-tight whitespace-nowrap ${
+                            recommendation.kind === 'card_spend_met'
+                              ? 'bg-[#FEF3C7] dark:bg-amber-900/60 text-[#92400E] dark:text-amber-200 border border-[#F59E0B]'
+                              : 'bg-[#DBEAFE] dark:bg-blue-900/60 text-[#1E40AF] dark:text-blue-200 border border-[#60A5FA]'
+                          }`}
+                        >
+                          {recommendation.badgeLabel}
+                        </span>
                       </div>
-                      {wjDisplay?.depositSub && (
-                        <div className="text-[10px] sm:text-[10.5px] font-extrabold text-[#1D4ED8] dark:text-blue-300 leading-tight whitespace-nowrap mt-0.5">
-                          {wjDisplay.depositSub}
-                        </div>
-                      )}
-                    </div>
+                    )}
 
-                    {/* 4열: 선택 CTA */}
-                    <div className="flex justify-center">
-                      {isOverCap ? (
-                        <span className="px-1.5 py-1 rounded bg-[#E5E7EB] dark:bg-slate-800 text-[#6B7280] text-[10px] font-bold whitespace-nowrap">
-                          한도초과
+                    <div className={`grid ${rowGridColsClass} items-center`}>
+                      {/* 1열: 1개 ~ 12개 */}
+                      <div className="flex items-center">
+                        <span
+                          className={`inline-flex items-center justify-center min-w-[44px] sm:min-w-[54px] px-1.5 py-0.5 rounded-md text-[11px] sm:text-xs font-black tabular-nums tracking-tight whitespace-nowrap ${
+                            isCurrentRow
+                              ? 'bg-[#1D4ED8] text-white'
+                              : recommendation?.kind === 'card_spend_met'
+                              ? 'bg-[#D97706] text-white'
+                              : recommendation?.kind === 'max_saving'
+                              ? 'bg-[#1D4ED8] text-white'
+                              : 'bg-[#F3F4F6] dark:bg-slate-800 text-[#111827] dark:text-slate-100 border border-[#D1D5DB] dark:border-slate-700'
+                          }`}
+                        >
+                          {recommendation ? `★ ${row.count}개` : `${row.count}개`}
                         </span>
-                      ) : isCurrentRow ? (
-                        <span className="inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-1 rounded-md bg-[#1D4ED8] text-white text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap">
-                          <Check className="w-3 h-3 stroke-[3] shrink-0" />
-                          <span>적용중</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center justify-center px-2 sm:px-2.5 py-1 rounded-md bg-[#111827] dark:bg-slate-700 hover:bg-[#1D4ED8] text-white text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap transition">
-                          선택
-                        </span>
-                      )}
+                      </div>
+
+                      {/* 2열: 월 지원금 또는 롯데플랜 카드사용/미사용 맞춤 월 혜택 */}
+                      <div className="text-right pr-1.5 sm:pr-3 tabular-nums tracking-tight min-w-0">
+                        {!wjDisplay ? (
+                          <div className="text-xs sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 leading-tight whitespace-nowrap">
+                            월 {row.monthlySupport.toLocaleString()}원
+                          </div>
+                        ) : wjDisplay.isWaiverOnly ? (
+                          <div className="space-y-0.5">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-700 text-[#047857] dark:text-emerald-300 text-[11.5px] sm:text-xs font-black leading-tight whitespace-nowrap">
+                              {wjDisplay.benefitPrimary}
+                            </span>
+                            {wjDisplay.benefitSub && (
+                              <div className="text-[10px] sm:text-[10.5px] font-bold text-[#059669] dark:text-emerald-400 leading-tight whitespace-nowrap">
+                                {wjDisplay.benefitSub}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="space-y-0.5">
+                            <div className="text-[11.5px] sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 leading-tight whitespace-nowrap">
+                              {wjDisplay.benefitPrimary}
+                            </div>
+                            {wjDisplay.benefitSub && (
+                              <div className="text-[10px] sm:text-[10.5px] font-bold text-[#047857] dark:text-emerald-300 leading-tight whitespace-nowrap">
+                                {wjDisplay.benefitSub}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 3열: 월 납부액 (구독 카드실적충족 추천구간 별표 표시 · 플랜 카드사용 시 36개월 체감 병기) */}
+                      <div className="text-right pr-1.5 sm:pr-3 tabular-nums tracking-tight min-w-0">
+                        <div
+                          className={`text-xs sm:text-sm font-extrabold leading-tight whitespace-nowrap ${
+                            recommendation?.starOnDeposit
+                              ? 'text-[#B45309] dark:text-amber-300 font-black'
+                              : 'text-[#111827] dark:text-slate-100'
+                          }`}
+                        >
+                          {wjDisplay
+                            ? wjDisplay.depositPrimary
+                            : recommendation?.starOnDeposit
+                            ? `★ 월 ${row.monthlyDeposit.toLocaleString()}원`
+                            : `월 ${row.monthlyDeposit.toLocaleString()}원`}
+                        </div>
+                        {wjDisplay?.depositSub && (
+                          <div className="text-[10px] sm:text-[10.5px] font-extrabold text-[#1D4ED8] dark:text-blue-300 leading-tight whitespace-nowrap mt-0.5">
+                            {wjDisplay.depositSub}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 4열: 선택 CTA */}
+                      <div className="flex justify-center">
+                        {isOverCap ? (
+                          <span className="px-1.5 py-1 rounded bg-[#E5E7EB] dark:bg-slate-800 text-[#6B7280] text-[10px] font-bold whitespace-nowrap">
+                            한도초과
+                          </span>
+                        ) : isCurrentRow ? (
+                          <span className="inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-1 rounded-md bg-[#1D4ED8] text-white text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap">
+                            <Check className="w-3 h-3 stroke-[3] shrink-0" />
+                            <span>적용중</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center justify-center px-2 sm:px-2.5 py-1 rounded-md bg-[#111827] dark:bg-slate-700 hover:bg-[#1D4ED8] text-white text-[10.5px] sm:text-[11px] font-extrabold whitespace-nowrap transition">
+                            선택
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </button>
                 );

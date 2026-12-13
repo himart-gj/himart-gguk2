@@ -67,6 +67,10 @@ import {
 import { SpringNumberFlow } from './SpringNumberFlow';
 import { LottePlanViewerSimulatorBox } from './LottePlanWoongjinBlocks';
 import { CustomerProposalSheet } from './CustomerProposalSheet';
+import {
+  applyHiPlusPromoWithCardRule,
+  PreedPromoSelectOptions,
+} from './PreedPromotionPopupModal';
 import { ProposalPreviewFreedGuide } from './ProposalPreviewFreedGuide';
 import { MultiModeTabSwitcherBanner } from './MultiModeComparisonSection';
 import { safeCopyText, scrollToTopInstant } from '../utils/mobileQaRuntime';
@@ -483,6 +487,20 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
   const handleResetToOriginal = () => {
     if (isQuoteLocked) return;
     setShowCustomControls(false);
+    savedSubCompareRef.current = {
+      hiPlusCounts: {
+        hi72: Number(originCleanPlan.hiPlusCounts?.hi72) || 0,
+        hi90: Number(originCleanPlan.hiPlusCounts?.hi90) || 0,
+        hi108: Number(originCleanPlan.hiPlusCounts?.hi108) || 0,
+      },
+      selectedCardId:
+        (originSubAffiliateCard?.id as AffiliateCardId) || 'none',
+      selectedCardTierId:
+        originCleanPlan.selectedCardTierId ||
+        originSubAffiliateCard?.tiers?.[0]?.id ||
+        '',
+      subLotteBilling5p: Boolean(originCleanPlan.subLotteBilling5p),
+    };
     if (payloadCompareModes.length >= 2) {
       setSimState((prev) => ({
         ...prev,
@@ -542,13 +560,14 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
     }));
   };
 
-  const handleApplyHiPlusPromo = (nextCounts: HiPlusCounts) => {
+  const handleApplyHiPlusPromo = (
+    nextCounts: HiPlusCounts,
+    options?: PreedPromoSelectOptions
+  ) => {
     if (isQuoteLocked) return;
-    setSimState((prev) => ({
-      ...prev,
-      hideSubPreed: false,
-      hiPlusCounts: { ...nextCounts },
-    }));
+    setSimState((prev) =>
+      applyHiPlusPromoWithCardRule(prev, nextCounts, options, originCleanPlan)
+    );
   };
 
   const maxSubAccountsAvailable =
@@ -1393,10 +1412,13 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                     : undefined
                 }
                 originHasSubCard={Boolean(
-                  originSubAffiliateCard && originSubAffiliateCard.tiers.length > 0
+                  (originSubAffiliateCard && originSubAffiliateCard.tiers.length > 0) ||
+                    curSubHasCardForMode
                 )}
                 originHasSubPreed={hasEverSubPreedInPlan}
                 originSubCardShort={
+                  currentCard?.shortName ||
+                  currentCard?.name ||
                   originSubAffiliateCard?.shortName ||
                   originSubAffiliateCard?.name ||
                   '제휴카드'

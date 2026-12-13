@@ -9,7 +9,11 @@ import {
   normalizeSubscriptionPeriod,
   SubscriptionPhaseSegment,
 } from '../types/proposal';
-import { PreedPromotionTriggerBanner } from './PreedPromotionPopupModal';
+import {
+  isHiPlusCardSpendMetCounts,
+  PreedPromoSelectOptions,
+  PreedPromotionTriggerBanner,
+} from './PreedPromotionPopupModal';
 import {
   ShieldCheck,
   User,
@@ -100,22 +104,28 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
     setSubCompareMode(defaultCompareMode);
   }, [activePlan, state.quoteMode, defaultCompareMode]);
 
-  const handleSelectHiPlusPromo = (nextCounts: HiPlusCounts) => {
+  const handleSelectHiPlusPromo = (
+    nextCounts: HiPlusCounts,
+    options?: PreedPromoSelectOptions
+  ) => {
     if (!onApplyHiPlusPromo) return;
     const nextTotal =
       (nextCounts.hi72 || 0) +
       (nextCounts.hi90 || 0) +
       (nextCounts.hi108 || 0);
+    const shouldShowCard =
+      originHasCard ||
+      Boolean(options?.autoActivateSubCard ?? isHiPlusCardSpendMetCounts(nextCounts));
     setSubCompareMode(
       nextTotal > 0
-        ? originHasCard
+        ? shouldShowCard
           ? 'both'
           : 'preed'
         : originHasCard
         ? 'card'
         : 'base'
     );
-    onApplyHiPlusPromo(nextCounts);
+    onApplyHiPlusPromo(nextCounts, options);
   };
 
   const effectiveViewState =
