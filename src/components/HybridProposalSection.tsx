@@ -54,7 +54,10 @@ export interface HybridProposalSectionProps {
   hybridTotalDiscountAndSupport: number;
   hybridCombinedNetTotal: number;
   onSelectPayoutMethod?: (method: HiPlusPayoutMethod) => void;
-  onApplyHiPlusPromo?: (counts: HiPlusCounts) => void;
+  onApplyHiPlusPromo?: (
+    counts: HiPlusCounts,
+    options?: PreedPromoSelectOptions
+  ) => void;
   onApplyWoongjinPromo?: (
     counts: HiPlusCounts,
     options?: PreedPromoSelectOptions

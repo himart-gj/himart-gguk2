@@ -57,7 +57,11 @@ import {
   LottePlanTopThreeStageBanner,
 } from './LottePlanWoongjinBlocks';
 import { ProposalGeneralItemsPopupCard } from './ProposalItemsPopupModal';
-import { PreedPromotionTriggerBanner } from './PreedPromotionPopupModal';
+import {
+  applyHiPlusPromoWithCardRule,
+  PreedPromoSelectOptions,
+  PreedPromotionTriggerBanner,
+} from './PreedPromotionPopupModal';
 import { ViewportSafePopover } from './ui/ViewportSafePopover';
 import { scrollToTopInstant } from '../utils/mobileQaRuntime';
 import {
@@ -273,13 +277,14 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
     );
   };
 
-  const handleApplyHiPlusPromo = (nextCounts: HiPlusCounts) => {
+  const handleApplyHiPlusPromo = (
+    nextCounts: HiPlusCounts,
+    options?: PreedPromoSelectOptions
+  ) => {
     onChange((prev) =>
-      syncActivePlanIntoGeneralPlans({
-        ...prev,
-        hideSubPreed: false,
-        hiPlusCounts: { ...nextCounts },
-      })
+      syncActivePlanIntoGeneralPlans(
+        applyHiPlusPromoWithCardRule(prev, nextCounts, options)
+      )
     );
   };
 
