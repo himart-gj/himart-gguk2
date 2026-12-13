@@ -45,6 +45,7 @@ import {
 FreePopTextBox,
 pickAiShuffledPalette,
 PopInteriorMood,
+sanitizeAndValidatePopPalette,
 } from './storePopPaletteAndTypo';
 import {
 getAllowedFormatsForCategory,
@@ -71,6 +72,9 @@ applySmartThemeVariantTransition,
 BuiltinVariantKind,
 computeAutoPackageStageLayout,
 createDefaultStorePopSpec,
+  StorePopFormat,
+  isValidHigherBasePrice,
+  stripPriceTokensFromSpecText,
 CustomFieldRole,
 CustomPopFieldZone,
 CustomPopTemplateDef,
@@ -179,6 +183,25 @@ parsed.pkg.period = '';
 }
 localStorage.setItem(V120_CLEAN_PERIOD_MIGRATED_KEY, '1');
 }
+const v121Key = 'himart_pop_v121_clean_compare_baseprice_v1';
+const alreadyV121 = localStorage.getItem(v121Key) === '1';
+if (!alreadyV121) {
+if (Array.isArray(parsed.compare?.models)) {
+parsed.compare.models = parsed.compare.models.map((m: any) => {
+const bp = String(m?.basePriceText || '').trim();
+const sp = String(m?.salePriceText || '').trim();
+const isLegacyDefault = bp === '419만원' || bp === '469만원' || bp === '379만원';
+return {
+...m,
+basePriceText: !isLegacyDefault && isValidHigherBasePrice(bp, sp) ? bp : '',
+};
+});
+}
+if (parsed.colorConfig && !(parsed.colorConfig.manualSlots && Object.keys(parsed.colorConfig.manualSlots).length > 0)) {
+parsed.colorConfig = sanitizeAndValidatePopPalette({ ...fallback.colorConfig, ...parsed.colorConfig });
+}
+localStorage.setItem(v121Key, '1');
+}
 return {
 ...fallback,
 ...parsed,
@@ -208,12 +231,18 @@ Array.isArray(parsed.compare?.specRowLabels) &&
 parsed.compare.specRowLabels.length === 5
 ? parsed.compare.specRowLabels
 : fallback.compare.specRowLabels,
-models:
+models: (
 Array.isArray(parsed.compare?.models) && parsed.compare.models.length >= 3
 ? parsed.compare.models.length >= 4
 ? parsed.compare.models.slice(0, 4)
 : [...parsed.compare.models, createDefaultFourthCompareModel()]
-: fallback.compare.models,
+: fallback.compare.models
+).map((m: any) => ({
+...m,
+basePriceText: isValidHigherBasePrice(m?.basePriceText, m?.salePriceText)
+? m.basePriceText
+: '',
+})),
 },
 cutting: {
 ...fallback.cutting,
@@ -802,33 +831,52 @@ setAiCutoutBusyKey(target);
 try {
 const res = await fetchModelCutoutWithAi(code);
 setSpec((prev) => {
+const cleanSpecs = stripPriceTokensFromSpecText(res.specs);
 if (target === 'display') {
+const prevDispCode = (prev.display.modelCode || '').trim().toUpperCase();
+const nextDispCode = (res.modelCode || prev.display.modelCode || '').trim().toUpperCase();
+const dispChanged = Boolean(prevDispCode && nextDispCode && prevDispCode !== nextDispCode);
 return {
 ...prev,
 display: {
 ...prev.display,
 modelCode: res.modelCode || prev.display.modelCode,
-brandCat: res.brandCat || prev.display.brandCat,
-specs: prev.display.specs || res.specs,
+brandCat: stripPriceTokensFromSpecText(res.brandCat) || prev.display.brandCat,
+specs: cleanSpecs || stripPriceTokensFromSpecText(prev.display.specs),
 customImg: res.cutoutDataUrl || prev.display.customImg,
+listPrice:
+!dispChanged && isValidHigherBasePrice(prev.display.listPrice, prev.display.displayPrice)
+? prev.display.listPrice
+: '',
 },
 };
 }
+const prevSCode = (prev.single.modelCode || '').trim().toUpperCase();
+const nextSCode = (res.modelCode || prev.single.modelCode || '').trim().toUpperCase();
+const singleChanged = Boolean(prevSCode && nextSCode && prevSCode !== nextSCode);
 return {
 ...prev,
 single: {
 ...prev.single,
 modelCode: res.modelCode || prev.single.modelCode,
-brandCat: res.brandCat || prev.single.brandCat,
-specs: prev.single.specs || res.specs,
+brandCat: stripPriceTokensFromSpecText(res.brandCat) || prev.single.brandCat,
+specs: cleanSpecs || stripPriceTokensFromSpecText(prev.single.specs),
 customImg: res.cutoutDataUrl || prev.single.customImg,
+basePrice:
+!singleChanged && isValidHigherBasePrice(prev.single.basePrice, prev.single.finalPrice)
+? prev.single.basePrice
+: '',
 },
 dockHand: {
 ...prev.dockHand,
 modelCode: res.modelCode || prev.dockHand.modelCode,
-brandCat: res.brandCat || prev.dockHand.brandCat,
-specPills: prev.dockHand.specPills || res.specs,
+brandCat: stripPriceTokensFromSpecText(res.brandCat) || prev.dockHand.brandCat,
+specPills: cleanSpecs || stripPriceTokensFromSpecText(prev.dockHand.specPills),
 customImg: res.cutoutDataUrl || prev.dockHand.customImg,
+listPrice:
+!singleChanged && isValidHigherBasePrice(prev.dockHand.listPrice, prev.dockHand.salePrice)
+? prev.dockHand.listPrice
+: '',
 },
 };
 });
@@ -1340,10 +1388,14 @@ return;
 const isLandscape =
 spec.fmt === 'A5_2UP' ||
 spec.fmt === 'A3_LANDSCAPE' ||
-spec.fmt === 'A4_LANDSCAPE';
+spec.fmt === 'A4_LANDSCAPE' ||
+spec.fmt === 'CUTTING_A4_1UP' ||
+spec.fmt === 'CUTTING_A3_1UP';
 const pdfFormat =
 spec.fmt === 'A3' ||
 spec.fmt === 'A3_LANDSCAPE' ||
+spec.fmt === 'CUTTING_A3_1UP' ||
+spec.fmt === 'CUTTING_A3_2UP' ||
 spec.fmt === 'CUTTING_A3_4UP' ||
 spec.fmt === 'CUTTING_A3_6UP'
 ? 'a3'
@@ -1512,10 +1564,13 @@ forceWide={false}
 </div>
 ));
 }
-if (spec.fmt === 'A4_LANDSCAPE') {
+if (spec.fmt === 'A4_LANDSCAPE' || spec.fmt === 'CUTTING_A4_1UP') {
 const a4LandScale = 1122.5 / 1188;
 return targets.map((sp, idx) => {
-const landSpec: StorePopSpec = { ...sp, fmt: 'A4_LANDSCAPE' };
+const landSpec: StorePopSpec = {
+...sp,
+fmt: spec.fmt === 'CUTTING_A4_1UP' ? 'CUTTING_A4_1UP' : 'A4_LANDSCAPE',
+};
 return (
 <div
 key={idx}
@@ -1540,10 +1595,13 @@ transformOrigin: 'top left',
 );
 });
 }
-if (spec.fmt === 'A3_LANDSCAPE') {
+if (spec.fmt === 'A3_LANDSCAPE' || spec.fmt === 'CUTTING_A3_1UP') {
 const a3LandScale = 1587.4 / 1188;
 return targets.map((sp, idx) => {
-const landSpec: StorePopSpec = { ...sp, fmt: 'A3_LANDSCAPE' };
+const landSpec: StorePopSpec = {
+...sp,
+fmt: spec.fmt === 'CUTTING_A3_1UP' ? 'CUTTING_A3_1UP' : 'A3_LANDSCAPE',
+};
 return (
 <div
 key={idx}
@@ -1571,12 +1629,14 @@ customTemplates={customTemplates}
 );
 });
 }
-if (spec.fmt === 'A3_SPLIT_A4_2UP') {
+if (spec.fmt === 'A3_SPLIT_A4_2UP' || spec.fmt === 'CUTTING_A3_SPLIT_A4_2UP') {
 const halfScale = 793.7 / 594;
+const innerFmt: StorePopFormat =
+spec.fmt === 'CUTTING_A3_SPLIT_A4_2UP' ? 'CUTTING_A3_1UP' : 'A3_LANDSCAPE';
 const splitPages: Array<{ sp: StorePopSpec; half: 'left' | 'right' }> = [];
 for (const sp of targets) {
-splitPages.push({ sp: { ...sp, fmt: 'A3_LANDSCAPE' }, half: 'left' });
-splitPages.push({ sp: { ...sp, fmt: 'A3_LANDSCAPE' }, half: 'right' });
+splitPages.push({ sp: { ...sp, fmt: innerFmt }, half: 'left' });
+splitPages.push({ sp: { ...sp, fmt: innerFmt }, half: 'right' });
 }
 return splitPages.map((pg, idx) => (
 <div
@@ -1664,7 +1724,7 @@ forceWide={false}
 </div>
 ));
 }
-if (spec.fmt === 'A3' || spec.fmt === 'CUTTING_A3_4UP' || spec.fmt === 'CUTTING_A3_6UP') {
+if (spec.fmt === 'A3' || spec.fmt === 'CUTTING_A3_2UP' || spec.fmt === 'CUTTING_A3_4UP' || spec.fmt === 'CUTTING_A3_6UP') {
 const a3Scale = 1122.5 / 840;
 return targets.map((sp, idx) => (
 <div
@@ -1752,11 +1812,17 @@ transformOrigin: 'top left',
 };
   const pageCssRule = `@media print {
     @page { size: ${
-      spec.fmt === 'A3' || spec.fmt === 'CUTTING_A3_4UP' || spec.fmt === 'CUTTING_A3_6UP'
+      spec.fmt === 'A3' ||
+      spec.fmt === 'CUTTING_A3_2UP' ||
+      spec.fmt === 'CUTTING_A3_4UP' ||
+      spec.fmt === 'CUTTING_A3_6UP'
         ? 'A3 portrait'
-        : spec.fmt === 'A3_LANDSCAPE'
+        : spec.fmt === 'A3_LANDSCAPE' || spec.fmt === 'CUTTING_A3_1UP'
         ? 'A3 landscape'
-        : spec.fmt === 'A5_2UP' || spec.fmt === 'A4_LANDSCAPE' || spec.fmt === 'TV_16_9'
+        : spec.fmt === 'A5_2UP' ||
+          spec.fmt === 'A4_LANDSCAPE' ||
+          spec.fmt === 'CUTTING_A4_1UP' ||
+          spec.fmt === 'TV_16_9'
         ? 'A4 landscape'
         : 'A4 portrait'
     }; margin: 0; }
