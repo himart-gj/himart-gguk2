@@ -1,5 +1,11 @@
 import React from 'react';
-import { ensureReadableTextOnBg, isDarkHexColor, isMeaningfulPopValue } from './storePopPaletteAndTypo';
+import {
+  ensureReadableTextOnBg,
+  getContrastRatio,
+  isDarkHexColor,
+  isMeaningfulPopValue,
+  mixHexColors,
+} from './storePopPaletteAndTypo';
 import {
   calcHeadlineFontPx,
   calcHeroPriceFontPx,
@@ -494,7 +500,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                     style={{
                       padding: '4px 14px',
                       background: theme.gold,
-                      color: '#0F172A',
+                      color: ensureReadableTextOnBg('#0F172A', theme.gold, 4.5),
                       border: '2px solid #0F172A',
                       borderRadius: '8px',
                       fontSize: '14px',
@@ -562,7 +568,10 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                       alignItems: 'center',
                       gap: '10px',
                       padding: '8px 16px',
-                      background: '#FFE600',
+                      background:
+                        spec.colorConfig?.mood === 'impact'
+                          ? '#FFE600'
+                          : mixHexColors(theme.gold, '#FFFDF5', isDarkHexColor(theme.gold) ? 0.82 : 0.42),
                       color: '#0F172A',
                       border: '2.5px solid #0F172A',
                       borderRadius: '12px',
@@ -1111,7 +1120,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                     {...makeEdProps('single', 'kicker')}
                     style={{
                       background: theme.gold,
-                      color: '#0F172A',
+                      color: ensureReadableTextOnBg('#0F172A', theme.gold, 4.5),
                       fontSize: '14.5px',
                       fontWeight: 900,
                       padding: '5px 15px',
@@ -1368,8 +1377,12 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
       <article className="store-pop-artboard" style={baseBoardStyle}>
         <header
           style={{
-            background: theme.accent,
-            color: '#FFFFFF',
+            background: getContrastRatio('#FFFFFF', theme.accent) >= 3.8 ? theme.accent : theme.primary,
+            color: ensureReadableTextOnBg(
+              '#FFFFFF',
+              getContrastRatio('#FFFFFF', theme.accent) >= 3.8 ? theme.accent : theme.primary,
+              4.5
+            ),
             padding: isWide ? '15px 48px' : '18px 48px',
             display: 'flex',
             alignItems: 'center',
@@ -1399,7 +1412,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                 {...makeEdProps('single', 'kicker')}
                 style={{
                   background: theme.gold,
-                  color: '#0F172A',
+                  color: ensureReadableTextOnBg('#0F172A', theme.gold, 4.5),
                   fontSize: '14px',
                   fontWeight: 900,
                   padding: '5px 14px',
@@ -1608,7 +1621,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                   style={{
                     display: 'inline-block',
                     background: theme.gold,
-                    color: '#0F172A',
+                    color: ensureReadableTextOnBg('#0F172A', theme.gold, 4.5),
                     fontSize: '18.5px',
                     fontWeight: 900,
                     padding: '4px 14px',
