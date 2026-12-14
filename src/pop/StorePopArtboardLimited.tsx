@@ -1,5 +1,13 @@
 import React from 'react';
-import { ensureReadableTextOnBg, isDarkHexColor, isMeaningfulPopValue } from './storePopPaletteAndTypo';
+import {
+  ensureHighlightOnAnchor,
+  ensureReadableTextOnBg,
+  hexToHslTuple,
+  hueCircularDistance,
+  isDarkHexColor,
+  isMeaningfulPopValue,
+  mixHexColors,
+} from './storePopPaletteAndTypo';
 import {
   calcHeadlineFontPx,
   calcHeroPriceFontPx,
@@ -758,7 +766,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                       {...makeEdProps('single', 'stockBadge')}
                       style={{
                         background: theme.primary,
-                        color: '#FFE600',
+                        color: ensureHighlightOnAnchor(theme.primary, '#FFE600'),
                         fontSize: '14.5px',
                         fontWeight: 900,
                         padding: '5px 15px',
@@ -1300,7 +1308,14 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
         className="store-pop-artboard"
         style={{
           ...baseBoardStyle,
-          background: `linear-gradient(155deg, ${theme.accent} 0%, ${theme.primary} 92%)`,
+          background: (() => {
+            const [hA, sA] = hexToHslTuple(theme.accent);
+            const [hP] = hexToHslTuple(theme.primary);
+            const isAnalogous = sA >= 25 && hueCircularDistance(hA, hP) <= 48 && isDarkHexColor(theme.accent);
+            return isAnalogous
+              ? `linear-gradient(155deg, ${theme.accent} 0%, ${theme.primary} 92%)`
+              : `linear-gradient(155deg, ${mixHexColors(theme.primary, '#FFFFFF', 0.11)} 0%, ${theme.primary} 52%, ${mixHexColors(theme.primary, '#070A12', 0.44)} 100%)`;
+          })(),
           color: '#FFFFFF',
         }}
       >
@@ -1341,7 +1356,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                     {...makeEdProps('single', 'stockBadge')}
                     style={{
                       background: theme.gold,
-                      color: '#0F172A',
+                      color: ensureReadableTextOnBg('#0F172A', theme.gold, 4.5),
                       fontSize: '15px',
                       fontWeight: 900,
                       padding: '5px 16px',
@@ -1519,7 +1534,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   style={{
                     display: 'inline-block',
                     background: theme.gold,
-                    color: '#0B0F19',
+                    color: ensureReadableTextOnBg('#0B0F19', theme.gold, 4.5),
                     fontSize: '18.5px',
                     fontWeight: 900,
                     padding: '4px 14px',
@@ -1557,12 +1572,12 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
 
             <div style={{ textAlign: 'right', flexShrink: 0 }}>
               {isMeaningfulPopValue(resolvedPriceLabel) && (
-                <span {...makeEdProps('single', 'priceLabel')} style={{ display: 'block', fontSize: '16.5px', fontWeight: 900, color: '#FFE600' }}>
+                <span {...makeEdProps('single', 'priceLabel')} style={{ display: 'block', fontSize: '16.5px', fontWeight: 900, color: ensureHighlightOnAnchor(theme.primary, '#FFE600') }}>
                   {resolvedPriceLabel}
                 </span>
               )}
               {hasPriceText && (
-                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '5px', color: '#FFE600' }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '5px', color: ensureHighlightOnAnchor(theme.primary, '#FFE600') }}>
                   <span
                     data-pop-role="hero-price"
                     data-pop-sized="1"
@@ -1636,7 +1651,7 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           {isMeaningfulPopValue(s.kicker) && (
             <span
               {...makeEdProps('single', 'kicker')}
-              style={{ fontSize: '13.5px', fontWeight: 900, letterSpacing: '0.08em', color: '#FFE600' }}
+              style={{ fontSize: '13.5px', fontWeight: 900, letterSpacing: '0.08em', color: ensureHighlightOnAnchor(theme.primary, '#FFE600') }}
             >
               {s.kicker}
             </span>

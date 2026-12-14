@@ -5,6 +5,7 @@ import {
   FileSpreadsheet,
   FlipHorizontal,
   Loader2,
+  Lock,
   Maximize2,
   Minimize2,
   Palette,
@@ -14,7 +15,9 @@ import {
   Star,
   Trash2,
   Undo2,
+  Unlock,
   Upload,
+  Wand2,
 } from 'lucide-react';
 import {
   generateAiColorPaletteForSpec,
@@ -31,6 +34,9 @@ import {
   applyCuratedPaletteToConfig,
   CURATED_POP_PALETTES,
   deleteUserPopPalette,
+  getDesignerPalettesByMood,
+  harmonizePaletteAroundLockedSlots,
+  isDarkHexColor,
   loadSavedUserPopPalettes,
   POP_INTERIOR_MOOD_OPTIONS,
   PopColorConfig,
@@ -291,6 +297,20 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
     });
   };
 
+  const lockedSlotKeys = Object.entries(cc.lockedSlots || {})
+    .filter(([, isLocked]) => Boolean(isLocked))
+    .map(([k]) => k as PopColorSlotKey);
+
+  const handleAutoArtDirectorRecommend = async () => {
+    pushColorUndo(cc);
+    const { colorConfig } = await generateAiColorPaletteForSpec({
+      spec,
+      autoArtDirect: true,
+    });
+    setSpec((prev) => ({ ...prev, colorConfig }));
+    notify(`AI 아트디렉터 추천 배색: ${colorConfig.paletteName}`);
+  };
+
   const handleClickAiFeeling = async (mood: PopInteriorMood) => {
     pushColorUndo(cc);
     const { colorConfig } = await generateAiColorPaletteForSpec({
@@ -298,26 +318,30 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
       mood,
     });
     setSpec((prev) => ({ ...prev, colorConfig }));
-    notify(`AI 색감 변경: ${colorConfig.paletteName}`);
+    notify(`디자이너 배색 적용: ${colorConfig.paletteName}`);
   };
 
-  const handleRunCustomAiPromptColor = async () => {
-    if (!aiMoodPrompt.trim()) {
-      void handleClickAiFeeling(cc.mood);
+  const handleRunCustomAiPromptColor = async (presetPrompt?: string) => {
+    const targetPrompt = (presetPrompt ?? aiMoodPrompt).trim();
+    if (!targetPrompt) {
+      void handleAutoArtDirectorRecommend();
       return;
+    }
+    if (presetPrompt) {
+      setAiMoodPrompt(presetPrompt);
     }
     setAiColorBusy(true);
     try {
       pushColorUndo(cc);
       const { colorConfig, usedGemini } = await generateAiColorPaletteForSpec({
         spec,
-        customPrompt: aiMoodPrompt,
+        customPrompt: targetPrompt,
       });
       setSpec((prev) => ({ ...prev, colorConfig }));
       notify(
         usedGemini
-          ? `Gemini AI 맞춤 조색 적용: ${colorConfig.paletteName}`
-          : `AI 분위기 조색 적용: ${colorConfig.paletteName}`
+          ? `Gemini 아트디렉터 조색: ${colorConfig.paletteName}`
+          : `디자이너 색채학 조색: ${colorConfig.paletteName}`
       );
     } finally {
       setAiColorBusy(false);
@@ -331,6 +355,7 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
         ...prev.colorConfig,
         overrideEnabled: true,
         paletteName: '수동 세밀 조색',
+        harmonyBadge: '수동 커스텀 + 잠금 보호',
         [slot]: hex,
         manualSlots: {
           ...(prev.colorConfig.manualSlots || {}),
@@ -338,6 +363,48 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
         },
       },
     }));
+  };
+
+  const handleToggleSlotLock = (slot: PopColorSlotKey) => {
+    setSpec((prev) => {
+      const prevLocks = prev.colorConfig.lockedSlots || {};
+      const nextVal = !prevLocks[slot];
+      return {
+        ...prev,
+        colorConfig: {
+          ...prev.colorConfig,
+          lockedSlots: {
+            ...prevLocks,
+            [slot]: nextVal,
+          },
+        },
+      };
+    });
+  };
+
+  const handleHarmonizeUnlockedAroundManual = () => {
+    pushColorUndo(cc);
+    const tempLocks: Partial<Record<PopColorSlotKey, boolean>> = {
+      ...(cc.lockedSlots || {}),
+      ...(cc.manualSlots || {}),
+    };
+    if (!Object.values(tempLocks).some(Boolean)) {
+      tempLocks.headerColor = true;
+    }
+    const baseSeed: PopColorConfig = {
+      ...cc,
+      lockedSlots: tempLocks,
+      designerNote: '고정한 기준 색상을 중심축으로 나머지 바탕·타이틀·포컬의 색온도와 명도 대비를 재조율했습니다.',
+    };
+    const harmonized = harmonizePaletteAroundLockedSlots(baseSeed, baseSeed);
+    setSpec((prev) => ({
+      ...prev,
+      colorConfig: {
+        ...harmonized,
+        paletteName: '기준색 맞춤 디자이너 조화',
+      },
+    }));
+    notify('선택하신 색상을 기준으로 나머지 부위를 색채학 비율로 조화시켰습니다.');
   };
 
   // 디자인 그룹별로 묶어 한눈에 깔끔히 표시
@@ -597,14 +664,14 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
       </section>
       )}
 
-      {/* 3. AI 4대 느낌 버튼 + 한 줄 분위기 요청 + POP 맞춤 수동 조색 */}
+      {/* 3. v130 AI 수석 디자이너 배색 스튜디오 (OKLCH 색온도·60:30:10 조화 + 시안·상품 맞춤 추천 + 슬롯 잠금) */}
       <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#191F28] dark:text-white">
             <Palette className="w-3.5 h-3.5 text-[#E60012]" />
-            <span>③ AI 색감 조합 & 세밀 수동 색상</span>
+            <span>③ AI 수석 디자이너 배색 스튜디오</span>
             <span className="px-1.5 py-0.5 rounded-md bg-[#EFF6FF] dark:bg-blue-500/20 text-[#1B64DA] dark:text-blue-300 text-[9.5px] font-black">
-              60·30·10 조색기준
+              OKLCH 60·30·10
             </span>
           </span>
           <div className="flex items-center gap-1">
@@ -637,10 +704,31 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
           </div>
         </div>
 
-        {/* 4가지 확실한 AI 느낌 버튼 (누를 때마다 확연하게 다른 고감도 배색으로 즉시 전환) */}
+        {/* 시안 조형·상품·계절을 분석해 가장 어울리는 배색을 찾아주는 1클릭 아트디렉터 추천 버튼 */}
+        <button
+          type="button"
+          onClick={() => void handleAutoArtDirectorRecommend()}
+          className="w-full p-2.5 rounded-xl bg-gradient-to-r from-[#191F28] via-[#1E293B] to-[#0F172A] dark:from-blue-600 dark:to-indigo-600 text-white text-left transition cursor-pointer hover:opacity-95 shadow-2xs flex items-center justify-between gap-2"
+        >
+          <div className="min-w-0">
+            <div className="text-[11.5px] font-black flex items-center gap-1.5">
+              <Wand2 className="w-3.5 h-3.5 text-[#FACC15] shrink-0" />
+              <span className="truncate">현재 시안 · 상품 맞춤 AI 아트디렉터 추천</span>
+            </div>
+            <div className="text-[10px] font-medium text-slate-300 dark:text-blue-100 mt-0.5 truncate">
+              주사위 랜덤 없이 레이아웃 구조·가전 품목·색온도에 딱 맞는 디자이너 배색을 설계합니다
+            </div>
+          </div>
+          <span className="px-2 py-1 rounded-lg bg-[#FACC15] text-[#0F172A] text-[10.5px] font-black shrink-0">
+            맞춤 추천 ↻
+          </span>
+        </button>
+
+        {/* 4대 디자이너 무드 채널 (클릭 시 해당 무드 내 시안 적합도 순으로 품격 있게 전환) */}
         <div className="grid grid-cols-2 gap-1.5">
           {POP_INTERIOR_MOOD_OPTIONS.map((m) => {
             const isCurMood = cc.mood === m.id;
+            const moodSample = getDesignerPalettesByMood(m.id)[0];
             return (
               <button
                 key={m.id}
@@ -653,66 +741,199 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
                 }`}
               >
                 <div className="flex items-center justify-between gap-1">
-                  <span className="text-xs font-black text-[#191F28] dark:text-white">
-                    ✨ {m.shortLabel}
+                  <span className="text-xs font-black text-[#191F28] dark:text-white truncate">
+                    {m.shortLabel}
                   </span>
-                  <span className="text-[10px] font-extrabold text-[#1B64DA] dark:text-blue-300">
-                    바꾸기↻
-                  </span>
+                  {moodSample && (
+                    <span className="inline-flex items-center h-2.5 w-8 rounded-full overflow-hidden border border-black/15 shrink-0">
+                      <span style={{ background: moodSample.bgColor, width: '52%' }} className="h-full" />
+                      <span style={{ background: moodSample.headerColor, width: '30%' }} className="h-full" />
+                      <span style={{ background: moodSample.priceColor, width: '18%' }} className="h-full" />
+                    </span>
+                  )}
                 </div>
-                <div className="text-[10px] font-bold text-[#6B7684] dark:text-slate-400 mt-0.5 truncate">
-                  {m.badge}
+                <div className="flex items-center justify-between gap-1 mt-0.5">
+                  <span className="text-[10px] font-bold text-[#6B7684] dark:text-slate-400 truncate">
+                    {m.badge}
+                  </span>
+                  <span className="text-[9.5px] font-extrabold text-[#1B64DA] dark:text-blue-300 shrink-0">
+                    추천↻
+                  </span>
                 </div>
               </button>
             );
           })}
         </div>
 
-        {/* 한 줄 분위기 요청 AI 조색 입력줄 */}
-        <div className="flex items-center gap-1.5">
-          <input
-            type="text"
-            value={aiMoodPrompt}
-            onChange={(e) => setAiMoodPrompt(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                void handleRunCustomAiPromptColor();
-              }
-            }}
-            placeholder="원하는 분위기 입력 (예: 시원한 여름 느낌, 연말 골드)"
-            className="flex-1 h-9 px-2.5 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-900 text-xs font-bold min-w-0"
-          />
-          <button
-            type="button"
-            disabled={aiColorBusy}
-            onClick={() => void handleRunCustomAiPromptColor()}
-            className="h-9 px-3 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] text-white text-xs font-black inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
-          >
-            {aiColorBusy ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5" />
-            )}
-            <span>AI 조색</span>
-          </button>
+        {/* 현재 무드의 11종 디자이너 큐레이션 팔레트 1초 시각 선택 스트립 */}
+        <div className="space-y-1">
+          <div className="flex items-center justify-between text-[10px] font-extrabold text-[#6B7684] dark:text-slate-400 px-0.5">
+            <span>
+              {POP_INTERIOR_MOOD_OPTIONS.find((m) => m.id === cc.mood)?.shortLabel || '디자이너'} 큐레이션 컬렉션 ({getDesignerPalettesByMood(cc.mood).length}종)
+            </span>
+            <span>클릭 즉시 적용</span>
+          </div>
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {getDesignerPalettesByMood(cc.mood).map((pal) => {
+              const isSelectedPal = cc.paletteId === pal.id;
+              const shortTitle = pal.name.split('×')[0]?.trim() || pal.name;
+              return (
+                <button
+                  key={pal.id}
+                  type="button"
+                  title={`${pal.name} — ${pal.desc}`}
+                  onClick={() => {
+                    pushColorUndo(cc);
+                    const nextCfg = applyCuratedPaletteToConfig(pal, true, cc);
+                    setSpec((prev) => ({ ...prev, colorConfig: nextCfg }));
+                  }}
+                  className={`shrink-0 px-2 py-1.5 rounded-xl border text-left transition cursor-pointer min-w-[96px] ${
+                    isSelectedPal
+                      ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28] dark:border-blue-400 shadow-2xs'
+                      : 'bg-[#F8FAFC] dark:bg-slate-800/90 text-[#191F28] dark:text-slate-200 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
+                  }`}
+                >
+                  <div className="flex items-center h-2.5 w-full rounded-full overflow-hidden border border-black/15 mb-1">
+                    <span style={{ background: pal.bgColor, width: '54%' }} className="h-full" />
+                    <span style={{ background: pal.headerColor, width: '28%' }} className="h-full" />
+                    <span style={{ background: pal.priceColor, width: '18%' }} className="h-full" />
+                  </div>
+                  <div className="text-[10px] font-black truncate max-w-[92px]">{shortTitle}</div>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* 현재 적용된 색조합 미리보기 칩 */}
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#E5E8EB] dark:border-slate-700">
-          <span className="text-[11px] font-extrabold truncate text-[#4E5968] dark:text-slate-300">
-            현재: <b className="text-[#191F28] dark:text-white">{cc.paletteName}</b>
-          </span>
-          <div className="flex items-center gap-1 shrink-0">
-            {[cc.bgColor, cc.cardColor || '#FFFFFF', cc.headerColor, cc.titleColor, cc.priceColor, cc.accentColor].map(
-              (hx, i) => (
-                <span
-                  key={i}
-                  style={{ background: hx }}
-                  className="w-3.5 h-3.5 rounded-full border border-black/20"
-                />
-              )
-            )}
+        {/* 현재 적용된 60:30:10 실제 면적 비율 프리뷰 & 수석 디자이너 해설 카드 */}
+        <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#E5E8EB] dark:border-slate-700 space-y-1.5">
+          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+            <span className="text-[11px] font-black text-[#191F28] dark:text-white truncate">
+              {cc.paletteName}
+            </span>
+            <span className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-[#D1D6DB] dark:border-slate-600 text-[9.5px] font-black text-[#1B64DA] dark:text-blue-300 shrink-0">
+              {cc.harmonyBadge || '60·30·10 밸런스'}
+            </span>
+          </div>
+
+          {/* 60 : 30 : 10 실제 비례 컬러 바 */}
+          <div className="h-5 w-full rounded-lg overflow-hidden border border-black/15 flex text-[9px] font-black">
+            <div
+              style={{
+                width: '56%',
+                background: cc.bgColor,
+                color: isDarkHexColor(cc.bgColor) ? '#F8FAFC' : '#1E293B',
+              }}
+              className="h-full px-1.5 flex items-center justify-between"
+              title={`60% 바탕 대지 (${cc.bgColor})`}
+            >
+              <span>바탕 60%</span>
+              <span
+                style={{ background: cc.cardColor || '#FFFFFF' }}
+                className="w-3 h-3 rounded-xs border border-black/15"
+                title={`카드 무대 (${cc.cardColor || '#FFFFFF'})`}
+              />
+            </div>
+            <div
+              style={{
+                width: '26%',
+                background: cc.headerColor,
+                color: isDarkHexColor(cc.headerColor) ? '#FFFFFF' : '#0F172A',
+              }}
+              className="h-full px-1.5 flex items-center justify-center truncate"
+              title={`30% 브랜드 앵커 (${cc.headerColor})`}
+            >
+              앵커 30%
+            </div>
+            <div
+              style={{
+                width: '18%',
+                background: cc.priceColor,
+                color: isDarkHexColor(cc.priceColor) ? '#FFFFFF' : '#0F172A',
+              }}
+              className="h-full px-1 flex items-center justify-center gap-0.5"
+              title={`10% 가격 포컬 (${cc.priceColor}) & 배지 (${cc.accentColor})`}
+            >
+              <span>10%</span>
+              <span
+                style={{ background: cc.accentColor }}
+                className="w-2.5 h-2.5 rounded-full border border-black/25 shrink-0"
+              />
+            </div>
+          </div>
+
+          {cc.designerNote && (
+            <div className="text-[10px] font-semibold text-[#4E5968] dark:text-slate-300 leading-snug">
+              💡 {cc.designerNote}
+            </div>
+          )}
+
+          {lockedSlotKeys.length > 0 && (
+            <div className="flex items-center justify-between pt-0.5 text-[10px] font-extrabold text-[#B45309] dark:text-amber-300">
+              <span>🔒 {lockedSlotKeys.length}개 색상 슬롯 잠금 유지 중</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setSpec((prev) => ({
+                    ...prev,
+                    colorConfig: { ...prev.colorConfig, lockedSlots: {} },
+                  }))
+                }
+                className="underline cursor-pointer"
+              >
+                잠금 모두 해제
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* 한 줄 분위기 요청 AI 아트디렉터 조색 + 감성 퀵 태그 */}
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={aiMoodPrompt}
+              onChange={(e) => setAiMoodPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleRunCustomAiPromptColor();
+                }
+              }}
+              placeholder="원하는 감성 입력 (예: 성수 팝업 화보, 비스포크 베이지, 백화점 VIP)"
+              className="flex-1 h-9 px-2.5 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-900 text-xs font-bold min-w-0"
+            />
+            <button
+              type="button"
+              disabled={aiColorBusy}
+              onClick={() => void handleRunCustomAiPromptColor()}
+              className="h-9 px-3 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] text-white text-xs font-black inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              {aiColorBusy ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5" />
+              )}
+              <span>AI 조색</span>
+            </button>
+          </div>
+          <div className="flex items-center gap-1 flex-wrap">
+            {[
+              '성수 팝업 에디토리얼',
+              '비스포크 캐시미어 베이지',
+              '백화점 VIP 오닉스 골드',
+              '스위스 미니멀 포스터',
+              '청량한 아이스 쿨링',
+            ].map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => void handleRunCustomAiPromptColor(chip)}
+                className="px-2 py-0.5 rounded-full bg-[#F2F4F6] dark:bg-slate-800 hover:bg-[#E5E8EB] text-[10px] font-bold text-[#4E5968] dark:text-slate-300 cursor-pointer"
+              >
+                #{chip}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -746,6 +967,9 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
                         priceColor: sp.priceColor,
                         accentColor: sp.accentColor,
                         autoContrast: false,
+                        harmonyBadge: sp.harmonyBadge || '내 저장 배색',
+                        designerNote: sp.designerNote,
+                        lockedSlots: prev.colorConfig.lockedSlots || {},
                         manualSlots: {
                           bgColor: true,
                           cardColor: true,
@@ -773,14 +997,16 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
           </div>
         )}
 
-        {/* POP 시안별 1:1 맞춤 세밀 수동 색상 조절 아코디언 */}
+        {/* POP 시안별 1:1 맞춤 세밀 수동 색상 조절 & 슬롯 잠금(🔒) 아코디언 */}
         <div className="pt-1 border-t border-[#E5E8EB] dark:border-slate-800">
           <button
             type="button"
             onClick={() => setShowManualColors((v) => !v)}
             className="w-full py-1.5 flex items-center justify-between text-xs font-extrabold text-[#191F28] dark:text-slate-200 cursor-pointer"
           >
-            <span>🎨 부위별 수동 색상 세밀 조절 ({manualSlotsMeta.length}곳 맞춤)</span>
+            <span>
+              🎨 부위별 세밀 조색 & 색상 잠금 ({manualSlotsMeta.length}곳 맞춤)
+            </span>
             {showManualColors ? (
               <ChevronUp className="w-4 h-4" />
             ) : (
@@ -790,33 +1016,75 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
 
           {showManualColors && (
             <div className="mt-2 space-y-2.5">
+              <button
+                type="button"
+                onClick={handleHarmonizeUnlockedAroundManual}
+                className="w-full py-1.5 px-2.5 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#93C5FD] text-[#1E3A8A] dark:text-blue-200 text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer hover:bg-[#DBEAFE]"
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>잠금·수동 지정 색을 기준으로 나머지 부위 자동 조화 맞추기</span>
+              </button>
+
               {manualSlotsMeta.map((item) => {
                 const curHex =
                   (cc[item.slot] as string | undefined) ||
                   (item.slot === 'cardColor' ? '#FFFFFF' : '#111827');
+                const isSlotLocked = Boolean(cc.lockedSlots?.[item.slot]);
                 return (
                   <div
                     key={item.slot}
-                    className="p-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#E5E8EB] dark:border-slate-700 space-y-1.5"
+                    className={`p-2 rounded-xl border space-y-1.5 ${
+                      isSlotLocked
+                        ? 'bg-[#FFFBEB] dark:bg-amber-950/20 border-[#F59E0B]'
+                        : 'bg-[#F8FAFC] dark:bg-slate-800/80 border-[#E5E8EB] dark:border-slate-700'
+                    }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-1.5">
                       <div className="min-w-0">
-                        <div className="text-[11.5px] font-black text-[#191F28] dark:text-white truncate">
-                          {item.label}
+                        <div className="text-[11.5px] font-black text-[#191F28] dark:text-white truncate flex items-center gap-1">
+                          <span>{item.label}</span>
+                          {isSlotLocked && (
+                            <span className="text-[9.5px] font-black text-[#B45309] dark:text-amber-300">
+                              (고정됨)
+                            </span>
+                          )}
                         </div>
                         <div className="text-[10px] font-semibold text-[#6B7684] dark:text-slate-400 truncate">
                           {item.hint}
                         </div>
                       </div>
-                      <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-[#D1D6DB] dark:border-slate-600 cursor-pointer shrink-0">
-                        <input
-                          type="color"
-                          value={curHex.startsWith('#') && curHex.length === 7 ? curHex : '#111827'}
-                          onChange={(e) => handleManualSlotChange(item.slot, e.target.value)}
-                          className="w-5 h-5 rounded border-0 p-0 cursor-pointer bg-transparent"
-                        />
-                        <span className="font-mono text-[10.5px] font-black">{curHex}</span>
-                      </label>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleSlotLock(item.slot)}
+                          title={
+                            isSlotLocked
+                              ? '잠금 해제 (AI 배색 시 함께 변경)'
+                              : '이 색상 잠그기 (AI 배색 시 이 색을 유지하고 나머지만 조화)'
+                          }
+                          className={`h-7 px-1.5 rounded-lg border text-[10px] font-black inline-flex items-center gap-0.5 cursor-pointer ${
+                            isSlotLocked
+                              ? 'bg-[#F59E0B] text-white border-[#D97706]'
+                              : 'bg-white dark:bg-slate-900 text-[#6B7684] border-[#D1D6DB] dark:border-slate-600'
+                          }`}
+                        >
+                          {isSlotLocked ? (
+                            <Lock className="w-3 h-3" />
+                          ) : (
+                            <Unlock className="w-3 h-3" />
+                          )}
+                          <span>{isSlotLocked ? '고정' : '잠금'}</span>
+                        </button>
+                        <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-[#D1D6DB] dark:border-slate-600 cursor-pointer shrink-0">
+                          <input
+                            type="color"
+                            value={curHex.startsWith('#') && curHex.length === 7 ? curHex : '#111827'}
+                            onChange={(e) => handleManualSlotChange(item.slot, e.target.value)}
+                            className="w-5 h-5 rounded border-0 p-0 cursor-pointer bg-transparent"
+                          />
+                          <span className="font-mono text-[10.5px] font-black">{curHex}</span>
+                        </label>
+                      </div>
                     </div>
                     <div className="flex items-center gap-1 flex-wrap">
                       {QUICK_COLOR_SWATCHES.map((sw) => (
@@ -850,7 +1118,7 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
                       ...prev,
                       colorConfig: applyCuratedPaletteToConfig(matched, true),
                     }));
-                    notify('가독성 안전 표준 배색으로 정리했습니다.');
+                    notify('가독성 안전 표준 배색으로 초기화했습니다.');
                   }}
                   className="text-[11px] font-extrabold text-[#1B64DA] underline cursor-pointer"
                 >

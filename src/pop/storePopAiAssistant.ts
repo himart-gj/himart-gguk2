@@ -12,14 +12,18 @@ import {
   PopPrimaryCategory,
 } from './storePopIspConfig';
 import {
+  harmonizePaletteAroundLockedSlots,
+  inferHarmonyBadgeFromColors,
   normalizeHex6,
-  pickAiShuffledPalette,
+  pickContextAwareDesignerPalette,
+  POP_HARMONY_RULE_META,
   PopColorConfig,
+  PopColorHarmonyRule,
   PopInteriorMood,
-  sanitizeAndValidatePopPalette,
   synthesizePromptMoodPalette,
 } from './storePopPaletteAndTypo';
 import {
+  getActiveVariantForSpec,
   isValidHigherBasePrice,
   resolvePrimaryCategoryForSpec,
   StorePopSpec,
@@ -41,20 +45,64 @@ function extractJsonFromText<T>(raw: string): T | null {
   }
 }
 
+function collectProductContextFromSpec(spec: StorePopSpec, cat: PopPrimaryCategory): string {
+  if (cat === 'compare') {
+    return `${spec.compare.boardTitle} ${spec.compare.models
+      .slice(0, 4)
+      .map((m) => `${m.brand} ${m.modelName} ${m.modelCode}`)
+      .join(' ')}`.trim();
+  }
+  if (cat === 'cutting') {
+    return spec.cutting.badges
+      .slice(0, 3)
+      .map((b) => `${b.categoryLabel} ${b.mainTitle} ${b.subCopy}`)
+      .join(' ')
+      .trim();
+  }
+  if (cat === 'general_set' || cat === 'sub_set') {
+    return `${spec.pkg.title} ${spec.pkg.subKicker} ${spec.pkg.items
+      .map((i) => `${i.cat} ${i.model}`)
+      .join(' ')}`.trim();
+  }
+  if (cat === 'explain') {
+    return `${spec.solution.mainHeadline} ${spec.solution.subLead} ${spec.solution.aiPrompt || ''}`.trim();
+  }
+  if (spec.tpl === 'dock_hand') {
+    return `${spec.dockHand.brandCat} ${spec.dockHand.modelCode} ${spec.dockHand.featureOneLine} ${spec.dockHand.tileKeyword}`.trim();
+  }
+  if (spec.tpl === 'display') {
+    return `${spec.display.brandCat} ${spec.display.modelCode} ${spec.display.headline} ${spec.display.badgeText}`.trim();
+  }
+  return `${spec.single.brandCat} ${spec.single.modelCode} ${spec.single.headline} ${spec.single.kicker} ${spec.single.specs}`.trim();
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
-   1. AI 색상 4대 느낌 버튼 & 한 줄 분위기 요청 조색기
+   1. v130 AI 수석 아트디렉터 배색 엔진 (시안·상품 문맥 인지 + OKLCH 색채학 조화)
    ═══════════════════════════════════════════════════════════════════════════ */
 export async function generateAiColorPaletteForSpec(params: {
   spec: StorePopSpec;
   mood?: PopInteriorMood;
   customPrompt?: string;
+  /** true이면 무드 고정 없이 현재 시안 조형·상품·계절에 가장 어울리는 디자이너 배색을 AI가 직접 선정 */
+  autoArtDirect?: boolean;
 }): Promise<{ colorConfig: PopColorConfig; usedGemini: boolean }> {
-  const { spec, mood, customPrompt } = params;
+  const { spec, mood, customPrompt, autoArtDirect } = params;
   const trimmedPrompt = String(customPrompt || '').trim();
+  const cat = resolvePrimaryCategoryForSpec(spec);
+  const activeVariant = getActiveVariantForSpec(spec);
+  const productText = collectProductContextFromSpec(spec, cat);
 
   if (!trimmedPrompt) {
     return {
-      colorConfig: pickAiShuffledPalette(spec.colorConfig, mood || spec.colorConfig.mood),
+      colorConfig: pickContextAwareDesignerPalette({
+        category: cat,
+        tpl: spec.tpl,
+        variant: activeVariant,
+        productText,
+        month: spec.month,
+        targetMood: autoArtDirect ? undefined : mood || spec.colorConfig.mood,
+        current: spec.colorConfig,
+      }),
       usedGemini: false,
     };
   }
@@ -63,26 +111,35 @@ export async function generateAiColorPaletteForSpec(params: {
   if (apiKey) {
     try {
       const ai = new GoogleGenAI({ apiKey });
-      const cat = resolvePrimaryCategoryForSpec(spec);
-      const productHint =
-        spec.single.brandCat ||
-        spec.dockHand.brandCat ||
-        spec.compare.boardTitle ||
-        spec.cutting.badges[0]?.mainTitle ||
-        spec.pkg.title ||
-        '가전 매장 POP';
+      const locks = spec.colorConfig?.lockedSlots || {};
+      const lockedSummary = Object.entries(locks)
+        .filter(([, v]) => Boolean(v))
+        .map(([k]) => `${k}=${(spec.colorConfig as any)[k]}`)
+        .join(', ');
 
-      const prompt = `당신은 신세계·롯데백화점 플래그십 가전 매장 수석 VMD 컬러 디렉터입니다.
+      const prompt = `당신은 신세계·롯데백화점 플래그십 가전 매장 수석 VMD 아트디렉터이자 편집 디자이너입니다.
 사용자 분위기 요청: "${trimmedPrompt}"
-현재 POP 종류: "${cat}", 상품/주제: "${productHint}"
+현재 POP 유형: "${cat}", 레이아웃 템플릿: "${spec.tpl}" (시안 코드: "${activeVariant}")
+상품·카피 문맥: "${productText || '프리미엄 가전 매장 POP'}"
+${lockedSummary ? `고정 잠금된 슬롯(절대 변경하지 말고 이 색상과 조화시킬 것): ${lockedSummary}` : ''}
 
-반드시 아래 [60-30-10 리테일 조색 3대 기준]을 엄격히 지켜 6슬롯 HEX 색상 조합을 JSON으로만 출력하세요:
-1. 60% 바탕(bgColor/cardColor): 라이트 모드는 채도가 낮은 깨끗한 갤러리 화이트/아이보리(명도 93% 이상) 바탕에 순백(#FFFFFF) 카드를 쓰고, 다크 모드는 깊이 있는 저채도 다크(명도 15% 이하)만 사용하세요. 촌스러운 형광/파스텔 바탕은 절대 금지합니다.
-2. 최대 2색 유채색 규율: 상단 하이마트 레드 로고와 충돌하지 않도록 메인 브랜드색(headerColor)과 가격 포인트색(priceColor) 외에 제3·제4의 무지개색을 섞지 마세요.
-3. 가격(priceColor) 가독성: 라이트 카드 위에서는 크림슨 레드(#E60012/#C8102E) 또는 로얄 코발트(#1D4ED8)/버밀리온(#C2410C) 계열, 다크 카드 위에서는 골드(#FACC15/#FDE047) 계열로 명도 대비 5.0:1 이상을 확보하세요.
+단순 랜덤 배색이나 원색 나열을 절대 피하고, 실제 수석 그래픽 디자이너의 [60-30-10 색온도·조화 4대 원칙]으로 정교하게 조색하세요:
+1. 60% 바탕(bgColor) & 카드 무대(cardColor):
+   - 라이트 모드는 차가운 순백 대신 품격 있는 종이 질감 언더톤(한지 아이보리 #F6F4EE, 캐시미어 베이지 #F7F3ED, 실크 블러시 #FDF6F7, 글래시어 미스트 #F1F7FB 등 명도 91~98%, 저채도)을 쓰고 cardColor는 "#FFFFFF"로 층위를 만드세요.
+   - 다크 모드는 깊이 있는 건축적 저채도 다크(오닉스 #101218, 미드나잇 #0B1324, 벨벳 포레스트 #0E241B 등 명도 7~16%)에 5~7% 밝은 다크 카드 무대를 설계하세요.
+2. 30% 구조 앵커(headerColor):
+   - 상단 헤더·가격 볼트 바탕에 쓰이므로 흰색 글자(#FFFFFF)와 골드 숫자(#FFE600)가 100% 선명하게 읽히는 깊고 권위 있는 딥 컬러(딥 세이지 #1B4332, 임페리얼 네이비 #1E3A8A, 모카 에스프레소 #4A3528, 시그니처 딥크림슨 #B91C1C, 벨벳 버건디 #881337 등 명도 15~38%)만 사용하세요. 밝은 노랑/연한 파스텔을 headerColor에 넣지 마세요.
+3. 10% 전환 포컬(priceColor) & 주얼리 보조색(accentColor):
+   - headerColor와 색채학 관계(split_comp 분할보색, tonal_luxe 톤온톤, analogous_atelier 인접색, triadic_vmd 트라이어드, noir_jewel 느와르 쥬얼)를 이루도록 설계하고, 제3·제4의 이질적인 무지개색 충돌을 절대 금지합니다.
+   - 라이트 카드 위 priceColor는 명도대비 4.8:1 이상(크림슨 #C8102E, 버밀리온 #C2410C, 로얄코발트 #1D4ED8, 로즈버건디 #BE123C 등), 다크 카드 위 priceColor는 6.5:1 이상(24K 골드 #FACC15, 샴페인 #FDE047, 아이스시안 #38BDF8 등)을 확보하세요.
+4. 대제목(titleColor): bgColor와 같은 색온도를 머금은 초고대비 잉크(명도대비 8.0:1 이상)로 지정하세요.
+
+반드시 아래 JSON만 출력하세요:
 {
-  "paletteName": "한국어 배색 이름 (16자 이내)",
+  "paletteName": "감각적인 한국어 디자이너 배색 이름 (18자 이내)",
   "mood": "stone 또는 objet 또는 impact 또는 pop_trend",
+  "harmonyRule": "split_comp 또는 tonal_luxe 또는 analogous_atelier 또는 triadic_vmd 또는 noir_jewel",
+  "designerNote": "이 배색이 어울리는 색채학적 이유 한 줄 해설 (42자 이내)",
   "bgColor": "#RRGGBB",
   "cardColor": "#RRGGBB",
   "headerColor": "#RRGGBB",
@@ -97,11 +154,13 @@ export async function generateAiColorPaletteForSpec(params: {
           const resp = await ai.models.generateContent({
             model: mName,
             contents: prompt,
-            config: buildGeminiFastConfig(mName, { maxOutputTokens: 500 }),
+            config: buildGeminiFastConfig(mName, { maxOutputTokens: 600 }),
           });
           const parsed = extractJsonFromText<{
             paletteName?: string;
             mood?: PopInteriorMood;
+            harmonyRule?: PopColorHarmonyRule;
+            designerNote?: string;
             bgColor?: string;
             cardColor?: string;
             headerColor?: string;
@@ -116,22 +175,38 @@ export async function generateAiColorPaletteForSpec(params: {
               parsed.mood === 'impact' ||
               parsed.mood === 'pop_trend'
                 ? parsed.mood
-                : mood || 'pop_trend';
+                : mood || 'objet';
+            const normBg = normalizeHex6(parsed.bgColor, '#F6F4EE');
+            const normHead = normalizeHex6(parsed.headerColor, '#1E3A8A');
+            const normPrice = normalizeHex6(parsed.priceColor, '#C8102E');
+            const validRule =
+              parsed.harmonyRule && POP_HARMONY_RULE_META[parsed.harmonyRule]
+                ? POP_HARMONY_RULE_META[parsed.harmonyRule].badge
+                : inferHarmonyBadgeFromColors(normBg, normHead, normPrice);
+
             return {
-              colorConfig: sanitizeAndValidatePopPalette({
-                overrideEnabled: true,
-                mood: validMood,
-                paletteId: 'ai_gemini_' + Date.now().toString(36),
-                paletteName: parsed.paletteName || `AI 맞춤 (${trimmedPrompt.slice(0, 12)})`,
-                bgColor: normalizeHex6(parsed.bgColor, '#F8FAFC'),
-                cardColor: normalizeHex6(parsed.cardColor || '#FFFFFF', '#FFFFFF'),
-                headerColor: normalizeHex6(parsed.headerColor, '#1E3A8A'),
-                titleColor: normalizeHex6(parsed.titleColor || '#111827', '#111827'),
-                priceColor: normalizeHex6(parsed.priceColor, '#E60012'),
-                accentColor: normalizeHex6(parsed.accentColor || parsed.headerColor, '#F59E0B'),
-                autoContrast: true,
-                manualSlots: {},
-              }),
+              colorConfig: harmonizePaletteAroundLockedSlots(
+                {
+                  overrideEnabled: true,
+                  mood: validMood,
+                  paletteId: 'ai_gemini_' + Date.now().toString(36),
+                  paletteName: parsed.paletteName || `AI 아틀리에 (${trimmedPrompt.slice(0, 12)})`,
+                  bgColor: normBg,
+                  cardColor: normalizeHex6(parsed.cardColor || '#FFFFFF', '#FFFFFF'),
+                  headerColor: normHead,
+                  titleColor: normalizeHex6(parsed.titleColor || '#111827', '#111827'),
+                  priceColor: normPrice,
+                  accentColor: normalizeHex6(parsed.accentColor || parsed.headerColor, '#D4A84B'),
+                  autoContrast: true,
+                  manualSlots: {},
+                  lockedSlots: spec.colorConfig?.lockedSlots || {},
+                  harmonyBadge: validRule,
+                  designerNote:
+                    parsed.designerNote ||
+                    `"${trimmedPrompt.slice(0, 18)}" 요청에 맞춰 60·30·10 색온도 균형으로 설계한 맞춤 배색`,
+                },
+                spec.colorConfig
+              ),
               usedGemini: true,
             };
           }
@@ -720,7 +795,6 @@ export async function generateAiCopyForActivePop(
     }
   }
 
-  // 무지연 로컬 스마트 카피라이터 폴백 (전 유형·전 시안 모든 칸 100% 맞춤 완성)
   const productTitle =
     (cat === 'general_set' || cat === 'sub_set'
       ? spec.pkg.items.map((i) => i.cat).filter(Boolean).slice(0, 2).join(' + ')

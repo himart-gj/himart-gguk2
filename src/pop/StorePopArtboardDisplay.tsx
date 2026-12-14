@@ -1,5 +1,10 @@
 import React from 'react';
-import { isDarkHexColor, isMeaningfulPopValue } from './storePopPaletteAndTypo';
+import {
+  ensureHighlightOnAnchor,
+  ensureReadableTextOnBg,
+  isDarkHexColor,
+  isMeaningfulPopValue,
+} from './storePopPaletteAndTypo';
 import {
   calcHeadlineFontPx,
   calcHeroPriceFontPx,
@@ -665,7 +670,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                   style={{
                     display: 'inline-block',
                     background: theme.gold,
-                    color: '#0F172A',
+                    color: ensureReadableTextOnBg('#0F172A', theme.gold, 4.5),
                     fontSize: '18.5px',
                     fontWeight: 900,
                     padding: '4px 14px',
@@ -700,7 +705,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 </span>
               )}
               {hasHeroNum && (
-                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '5px', color: '#FFE600' }}>
+                <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '5px', color: ensureHighlightOnAnchor(royalNavy, '#FFE600') }}>
                   <span
                     data-pop-role="hero-price"
                     data-pop-sized="1"

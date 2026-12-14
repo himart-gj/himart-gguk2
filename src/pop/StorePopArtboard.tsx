@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import {
   applySectorStyleOverride,
+  deriveDesignerMicroTokens,
   ensureReadableTextOnBg,
   FreePopTextBox,
   getPopFontMetaById,
@@ -194,24 +195,21 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
 
   const cc = spec.colorConfig;
   const hasColorOverride = cc ? cc.overrideEnabled !== false : false;
-  const resolvedBg = hasColorOverride ? cc.bgColor : baseMonthTheme.bg;
-  const resolvedDark = isDarkHexColor(resolvedBg);
-  const resolvedCard = hasColorOverride
-    ? cc.cardColor || (resolvedDark ? mixHexColors(resolvedBg, '#FFFFFF', 0.08) : '#FFFFFF')
+  const microTokens = hasColorOverride && cc ? deriveDesignerMicroTokens(cc) : null;
+  const resolvedBg = microTokens ? microTokens.bg : baseMonthTheme.bg;
+  const resolvedDark = microTokens ? microTokens.isDarkBg : isDarkHexColor(resolvedBg);
+  const resolvedCard = microTokens
+    ? microTokens.cardBg
     : resolvedDark
     ? mixHexColors(baseMonthTheme.bg, '#FFFFFF', 0.06)
     : '#FFFFFF';
 
-  const resolvedPrimary = hasColorOverride ? cc.headerColor : baseMonthTheme.primary;
-  const resolvedPriceCol = hasColorOverride ? cc.priceColor : baseMonthTheme.accent;
-  const resolvedGold = hasColorOverride ? cc.accentColor : baseMonthTheme.gold;
-  const resolvedSurfaceTint = hasColorOverride
-    ? resolvedDark
-      ? mixHexColors(resolvedCard, '#FFFFFF', 0.08)
-      : mixHexColors(resolvedCard, resolvedPrimary, 0.09)
-    : baseMonthTheme.surfaceTint;
+  const resolvedPrimary = microTokens ? microTokens.primary : baseMonthTheme.primary;
+  const resolvedPriceCol = microTokens ? microTokens.priceFocal : baseMonthTheme.accent;
+  const resolvedGold = microTokens ? microTokens.goldAccent : baseMonthTheme.gold;
+  const resolvedSurfaceTint = microTokens ? microTokens.surfaceTint : baseMonthTheme.surfaceTint;
 
-  const theme: MonthlyThemeToken = hasColorOverride
+  const theme: MonthlyThemeToken = microTokens
     ? {
         ...baseMonthTheme,
         bg: resolvedBg,
@@ -219,6 +217,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
         primary: resolvedPrimary,
         accent: resolvedPriceCol,
         gold: resolvedGold,
+        aura: microTokens.auraCss,
         dark: resolvedDark,
       }
     : baseMonthTheme;
@@ -228,23 +227,28 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
 
   const surfaceBg = resolvedCard;
   const cardDark = isDarkHexColor(surfaceBg);
-  const inkColor = cardDark ? '#F8FAFC' : '#16181D';
-  const subColor = cardDark ? '#CBD5E1' : '#525866';
-  const lineColor = cardDark ? 'rgba(255,255,255,0.16)' : 'rgba(22,24,29,0.12)';
+  const inkColor = microTokens ? microTokens.inkColor : cardDark ? '#F8FAFC' : '#16181D';
+  const subColor = microTokens ? microTokens.subColor : cardDark ? '#CBD5E1' : '#525866';
+  const lineColor = microTokens
+    ? microTokens.lineColor
+    : cardDark
+    ? 'rgba(255,255,255,0.16)'
+    : 'rgba(22,24,29,0.12)';
   const notchBg = theme.bg;
 
   const manualSlots = cc?.manualSlots || {};
-  const rawTitleCol = hasColorOverride ? cc.titleColor : isDark ? '#F8FAFC' : '#16181D';
+  const lockedSlots = cc?.lockedSlots || {};
+  const rawTitleCol = hasColorOverride && cc ? cc.titleColor : isDark ? '#F8FAFC' : '#16181D';
   const titleColor =
-    manualSlots.titleColor || (hasColorOverride && !cc.autoContrast)
+    manualSlots.titleColor || lockedSlots.titleColor || (hasColorOverride && cc && !cc.autoContrast)
       ? rawTitleCol
-      : ensureReadableTextOnBg(rawTitleCol, theme.bg, 3.6);
+      : ensureReadableTextOnBg(rawTitleCol, theme.bg, 4.2);
 
-  const rawPriceCol = hasColorOverride ? cc.priceColor : theme.accent;
+  const rawPriceCol = hasColorOverride && cc ? cc.priceColor : theme.accent;
   const priceColor =
-    manualSlots.priceColor || (hasColorOverride && !cc.autoContrast)
+    manualSlots.priceColor || lockedSlots.priceColor || (hasColorOverride && cc && !cc.autoContrast)
       ? rawPriceCol
-      : ensureReadableTextOnBg(rawPriceCol, surfaceBg, 3.0);
+      : ensureReadableTextOnBg(rawPriceCol, surfaceBg, 3.6);
 
   const typoMeta = getTypoFontMeta(spec.typoConfig);
 
