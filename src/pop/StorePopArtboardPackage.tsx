@@ -1,5 +1,11 @@
 import React from 'react';
-import { ensureReadableTextOnBg, isDarkHexColor, isMeaningfulPopValue } from './storePopPaletteAndTypo';
+import {
+  ensureHighlightOnAnchor,
+  ensureReadableTextOnBg,
+  isDarkHexColor,
+  isMeaningfulPopValue,
+  mixHexColors,
+} from './storePopPaletteAndTypo';
 import {
 calcHeadlineFontPx,
 calcHeroPriceFontPx,
@@ -885,7 +891,7 @@ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 
 <span
 {...makeEdProps('pkg', 'subKicker')}
 style={{
-padding: '4px 12px', borderRadius: '99px', background: theme.gold, color: '#0F172A', fontSize: '13px', fontWeight: 900,
+padding: '4px 12px', borderRadius: '99px', background: theme.gold, color: ensureReadableTextOnBg('#0F172A', theme.gold, 4.5), fontSize: '13px', fontWeight: 900,
 }}
 >
 {pk.subKicker}
@@ -1213,7 +1219,7 @@ gap: isWide ? '10px 26px' : '8px',
 {Boolean(modeBadgeLabel) && (
 <span
 style={{
-background: theme.gold, color: '#0F172A', fontSize: '13.5px', fontWeight: 900, padding: '4px 13px', borderRadius: '99px',
+background: theme.gold, color: ensureReadableTextOnBg('#0F172A', theme.gold, 4.5), fontSize: '13.5px', fontWeight: 900, padding: '4px 13px', borderRadius: '99px',
 }}
 >
 {modeBadgeLabel}
@@ -1487,7 +1493,7 @@ return (
 <article className="store-pop-artboard" style={baseBoardStyle}>
 <header
 style={{
-            background: `linear-gradient(105deg, ${theme.primary} 0%, ${theme.accent} 140%)`,
+            background: `linear-gradient(105deg, ${theme.primary} 0%, ${mixHexColors(theme.primary, '#0B1120', 0.36)} 100%)`,
 color: '#FFFFFF',
 padding: isWide ? '14px 46px' : '20px 46px 18px',
             borderBottom: `4px solid ${theme.gold}`,
@@ -1510,7 +1516,7 @@ style={{ fontSize: '17px', fontWeight: 900, paddingLeft: '10px', borderLeft: '1.
 {Boolean(modeBadgeLabel) && (
 <span
 style={{
-background: theme.gold, color: '#0F172A', fontSize: '13.5px', fontWeight: 900, padding: '4px 13px', borderRadius: '99px',
+background: theme.gold, color: ensureReadableTextOnBg('#0F172A', theme.gold, 4.5), fontSize: '13.5px', fontWeight: 900, padding: '4px 13px', borderRadius: '99px',
 }}
 >
 {modeBadgeLabel}
@@ -1572,7 +1578,7 @@ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 
 <span
 {...makeEdProps('pkg', 'zeroAddonCat')}
 style={{
-padding: '5px 13px', borderRadius: '99px', background: theme.gold, color: '#0F172A', fontSize: '12.5px', fontWeight: 900, whiteSpace: 'nowrap',
+padding: '5px 13px', borderRadius: '99px', background: theme.gold, color: ensureReadableTextOnBg('#0F172A', theme.gold, 4.5), fontSize: '12.5px', fontWeight: 900, whiteSpace: 'nowrap',
 }}
 >
 {pk.zeroAddonCat || (thumbnailMode ? '+ 동시 결합 혜택' : '')}
@@ -1838,7 +1844,7 @@ display: 'block', fontFamily: 'Inter, sans-serif', fontSize: '21px', fontWeight:
 )}
 {renderCenterBenefitBox()}
 {renderHeroNetPriceZone({
-darkBgDeck: true, heroColor: '#FFE600', unitColor: '#FFFFFF', labelColor: '#FFE600',
+darkBgDeck: true, heroColor: ensureHighlightOnAnchor(theme.primary, '#FFE600'), unitColor: '#FFFFFF', labelColor: ensureHighlightOnAnchor(theme.primary, '#FDE68A'),
 maxHeroPx: isWide ? 96 : 114,
 })}
 {cleanCondNote && (

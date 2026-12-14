@@ -2,6 +2,7 @@ import { isValidHigherBasePrice } from './storePopStudioConfig';
 import React from 'react';
 import { CompareModelColumn } from './storePopIspConfig';
 import {
+ensureHighlightOnAnchor,
 ensureReadableTextOnBg,
 isDarkHexColor,
 isMeaningfulPopValue,
@@ -323,7 +324,7 @@ style={secStyle('finalPrice', {
 fontFamily: numberFontFamily,
                             fontSize: `${Math.round((isWide ? 22 : 25) * priceScale)}px`,
 fontWeight: 900,
-color: isNo1 ? '#FFE600' : priceColor,
+color: isNo1 ? ensureHighlightOnAnchor(headerBg, '#FFE600') : priceColor,
 })}
 >
 {m.salePriceText}
