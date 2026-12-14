@@ -11,6 +11,8 @@ import {
 import { syncSolutionWithModularBlocks } from './storePopExplainAiDirector';
 import { PopColorSlotKey, PopSectorKey } from './storePopPaletteAndTypo';
 import {
+  CustomPopRenderKind,
+  CustomPopTemplateDef,
   resolvePrimaryCategoryForSpec,
   STORE_POP_FORMAT_OPTIONS,
   StorePopFormat,
@@ -80,6 +82,60 @@ export interface CategoryDesignOption {
   title: string;
   badge: string;
   desc: string;
+  isCustom?: boolean;
+  customRenderKind?: CustomPopRenderKind;
+}
+
+export function doesCustomTemplateMatchCategory(
+  ct: CustomPopTemplateDef,
+  cat: PopPrimaryCategory
+): boolean {
+  if (!ct || !ct.id) return false;
+  if (Array.isArray(ct.targetCategories) && ct.targetCategories.length > 0) {
+    return ct.targetCategories.includes(cat);
+  }
+  if (cat === 'cutting') {
+    return ct.tpl === 'edge_cutting' || ct.renderKind === 'cutting_diecut';
+  }
+  if (cat === 'explain') {
+    return ct.tpl === 'solution_exp' || ct.renderKind === 'explain_canvas';
+  }
+  if (cat === 'compare') {
+    return ct.tpl === 'compare_best3';
+  }
+  if (cat === 'general_set' || cat === 'sub_set') {
+    return ct.tpl === 'package';
+  }
+  return (
+    ct.tpl === 'everyday' ||
+    ct.tpl === 'limited' ||
+    ct.tpl === 'display' ||
+    ct.tpl === 'dock_hand'
+  );
+}
+
+export function getMergedDesignsForPrimaryCategory(
+  cat: PopPrimaryCategory,
+  customTemplates: readonly CustomPopTemplateDef[] = []
+): CategoryDesignOption[] {
+  const builtins = getDesignsForPrimaryCategory(cat);
+  if (!customTemplates || customTemplates.length === 0) return builtins;
+  const matched = customTemplates
+    .filter((ct) => doesCustomTemplateMatchCategory(ct, cat))
+    .slice()
+    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+    .map<CategoryDesignOption>((ct) => ({
+      id: ct.id,
+      groupLabel: '★ 내가 창조한 AI · 커스텀 시안',
+      tpl: ct.tpl,
+      variant: ct.id,
+      title: ct.title,
+      badge: ct.badge || 'AI 창조 시안',
+      desc: ct.desc || '나노 바나나 AI로 직접 창조한 매장 전용 시안',
+      isCustom: true,
+      customRenderKind: ct.renderKind,
+    }));
+  return [...matched, ...builtins];
 }
 
 /**
