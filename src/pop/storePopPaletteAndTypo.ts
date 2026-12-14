@@ -1303,7 +1303,11 @@ export function applySectorStyleOverride(
   }
 
   if (override.color && override.color.trim() !== '') {
-    next.color = override.color.trim();
+    const trimmedCol = override.color.trim();
+    next.color = trimmedCol;
+    if (baseStyle.fill !== undefined) {
+      next.fill = trimmedCol;
+    }
   }
 
   if (override.sizePct && Number.isFinite(override.sizePct) && override.sizePct !== 100) {
