@@ -144,6 +144,526 @@ export const StorePopArtboardCutting: React.FC<{
       ? customPool.find((c) => c.id === styleCode)
       : undefined;
 
+    if (matchedCustomCut && matchedCustomCut.cuttingMeta?.cuttingMode === 'typo_only' && matchedCustomCut.cuttingMeta.typoRecipe) {
+      const rec = matchedCustomCut.cuttingMeta.typoRecipe;
+      const recFontCss = spec.sectorStyles?.headline?.fontId
+        ? getPopFontMetaById(spec.sectorStyles.headline.fontId).cssFamily
+        : getPopFontMetaById(rec.fontId).cssFamily;
+
+      const tMarginCol = manual.cardColor ? surfaceBg : rec.stickerMarginColor || '#FFFFFF';
+      const tKeylineCol = manual.headerColor ? theme.primary : rec.keylineColor || '#0F172A';
+      const tExtrudeCol = manual.headerColor
+        ? mixHexColors(theme.primary, '#000000', 0.4)
+        : rec.extrudeColor || '#090D16';
+      const tBaseFill =
+        sectorHeadlineColor ||
+        (manual.priceColor
+          ? priceColor
+          : b.rankNum === 2
+          ? '#2563EB'
+          : b.rankNum === 3
+          ? '#EA580C'
+          : rec.heroFillStart || '#E60012');
+      const tEndFill = manual.priceColor || b.rankNum === 2 || b.rankNum === 3
+        ? mixHexColors(tBaseFill, '#FFFFFF', 0.24)
+        : rec.heroFillEnd || mixHexColors(tBaseFill, '#FFFFFF', 0.24);
+      const tInnerStroke = rec.innerStrokeColor || '#FFFFFF';
+      const tAccentCol = manual.accentColor ? theme.gold : rec.accentColor || '#FACC15';
+      const tRibbonBg = manual.headerColor ? theme.primary : rec.ribbonBgColor || tKeylineCol;
+      const tRibbonFg = ensureReadableTextOnBg(
+        manual.titleColor ? titleColor : rec.ribbonTextColor || '#FFFFFF',
+        tRibbonBg,
+        4.5
+      );
+
+      const tMaxLen = Math.max(line1.length, line2.length, 3);
+      const tBasePx = line2
+        ? tMaxLen <= 4
+          ? 70
+          : tMaxLen <= 6
+          ? 58
+          : 47
+        : tMaxLen <= 4
+        ? 86
+        : tMaxLen <= 5
+        ? 74
+        : tMaxLen <= 6
+        ? 62
+        : 50;
+      const tHeroPx = Math.max(22, Math.round(tBasePx * titleScale * sectorSizeRatio));
+      const tSpanHalf = Math.min(188, Math.max(92, Math.round((tMaxLen * tHeroPx * 0.84) / 2)));
+      const isDefaultBadgeTilt =
+        b.tiltDeg == null || b.tiltDeg === -5 || b.tiltDeg === -4 || b.tiltDeg === -3;
+      const tTilt = !isDefaultBadgeTilt
+        ? (b.tiltDeg as number)
+        : rec.defaultTiltDeg ?? -3;
+
+      const tItemScale = Math.max(0.45, Math.min(1.65, (b.scalePct ?? 100) / 100));
+      const tEffectiveScale = Number((globalBadgeScale * tItemScale).toFixed(3));
+      const tSvgW = resolvedGrid === '1up' ? '96%' : resolvedGrid === '2up' ? '95%' : '93%';
+      const tSvgH = resolvedGrid === '1up' ? '94%' : resolvedGrid === '2up' ? '91%' : '88%';
+
+      const tGradId = `typo_cut_grad_${svgUid}_${cellIdx}`;
+      const tShadowId = `typo_cut_sh_${svgUid}_${cellIdx}`;
+      const tArc1Id = `typo_arc1_${svgUid}_${cellIdx}`;
+      const tArc2Id = `typo_arc2_${svgUid}_${cellIdx}`;
+
+      const tHeroMidY = line2 ? 192 : 198;
+      const tLine1Y = line2
+        ? tHeroMidY - Math.round(tHeroPx * 0.46)
+        : tHeroMidY + Math.round(tHeroPx * 0.3);
+      const tLine2Y = tHeroMidY + Math.round(tHeroPx * 0.64);
+      const tTopY = line2
+        ? tLine1Y - Math.round(tHeroPx * 0.96) - 8
+        : tLine1Y - Math.round(tHeroPx * 0.92);
+      const tBotY = (line2 ? tLine2Y : tLine1Y) + 36;
+
+      const topTxt = hasCategory ? b.categoryLabel : hasKicker ? b.topKicker : '';
+      const topW = Math.min(324, Math.max(146, topTxt.length * 18.5 + 44));
+      const subW = Math.min(356, Math.max(170, (b.subCopy || '').length * 16.5 + 48));
+      const isArch = rec.kineticStyle === 'arch_wave';
+      const isBounce = rec.kineticStyle === 'step_bounce';
+      const line1X = isBounce && line2 ? 216 : 230;
+      const line2X = isBounce && line2 ? 244 : 230;
+
+      const marginW = rec.stickerMarginPx || 36;
+      const keyW = rec.outerKeylinePx || 15;
+      const exDx = rec.extrudeStyle === 'flat_kisscut' ? 0 : rec.extrudeDx ?? 5;
+      const exDy = rec.extrudeStyle === 'flat_kisscut' ? 0 : rec.extrudeDy ?? 8;
+
+      const passProps = (pass: ContourPass, fgW = keyW) => {
+        if (pass === 'cutline') {
+          return {
+            fill: 'none',
+            stroke: '#64748B',
+            strokeWidth: marginW + 8,
+            strokeLinejoin: 'round' as const,
+            strokeLinecap: 'round' as const,
+            strokeDasharray: '10 8',
+          };
+        }
+        if (pass === 'sticker_margin') {
+          return {
+            fill: tMarginCol,
+            stroke: tMarginCol,
+            strokeWidth: marginW,
+            strokeLinejoin: 'round' as const,
+            strokeLinecap: 'round' as const,
+          };
+        }
+        if (pass === 'extrude_3d') {
+          return {
+            fill: tExtrudeCol,
+            stroke: tExtrudeCol,
+            strokeWidth: keyW + 4,
+            strokeLinejoin: 'round' as const,
+            strokeLinecap: 'round' as const,
+          };
+        }
+        if (pass === 'keyline') {
+          return {
+            fill: tKeylineCol,
+            stroke: tKeylineCol,
+            strokeWidth: keyW + 2,
+            strokeLinejoin: 'round' as const,
+            strokeLinecap: 'round' as const,
+          };
+        }
+        return {
+          paintOrder: 'stroke fill' as const,
+          stroke: tKeylineCol,
+          strokeWidth: fgW,
+          strokeLinejoin: 'round' as const,
+          strokeLinecap: 'round' as const,
+        };
+      };
+
+      const renderTypoMicroOrnament = (pass: ContourPass) => {
+        if (!rec.microOrnament || rec.microOrnament === 'none') return null;
+        const sp = passProps(pass, 7);
+        const isFg = pass === 'foreground';
+
+        if (rec.microOrnament === 'underline_swoosh') {
+          const uy = (line2 ? tLine2Y : tLine1Y) + 14;
+          return (
+            <path
+              d={`M ${230 - tSpanHalf * 0.88} ${uy + 4} Q 230 ${uy - 10} ${230 + tSpanHalf * 0.88} ${uy + 2}`}
+              {...sp}
+              fill="none"
+              stroke={isFg ? tAccentCol : sp.stroke}
+              strokeWidth={isFg ? 11 : sp.strokeWidth}
+            />
+          );
+        }
+        if (rec.microOrnament === 'quote_marks') {
+          const qxL = 230 - tSpanHalf - 16;
+          const qxR = 230 + tSpanHalf + 16;
+          return (
+            <g>
+              <path
+                d={`M ${qxL} ${tLine1Y - 38} l -8 -18 M ${qxL - 12} ${tLine1Y - 28} l -14 -10`}
+                {...sp}
+                fill="none"
+                stroke={isFg ? tAccentCol : sp.stroke}
+                strokeWidth={isFg ? 8 : sp.strokeWidth}
+              />
+              <path
+                d={`M ${qxR} ${tLine1Y - 38} l 8 -18 M ${qxR + 12} ${tLine1Y - 28} l 14 -10`}
+                {...sp}
+                fill="none"
+                stroke={isFg ? tAccentCol : sp.stroke}
+                strokeWidth={isFg ? 8 : sp.strokeWidth}
+              />
+            </g>
+          );
+        }
+        if (rec.microOrnament === 'sparkle_clean') {
+          return (
+            <g>
+              <path
+                d={`M ${230 + tSpanHalf + 12} ${tHeroMidY - 20} l 5 -14 l 5 14 l 14 5 l -14 5 l -5 14 l -5 -14 l -14 -5 Z`}
+                {...sp}
+                fill={isFg ? tAccentCol : sp.fill}
+              />
+              <path
+                d={`M ${230 - tSpanHalf - 18} ${tHeroMidY + 14} l 4 -11 l 4 11 l 11 4 l -11 4 l -4 11 l -4 -11 l -11 -4 Z`}
+                {...sp}
+                fill={isFg ? '#FFFFFF' : sp.fill}
+              />
+            </g>
+          );
+        }
+        if (rec.microOrnament === 'crown_tip') {
+          const cx = Math.min(340, 230 + tSpanHalf * 0.54);
+          const cy = tTopY - (topTxt && rec.ribbonStyle !== 'none' ? 18 : 2);
+          return (
+            <g transform={`translate(${cx}, ${cy}) rotate(10) scale(0.84)`}>
+              <path
+                d="M -38 16 L -46 -20 L -18 -4 L 0 -30 L 18 -4 L 46 -20 L 38 16 Z"
+                {...sp}
+                fill={isFg ? tAccentCol : sp.fill}
+              />
+            </g>
+          );
+        }
+        if (rec.microOrnament === 'thunder_sparks') {
+          const lx = 230 - tSpanHalf - 12;
+          const rx = 230 + tSpanHalf + 12;
+          return (
+            <g>
+              <polygon
+                points={`${lx},${tHeroMidY - 18} ${lx - 28},${tHeroMidY - 34} ${lx - 16},${tHeroMidY - 6} ${lx - 34},${tHeroMidY + 4} ${lx - 6},${tHeroMidY + 16}`}
+                {...sp}
+                fill={isFg ? tAccentCol : sp.fill}
+              />
+              <polygon
+                points={`${rx},${tHeroMidY - 18} ${rx + 28},${tHeroMidY - 34} ${rx + 16},${tHeroMidY - 6} ${rx + 34},${tHeroMidY + 4} ${rx + 6},${tHeroMidY + 16}`}
+                {...sp}
+                fill={isFg ? tAccentCol : sp.fill}
+              />
+            </g>
+          );
+        }
+        return null;
+      };
+
+      const renderTypoRibbon = (
+        pass: ContourPass,
+        txt: string,
+        yPos: number,
+        wPx: number,
+        isSubRibbon: boolean
+      ) => {
+        if (!txt || rec.ribbonStyle === 'none') return null;
+        const isFg = pass === 'foreground';
+        const rp = passProps(pass, 6);
+
+        if (rec.ribbonStyle === 'minimal_underline') {
+          return (
+            <g transform={`translate(230, ${yPos})`}>
+              <text
+                x="0"
+                y="5"
+                textAnchor="middle"
+                {...passProps(pass, 9)}
+                fill={isFg ? tKeylineCol : rp.fill}
+                stroke={isFg ? '#FFFFFF' : rp.stroke}
+                data-pop-sector={isSubRibbon ? 'subhead' : 'kicker'}
+                style={{
+                  fontFamily: "'GmarketSans', 'Pretendard Variable', sans-serif",
+                  fontSize: isSubRibbon ? '17px' : '18px',
+                  fontWeight: 900,
+                }}
+              >
+                {txt}
+              </text>
+            </g>
+          );
+        }
+
+        const isSlanted = rec.ribbonStyle === 'slanted_tape';
+        const isOutline = rec.ribbonStyle === 'outline_tag';
+        const boxFill = isFg ? (isOutline ? '#FFFFFF' : tRibbonBg) : rp.fill;
+        const txtFill = isOutline ? tKeylineCol : tRibbonFg;
+
+        return (
+          <g transform={`translate(230, ${yPos}) ${isSlanted ? 'skewX(-10)' : ''}`}>
+            <rect
+              x={-wPx / 2}
+              y={-18}
+              width={wPx}
+              height={35}
+              rx={isSlanted ? 4 : 17}
+              {...rp}
+              fill={boxFill}
+              stroke={isFg ? tKeylineCol : rp.stroke}
+              strokeWidth={isFg ? (isOutline ? 3.5 : 2.5) : rp.strokeWidth}
+            />
+            {isFg && (
+              <text
+                x="0"
+                y="6"
+                textAnchor="middle"
+                data-pop-sector={isSubRibbon ? 'subhead' : 'kicker'}
+                style={secStyle(isSubRibbon ? 'subhead' : 'kicker', {
+                  fontFamily: "'GmarketSans', 'Pretendard Variable', sans-serif",
+                  fontSize: isSubRibbon ? '16px' : '17.5px',
+                  fontWeight: 900,
+                  fill: txtFill,
+                })}
+              >
+                {txt}
+              </text>
+            )}
+          </g>
+        );
+      };
+
+      const renderTypoCorePass = (pass: ContourPass) => {
+        if (pass === 'extrude_3d' && exDx === 0 && exDy === 0) return null;
+        const isFg = pass === 'foreground';
+        const txP = passProps(pass, keyW);
+        const transformStr =
+          pass === 'extrude_3d'
+            ? `translate(${exDx}, ${exDy}) rotate(${tTilt} 230 192)`
+            : `rotate(${tTilt} 230 192)`;
+
+        const renderSingleHeroLine = (
+          str: string,
+          xPos: number,
+          yPos: number,
+          arcId: string,
+          sizePx: number
+        ) => {
+          if (!str) return null;
+          if (isArch) {
+            return (
+              <>
+                <text
+                  {...txP}
+                  fill={isFg ? tBaseFill : txP.fill}
+                  style={{
+                    fontFamily: recFontCss,
+                    fontSize: `${Math.round(sizePx * 0.94)}px`,
+                    fontWeight: sectorWeight,
+                    letterSpacing: '-0.02em',
+                  }}
+                >
+                  <textPath href={`#${arcId}`} startOffset="50%" textAnchor="middle">
+                    {str}
+                  </textPath>
+                </text>
+                {isFg && rec.innerHighlightStrokePx > 0 && (
+                  <text
+                    fill={tBaseFill}
+                    stroke={tInnerStroke}
+                    strokeWidth={rec.innerHighlightStrokePx}
+                    paintOrder="stroke fill"
+                    strokeLinejoin="round"
+                    style={{
+                      fontFamily: recFontCss,
+                      fontSize: `${Math.round(sizePx * 0.94)}px`,
+                      fontWeight: sectorWeight,
+                      letterSpacing: '-0.02em',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <textPath href={`#${arcId}`} startOffset="50%" textAnchor="middle">
+                      {str}
+                    </textPath>
+                  </text>
+                )}
+                {isFg && (
+                  <text
+                    className="cutting-print-grad-text"
+                    fill={`url(#${tGradId})`}
+                    stroke="none"
+                    style={{
+                      fontFamily: recFontCss,
+                      fontSize: `${Math.round(sizePx * 0.94)}px`,
+                      fontWeight: sectorWeight,
+                      letterSpacing: '-0.02em',
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <textPath href={`#${arcId}`} startOffset="50%" textAnchor="middle">
+                      {str}
+                    </textPath>
+                  </text>
+                )}
+              </>
+            );
+          }
+
+          return (
+            <>
+              <text
+                x={xPos}
+                y={yPos}
+                textAnchor="middle"
+                {...txP}
+                fill={isFg ? tBaseFill : txP.fill}
+                style={{
+                  fontFamily: recFontCss,
+                  fontSize: `${sizePx}px`,
+                  fontWeight: sectorWeight,
+                  letterSpacing: '-0.03em',
+                }}
+              >
+                {str}
+              </text>
+              {isFg && rec.innerHighlightStrokePx > 0 && (
+                <text
+                  x={xPos}
+                  y={yPos}
+                  textAnchor="middle"
+                  fill={tBaseFill}
+                  stroke={tInnerStroke}
+                  strokeWidth={rec.innerHighlightStrokePx}
+                  paintOrder="stroke fill"
+                  strokeLinejoin="round"
+                  style={{
+                    fontFamily: recFontCss,
+                    fontSize: `${sizePx}px`,
+                    fontWeight: sectorWeight,
+                    letterSpacing: '-0.03em',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  {str}
+                </text>
+              )}
+              {isFg && (
+                <text
+                  className="cutting-print-grad-text"
+                  x={xPos}
+                  y={yPos}
+                  textAnchor="middle"
+                  fill={`url(#${tGradId})`}
+                  stroke="none"
+                  style={{
+                    fontFamily: recFontCss,
+                    fontSize: `${sizePx}px`,
+                    fontWeight: sectorWeight,
+                    letterSpacing: '-0.03em',
+                    pointerEvents: 'none',
+                  }}
+                >
+                  {str}
+                </text>
+              )}
+            </>
+          );
+        };
+
+        return (
+          <g transform={transformStr}>
+            {renderTypoMicroOrnament(pass)}
+            <g data-pop-sector="headline" data-pop-sized="1">
+              {renderSingleHeroLine(line1, line1X, tLine1Y, tArc1Id, tHeroPx)}
+              {line2 && renderSingleHeroLine(line2, line2X, tLine2Y, tArc2Id, tHeroPx)}
+            </g>
+            {topTxt && renderTypoRibbon(pass, topTxt, tTopY - (isArch ? 18 : 6), topW, false)}
+            {hasSub && renderTypoRibbon(pass, b.subCopy, tBotY + (isArch ? 8 : 2), subW, true)}
+          </g>
+        );
+      };
+
+      return (
+        <div
+          key={`${b.id}_${cellIdx}`}
+          data-cutting-mode="typo_only"
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <svg
+            viewBox="-24 0 508 368"
+            style={{
+              width: tSvgW,
+              height: tSvgH,
+              overflow: 'visible',
+              transform: tEffectiveScale !== 1 ? `scale(${tEffectiveScale})` : undefined,
+              transformOrigin: 'center center',
+            }}
+          >
+            <defs>
+              <linearGradient id={tGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor={tEndFill} />
+                <stop offset="62%" stopColor={tBaseFill} />
+                <stop offset="100%" stopColor={mixHexColors(tBaseFill, '#000000', 0.16)} />
+              </linearGradient>
+              <filter id={tShadowId} x="-22%" y="-22%" width="144%" height="148%" colorInterpolationFilters="sRGB">
+                <feDropShadow dx="0" dy="8" stdDeviation="6" floodColor="#0F172A" floodOpacity="0.18" />
+              </filter>
+              <path
+                id={tArc1Id}
+                d={`M 38 ${tLine1Y + 26} Q 230 ${tLine1Y - 46} 422 ${tLine1Y + 26}`}
+                fill="none"
+              />
+              <path
+                id={tArc2Id}
+                d={`M 42 ${tLine2Y + 26} Q 230 ${tLine2Y - 42} 418 ${tLine2Y + 26}`}
+                fill="none"
+              />
+            </defs>
+
+            {ct.showCutLine && renderTypoCorePass('cutline')}
+            <g className="cutting-print-no-filter" filter={`url(#${tShadowId})`}>
+              {renderTypoCorePass('sticker_margin')}
+            </g>
+            {renderTypoCorePass('extrude_3d')}
+            {renderTypoCorePass('keyline')}
+            {renderTypoCorePass('foreground')}
+          </svg>
+
+          {ct.showFoldGuide && (
+            <div
+              style={{
+                marginTop: '-10px',
+                padding: '3px 14px',
+                borderRadius: '99px',
+                border: '1.5px dashed #94A3B8',
+                background: 'rgba(248,250,252,0.92)',
+                fontSize: '10.5px',
+                fontWeight: 800,
+                color: '#475569',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              ▲ 모서리 돌출선 · 아래쪽 테이프 부착
+            </div>
+          )}
+        </div>
+      );
+    }
+
     if (matchedCustomCut) {
       const cMeta = matchedCustomCut.cuttingMeta;
       const cutPath =

@@ -16,6 +16,7 @@ import {
   createDefaultPopTypoConfig,
   FreePopTextBox,
   PopColorConfig,
+  PopFontFamilyId,
   PopSectorStylesMap,
   PopTypoConfig,
 } from './storePopPaletteAndTypo';
@@ -145,9 +146,63 @@ export interface CustomPopFieldZone {
 
 export type CustomPopRenderKind = 'main_poster' | 'cutting_diecut' | 'explain_canvas';
 
+export type CustomCuttingKineticStyle =
+  | 'straight_impact'
+  | 'slant_dynamic'
+  | 'arch_wave'
+  | 'step_bounce'
+  | 'editorial_clean';
+
+export type CustomCuttingExtrudeStyle =
+  | 'deep_3d'
+  | 'double_retro'
+  | 'flat_kisscut'
+  | 'neon_outline';
+
+export type CustomCuttingRibbonStyle =
+  | 'solid_pill'
+  | 'slanted_tape'
+  | 'outline_tag'
+  | 'minimal_underline'
+  | 'none';
+
+export type CustomCuttingMicroOrnament =
+  | 'none'
+  | 'underline_swoosh'
+  | 'sparkle_clean'
+  | 'quote_marks'
+  | 'crown_tip'
+  | 'thunder_sparks';
+
+export interface CustomCuttingTypoRecipe {
+  fontId: PopFontFamilyId;
+  kineticStyle: CustomCuttingKineticStyle;
+  extrudeStyle: CustomCuttingExtrudeStyle;
+  extrudeDx: number;
+  extrudeDy: number;
+  stickerMarginPx: number;
+  outerKeylinePx: number;
+  innerHighlightStrokePx: number;
+  heroFillStart: string;
+  heroFillEnd: string;
+  keylineColor: string;
+  extrudeColor: string;
+  innerStrokeColor: string;
+  stickerMarginColor: string;
+  ribbonStyle: CustomCuttingRibbonStyle;
+  ribbonBgColor: string;
+  ribbonTextColor: string;
+  accentColor: string;
+  microOrnament: CustomCuttingMicroOrnament;
+  defaultTiltDeg: number;
+}
+
 export interface CustomCuttingDieCutMeta {
   /** viewBox "0 0 460 368" 좌표계에서 추출된 외곽 다이컷 SVG path (`✂ 오림 점선` + 흰색 스티커 코팅 여백용) */
   cutlineSvgPath: string;
+  /** 'typo_only': 뒷배경 도형/방패가 전혀 없이 글자 윤곽선 자체를 따라 입체 칼선이 도는 순수 벡터 타이포 컷팅 */
+  cuttingMode?: 'typo_only' | 'artwork_emblem';
+  typoRecipe?: CustomCuttingTypoRecipe;
   marginStrokePx?: number;
   kickerCenterY?: number;
   heroCenterY?: number;
@@ -162,7 +217,8 @@ export type CustomExplainCardStyle =
   | 'glass_light'
   | 'glass_dark'
   | 'sticker_white'
-  | 'floating_clean';
+  | 'floating_clean'
+  | 'pure_transparent';
 
 export interface CustomExplainCanvasZone {
   slotIndex: number;
@@ -180,6 +236,7 @@ export interface CustomExplainCanvasMeta {
   /** 자유 다이컷 보드일 때 viewBox "0 0 1000 1000" 정규화 외곽 다이컷 SVG path */
   outerCutlinePath1000?: string;
   isDieCutCanvas?: boolean;
+  isDarkCanvas?: boolean;
   defaultCardStyle?: CustomExplainCardStyle;
 }
 
@@ -898,6 +955,18 @@ export const THEME_VARIANT_OPTIONS: Record<StorePopMasterKind, VariantDesignMeta
       badge: 'NEW · 자유컷팅 H · 브로드웨이 마키',
       title: '브로드웨이 전구 마키 아치 & 쇼타임 티켓 컷팅형',
       desc: '반짝이는 극장 아치 전구 마키 간판과 좌우 티켓 노치·스타 스파클이 터지는 쇼타임 다이컷',
+    },
+    {
+      v: 'I',
+      badge: 'NEW · 골격 I · 무박스 빅타이포',
+      title: '오픈 빅타이포 · 글자전용 무박스 포스터 보드',
+      desc: '답답한 박스 틀 없이 초대형 타이포그래피만으로 용지 전체를 감각적으로 채우는 순수 글자 중심 포스터',
+    },
+    {
+      v: 'J',
+      badge: 'NEW · 골격 J · 비주얼 화보형',
+      title: '비주얼 히어로 · 실사&AI 이미지 매거진 보드',
+      desc: '제품 실사 누끼나 AI 비주얼 아트워크를 화보처럼 크게 띄우고 핵심 포인트만 세련되게 얹는 비주얼 보드',
     },
   ],
 };

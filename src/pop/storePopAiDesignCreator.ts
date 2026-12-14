@@ -7,7 +7,21 @@ import {
 import { saveCustomPopTemplate } from './storePopCustomTemplateEngine';
 import { PopPrimaryCategory } from './storePopIspConfig';
 import {
+  ensureReadableTextOnBg,
+  getContrastRatio,
+  getPopFontMetaById,
+  mixHexColors,
+  normalizeHex6,
+  POP_FONT_CATALOG,
+  PopFontFamilyId,
+} from './storePopPaletteAndTypo';
+import {
   CustomCuttingDieCutMeta,
+  CustomCuttingExtrudeStyle,
+  CustomCuttingKineticStyle,
+  CustomCuttingMicroOrnament,
+  CustomCuttingRibbonStyle,
+  CustomCuttingTypoRecipe,
   CustomExplainCanvasMeta,
   CustomExplainCanvasZone,
   CustomExplainCardStyle,
@@ -17,6 +31,8 @@ import {
   CustomPopTemplateDef,
   StorePopMasterKind,
 } from './storePopStudioConfig';
+
+export type CuttingAiSubMode = 'auto' | 'typo_only' | 'artwork_emblem';
 
 /* ═══════════════════════════════════════════════════════════════════════════
    [Google AI Ultra 월 $40 크레딧 보호 · Nano Banana 공식 저단가 우선 체인]
@@ -44,6 +60,7 @@ export interface AiDesignCreatorPresetChip {
   badge: string;
   titleSuggestion: string;
   prompt: string;
+  cuttingSubMode?: 'typo_only' | 'artwork_emblem';
   isDieCutCanvas?: boolean;
   cardStyle?: CustomExplainCardStyle;
 }
@@ -87,15 +104,36 @@ export const AI_DESIGN_CREATOR_PRESETS: readonly AiDesignCreatorPresetChip[] = [
       '트렌디한 팝업스토어 감성의 네오 브루탈리즘 특가 포스터 배경. 밝은 쿨그레이 메탈 질감 바탕에 강렬한 블랙 기하학 프레임과 비비드 옐로우·크림슨 레드 대각선 그래픽 액센트, 중앙 와이드 제품 스포트라이트 무대와 하단 고대비 가격 스탬프 데크.',
   },
 
-  // 2. 커팅 POP 투명 다이컷 + 자동 칼선 시안 프리셋 (4종)
+  // 2. 커팅 POP 투명 다이컷 + 자동 칼선 시안 프리셋 (순수 글자 타이포 + 입체 오브제 6종)
+  {
+    id: 'cut_pure_kinetic_typo',
+    renderKind: 'cutting_diecut',
+    cuttingSubMode: 'typo_only',
+    label: '뒷배경 ZERO! 3D 입체 키네틱 순수 글자 컷팅',
+    badge: '순수글자·$0',
+    titleSuggestion: '3D 키네틱 빅타이포 컷팅',
+    prompt:
+      '뒷배경 도형이나 방패가 전혀 없이 오직 굵고 강렬한 한글 입체 글자 모양 자체를 따라 화이트 칼선과 크림슨 레드·딥네이비 3D 블록 그림자가 살아 움직이는 순수 타이포그래피 컷팅 스타일.',
+  },
+  {
+    id: 'cut_pure_arch_balloon_typo',
+    renderKind: 'cutting_diecut',
+    cuttingSubMode: 'typo_only',
+    label: '뒷배경 없는 둥근 아치 벌룬 팝아트 레터링 컷팅',
+    badge: '순수글자·아치',
+    titleSuggestion: '벌룬 아치 레터링 컷팅',
+    prompt:
+      '바탕 판 없이 통통하고 귀여운 벌룬 서체가 부드러운 아치 곡선을 타고 휘어지며, 비비드 옐로우·코발트 블루 2중 레트로 입체 외곽선이 글자 윤곽만 감싸는 순수 레터링 컷팅.',
+  },
   {
     id: 'cut_flame_gold_crown',
     renderKind: 'cutting_diecut',
+    cuttingSubMode: 'artwork_emblem',
     label: '불꽃 타오르는 황금 챔피언 왕관 방패',
-    badge: '1위·베스트',
+    badge: '입체엠블럼',
     titleSuggestion: '플레임 골드크라운 방패',
     prompt:
-      '상단에 화려한 입체 황금 왕관이 얹혀 있고 좌우에 역동적인 불꽃 날개와 황금 월계수가 뻗어 나오는 팝아트 챔피언 방패 엠블럼 스티커 프레임. 중앙 얼굴 면은 굵은 한글 타이틀이 선명하게 얹힐 수 있도록 진한 로얄 네이비 색상의 매끈한 입체 실드 판으로 비워둘 것.',
+      '상단에 화려한 입체 황금 왕관이 얹혀 있고 좌우에 역동적인 불꽃 날개와 황금 월계수가 뻗어 나오는 밝고 선명한 팝아트 챔피언 방패 엠블럼 스티커 프레임. 중앙 얼굴 면은 한글이 또렷이 읽히는 깔끔한 로얄 네이비 판으로 비워둘 것.',
   },
   {
     id: 'cut_retro_arcade_neon',
@@ -170,6 +208,17 @@ export const AI_DESIGN_CREATOR_PRESETS: readonly AiDesignCreatorPresetChip[] = [
     isDieCutCanvas: true,
     cardStyle: 'sticker_white',
   },
+  {
+    id: 'exp_swiss_pure_typo_poster',
+    renderKind: 'explain_canvas',
+    label: '틀 제약 없는 스위스 에디토리얼 종이 질감 오픈 보드',
+    badge: '글자·자유포스터',
+    titleSuggestion: '스위스 오픈 타이포 보드',
+    prompt:
+      '박스 칸막이가 전혀 없는 고급 코튼 판화지 질감의 미니멀 에디토리얼 포스터 대지. 모서리에 절제된 기하학 컬러 포인트만 들어가 글자 전용 빅타이포나 자유 이미지가 시원하게 돋보이는 오픈 캔버스.',
+    isDieCutCanvas: false,
+    cardStyle: 'pure_transparent',
+  },
 ];
 
 export function resolveCreatorRenderKindForCategory(
@@ -190,6 +239,468 @@ export function resolveMasterTplForCreator(
   return 'everyday';
 }
 
+/**
+ * 커팅 POP 시안 창조 시 사용자의 의도가
+ * ① 뒷배경 없는 순수 글자 중심 벡터 타이포그래피 컷팅('typo_only')인지
+ * ② 말풍선·방패·왕관·오브제 같은 그래픽 배경 프레임('artwork_emblem')인지 정밀 판별
+ */
+export function detectCuttingCreationIntent(
+  userPrompt: string,
+  explicitSubMode: CuttingAiSubMode = 'auto'
+): 'typo_only' | 'artwork_emblem' {
+  if (explicitSubMode === 'typo_only') return 'typo_only';
+  if (explicitSubMode === 'artwork_emblem') return 'artwork_emblem';
+
+  const q = String(userPrompt || '').trim();
+  if (!q) return 'typo_only';
+
+  const asksNoBgOrPureText =
+    /배경\s*없|뒷배경\s*없|바탕\s*없|프레임\s*없|틀\s*없|박스\s*없|글자\s*만|글씨\s*만|텍스트\s*만|글자\s*위주|글씨\s*위주|글자\s*중심|타이포|타포|레터링|폰트\s*위주|서체\s*위주|문자\s*컷팅/i.test(
+      q
+    );
+  const asksExplicitGraphicEmblem =
+    /방패|엠블럼|구름\s*말풍선|말풍선\s*모양|실드|메달|인장|트로피|선물\s*상자|캐릭터|마스코트|리본\s*액자/i.test(
+      q
+    );
+
+  if (asksNoBgOrPureText && !/방패\s*모양|구름\s*말풍선\s*프레임/i.test(q)) {
+    return 'typo_only';
+  }
+  if (asksExplicitGraphicEmblem) {
+    return 'artwork_emblem';
+  }
+  if (/글자|글씨|폰트|서체|텍스트/i.test(q)) {
+    return 'typo_only';
+  }
+  return 'artwork_emblem';
+}
+
+const VALID_FONT_IDS = new Set<string>(POP_FONT_CATALOG.map((f) => f.id));
+
+export function synthesizeDeterministicTypoCuttingRecipe(
+  userPrompt: string
+): { recipe: CustomCuttingTypoRecipe; suggestedTitle: string } {
+  const q = String(userPrompt || '').trim();
+
+  // 1) 서체 매칭
+  let fontId: PopFontFamilyId = 'gmarket';
+  if (/벌룬|둥근|통통|귀여|버블|키즈|말랑/i.test(q)) {
+    fontId = 'bagel_fat';
+  } else if (/팝아트|써라운드|스티커/i.test(q) && !/모던|심플|세리프/i.test(q)) {
+    fontId = 'cafe24_surround';
+  } else if (/극태|초강력|두꺼운|굵은|헤비|임팩트|스트리트|그래피티|파격/i.test(q)) {
+    fontId = /그래피티|스트리트|힙/i.test(q) ? 'gasoek' : 'black_han';
+  } else if (/명품|세리프|명조|백화점|기품|클래식|우아/i.test(q)) {
+    fontId = 'noto_serif';
+  } else if (/손글씨|마카|붓|캘리|필기/i.test(q)) {
+    fontId = 'gaegu';
+  } else if (/간판|단단|각진|도현/i.test(q)) {
+    fontId = 'do_hyeon';
+  } else if (/모던|깔끔|심플|고딕|미니멀|타이포|타포/i.test(q)) {
+    fontId = 'gmarket';
+  }
+
+  // 2) 키네틱 구도 매칭
+  let kineticStyle: CustomCuttingKineticStyle = 'slant_dynamic';
+  let defaultTiltDeg = -4;
+  if (/아치|곡선|웨이브|둥글게|무지개|휘어/i.test(q)) {
+    kineticStyle = 'arch_wave';
+    defaultTiltDeg = 0;
+  } else if (/계단|바운스|엇갈|리듬|단차|자유분방/i.test(q)) {
+    kineticStyle = 'step_bounce';
+    defaultTiltDeg = -3;
+  } else if (/수평|반듯|정돈|정갈|모던|미니멀|백화점|명품/i.test(q)) {
+    kineticStyle = 'editorial_clean';
+    defaultTiltDeg = 0;
+  } else if (/정면|직선|임팩트/i.test(q)) {
+    kineticStyle = 'straight_impact';
+    defaultTiltDeg = -2;
+  }
+
+  // 3) 입체/외곽선 스타일
+  let extrudeStyle: CustomCuttingExtrudeStyle = 'deep_3d';
+  let extrudeDx = 5;
+  let extrudeDy = 8;
+  if (/플랫|납작|평면|2D|그림자\s*없|깔끔한?\s*스티커|미니멀/i.test(q)) {
+    extrudeStyle = 'flat_kisscut';
+    extrudeDx = 0;
+    extrudeDy = 0;
+  } else if (/네온|발광|사이버|아케이드/i.test(q)) {
+    extrudeStyle = 'neon_outline';
+    extrudeDx = 3;
+    extrudeDy = 5;
+  } else if (/레트로|복고|2중|이중|삼중|팝아트/i.test(q)) {
+    extrudeStyle = 'double_retro';
+    extrudeDx = 6;
+    extrudeDy = 9;
+  }
+
+  // 4) 마이크로 포인트 장식 (뒷배경 없음/글자만 요청 시 철저히 'none' 유지!)
+  const strictPureLetters =
+    /배경\s*없|뒷배경\s*없|바탕\s*없|장식\s*없|글자\s*만|글씨\s*만|심플|미니멀/i.test(q);
+  let microOrnament: CustomCuttingMicroOrnament = 'none';
+  if (/밑줄|언더라인|형광펜|브러시/i.test(q)) {
+    microOrnament = 'underline_swoosh';
+  } else if (!strictPureLetters) {
+    if (/왕관|크라운|1위|챔피언/i.test(q)) microOrnament = 'crown_tip';
+    else if (/번개|썬더|전격|폭발/i.test(q)) microOrnament = 'thunder_sparks';
+    else if (/따옴표|말하|외치/i.test(q)) microOrnament = 'quote_marks';
+    else if (/별|스파클|반짝/i.test(q)) microOrnament = 'sparkle_clean';
+  }
+
+  // 5) 보조 리본 스타일
+  let ribbonStyle: CustomCuttingRibbonStyle = strictPureLetters
+    ? 'minimal_underline'
+    : 'solid_pill';
+  if (/테이프|사선\s*띠|스트리트/i.test(q)) ribbonStyle = 'slanted_tape';
+  else if (/라인\s*태그|테두리\s*캡슐|아웃라인/i.test(q)) ribbonStyle = 'outline_tag';
+  else if (/보조\s*없|메인\s*글자만/i.test(q)) ribbonStyle = 'none';
+
+  // 6) 색채학 팔레트 결정
+  let heroFillStart = '#E60012';
+  let heroFillEnd = '#FF4D5E';
+  let keylineColor = '#0F172A';
+  let extrudeColor = '#090D16';
+  let innerStrokeColor = '#FFFFFF';
+  let ribbonBgColor = '#0F172A';
+  let ribbonTextColor = '#FFFFFF';
+  let accentColor = '#FACC15';
+
+  if (/네온|형광\s*옐로|오락실|사이버/i.test(q)) {
+    heroFillStart = '#FFE600';
+    heroFillEnd = '#FEF08A';
+    keylineColor = '#0F172A';
+    extrudeColor = '#EC4899';
+    innerStrokeColor = '#38BDF8';
+    ribbonBgColor = '#0F172A';
+    ribbonTextColor = '#FFE600';
+    accentColor = '#38BDF8';
+  } else if (/블루|파랑|네이비|코발트|시원|아이스|빙하/i.test(q)) {
+    heroFillStart = '#1D4ED8';
+    heroFillEnd = '#38BDF8';
+    keylineColor = '#0B1324';
+    extrudeColor = '#08101E';
+    innerStrokeColor = '#FFFFFF';
+    ribbonBgColor = '#0F172A';
+    ribbonTextColor = '#F8FAFC';
+    accentColor = '#38BDF8';
+  } else if (/골드|황금|명품|럭셔리|블랙.*골드/i.test(q)) {
+    heroFillStart = '#FACC15';
+    heroFillEnd = '#FEF08A';
+    keylineColor = '#111827';
+    extrudeColor = '#451A03';
+    innerStrokeColor = '#FFFFFF';
+    ribbonBgColor = '#111827';
+    ribbonTextColor = '#FDE047';
+    accentColor = '#D97706';
+  } else if (/그린|민트|에메랄드|초록|보타니컬|절전|1등급/i.test(q)) {
+    heroFillStart = '#059669';
+    heroFillEnd = '#34D399';
+    keylineColor = '#062C1E';
+    extrudeColor = '#031A11';
+    innerStrokeColor = '#FFFFFF';
+    ribbonBgColor = '#064E3B';
+    ribbonTextColor = '#ECFDF5';
+    accentColor = '#FACC15';
+  } else if (/핑크|코랄|마젠타|웨딩|로즈/i.test(q)) {
+    heroFillStart = '#E11D48';
+    heroFillEnd = '#FB7185';
+    keylineColor = '#1F1224';
+    extrudeColor = '#881337';
+    innerStrokeColor = '#FFFFFF';
+    ribbonBgColor = '#881337';
+    ribbonTextColor = '#FFF1F2';
+    accentColor = '#FDE047';
+  } else if (/블랙|검정|모노|무채색|화이트&블랙/i.test(q)) {
+    heroFillStart = '#111827';
+    heroFillEnd = '#334155';
+    keylineColor = '#FFFFFF';
+    extrudeColor = '#E60012';
+    innerStrokeColor = '#E60012';
+    ribbonBgColor = '#E60012';
+    ribbonTextColor = '#FFFFFF';
+    accentColor = '#E60012';
+  }
+
+  const titlePrefix =
+    kineticStyle === 'arch_wave'
+      ? '아치 커브'
+      : kineticStyle === 'step_bounce'
+      ? '바운스 키네틱'
+      : kineticStyle === 'editorial_clean'
+      ? '클린 에디토리얼'
+      : '3D 입체';
+
+  return {
+    suggestedTitle: `${titlePrefix} 순수 타이포 컷팅`,
+    recipe: {
+      fontId,
+      kineticStyle,
+      extrudeStyle,
+      extrudeDx,
+      extrudeDy,
+      stickerMarginPx: 36,
+      outerKeylinePx: extrudeStyle === 'flat_kisscut' ? 11 : 16,
+      innerHighlightStrokePx: extrudeStyle === 'double_retro' || extrudeStyle === 'neon_outline' ? 4 : 0,
+      heroFillStart,
+      heroFillEnd,
+      keylineColor,
+      extrudeColor,
+      innerStrokeColor,
+      stickerMarginColor: '#FFFFFF',
+      ribbonStyle,
+      ribbonBgColor,
+      ribbonTextColor,
+      accentColor,
+      microOrnament,
+      defaultTiltDeg,
+    },
+  };
+}
+
+function escapeXmlText(s: string): string {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * 보관함(Vault) 및 시안 썸네일에서 어두운 빈 구멍이 아닌
+ * 실제 초선명 한글 타이포그래피 다이컷 스티커 모습이 그대로 보이도록 SVG Data URL 생성
+ */
+export function buildTypoCuttingPreviewSvgDataUrl(
+  recipe: CustomCuttingTypoRecipe,
+  sampleMain = '타이포 컷팅',
+  sampleTop = 'PURE TYPO DIE-CUT'
+): string {
+  const fm = getPopFontMetaById(recipe.fontId);
+  const tilt = recipe.defaultTiltDeg || 0;
+  const dx = recipe.extrudeDx || 0;
+  const dy = recipe.extrudeDy || 0;
+  const cleanMain = escapeXmlText(sampleMain.slice(0, 8) || '판매 1위');
+  const cleanTop = escapeXmlText(sampleTop.slice(0, 18));
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 368" width="460" height="368">
+  <defs>
+    <linearGradient id="tg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="${recipe.heroFillEnd}" />
+      <stop offset="65%" stop-color="${recipe.heroFillStart}" />
+      <stop offset="100%" stop-color="${mixHexColors(recipe.heroFillStart, '#000000', 0.16)}" />
+    </linearGradient>
+  </defs>
+  <g transform="rotate(${tilt}, 230, 188)">
+    ${
+      recipe.ribbonStyle !== 'none'
+        ? `<rect x="115" y="68" width="230" height="38" rx="19" fill="none" stroke="#64748B" stroke-width="18" stroke-dasharray="9 7" stroke-linejoin="round"/>
+           <rect x="115" y="68" width="230" height="38" rx="19" fill="${recipe.stickerMarginColor}" stroke="${recipe.stickerMarginColor}" stroke-width="13" stroke-linejoin="round"/>`
+        : ''
+    }
+    <text x="230" y="218" text-anchor="middle" font-family="${escapeXmlText(fm.cssFamily)}" font-size="68" font-weight="900" fill="none" stroke="#64748B" stroke-width="44" stroke-linejoin="round" stroke-dasharray="10 8">${cleanMain}</text>
+    <text x="230" y="218" text-anchor="middle" font-family="${escapeXmlText(fm.cssFamily)}" font-size="68" font-weight="900" fill="${recipe.stickerMarginColor}" stroke="${recipe.stickerMarginColor}" stroke-width="36" stroke-linejoin="round">${cleanMain}</text>
+    ${
+      dx !== 0 || dy !== 0
+        ? `<text x="${230 + dx}" y="${218 + dy}" text-anchor="middle" font-family="${escapeXmlText(fm.cssFamily)}" font-size="68" font-weight="900" fill="${recipe.extrudeColor}" stroke="${recipe.extrudeColor}" stroke-width="${recipe.outerKeylinePx + 2}" stroke-linejoin="round">${cleanMain}</text>`
+        : ''
+    }
+    <text x="230" y="218" text-anchor="middle" font-family="${escapeXmlText(fm.cssFamily)}" font-size="68" font-weight="900" fill="url(#tg)" stroke="${recipe.keylineColor}" stroke-width="${recipe.outerKeylinePx}" paint-order="stroke fill" stroke-linejoin="round">${cleanMain}</text>
+    ${
+      recipe.innerHighlightStrokePx > 0
+        ? `<text x="230" y="218" text-anchor="middle" font-family="${escapeXmlText(fm.cssFamily)}" font-size="68" font-weight="900" fill="url(#tg)" stroke="${recipe.innerStrokeColor}" stroke-width="${recipe.innerHighlightStrokePx}" paint-order="stroke fill" stroke-linejoin="round">${cleanMain}</text>`
+        : ''
+    }
+    ${
+      recipe.microOrnament === 'underline_swoosh'
+        ? `<path d="M 92 248 Q 230 232 368 246" fill="none" stroke="${recipe.accentColor}" stroke-width="12" stroke-linecap="round"/>`
+        : ''
+    }
+    ${
+      recipe.ribbonStyle !== 'none'
+        ? `<rect x="122" y="72" width="216" height="32" rx="16" fill="${recipe.ribbonBgColor}" stroke="${recipe.keylineColor}" stroke-width="2.5"/>
+           <text x="230" y="93" text-anchor="middle" font-family="'Pretendard Variable', sans-serif" font-size="14.5" font-weight="900" fill="${recipe.ribbonTextColor}">${cleanTop}</text>`
+        : ''
+    }
+  </g>
+</svg>`;
+
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+async function designVectorTypoCuttingTemplateWithAi(params: {
+  apiKey: string | null;
+  userPrompt: string;
+  customTitle?: string;
+}): Promise<{
+  recipe: CustomCuttingTypoRecipe;
+  resolvedTitle: string;
+  sampleWord: string;
+  modelUsed: string;
+}> {
+  const { apiKey, userPrompt, customTitle } = params;
+  const det = synthesizeDeterministicTypoCuttingRecipe(userPrompt);
+  let recipe = det.recipe;
+  let suggestedTitle = det.suggestedTitle;
+  let sampleWord = '판매 1위';
+  let modelUsed = 'deterministic-vector-typo-v131';
+
+  if (apiKey) {
+    try {
+      const ai = new GoogleGenAI({ apiKey });
+      const prompt = `당신은 대한민국 백화점 플래그십 리테일 POP 수석 타이포그래피 디자이너입니다.
+사용자가 뒷배경 방패/박스 없이 오직 글자 윤곽선 자체를 따라 입체 외곽선과 가위 칼선(✂)이 살아 움직이는 [순수 벡터 타이포그래피 커팅 POP] 스타일 창조를 요청했습니다.
+사용자 요청: "${userPrompt}"
+
+다음 옵션 중 요청 분위기에 가장 완벽히 부합하는 벡터 타이포그래피 레시피를 JSON으로만 설계하세요:
+- fontId: "pretendard" | "gmarket" | "cafe24_surround" | "bagel_fat" | "gasoek" | "black_han" | "do_hyeon" | "jua" | "noto_sans" | "ibm_plex" | "noto_serif" | "gowun_batang" | "gaegu" | "nanum_pen"
+- kineticStyle: "straight_impact"(정면 초강력) | "slant_dynamic"(역동 사선 틸트) | "arch_wave"(둥근 아치 곡선 커브) | "step_bounce"(위아래 바운스 리듬) | "editorial_clean"(수평 모던 백화점)
+- extrudeStyle: "deep_3d"(입체 블록 그림자) | "double_retro"(레트로 이중 외곽선) | "flat_kisscut"(그림자 없는 깔끔 미니멀 스티커) | "neon_outline"(네온 더블 하이라이트)
+- extrudeDx: 0~10 정수, extrudeDy: 0~12 정수 (flat_kisscut이면 0, 0)
+- stickerMarginPx: 26~44 정수 (글자 바깥 흰색 스티커 코팅 여백 두께)
+- outerKeylinePx: 10~20 정수 (글자를 감싸는 아웃라인 두께)
+- innerHighlightStrokePx: 0~6 정수
+- ribbonStyle: "solid_pill" | "slanted_tape" | "outline_tag" | "minimal_underline" | "none"
+- microOrnament: "none"(뒷배경 없음/글자만/심플 요청 시 반드시 "none" 선택!) | "underline_swoosh"(글자 아래 브러시 밑줄) | "sparkle_clean" | "quote_marks" | "crown_tip" | "thunder_sparks"
+- defaultTiltDeg: -9 ~ 9 정수
+- 색상(#RRGGBB): heroFillStart(메인 글자색), heroFillEnd(그라데이션 상단 밝은색), keylineColor(글자와 명도대비 4.5:1 이상인 외곽선색), extrudeColor(3D 입체 그림자색), innerStrokeColor, ribbonBgColor, ribbonTextColor, accentColor
+- suggestedTitle: 14자 이내 감각적인 한국어 시안명
+- sampleWord: 6자 이내 대표 미리보기 단어 (예: "판매 1위", "단독특가!", "BEST PICK")
+
+JSON만 출력:
+{"suggestedTitle":"...","sampleWord":"...","fontId":"...","kineticStyle":"...","extrudeStyle":"...","extrudeDx":5,"extrudeDy":8,"stickerMarginPx":36,"outerKeylinePx":15,"innerHighlightStrokePx":0,"heroFillStart":"#E60012","heroFillEnd":"#FF4D5E","keylineColor":"#0F172A","extrudeColor":"#090D16","innerStrokeColor":"#FFFFFF","ribbonStyle":"minimal_underline","ribbonBgColor":"#0F172A","ribbonTextColor":"#FFFFFF","accentColor":"#FACC15","microOrnament":"none","defaultTiltDeg":-4}`;
+
+      for (const mName of GEMINI_MODELS) {
+        try {
+          const res = await ai.models.generateContent({
+            model: mName,
+            contents: prompt,
+            config: buildGeminiFastConfig(mName, {
+              responseMimeType: 'application/json',
+              maxOutputTokens: 800,
+            }),
+          });
+          const raw = String(res.text || '');
+          const s = raw.indexOf('{');
+          const e = raw.lastIndexOf('}');
+          if (s < 0 || e <= s) continue;
+          const p = JSON.parse(raw.slice(s, e + 1));
+
+          const validKinetics: CustomCuttingKineticStyle[] = [
+            'straight_impact',
+            'slant_dynamic',
+            'arch_wave',
+            'step_bounce',
+            'editorial_clean',
+          ];
+          const validExtrudes: CustomCuttingExtrudeStyle[] = [
+            'deep_3d',
+            'double_retro',
+            'flat_kisscut',
+            'neon_outline',
+          ];
+          const validRibbons: CustomCuttingRibbonStyle[] = [
+            'solid_pill',
+            'slanted_tape',
+            'outline_tag',
+            'minimal_underline',
+            'none',
+          ];
+          const validOrnaments: CustomCuttingMicroOrnament[] = [
+            'none',
+            'underline_swoosh',
+            'sparkle_clean',
+            'quote_marks',
+            'crown_tip',
+            'thunder_sparks',
+          ];
+
+          const strictNoOrnament =
+            /배경\s*없|뒷배경\s*없|바탕\s*없|장식\s*없|글자\s*만|글씨\s*만/i.test(userPrompt);
+
+          const heroStart = normalizeHex6(p.heroFillStart, det.recipe.heroFillStart);
+          let keyCol = normalizeHex6(p.keylineColor, det.recipe.keylineColor);
+          if (getContrastRatio(heroStart, keyCol) < 3.0) {
+            keyCol = ensureReadableTextOnBg(keyCol, heroStart, 4.5);
+          }
+          const ribBg = normalizeHex6(p.ribbonBgColor, det.recipe.ribbonBgColor);
+          const ribFg = ensureReadableTextOnBg(
+            normalizeHex6(p.ribbonTextColor, det.recipe.ribbonTextColor),
+            ribBg,
+            4.5
+          );
+
+          recipe = {
+            fontId: VALID_FONT_IDS.has(String(p.fontId))
+              ? (p.fontId as PopFontFamilyId)
+              : det.recipe.fontId,
+            kineticStyle: validKinetics.includes(p.kineticStyle)
+              ? p.kineticStyle
+              : det.recipe.kineticStyle,
+            extrudeStyle: validExtrudes.includes(p.extrudeStyle)
+              ? p.extrudeStyle
+              : det.recipe.extrudeStyle,
+            extrudeDx: Math.max(0, Math.min(12, Math.round(Number(p.extrudeDx ?? det.recipe.extrudeDx)))),
+            extrudeDy: Math.max(0, Math.min(14, Math.round(Number(p.extrudeDy ?? det.recipe.extrudeDy)))),
+            stickerMarginPx: Math.max(
+              24,
+              Math.min(46, Math.round(Number(p.stickerMarginPx ?? det.recipe.stickerMarginPx)))
+            ),
+            outerKeylinePx: Math.max(
+              8,
+              Math.min(22, Math.round(Number(p.outerKeylinePx ?? det.recipe.outerKeylinePx)))
+            ),
+            innerHighlightStrokePx: Math.max(
+              0,
+              Math.min(7, Math.round(Number(p.innerHighlightStrokePx ?? det.recipe.innerHighlightStrokePx)))
+            ),
+            heroFillStart: heroStart,
+            heroFillEnd: normalizeHex6(p.heroFillEnd, mixHexColors(heroStart, '#FFFFFF', 0.25)),
+            keylineColor: keyCol,
+            extrudeColor: normalizeHex6(p.extrudeColor, mixHexColors(keyCol, '#000000', 0.4)),
+            innerStrokeColor: normalizeHex6(p.innerStrokeColor, '#FFFFFF'),
+            stickerMarginColor: '#FFFFFF',
+            ribbonStyle: validRibbons.includes(p.ribbonStyle)
+              ? p.ribbonStyle
+              : det.recipe.ribbonStyle,
+            ribbonBgColor: ribBg,
+            ribbonTextColor: ribFg,
+            accentColor: normalizeHex6(p.accentColor, det.recipe.accentColor),
+            microOrnament:
+              strictNoOrnament && p.microOrnament !== 'underline_swoosh'
+                ? 'none'
+                : validOrnaments.includes(p.microOrnament)
+                ? p.microOrnament
+                : det.recipe.microOrnament,
+            defaultTiltDeg: Math.max(
+              -10,
+              Math.min(10, Math.round(Number(p.defaultTiltDeg ?? det.recipe.defaultTiltDeg)))
+            ),
+          };
+          if (typeof p.suggestedTitle === 'string' && p.suggestedTitle.trim()) {
+            suggestedTitle = p.suggestedTitle.trim().slice(0, 18);
+          }
+          if (typeof p.sampleWord === 'string' && p.sampleWord.trim()) {
+            sampleWord = p.sampleWord.trim().slice(0, 8);
+          }
+          modelUsed = `${mName} (순수 벡터 타이포 설계 · 이미지 크레딧 $0)`;
+          break;
+        } catch {
+          // try next model
+        }
+      }
+    } catch {
+      // use deterministic recipe
+    }
+  }
+
+  return {
+    recipe,
+    resolvedTitle: customTitle?.trim() || suggestedTitle || 'AI 순수 타이포 컷팅',
+    sampleWord,
+    modelUsed,
+  };
+}
+
 export function buildNanoBananaDesignPrompt(params: {
   renderKind: CustomPopRenderKind;
   category: PopPrimaryCategory;
@@ -200,54 +711,62 @@ export function buildNanoBananaDesignPrompt(params: {
   const cleanUser = String(userPrompt || '').trim();
 
   if (renderKind === 'cutting_diecut') {
+    const wantsBrightFace =
+      /화이트|밝은|흰색|구름|말풍선|파스텔|노랑|옐로|민트|아이보리|심플/i.test(cleanUser) ||
+      !/다크|블랙|네이비|어두운|버건디/i.test(cleanUser);
     return [
-      'Create a single high-impact 3D pop-art / luxury retail die-cut emblem badge frame isolated in the center on a 100% pure transparent background (or pure solid #FFFFFF white background outside the badge silhouette, NO checkerboard pattern).',
-      `Design concept requested by store designer: "${cleanUser}".`,
-      'CRITICAL RULES:',
-      '1. DO NOT write any text, letters, Korean characters, English words, or numbers anywhere on the badge. Keep the central face completely clean and blank so crisp vector Korean typography can be overlaid later.',
-      '2. Make the outer silhouette bold, artistic, sculptural, and dynamic (wings, crown, starburst spikes, ribbons, neon marquee arch, clouds, or crest ornaments extending outward) — NEVER a plain rectangle or plain circle.',
-      '3. Leave a smooth, high-contrast central emblem area occupying roughly 52% width x 42% height in the middle so overlaid hero text is 100% legible.',
-      '4. Crisp studio vector-3D illustration finish suitable for 300 DPI retail print cutting.',
+      'Create a crisp, modern print-grade vector-3D retail die-cut sticker shape isolated in the center on a 100% pure solid #FFFFFF white exterior margin (or 100% transparent background, ZERO checkerboard pattern).',
+      `USER'S EXACT DESIGN REQUEST (HIGHEST PRIORITY — OBEY SHAPE, COLOR, AND MOOD STRICTLY): "${cleanUser}".`,
+      'CRITICAL ART DIRECTION RULES:',
+      '1. DO NOT write any text, letters, Korean/English characters, or numbers anywhere inside the graphic.',
+      '2. NEVER draw dark muddy baroque crests or dark empty oval holes unless explicitly asked. Use vibrant, clean, modern flagship retail graphic illustration (crisp edges, bright studio lighting, clean flat-3D vinyl sticker aesthetic).',
+      `3. Keep the central text-placement face wide, flat, smooth, and uniform (${
+        wantsBrightFace
+          ? 'clean bright white / warm cream interior face with bold colorful outer frame'
+          : 'rich solid deep navy / charcoal interior face with luminous border accents'
+      }) occupying 60% width x 50% height so overlaid Korean vector typography has 100% razor-sharp legibility.`,
+      '4. Distinct sculpted outer die-cut contour suitable for 300 DPI retail scissor/plotter cutting.',
     ].join('\n');
   }
 
   if (renderKind === 'explain_canvas') {
     if (isDieCutCanvas) {
       return [
-        'Create a giant non-rectangular shaped retail infographic display board isolated on a 100% pure transparent background (or pure solid #FFFFFF exterior margin, NO checkerboard pattern).',
-        `Visual style & theme: "${cleanUser}".`,
+        'Create a giant non-rectangular shaped retail display board isolated on a 100% pure solid #FFFFFF exterior margin (or pure transparent background, NO checkerboard pattern).',
+        `USER'S EXACT VISUAL CONCEPT (HIGHEST PRIORITY): "${cleanUser}".`,
         'CRITICAL RULES:',
         '1. ZERO text, ZERO letters, ZERO numbers, ZERO fake icons with text anywhere in the image.',
-        '2. The outer board silhouette itself must have a dramatic, sculpted die-cut contour (such as pop-art burst wings, giant speech cloud crest, royal arch shield, or theater marquee silhouette) with an 8% exterior margin so scissors can cut along its outer contour.',
-        '3. Inside the shaped board, maintain a spacious, harmonious interior canvas where 3 to 5 information cards and diagrams will be placed cleanly.',
+        '2. Sculpt a clean, bold outer die-cut contour silhouette matching the user request with an 8% exterior margin for scissor cutting.',
+        '3. Keep the interior board surface clean, bright, and spacious (at least 72% uncluttered interior area) so live Korean typography or visual cards read effortlessly.',
       ].join('\n');
     }
     return [
-      'Create a full-bleed editorial / infographic / collage master background board for a premium home-appliance retail store explanation poster.',
-      `Visual style & atmosphere requested: "${cleanUser}".`,
+      'Create a full-bleed master poster canvas / editorial artboard for a flagship Korean home-appliance store POP.',
+      `USER'S EXACT VISUAL & MATERIAL CONCEPT (HIGHEST PRIORITY): "${cleanUser}".`,
       'CRITICAL RULES:',
       '1. ZERO text, ZERO letters, ZERO Korean/English words, ZERO numbers, ZERO watermarks anywhere in the image.',
-      '2. Design rich visual atmosphere, architectural cutaways, magazine collage textures, lighting, and subtle decorative framing around the edges while keeping balanced open visual zones across upper, middle, and lower regions where live Korean information cards will float.',
-      '3. High-resolution department-store VMD art direction, vibrant yet refined 60-30-10 color balance.',
+      '2. Strictly honor the user requested style — whether ultra-minimal fine paper texture for pure typography, Swiss brutalist geometric grid, architectural home cutaway, or vibrant seasonal artwork.',
+      '3. Keep generous, clean negative space across the canvas so overlaid Korean display typography and product visuals stand out with 300 DPI print clarity.',
     ].join('\n');
   }
 
   const isSet = category === 'general_set' || category === 'sub_set';
   const isSub = category === 'sub_single' || category === 'sub_set';
+  const wantsMinimalOrFlat =
+    /글자|타이포|심플|미니멀|화이트|종이|플랫|매거진|그리드|브루탈|네오/i.test(cleanUser);
   return [
-    `Create a flagship department-store home-appliance POP poster master background template (${
-      isSet ? 'wide multi-appliance package stage' : 'hero single-appliance stage'
-    }, ${isSub ? 'premium subscription showcase mood' : 'special promotion showcase mood'}).`,
-    `Design concept requested by store designer: "${cleanUser}".`,
+    `Create a flagship department-store home-appliance POP poster master background (${
+      isSet ? 'multi-appliance wide showcase composition' : 'single-appliance showcase composition'
+    }, ${isSub ? 'refined subscription care mood' : 'high-converting retail showcase mood'}).`,
+    `USER'S EXACT DESIGN CONCEPT (HIGHEST PRIORITY — OBEY COLORS, TEXTURE, AND LAYOUT MOOD): "${cleanUser}".`,
     'CRITICAL RULES:',
-    '1. DO NOT render ANY text, letters, numbers, price digits, brand logos, or appliances inside the image. All typography and real appliance cutouts will be overlaid digitally.',
-    '2. Compose 3 clear visual zones seamlessly integrated into the artwork:',
-    '   - Upper 24%: clean, high-contrast header / arch / editorial masthead backdrop for the main Korean headline.',
-    `   - Middle 44%: empty 3D ${
-      isSet ? 'wide panoramic showroom podium' : 'spotlight pedestal stage'
-    } ready for transparent product cutouts to stand on.`,
-    '   - Lower 26%: distinct luxury price vault / ticket frame / pedestal deck where the hero price and benefit lines will sit cleanly.',
-    '3. Print-grade 300 DPI lighting, refined depth, zero clutter in text zones.',
+    '1. DO NOT render ANY text, letters, numbers, price digits, brand logos, or appliances inside the image.',
+    wantsMinimalOrFlat
+      ? '2. Compose a clean modern graphic/editorial poster layout with crisp geometric zones (upper headline zone, clean open central studio zone without cluttered dark 3D pedestals, and distinct lower price ticket zone).'
+      : `2. Compose 3 harmonious visual zones: upper 24% clean headline backdrop, middle 44% ${
+          isSet ? 'wide panoramic studio stage' : 'clean spotlight product stage'
+        }, and lower 26% distinct price deck.`,
+    '3. Print-grade 300 DPI clarity, refined 60-30-10 color harmony, zero visual clutter behind text areas.',
   ].join('\n');
 }
 
@@ -1227,6 +1746,8 @@ export interface GenerateNewAiPopDesignParams {
   explainCardStyle?: CustomExplainCardStyle;
   /** 설명형 현재 블록 수 (좌표 매핑 기준) */
   explainBlockCount?: number;
+  /** 커팅 POP 창조 세부 모드: 'auto'(프롬프트 자동 감지) | 'typo_only'(뒷배경 ZERO 순수 글자 벡터 컷팅) | 'artwork_emblem'(나노 바나나 입체 오브제 컷팅) */
+  cuttingSubMode?: CuttingAiSubMode;
 }
 
 export async function generateNewAiPopDesignTemplate(
@@ -1248,6 +1769,7 @@ export async function generateNewAiPopDesignTemplate(
     isDieCutCanvas = false,
     explainCardStyle = 'glass_light',
     explainBlockCount = 4,
+    cuttingSubMode = 'auto',
   } = params;
 
   const trimmedPrompt = String(userPrompt || '').trim();
@@ -1256,6 +1778,66 @@ export async function generateNewAiPopDesignTemplate(
   }
 
   const apiKey = await ensureEffectiveGeminiApiKey();
+
+  // ★ [핵심 혁신] 커팅 POP에서 "뒷배경 없이 글자 위주 타이포그래피 컷팅" 의도일 때는
+  // 어두운 엠블럼 배경 이미지를 억지로 그리지 않고, 100% 배경 없는 초선명 3D 벡터 타이포 다이컷 레시피를 설계!
+  const resolvedCuttingMode =
+    renderKind === 'cutting_diecut' && !referenceFile
+      ? detectCuttingCreationIntent(trimmedPrompt, cuttingSubMode)
+      : 'artwork_emblem';
+
+  if (renderKind === 'cutting_diecut' && resolvedCuttingMode === 'typo_only') {
+    const newTypoId: `custom_${string}` = `custom_ai_typo_${Date.now().toString(36)}`;
+    const { recipe, resolvedTitle, sampleWord, modelUsed } =
+      await designVectorTypoCuttingTemplateWithAi({
+        apiKey: apiKey || null,
+        userPrompt: trimmedPrompt || '뒷배경 없는 입체 타이포그래피 컷팅 스타일',
+        customTitle,
+      });
+
+    const previewSvgUrl = buildTypoCuttingPreviewSvgDataUrl(
+      recipe,
+      sampleWord,
+      resolvedTitle.toUpperCase()
+    );
+
+    const cuttingMeta: CustomCuttingDieCutMeta = {
+      cutlineSvgPath: '',
+      cuttingMode: 'typo_only',
+      typoRecipe: recipe,
+      marginStrokePx: recipe.stickerMarginPx,
+      heroTextColor: recipe.heroFillStart,
+      heroStrokeColor: recipe.keylineColor,
+      ribbonBgColor: recipe.ribbonBgColor,
+      ribbonTextColor: recipe.ribbonTextColor,
+    };
+
+    const template: CustomPopTemplateDef = {
+      id: newTypoId,
+      tpl: 'edge_cutting',
+      renderKind: 'cutting_diecut',
+      targetCategories: ['cutting'],
+      aiPromptUsed: trimmedPrompt,
+      aiModelUsed: modelUsed,
+      cuttingMeta,
+      title: resolvedTitle,
+      badge: '★ AI 순수타이포 · 배경ZERO',
+      desc: `뒷배경 없이 글자 윤곽선을 따라 ✂ 칼선이 살아 움직이는 초선명 벡터 타이포 시안 (${trimmedPrompt.slice(0, 24)})`,
+      bgImageDataUrl: previewSvgUrl,
+      aspect: Number((460 / 368).toFixed(4)),
+      zones: [],
+      maskSampleText: false,
+      createdAt: Date.now(),
+    };
+
+    await saveCustomPopTemplate(template);
+    return {
+      template,
+      modelUsed,
+      summary: `뒷배경 ZERO 순수 글자 컷팅 시안 「${template.title}」을 시안 목록에 추가했습니다! 입력하시는 모든 글자 모양대로 ✂ 칼선이 자동 생성됩니다.`,
+    };
+  }
+
   if (!apiKey) {
     throw new Error(
       'Gemini API 키가 설정되어 있지 않습니다. 상단 관리자/AI 키 설정에서 유료(Tier 1) API 키를 먼저 등록해 주세요.'
@@ -1439,19 +2021,36 @@ export async function generateNewAiPopDesignTemplate(
         .cutlineSvgPath;
     }
 
+    const resolvedExplainCardStyle: CustomExplainCardStyle =
+      explainCardStyle === 'glass_light' &&
+      /글자\s*만|글자\s*위주|타이포|타포|무박스|박스\s*없|틀\s*없/i.test(trimmedPrompt)
+        ? 'pure_transparent'
+        : explainCardStyle;
+
+    // 캔버스 평균 밝기 샘플링 (무박스 순수타이포 모드에서도 다크/라이트 배경 대비 100% 보장)
+    const centerSample = sampleRegionTextContrast(
+      decoded.ctx,
+      decoded.width,
+      decoded.height,
+      { x: 0.15, y: 0.15, w: 0.7, h: 0.7 },
+      'headline'
+    );
+    const isDarkCanvas = centerSample.textColor === '#FFFFFF';
+
     const { blockZones, suggestedTitle } = await detectExplainFreeCanvasZonesWithVision({
       apiKey,
       decoded,
-      blockCount: Math.max(2, Math.min(8, explainBlockCount)),
+      blockCount: Math.max(1, Math.min(8, explainBlockCount)),
       isDieCut: isDieCutCanvas,
-      preferredCardStyle: explainCardStyle,
+      preferredCardStyle: resolvedExplainCardStyle,
     });
 
     const explainMeta: CustomExplainCanvasMeta = {
       blockZones,
       outerCutlinePath1000,
       isDieCutCanvas,
-      defaultCardStyle: explainCardStyle,
+      isDarkCanvas,
+      defaultCardStyle: resolvedExplainCardStyle,
     };
 
     const resolvedTitle =
@@ -1536,4 +2135,31 @@ export async function generateNewAiPopDesignTemplate(
     modelUsed,
     summary: `새 메인 POP 시안 「${template.title}」을 창조해 1단계 시안 목록에 등록했습니다!`,
   };
+}
+
+
+/**
+ * 설명형 POP 내부 비주얼 블록(free_visual_media)용 나노 바나나 일러스트·화보 에셋 생성기
+ */
+export async function generateExplainInlineVisualWithNanoBanana(params: {
+  visualPrompt: string;
+  orientation?: 'portrait' | 'landscape';
+}): Promise<{ dataUrl: string; modelUsed: string }> {
+  const apiKey = await ensureEffectiveGeminiApiKey();
+  if (!apiKey) {
+    throw new Error('Gemini API 키가 설정되어 있지 않습니다.');
+  }
+  const clean = String(params.visualPrompt || '').trim() || '프리미엄 가전 라이프스타일 쇼룸 일러스트';
+  const prompt = [
+    'Create a high-end editorial visual illustration or studio product-scene photograph for a Korean flagship home-appliance retail poster.',
+    `Visual subject requested: "${clean}".`,
+    'CRITICAL RULES: ZERO text, ZERO Korean/English letters, ZERO numbers, ZERO watermarks anywhere in the image. Crisp 300 DPI lighting, clean modern composition.',
+  ].join('\n');
+  return callNanoBananaImageApi({
+    apiKey,
+    prompt,
+    aspectRatio: params.orientation === 'landscape' ? '4:3' : '3:4',
+    resolution: '1K',
+    requireTransparent: false,
+  });
 }
