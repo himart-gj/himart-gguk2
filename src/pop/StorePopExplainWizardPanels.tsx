@@ -15,9 +15,11 @@ import {
   X,
 } from 'lucide-react';
 import { fetchModelCutoutWithAi } from './storePopAiCutout';
+import { generateExplainInlineVisualWithNanoBanana } from './storePopAiDesignCreator';
 import {
   appendNewExplainBlockToSpec,
   composeExplainPopWithAi,
+  detectExplainCreativeScope,
   ExplainReferenceImageMeta,
   processExplainReferenceImageFile,
   syncSolutionWithModularBlocks,
@@ -31,11 +33,15 @@ import {
   ExplainBlockKind,
   ExplainBlockStyleOverride,
   ExplainBubbleTailDir,
+  ExplainCreativeScope,
   ExplainFreeformTiltLevel,
   ExplainMasterFrameCode,
   ExplainModularBlock,
   ExplainReferenceMode,
+  ExplainTypoAccentStyle,
+  ExplainTypoPosterLayout,
   ExplainVectorIconId,
+  ExplainVisualMediaLayout,
   isFreeformExplainFrame,
   nextExplainUid,
   sanitizeExplainModularBlocks,
@@ -49,6 +55,7 @@ import {
   CustomExplainCardStyle,
   CustomPopTemplateDef,
   cutoutUploadedFile,
+  StorePopFormat,
   StorePopSpec,
 } from './storePopStudioConfig';
 import { doesCustomTemplateMatchCategory } from './storePopWizardConfig';
@@ -60,6 +67,20 @@ const EXPLAIN_MASTER_FRAMES: ReadonlyArray<{
   title: string;
   desc: string;
 }> = [
+  {
+    code: 'I',
+    group: 'standard',
+    badge: '골격 I · 글자전용 오픈',
+    title: '무박스 빅타이포 포스터 보드',
+    desc: '박스 칸막이 없이 초대형 글자와 하이라이트만으로 용지를 채우는 순수 타이포 보드',
+  },
+  {
+    code: 'J',
+    group: 'standard',
+    badge: '골격 J · 실사·이미지 화보',
+    title: '비주얼 히어로 매거진 보드',
+    desc: '제품 실사 투명 누끼나 AI 비주얼 아트워크를 화보처럼 크게 띄우는 이미지 중심 보드',
+  },
   {
     code: 'A',
     group: 'standard',
@@ -187,10 +208,16 @@ export const StorePopExplainStep1Director: React.FC<{
   const [promptInput, setPromptInput] = useState<string>(
     spec.solution.aiPrompt || ''
   );
+  const [creativeScope, setCreativeScope] = useState<ExplainCreativeScope>('auto');
+  const [generateAiVisualAsset, setGenerateAiVisualAsset] = useState<boolean>(false);
   const [refMeta, setRefMeta] = useState<ExplainReferenceImageMeta | null>(null);
   const [isComposing, setIsComposing] = useState<boolean>(false);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setPromptInput(spec.solution.aiPrompt || '');
+  }, [spec.solution.aiPrompt]);
 
   const rawSolutionVar = spec.solutionVariant || 'A';
   const isCustomExplainActive = rawSolutionVar.startsWith('custom_');
@@ -201,7 +228,9 @@ export const StorePopExplainStep1Director: React.FC<{
     rawSolutionVar === 'E' ||
     rawSolutionVar === 'F' ||
     rawSolutionVar === 'G' ||
-    rawSolutionVar === 'H'
+    rawSolutionVar === 'H' ||
+    rawSolutionVar === 'I' ||
+    rawSolutionVar === 'J'
       ? rawSolutionVar
       : 'A';
   const isCurFreeform = !isCustomExplainActive && isFreeformExplainFrame(curFrame);
@@ -282,6 +311,8 @@ export const StorePopExplainStep1Director: React.FC<{
         referenceImageDataUrl: refMeta?.dataUrl,
         referenceMeta: refMeta || undefined,
         referenceMode: curRefMode,
+        creativeScope,
+        generateAiVisualAsset,
         autoAdjustOrientation: true,
         autoSyncColor: true,
       });
@@ -336,10 +367,95 @@ export const StorePopExplainStep1Director: React.FC<{
         )}
       </div>
 
-      {/* 1. 자연어 지시어 입력창 */}
+      {/* 1-A. 무제약 전 범위 스타일 & 용지 즉시 선택 바 */}
+      <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/75 border border-[#E5E8EB] dark:border-slate-700 space-y-2">
+        <div className="flex items-center justify-between gap-1 flex-wrap">
+          <span className="text-[11px] font-black text-[#191F28] dark:text-white">
+            창조 범위 (틀 제약 ZERO · 모든 스타일 제작 가능)
+          </span>
+          <span className="text-[10px] font-extrabold text-[#1B64DA] dark:text-blue-300">
+            {detectExplainCreativeScope(promptInput, creativeScope) === 'pure_typo'
+              ? '작동 모드: 글자 전용 빅타이포 포스터'
+              : detectExplainCreativeScope(promptInput, creativeScope) === 'visual_image'
+              ? '작동 모드: 실사 누끼 · 이미지 화보'
+              : detectExplainCreativeScope(promptInput, creativeScope) === 'freeform_diecut'
+              ? '작동 모드: 자유 다이컷 ✂ 조형'
+              : '작동 모드: 황금비율 인포그래픽'}
+          </span>
+        </div>
+        <div className="grid grid-cols-5 gap-1">
+          {(
+            [
+              { id: 'auto', label: '✨ 자율최적' },
+              { id: 'pure_typo', label: '🔤 글자전용' },
+              { id: 'visual_image', label: '🖼 이미지형' },
+              { id: 'infographic', label: '📐 비교·도해' },
+              { id: 'freeform_diecut', label: '✂ 자유컷팅' },
+            ] as Array<{ id: ExplainCreativeScope; label: string }>
+          ).map((sc) => (
+            <button
+              key={sc.id}
+              type="button"
+              onClick={() => setCreativeScope(sc.id)}
+              className={`py-1.5 px-1 rounded-lg text-[10px] font-black border truncate cursor-pointer ${
+                creativeScope === sc.id
+                  ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28] dark:border-blue-500'
+                  : 'bg-white dark:bg-slate-900 text-[#4E5968] dark:text-slate-300 border-[#CBD5E1] dark:border-slate-700'
+              }`}
+            >
+              {sc.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[#E5E8EB] dark:border-slate-700 flex-wrap">
+          <span className="text-[10px] font-extrabold text-[#6B7684] dark:text-slate-400">
+            용지 맞춤:
+          </span>
+          <div className="flex items-center gap-1 flex-wrap">
+            {(
+              [
+                { id: 'A4', label: 'A4 세로' },
+                { id: 'A4_LANDSCAPE', label: 'A4 가로' },
+                { id: 'A3', label: 'A3 세로' },
+                { id: 'A3_LANDSCAPE', label: 'A3 가로' },
+                { id: 'A3_SPLIT_A4_2UP', label: 'A3→A4 2장' },
+                { id: 'A5_2UP', label: 'A5 2분할' },
+              ] as Array<{ id: StorePopFormat; label: string }>
+            ).map((fm) => (
+              <button
+                key={fm.id}
+                type="button"
+                onClick={() => setSpec((prev) => ({ ...prev, fmt: fm.id }))}
+                className={`px-1.5 py-0.5 rounded-md text-[9.5px] font-black border cursor-pointer ${
+                  spec.fmt === fm.id
+                    ? 'bg-[#E60012] text-white border-[#E60012]'
+                    : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#CBD5E1]'
+                }`}
+              >
+                {fm.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {detectExplainCreativeScope(promptInput, creativeScope) === 'visual_image' && (
+          <label className="inline-flex items-center gap-1.5 text-[10.5px] font-extrabold text-[#1B64DA] dark:text-blue-300 cursor-pointer pt-0.5">
+            <input
+              type="checkbox"
+              checked={generateAiVisualAsset}
+              onChange={(e) => setGenerateAiVisualAsset(e.target.checked)}
+              className="accent-[#E60012]"
+            />
+            <span>모델 실사 누끼가 없을 때 나노 바나나로 비주얼 일러스트 이미지 자동 생성</span>
+          </label>
+        )}
+      </div>
+
+      {/* 1-B. 자연어 지시어 입력창 */}
       <div className="space-y-1.5">
         <label className="block text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300">
-          원하는 설명 방향 · 주제 입력 (AI가 최적 제작틀과 블록을 골라 조립합니다)
+          원하는 내용 · 스타일 자유 입력 (글자만 쓰는 공지부터 실사·도해·다이컷까지 모두 가능)
         </label>
         <textarea
           rows={3}
@@ -352,7 +468,7 @@ export const StorePopExplainStep1Director: React.FC<{
               solution: { ...prev.solution, aiPrompt: val },
             }));
           }}
-          placeholder="예: 비스포크 AI 콤보 20kg 대용량 건조 부스터 열교환기 원리와 3대 강점 설명해줘 / 새 가전 살 때 쓰던 가전 반납 최대 52만원 현금보상 조건 안내판 만들어줘"
+          placeholder="예: 글자만으로 A4 가로에 꽉 차게 '이사·혼수 다품목 동시구매 특별혜택 주간' 임팩트 공지 만들어줘 / WD25DB8995BZ 실사 이미지 넣고 건조 핵심 장점 3가지 화보형으로 만들어줘"
           className="w-full p-2.5 rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-900 text-xs font-bold leading-relaxed resize-none focus:border-[#1B64DA] focus:outline-none"
         />
       </div>
@@ -567,7 +683,7 @@ export const StorePopExplainStep1Director: React.FC<{
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-black text-[#191F28] dark:text-white">
-              ① 아크릴 스탠드용 정형 황금비율 골격 (4종)
+              ① 무박스 글자전용 · 비주얼 화보 & 정형 골격 (6종)
             </span>
             <span className="text-[9.5px] font-bold text-[#6B7684]">블록 내용 100% 유지</span>
           </div>
@@ -954,9 +1070,10 @@ export const StorePopExplainStep1Director: React.FC<{
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-1">
+            <div className="grid grid-cols-3 gap-1">
               {(
                 [
+                  { id: 'pure_transparent', label: '무박스 순수타이포' },
                   { id: 'glass_light', label: '투명 화이트글래스' },
                   { id: 'sticker_white', label: '입체 팝아트스티커' },
                   { id: 'glass_dark', label: '다크 홀로그램' },
@@ -2125,6 +2242,359 @@ export const StorePopExplainStep2BlockEditor: React.FC<{
               </div>
             )}
 
+            {blk.kind === 'poster_typography' && (
+              <div className="space-y-2">
+                <div>
+                  <label className="block text-[10.5px] font-extrabold text-[#4E5968] mb-1">
+                    글자 포스터 구도 스타일
+                  </label>
+                  <div className="grid grid-cols-4 gap-1">
+                    {(
+                      [
+                        { id: 'impact_center', label: '정중앙 임팩트' },
+                        { id: 'swiss_left', label: '스위스 좌측정렬' },
+                        { id: 'diagonal_shout', label: '역동 사선외침' },
+                        { id: 'notice_editorial', label: '품격 공지프레임' },
+                      ] as Array<{ id: ExplainTypoPosterLayout; label: string }>
+                    ).map((ly) => (
+                      <button
+                        key={ly.id}
+                        type="button"
+                        onClick={() =>
+                          updateBlockById(blk.id, (b) => ({
+                            ...(b as typeof blk),
+                            typoLayout: ly.id,
+                          }))
+                        }
+                        className={`py-1.5 px-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                          blk.typoLayout === ly.id
+                            ? 'bg-[#191F28] text-white border-[#191F28]'
+                            : 'bg-[#F8FAFC] text-[#4E5968] border-[#D1D6DB]'
+                        }`}
+                      >
+                        {ly.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10.5px] font-extrabold text-[#4E5968] mb-1">
+                    2번째 강조 줄 포인트 효과
+                  </label>
+                  <div className="grid grid-cols-4 gap-1">
+                    {(
+                      [
+                        { id: 'highlight_box', label: '컬러 반전박스' },
+                        { id: 'brush_underline', label: '형광펜 밑줄' },
+                        { id: 'color_ink', label: '포인트 컬러글씨' },
+                        { id: 'outline_pop', label: '입체 팝쉐도우' },
+                      ] as Array<{ id: ExplainTypoAccentStyle; label: string }>
+                    ).map((ac) => (
+                      <button
+                        key={ac.id}
+                        type="button"
+                        onClick={() =>
+                          updateBlockById(blk.id, (b) => ({
+                            ...(b as typeof blk),
+                            accentStyle: ac.id,
+                          }))
+                        }
+                        className={`py-1.5 px-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                          blk.accentStyle === ac.id
+                            ? 'bg-[#E60012] text-white border-[#E60012]'
+                            : 'bg-[#F8FAFC] text-[#4E5968] border-[#D1D6DB]'
+                        }`}
+                      >
+                        {ac.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {renderFieldWithClear(
+                  '상단 스탬프 배지 (비우면 숨김)',
+                  blk.topStamp,
+                  (v) =>
+                    updateBlockById(blk.id, (b) => ({
+                      ...(b as typeof blk),
+                      topStamp: v,
+                    })),
+                  '예: SPECIAL NOTICE · LOTTE HIMART'
+                )}
+                {renderFieldWithClear(
+                  '빅타이포 1번째 줄',
+                  blk.line1,
+                  (v) =>
+                    updateBlockById(blk.id, (b) => ({
+                      ...(b as typeof blk),
+                      line1: v,
+                    })),
+                  '예: 이사 · 혼수 가전 준비'
+                )}
+                {renderFieldWithClear(
+                  '빅타이포 2번째 핵심 강조 줄',
+                  blk.line2,
+                  (v) =>
+                    updateBlockById(blk.id, (b) => ({
+                      ...(b as typeof blk),
+                      line2: v,
+                    })),
+                  '예: 품목이 늘어날수록 커지는 혜택'
+                )}
+                {renderFieldWithClear(
+                  '빅타이포 3번째 줄 (비우면 숨김)',
+                  blk.line3,
+                  (v) =>
+                    updateBlockById(blk.id, (b) => ({
+                      ...(b as typeof blk),
+                      line3: v,
+                    })),
+                  '예: 한 자리에서 끝내세요!'
+                )}
+                {renderFieldWithClear(
+                  '핵심 키워드 칩 (쉼표로 구분 · 비우면 숨김)',
+                  blk.pillTags,
+                  (v) =>
+                    updateBlockById(blk.id, (b) => ({
+                      ...(b as typeof blk),
+                      pillTags: v,
+                    })),
+                  '예: 무료 사전실측, 36·60개월 구독비교, 지정일 배송'
+                )}
+                {renderFieldWithClear(
+                  '하단 안내 본문 (비우면 큰 글자만 깔끔하게 표시)',
+                  blk.bodyCopy,
+                  (v) =>
+                    updateBlockById(blk.id, (b) => ({
+                      ...(b as typeof blk),
+                      bodyCopy: v,
+                    })),
+                  '예: 전문 매니저가 1:1로 맞춤 혜택을 투명하게 안내해 드립니다.',
+                  true
+                )}
+              </div>
+            )}
+
+            {blk.kind === 'free_visual_media' && (
+              <div className="space-y-2">
+                <div>
+                  <label className="block text-[10.5px] font-extrabold text-[#4E5968] mb-1">
+                    비주얼 이미지 배치 스타일
+                  </label>
+                  <div className="grid grid-cols-4 gap-1">
+                    {(
+                      [
+                        { id: 'split_showcase', label: '좌우 스플릿' },
+                        { id: 'hero_banner', label: '상단 대형배너' },
+                        { id: 'polaroid_collage', label: '폴라로이드' },
+                        { id: 'full_visual_card', label: '풀비주얼 화보' },
+                      ] as Array<{ id: ExplainVisualMediaLayout; label: string }>
+                    ).map((vl) => (
+                      <button
+                        key={vl.id}
+                        type="button"
+                        onClick={() =>
+                          updateBlockById(blk.id, (b) => ({
+                            ...(b as typeof blk),
+                            visualLayout: vl.id,
+                          }))
+                        }
+                        className={`py-1.5 px-1 rounded-lg text-[10px] font-black border cursor-pointer ${
+                          blk.visualLayout === vl.id
+                            ? 'bg-[#191F28] text-white border-[#191F28]'
+                            : 'bg-[#F8FAFC] text-[#4E5968] border-[#D1D6DB]'
+                        }`}
+                      >
+                        {vl.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5 items-end">
+                  <div className="col-span-2">
+                    {renderFieldWithClear(
+                      '모델코드 (AI 실사 누끼 검색용)',
+                      blk.modelCode,
+                      (v) =>
+                        updateBlockById(blk.id, (b) => ({
+                          ...(b as typeof blk),
+                          modelCode: v.toUpperCase(),
+                        })),
+                      '예: WD25DB8995BZ'
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={spotCutoutBusyId === blk.id}
+                    onClick={async () => {
+                      const q = (blk.modelCode || blk.headline || '').trim();
+                      if (!q) {
+                        notify('모델코드 또는 제품명을 먼저 입력해 주세요.');
+                        return;
+                      }
+                      setSpotCutoutBusyId(blk.id);
+                      try {
+                        const res = await fetchModelCutoutWithAi(q);
+                        if (res.cutoutDataUrl) {
+                          updateBlockById(blk.id, (b) => ({
+                            ...(b as typeof blk),
+                            imageUrl: res.cutoutDataUrl,
+                            modelCode: res.modelCode || blk.modelCode,
+                          }));
+                          notify('실사 투명 누끼 이미지를 적용했습니다!');
+                        } else {
+                          notify('모델 이미지를 찾지 못했습니다. 직접 사진을 올리거나 AI 비주얼 생성을 눌러보세요.');
+                        }
+                      } finally {
+                        setSpotCutoutBusyId(null);
+                      }
+                    }}
+                    className="h-8 px-2 rounded-lg bg-[#1B64DA] text-white text-[10.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    {spotCutoutBusyId === blk.id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    <span>AI 실사누끼</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5 items-end">
+                  <div className="col-span-2">
+                    {renderFieldWithClear(
+                      '나노 바나나 AI 일러스트·화보 생성 프롬프트',
+                      blk.aiImagePrompt,
+                      (v) =>
+                        updateBlockById(blk.id, (b) => ({
+                          ...(b as typeof blk),
+                          aiImagePrompt: v,
+                        })),
+                      '예: 시원한 얼음 결정이 빛나는 여름 거실 에어컨 일러스트'
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={spotCutoutBusyId === `${blk.id}_vis`}
+                    onClick={async () => {
+                      setSpotCutoutBusyId(`${blk.id}_vis`);
+                      try {
+                        const isLand =
+                          spec.fmt === 'A4_LANDSCAPE' ||
+                          spec.fmt === 'A3_LANDSCAPE' ||
+                          spec.fmt === 'A3_SPLIT_A4_2UP';
+                        const vis = await generateExplainInlineVisualWithNanoBanana({
+                          visualPrompt: blk.aiImagePrompt || blk.headline || '프리미엄 가전 쇼룸 화보',
+                          orientation: isLand ? 'landscape' : 'portrait',
+                        });
+                        updateBlockById(blk.id, (b) => ({
+                          ...(b as typeof blk),
+                          imageUrl: vis.dataUrl,
+                        }));
+                        notify('나노 바나나 AI 비주얼 이미지를 생성해 삽입했습니다!');
+                      } catch (err: any) {
+                        notify(err?.message || 'AI 이미지 생성에 실패했습니다.');
+                      } finally {
+                        setSpotCutoutBusyId(null);
+                      }
+                    }}
+                    className="h-8 px-2 rounded-lg bg-gradient-to-r from-[#E60012] to-[#7C3AED] text-white text-[10.5px] font-black inline-flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    {spotCutoutBusyId === `${blk.id}_vis` ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    <span>AI 그림생성</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#CBD5E1] text-[10.5px] font-extrabold cursor-pointer">
+                    <Upload className="w-3 h-3 text-[#1B64DA]" />
+                    <span>내 사진 업로드 (자동 누끼)</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        try {
+                          const cut = await cutoutUploadedFile(f);
+                          updateBlockById(blk.id, (b) => ({
+                            ...(b as typeof blk),
+                            imageUrl: cut.dataUrl,
+                          }));
+                          notify('업로드한 사진을 비주얼 영역에 적용했습니다.');
+                        } finally {
+                          e.target.value = '';
+                        }
+                      }}
+                      className="hidden"
+                    />
+                  </label>
+                  {blk.imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateBlockById(blk.id, (b) => ({
+                          ...(b as typeof blk),
+                          imageUrl: '',
+                        }))
+                      }
+                      className="px-2 py-1 rounded-lg border border-[#FECDD3] text-[#E60012] text-[10.5px] font-extrabold cursor-pointer"
+                    >
+                      이미지 비우기
+                    </button>
+                  )}
+                </div>
+
+                {renderFieldWithClear(
+                  '상단 배지',
+                  blk.badgeText,
+                  (v) =>
+                    updateBlockById(blk.id, (b) => ({
+                      ...(b as typeof blk),
+                      badgeText: v,
+                    })),
+                  '예: VISUAL SHOWCASE'
+                )}
+                {renderFieldWithClear(
+                  '비주얼 메인 카피',
+                  blk.headline,
+                  (v) =>
+                    updateBlockById(blk.id, (b) => ({
+                      ...(b as typeof blk),
+                      headline: v,
+                    })),
+                  '예: 공간의 품격을 바꾸는 프리미엄 오브제'
+                )}
+                {renderFieldWithClear(
+                  '보조 스토리 설명',
+                  blk.caption,
+                  (v) =>
+                    updateBlockById(blk.id, (b) => ({
+                      ...(b as typeof blk),
+                      caption: v,
+                    })),
+                  '예: 실물 디자인과 핵심 작동 퍼포먼스를 매장에서 직접 확인해 보세요.',
+                  true
+                )}
+                {renderFieldWithClear(
+                  '핵심 포인트 칩 (쉼표 구분 · 비우면 숨김)',
+                  blk.specPills,
+                  (v) =>
+                    updateBlockById(blk.id, (b) => ({
+                      ...(b as typeof blk),
+                      specPills: v,
+                    })),
+                  '예: 초슬림 빌트인, AI 절전 1등급, 하이마트 안심케어'
+                )}
+              </div>
+            )}
+
             {blk.kind === 'footer_wayfinding' && (
               <div className="space-y-2">
                 <div>
@@ -2213,7 +2683,7 @@ export const StorePopExplainStep2BlockEditor: React.FC<{
         >
           <span className="inline-flex items-center gap-1.5">
             <Plus className="w-4 h-4" />
-            <span>원하는 황금비율 블록 직접 추가하기 (8종 제작틀)</span>
+            <span>원하는 블록 직접 추가하기 (글자전용·비주얼 등 10종)</span>
           </span>
           {showAddBlockDrawer ? (
             <ChevronUp className="w-4 h-4" />
