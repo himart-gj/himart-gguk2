@@ -44,6 +44,8 @@ export const StorePopArtboardCutting: React.FC<{
   ctx: ArtboardSharedCtx;
   customTemplates?: CustomPopTemplateDef[];
 }> = ({ ctx, customTemplates }) => {
+  const rawSvgUid = React.useId();
+  const svgUid = rawSvgUid.replace(/[^a-zA-Z0-9_-]/g, '') || 'cut';
   const {
     spec,
     theme,
@@ -192,8 +194,8 @@ export const StorePopArtboardCutting: React.FC<{
       const cSvgW = resolvedGrid === '1up' ? '96%' : resolvedGrid === '2up' ? '95%' : '93%';
       const cSvgH = resolvedGrid === '1up' ? '94%' : resolvedGrid === '2up' ? '91%' : '88%';
 
-      const cGradId = `custom_cut_grad_${cellIdx}`;
-      const cShadowId = `custom_cut_sh_${cellIdx}`;
+      const cGradId = `custom_cut_grad_${svgUid}_${cellIdx}`;
+      const cShadowId = `custom_cut_sh_${svgUid}_${cellIdx}`;
       const normY368 = (val: number | undefined, fbRatio: number) =>
         val == null ? Math.round(fbRatio * 368) : val <= 2 ? Math.round(val * 368) : Math.round(val);
       const heroMidY = normY368(cMeta?.heroCenterY, 0.54);
@@ -236,7 +238,7 @@ export const StorePopArtboardCutting: React.FC<{
                 <stop offset="60%" stopColor={baseCustomHeroCol} />
                 <stop offset="100%" stopColor={mixHexColors(baseCustomHeroCol, '#000000', 0.14)} />
               </linearGradient>
-              <filter id={cShadowId} x="-18%" y="-18%" width="136%" height="140%">
+              <filter id={cShadowId} x="-18%" y="-18%" width="136%" height="140%" colorInterpolationFilters="sRGB">
                 <feDropShadow dx="0" dy="8" stdDeviation="6" floodColor="#0F172A" floodOpacity="0.2" />
               </filter>
             </defs>
@@ -253,6 +255,7 @@ export const StorePopArtboardCutting: React.FC<{
               />
             )}
             <path
+              className="cutting-print-no-filter"
               d={cutPath}
               fill={customMarginCol}
               stroke={customMarginCol}
@@ -335,15 +338,33 @@ export const StorePopArtboardCutting: React.FC<{
                     x="230"
                     y={cLine1Y}
                     textAnchor="middle"
+                    fill={baseCustomHeroCol}
+                    style={{
+                      fontFamily: sectorHeadlineFont,
+                      fontSize: `${cHeroPx}px`,
+                      fontWeight: sectorWeight,
+                      fill: baseCustomHeroCol,
+                      stroke: customStrokeCol,
+                      strokeWidth: 11,
+                      strokeLinejoin: 'round',
+                      paintOrder: 'stroke fill',
+                    }}
+                  >
+                    {line1}
+                  </text>
+                  <text
+                    className="cutting-print-grad-text"
+                    x="230"
+                    y={cLine1Y}
+                    textAnchor="middle"
+                    fill={`url(#${cGradId})`}
                     style={{
                       fontFamily: sectorHeadlineFont,
                       fontSize: `${cHeroPx}px`,
                       fontWeight: sectorWeight,
                       fill: `url(#${cGradId})`,
-                      stroke: customStrokeCol,
-                      strokeWidth: 11,
-                      strokeLinejoin: 'round',
-                      paintOrder: 'stroke fill',
+                      stroke: 'none',
+                      pointerEvents: 'none',
                     }}
                   >
                     {line1}
@@ -374,15 +395,33 @@ export const StorePopArtboardCutting: React.FC<{
                     x="230"
                     y={cLine2Y}
                     textAnchor="middle"
+                    fill={baseCustomHeroCol}
+                    style={{
+                      fontFamily: sectorHeadlineFont,
+                      fontSize: `${cHeroPx}px`,
+                      fontWeight: sectorWeight,
+                      fill: baseCustomHeroCol,
+                      stroke: customStrokeCol,
+                      strokeWidth: 11,
+                      strokeLinejoin: 'round',
+                      paintOrder: 'stroke fill',
+                    }}
+                  >
+                    {line2}
+                  </text>
+                  <text
+                    className="cutting-print-grad-text"
+                    x="230"
+                    y={cLine2Y}
+                    textAnchor="middle"
+                    fill={`url(#${cGradId})`}
                     style={{
                       fontFamily: sectorHeadlineFont,
                       fontSize: `${cHeroPx}px`,
                       fontWeight: sectorWeight,
                       fill: `url(#${cGradId})`,
-                      stroke: customStrokeCol,
-                      strokeWidth: 11,
-                      strokeLinejoin: 'round',
-                      paintOrder: 'stroke fill',
+                      stroke: 'none',
+                      pointerEvents: 'none',
                     }}
                   >
                     {line2}
@@ -520,11 +559,11 @@ export const StorePopArtboardCutting: React.FC<{
         ? 0
         : -5;
 
-    const gradId = `cut_grad_${cellIdx}_${styleCode}`;
-    const crownGradId = `crown_grad_${cellIdx}_${styleCode}`;
-    const shadowFilterId = `cut_shadow_${cellIdx}`;
-    const arcPathId1 = `cut_arc1_${cellIdx}`;
-    const arcPathId2 = `cut_arc2_${cellIdx}`;
+    const gradId = `cut_grad_${svgUid}_${cellIdx}_${styleCode}`;
+    const crownGradId = `crown_grad_${svgUid}_${cellIdx}_${styleCode}`;
+    const shadowFilterId = `cut_shadow_${svgUid}_${cellIdx}`;
+    const arcPathId1 = `cut_arc1_${svgUid}_${cellIdx}`;
+    const arcPathId2 = `cut_arc2_${svgUid}_${cellIdx}`;
 
     const heroCenterY = line2 ? 194 : 198;
     const line1Y = line2
@@ -1023,7 +1062,7 @@ export const StorePopArtboardCutting: React.FC<{
               <>
                 <text
                   {...txProps}
-                  fill={isFg ? `url(#${gradId})` : txProps.fill}
+                  fill={isFg ? mainFillStart : txProps.fill}
                   style={{
                     fontFamily: sectorHeadlineFont,
                     fontSize: `${Math.round(heroPx * 0.94)}px`,
@@ -1035,21 +1074,59 @@ export const StorePopArtboardCutting: React.FC<{
                     {line1}
                   </textPath>
                 </text>
-                {line2 && (
+                {isFg && (
                   <text
-                    {...txProps}
-                    fill={isFg ? `url(#${gradId})` : txProps.fill}
+                    className="cutting-print-grad-text"
+                    fill={`url(#${gradId})`}
+                    stroke="none"
                     style={{
                       fontFamily: sectorHeadlineFont,
-                      fontSize: `${Math.round(heroPx * 0.9)}px`,
+                      fontSize: `${Math.round(heroPx * 0.94)}px`,
                       fontWeight: sectorWeight,
                       letterSpacing: '-0.02em',
+                      pointerEvents: 'none',
                     }}
                   >
-                    <textPath href={`#${arcPathId2}`} startOffset="50%" textAnchor="middle">
-                      {line2}
+                    <textPath href={`#${arcPathId1}`} startOffset="50%" textAnchor="middle">
+                      {line1}
                     </textPath>
                   </text>
+                )}
+                {line2 && (
+                  <>
+                    <text
+                      {...txProps}
+                      fill={isFg ? mainFillStart : txProps.fill}
+                      style={{
+                        fontFamily: sectorHeadlineFont,
+                        fontSize: `${Math.round(heroPx * 0.9)}px`,
+                        fontWeight: sectorWeight,
+                        letterSpacing: '-0.02em',
+                      }}
+                    >
+                      <textPath href={`#${arcPathId2}`} startOffset="50%" textAnchor="middle">
+                        {line2}
+                      </textPath>
+                    </text>
+                    {isFg && (
+                      <text
+                        className="cutting-print-grad-text"
+                        fill={`url(#${gradId})`}
+                        stroke="none"
+                        style={{
+                          fontFamily: sectorHeadlineFont,
+                          fontSize: `${Math.round(heroPx * 0.9)}px`,
+                          fontWeight: sectorWeight,
+                          letterSpacing: '-0.02em',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        <textPath href={`#${arcPathId2}`} startOffset="50%" textAnchor="middle">
+                          {line2}
+                        </textPath>
+                      </text>
+                    )}
+                  </>
                 )}
               </>
             ) : (
@@ -1059,7 +1136,7 @@ export const StorePopArtboardCutting: React.FC<{
                   y={line1Y}
                   textAnchor="middle"
                   {...txProps}
-                  fill={isFg ? `url(#${gradId})` : txProps.fill}
+                  fill={isFg ? mainFillStart : txProps.fill}
                   style={{
                     fontFamily: sectorHeadlineFont,
                     fontSize: `${heroPx}px`,
@@ -1069,23 +1146,63 @@ export const StorePopArtboardCutting: React.FC<{
                 >
                   {line1}
                 </text>
-
-                {line2 && (
+                {isFg && (
                   <text
+                    className="cutting-print-grad-text"
                     x="230"
-                    y={line2Y}
+                    y={line1Y}
                     textAnchor="middle"
-                    {...txProps}
-                    fill={isFg ? `url(#${gradId})` : txProps.fill}
+                    fill={`url(#${gradId})`}
+                    stroke="none"
                     style={{
                       fontFamily: sectorHeadlineFont,
                       fontSize: `${heroPx}px`,
                       fontWeight: sectorWeight,
                       letterSpacing: '-0.03em',
+                      pointerEvents: 'none',
                     }}
                   >
-                    {line2}
+                    {line1}
                   </text>
+                )}
+
+                {line2 && (
+                  <>
+                    <text
+                      x="230"
+                      y={line2Y}
+                      textAnchor="middle"
+                      {...txProps}
+                      fill={isFg ? mainFillStart : txProps.fill}
+                      style={{
+                        fontFamily: sectorHeadlineFont,
+                        fontSize: `${heroPx}px`,
+                        fontWeight: sectorWeight,
+                        letterSpacing: '-0.03em',
+                      }}
+                    >
+                      {line2}
+                    </text>
+                    {isFg && (
+                      <text
+                        className="cutting-print-grad-text"
+                        x="230"
+                        y={line2Y}
+                        textAnchor="middle"
+                        fill={`url(#${gradId})`}
+                        stroke="none"
+                        style={{
+                          fontFamily: sectorHeadlineFont,
+                          fontSize: `${heroPx}px`,
+                          fontWeight: sectorWeight,
+                          letterSpacing: '-0.03em',
+                          pointerEvents: 'none',
+                        }}
+                      >
+                        {line2}
+                      </text>
+                    )}
+                  </>
                 )}
 
                 {isFg && (
@@ -1244,7 +1361,7 @@ export const StorePopArtboardCutting: React.FC<{
               <stop offset="0%" stopColor={mixHexColors(rankOrnamentCol, '#FFFFFF', 0.38)} />
               <stop offset="100%" stopColor={rankOrnamentCol} />
             </linearGradient>
-            <filter id={shadowFilterId} x="-20%" y="-20%" width="140%" height="145%">
+            <filter id={shadowFilterId} x="-20%" y="-20%" width="140%" height="145%" colorInterpolationFilters="sRGB">
               <feDropShadow dx="0" dy="7" stdDeviation="6" floodColor="#0F172A" floodOpacity="0.16" />
             </filter>
             <path
@@ -1260,7 +1377,7 @@ export const StorePopArtboardCutting: React.FC<{
           </defs>
 
           {ct.showCutLine && renderCorePass('cutline')}
-          <g filter={`url(#${shadowFilterId})`}>{renderCorePass('sticker_margin')}</g>
+          <g className="cutting-print-no-filter" filter={`url(#${shadowFilterId})`}>{renderCorePass('sticker_margin')}</g>
           {renderCorePass('extrude_3d')}
           {renderCorePass('keyline')}
           {renderCorePass('foreground')}

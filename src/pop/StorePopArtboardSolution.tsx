@@ -235,6 +235,13 @@ export const StorePopArtboardSolution: React.FC<{
     patch: Partial<CustomExplainCanvasZone>
   ) => void;
 }> = ({ ctx, customTemplate, onUpdateCustomExplainZone }) => {
+  const rawSvgUid = React.useId();
+  const svgUid = rawSvgUid.replace(/[^a-zA-Z0-9_-]/g, '') || 'exp';
+  const customExpDiecutShId = `custom_exp_diecut_sh_${svgUid}`;
+  const expRoyalGoldId = `exp_royal_gold_${svgUid}`;
+  const expStageGlowId = `exp_stage_glow_${svgUid}`;
+  const expHalftoneDotsId = `exp_halftone_dots_${svgUid}`;
+  const expDiecutShadowId = `exp_diecut_shadow_${svgUid}`;
   const {
     spec,
     theme,
@@ -2211,7 +2218,7 @@ export const StorePopArtboardSolution: React.FC<{
               }}
             >
               <defs>
-                <filter id="custom_exp_diecut_sh" x="-10%" y="-10%" width="120%" height="122%">
+                <filter id={customExpDiecutShId} x="-10%" y="-10%" width="120%" height="122%" colorInterpolationFilters="sRGB">
                   <feDropShadow dx="0" dy="8" stdDeviation="7" floodColor="#0F172A" floodOpacity="0.18" />
                 </filter>
               </defs>
@@ -2232,7 +2239,7 @@ export const StorePopArtboardSolution: React.FC<{
                 stroke={dieCutStickerMargin}
                 strokeWidth={12}
                 strokeLinejoin="round"
-                filter="url(#custom_exp_diecut_sh)"
+                className="cutting-print-no-filter" filter={`url(#${customExpDiecutShId})`}
               />
             </svg>
           )}
@@ -2515,7 +2522,7 @@ export const StorePopArtboardSolution: React.FC<{
                 <path
                   d="M -46 18 L -56 -20 L -22 -4 L 0 -34 L 22 -4 L 56 -20 L 46 18 Z"
                   {...strokeProps}
-                  fill={isFg ? 'url(#exp_royal_gold)' : strokeProps.fill}
+                  fill={isFg ? `url(#${expRoyalGoldId})` : strokeProps.fill}
                 />
                 <circle cx="-56" cy="-23" r="6" {...strokeProps} fill={isFg ? '#FFFFFF' : strokeProps.fill} />
                 <circle cx="0" cy="-38" r="7.5" {...strokeProps} fill={isFg ? '#FFFFFF' : strokeProps.fill} />
@@ -2530,7 +2537,7 @@ export const StorePopArtboardSolution: React.FC<{
                     ry="8.5"
                     transform={`rotate(-32 48 ${Math.round(natH * 0.36) + dy})`}
                     {...strokeProps}
-                    fill={isFg ? 'url(#exp_royal_gold)' : strokeProps.fill}
+                    fill={isFg ? `url(#${expRoyalGoldId})` : strokeProps.fill}
                   />
                   <ellipse
                     cx={natW - 48}
@@ -2539,7 +2546,7 @@ export const StorePopArtboardSolution: React.FC<{
                     ry="8.5"
                     transform={`rotate(32 ${natW - 48} ${Math.round(natH * 0.36) + dy})`}
                     {...strokeProps}
-                    fill={isFg ? 'url(#exp_royal_gold)' : strokeProps.fill}
+                    fill={isFg ? `url(#${expRoyalGoldId})` : strokeProps.fill}
                   />
                 </React.Fragment>
               ))}
@@ -2599,7 +2606,7 @@ export const StorePopArtboardSolution: React.FC<{
                 y={Math.round(natH * 0.05)}
                 width={220}
                 height={180}
-                fill="url(#exp_halftone_dots)"
+                fill={`url(#${expHalftoneDotsId})`}
                 opacity={0.22}
               />
               <rect
@@ -2607,7 +2614,7 @@ export const StorePopArtboardSolution: React.FC<{
                 y={natH - Math.round(natH * 0.05) - 180}
                 width={220}
                 height={180}
-                fill="url(#exp_halftone_dots)"
+                fill={`url(#${expHalftoneDotsId})`}
                 opacity={0.22}
               />
             </>
@@ -2630,7 +2637,7 @@ export const StorePopArtboardSolution: React.FC<{
               cy={Math.round(natH * 0.22)}
               rx={Math.round(natW * 0.36)}
               ry={Math.round(natH * 0.16)}
-              fill="url(#exp_stage_glow)"
+              fill={`url(#${expStageGlowId})`}
             />
           )}
         </g>
@@ -2715,7 +2722,7 @@ export const StorePopArtboardSolution: React.FC<{
               }}
             >
               <defs>
-                <linearGradient id="exp_royal_gold" x1="0%" y1="0%" x2="100%" y2="100%">
+                <linearGradient id={expRoyalGoldId} x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop
                     offset="0%"
                     stopColor={mixHexColors(
@@ -2737,19 +2744,19 @@ export const StorePopArtboardSolution: React.FC<{
                     )}
                   />
                 </linearGradient>
-                <radialGradient id="exp_stage_glow" cx="50%" cy="30%" r="70%">
+                <radialGradient id={expStageGlowId} cx="50%" cy="30%" r="70%">
                   <stop offset="0%" stopColor={ornamentGold} stopOpacity="0.24" />
                   <stop offset="100%" stopColor={ornamentGold} stopOpacity="0" />
                 </radialGradient>
                 <pattern
-                  id="exp_halftone_dots"
+                  id={expHalftoneDotsId}
                   width="16"
                   height="16"
                   patternUnits="userSpaceOnUse"
                 >
                   <circle cx="5" cy="5" r="3" fill={ornamentAccent} />
                 </pattern>
-                <filter id="exp_diecut_shadow" x="-12%" y="-12%" width="124%" height="126%">
+                <filter id={expDiecutShadowId} x="-12%" y="-12%" width="124%" height="126%" colorInterpolationFilters="sRGB">
                   <feDropShadow
                     dx="0"
                     dy="10"
@@ -2761,7 +2768,7 @@ export const StorePopArtboardSolution: React.FC<{
               </defs>
 
               {showDieCutLine && renderFreeformPass('cutline')}
-              <g filter="url(#exp_diecut_shadow)">
+              <g className="cutting-print-no-filter" filter={`url(#${expDiecutShadowId})`}>
                 {renderFreeformPass('sticker_margin')}
               </g>
               {renderFreeformPass('extrude_3d')}

@@ -186,7 +186,10 @@ export const SignatureEditorialSeal: React.FC<{ color: string; sub: string; badg
   color,
   sub,
   badgeText,
-}) => (
+}) => {
+  const rawUid = React.useId();
+  const sealPathId = `sealCirclePath_${rawUid.replace(/[^a-zA-Z0-9_-]/g, '') || 'v92'}`;
+  return (
   <div
     style={{
       width: '104px',
@@ -201,7 +204,7 @@ export const SignatureEditorialSeal: React.FC<{ color: string; sub: string; badg
     <svg viewBox="0 0 120 120" style={{ width: '100%', height: '100%' }}>
       <defs>
         <path
-          id="sealCirclePathV92"
+          id={sealPathId}
           d="M 60, 60 m -44, 0 a 44,44 0 1,1 88,0 a 44,44 0 1,1 -88,0"
         />
       </defs>
@@ -214,7 +217,7 @@ export const SignatureEditorialSeal: React.FC<{ color: string; sub: string; badg
         letterSpacing="2.1"
         fontFamily="Inter, Pretendard, sans-serif"
       >
-        <textPath href="#sealCirclePathV92" startOffset="0%">
+        <textPath href={`#${sealPathId}`} startOffset="0%">
           {`LOTTE HIMART · ${sub} ·`}
         </textPath>
       </text>
@@ -250,7 +253,8 @@ export const SignatureEditorialSeal: React.FC<{ color: string; sub: string; badg
       </b>
     </div>
   </div>
-);
+  );
+};
 
 export const VoucherBarcodeSvg: React.FC<{ color: string }> = ({ color }) => {
   const bars = [2, 1, 3, 1, 2, 1, 4, 1, 1, 2, 3, 1, 2, 1, 3, 2, 1, 2];
