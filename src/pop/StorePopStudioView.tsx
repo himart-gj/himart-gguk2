@@ -1516,7 +1516,7 @@ unit: 'mm', format: pdfFormat, compress: true,
 });
 const pageW = pdf.internal.pageSize.getWidth();
 const pageH = pdf.internal.pageSize.getHeight();
-const sheetPixelRatio = spec.fmt === 'A3' ? 4.0 : 4.4;
+const sheetPixelRatio = pdfFormat === 'a3' ? 3.2 : 4.0;
 for (let i = 0; i < sheets.length; i++) {
 if (i > 0) pdf.addPage();
 const dataUrl = await toPng(sheets[i], {
@@ -1979,6 +1979,18 @@ transformOrigin: 'top left',
     .store-pop-artboard img {
       filter: none !important;
       image-rendering: -webkit-optimize-contrast;
+    }
+    #store-pop-print-mount .cutting-print-no-filter {
+      filter: none !important;
+    }
+    #store-pop-print-mount .cutting-print-grad-text {
+      display: none !important;
+    }
+    #store-pop-print-mount svg,
+    #store-pop-print-mount svg * {
+      color-interpolation: sRGB !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
     }
   }`;
 const filteredExcelRows = useMemo(() => {
