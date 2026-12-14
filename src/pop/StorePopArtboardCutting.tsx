@@ -490,15 +490,17 @@ export const StorePopArtboardCutting: React.FC<{
     const extrudeCol = mixHexColors(keylineCol, '#000000', 0.38);
 
     const rankOrnamentCol =
-      manual.accentColor
+      manual.accentColor || cc?.lockedSlots?.accentColor
         ? theme.gold
-        : b.rankNum === 1
-        ? '#FACC15'
         : b.rankNum === 2
         ? '#93C5FD'
         : b.rankNum === 3
         ? '#FDBA74'
-        : theme.gold;
+        : cc?.overrideEnabled
+        ? isDarkHexColor(theme.gold)
+          ? mixHexColors(theme.gold, '#FDE047', 0.65)
+          : theme.gold
+        : '#FACC15';
 
     const rawAutoFill =
       b.rankNum === 2
