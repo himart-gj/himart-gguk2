@@ -14,6 +14,8 @@ import { FlagshipModalShell } from '../components/ui/FlagshipModalShell';
 import {
   AI_DESIGN_CREATOR_PRESETS,
   AiDesignCreatorPresetChip,
+  CuttingAiSubMode,
+  detectCuttingCreationIntent,
   generateNewAiPopDesignTemplate,
   NanoBananaResolution,
   resolveCreatorRenderKindForCategory,
@@ -66,13 +68,13 @@ const MODE_TABS: ReadonlyArray<{
     id: 'cutting_diecut',
     shortLabel: '커팅 POP (투명+칼선)',
     title: '커팅 POP 투명 다이컷 + 자동 ✂ 칼선 시안 창조',
-    desc: '네모 박스가 전혀 없는 입체 팝아트·왕관·날개·말풍선 엠블럼을 투명 배경으로 창조하고, 외곽선을 따라 가위 오림 점선(✂)을 자동 생성합니다.',
+    desc: '뒷배경 없이 글자 윤곽선만 따내는 [순수 벡터 타이포 컷팅($0)]부터 말풍선·왕관·오브제 [입체 그래픽 다이컷]까지 요청대로 정확히 창조합니다.',
   },
   {
     id: 'explain_canvas',
     shortLabel: '설명형 자유 캔버스',
     title: '설명형 POP 완전 자유 캔버스 스타일 창조',
-    desc: '기존 골격 틀에서 완전히 벗어나 인포그래픽 단면도·잡지 콜라주·비정형 다이컷 보드를 새로 창조하고 살아있는 설명 블록들을 자유 배치합니다.',
+    desc: '틀 제약 ZERO! 글자 전용 빅타이포 포스터부터 실사·AI 비주얼 화보, 잡지 콜라주, 외곽 ✂ 다이컷 보드까지 선택 용지에 맞춰 자유 창조합니다.',
   },
 ];
 
@@ -98,6 +100,7 @@ export const StorePopAiDesignCreatorModal: React.FC<StorePopAiDesignCreatorModal
   const [promptText, setPromptText] = useState<string>('');
   const [customTitle, setCustomTitle] = useState<string>('');
   const [resolution, setResolution] = useState<NanoBananaResolution>('1K');
+  const [cuttingSubMode, setCuttingSubMode] = useState<CuttingAiSubMode>('auto');
   const [isDieCutCanvas, setIsDieCutCanvas] = useState<boolean>(false);
   const [explainCardStyle, setExplainCardStyle] =
     useState<CustomExplainCardStyle>('glass_light');
@@ -242,6 +245,9 @@ export const StorePopAiDesignCreatorModal: React.FC<StorePopAiDesignCreatorModal
     if (!customTitle.trim()) {
       setCustomTitle(chip.titleSuggestion);
     }
+    if (chip.renderKind === 'cutting_diecut' && chip.cuttingSubMode) {
+      setCuttingSubMode(chip.cuttingSubMode);
+    }
     if (chip.renderKind === 'explain_canvas') {
       setIsDieCutCanvas(Boolean(chip.isDieCutCanvas));
       if (chip.cardStyle) setExplainCardStyle(chip.cardStyle);
@@ -256,9 +262,15 @@ export const StorePopAiDesignCreatorModal: React.FC<StorePopAiDesignCreatorModal
     }
     setIsBusy(true);
     setErrorMsg(null);
+    const previewCuttingIntent =
+      renderKind === 'cutting_diecut' && !referenceFile
+        ? detectCuttingCreationIntent(promptText, cuttingSubMode)
+        : 'artwork_emblem';
     setBusyStatus(
       renderKind === 'cutting_diecut'
-        ? '나노 바나나가 투명 다이컷 아트워크를 그리고 외곽 ✂ 오림 칼선을 추적하는 중...'
+        ? previewCuttingIntent === 'typo_only'
+          ? 'AI 타이포 디렉터가 뒷배경 ZERO 순수 글자 3D 다이컷 레시피와 ✂ 칼선을 설계하는 중...'
+          : '나노 바나나가 투명 다이컷 아트워크를 그리고 외곽 ✂ 오림 칼선을 추적하는 중...'
         : renderKind === 'explain_canvas'
         ? '나노 바나나가 자유 캔버스 아트보드를 창조하고 설명 블록 좌표를 설계하는 중...'
         : '나노 바나나가 고화질 메인 POP 시안을 창조하고 8대 입력칸을 매핑하는 중...'
@@ -317,6 +329,7 @@ export const StorePopAiDesignCreatorModal: React.FC<StorePopAiDesignCreatorModal
         isDieCutCanvas,
         explainCardStyle,
         explainBlockCount: explainBlocks.length,
+        cuttingSubMode,
       });
 
       applyTemplateToSpec(template, workingSpec);
@@ -445,6 +458,50 @@ export const StorePopAiDesignCreatorModal: React.FC<StorePopAiDesignCreatorModal
           </div>
         )}
 
+        {renderKind === 'cutting_diecut' && (
+          <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/70 border border-[#E5E8EB] dark:border-slate-700 space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11.5px] font-black text-[#191F28] dark:text-white">
+                커팅 POP 창조 방식 (프롬프트 의도 자동 인식)
+              </span>
+              <span className="text-[10.5px] font-extrabold text-[#1B64DA] dark:text-blue-300">
+                {detectCuttingCreationIntent(promptText, cuttingSubMode) === 'typo_only'
+                  ? '현재 작동: 뒷배경 ZERO 순수 글자 벡터 컷팅 ($0)'
+                  : '현재 작동: 입체 도형·말풍선·엠블럼 다이컷'}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: 'auto', label: '✨ AI 자동 판별', sub: '글자/도형 의도 감지' },
+                  { id: 'typo_only', label: '🔤 순수 글자 컷팅', sub: '뒷배경 ZERO · 초선명' },
+                  { id: 'artwork_emblem', label: '🛡 입체 도형·말풍선', sub: '나노바나나 오브제' },
+                ] as Array<{ id: CuttingAiSubMode; label: string; sub: string }>
+              ).map((cm) => (
+                <button
+                  key={cm.id}
+                  type="button"
+                  onClick={() => setCuttingSubMode(cm.id)}
+                  className={`p-2 rounded-lg border text-left transition cursor-pointer ${
+                    cuttingSubMode === cm.id
+                      ? 'bg-[#E60012] text-white border-[#E60012]'
+                      : 'bg-white dark:bg-slate-900 text-[#4E5968] dark:text-slate-200 border-[#CBD5E1] dark:border-slate-700'
+                  }`}
+                >
+                  <div className="text-[11px] font-black truncate">{cm.label}</div>
+                  <div
+                    className={`text-[9.5px] font-bold truncate ${
+                      cuttingSubMode === cm.id ? 'text-rose-100' : 'text-[#6B7684]'
+                    }`}
+                  >
+                    {cm.sub}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {renderKind === 'explain_canvas' && (
           <div className="p-3 rounded-xl bg-[#FFFBEB] dark:bg-amber-950/25 border border-[#FDE68A] dark:border-amber-700/50 space-y-2.5">
             <div className="grid grid-cols-2 gap-1.5">
@@ -477,9 +534,10 @@ export const StorePopAiDesignCreatorModal: React.FC<StorePopAiDesignCreatorModal
               <div className="text-[11px] font-black text-[#92400E] dark:text-amber-200 mb-1">
                 자유 캔버스 위 설명 블록 카드 스타일
               </div>
-              <div className="grid grid-cols-4 gap-1">
+              <div className="grid grid-cols-5 gap-1">
                 {(
                   [
+                    { id: 'pure_transparent', label: '무박스 순수타이포' },
                     { id: 'glass_light', label: '투명 화이트글래스' },
                     { id: 'sticker_white', label: '입체 팝아트스티커' },
                     { id: 'glass_dark', label: '다크 홀로그램' },
@@ -603,7 +661,7 @@ export const StorePopAiDesignCreatorModal: React.FC<StorePopAiDesignCreatorModal
               onChange={(e) => setPromptText(e.target.value)}
               placeholder={
                 renderKind === 'cutting_diecut'
-                  ? '예: 불꽃이 타오르는 황금 왕관과 날개가 달린 챔피언 방패 모양, 가운데는 글씨가 잘 보이게 진한 네이비로 만들어줘'
+                  ? '예: 뒷배경 없이 글자 위주의 굵고 역동적인 3D 타이포그래피 컷팅 스타일 / 또는 입체 구름 말풍선 모양 다이컷'
                   : renderKind === 'explain_canvas'
                   ? '예: 잡지 스크랩북처럼 찢어진 종이 질감과 형광 마스킹 테이프, 폴라로이드 장식이 어우러진 자유분방한 콜라주 보드'
                   : '예: 백화점 명품관 차콜 대리석 아치 쇼룸에 샴페인 골드 핀조명이 비추는 고급 구독 메인 POP 배경'
@@ -732,7 +790,9 @@ export const StorePopAiDesignCreatorModal: React.FC<StorePopAiDesignCreatorModal
                   const isHiddenInStep1 = workingDeletedDesignIds.includes(ct.id);
                   const kindLabel =
                     ct.renderKind === 'cutting_diecut' || ct.tpl === 'edge_cutting'
-                      ? '커팅 투명다이컷'
+                      ? ct.cuttingMeta?.cuttingMode === 'typo_only'
+                        ? '커팅 순수타이포 · 배경ZERO'
+                        : '커팅 투명다이컷'
                       : ct.renderKind === 'explain_canvas' || ct.tpl === 'solution_exp'
                       ? '설명형 자유캔버스'
                       : ct.tpl === 'package'
