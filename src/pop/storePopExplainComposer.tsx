@@ -8,7 +8,24 @@ import {
   PopInteriorMood,
 } from './storePopPaletteAndTypo';
 
-export type ExplainMasterFrameCode = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H';
+export type ExplainMasterFrameCode =
+  | 'A'
+  | 'B'
+  | 'C'
+  | 'D'
+  | 'E'
+  | 'F'
+  | 'G'
+  | 'H'
+  | 'I'
+  | 'J';
+
+export type ExplainCreativeScope =
+  | 'auto'
+  | 'pure_typo'
+  | 'visual_image'
+  | 'infographic'
+  | 'freeform_diecut';
 
 export type ExplainFreeformTiltLevel = 'subtle' | 'dynamic' | 'extreme';
 
@@ -16,6 +33,10 @@ export type ExplainBubbleTailDir = 'bottom_left' | 'bottom_center' | 'bottom_rig
 
 export function isFreeformExplainFrame(frame?: string | null): boolean {
   return frame === 'E' || frame === 'F' || frame === 'G' || frame === 'H';
+}
+
+export function isOpenPosterExplainFrame(frame?: string | null): boolean {
+  return frame === 'I' || frame === 'J';
 }
 
 export type ExplainLandscapeLayoutMode = 'auto' | 'golden_split' | 'top_down';
@@ -122,7 +143,27 @@ export type ExplainBlockKind =
   | 'step_flow'
   | 'visual_spotlight'
   | 'checklist_qa'
-  | 'footer_wayfinding';
+  | 'footer_wayfinding'
+  | 'poster_typography'
+  | 'free_visual_media';
+
+export type ExplainTypoPosterLayout =
+  | 'impact_center'
+  | 'swiss_left'
+  | 'diagonal_shout'
+  | 'notice_editorial';
+
+export type ExplainTypoAccentStyle =
+  | 'highlight_box'
+  | 'brush_underline'
+  | 'color_ink'
+  | 'outline_pop';
+
+export type ExplainVisualMediaLayout =
+  | 'split_showcase'
+  | 'hero_banner'
+  | 'polaroid_collage'
+  | 'full_visual_card';
 
 interface ExplainBlockBase {
   id: string;
@@ -232,6 +273,30 @@ export interface ExplainFooterWayfindingBlock extends ExplainBlockBase {
   subNote: string;
 }
 
+export interface ExplainPosterTypographyBlock extends ExplainBlockBase {
+  kind: 'poster_typography';
+  typoLayout: ExplainTypoPosterLayout;
+  accentStyle: ExplainTypoAccentStyle;
+  topStamp: string;
+  line1: string;
+  line2: string;
+  line3: string;
+  pillTags: string;
+  bodyCopy: string;
+}
+
+export interface ExplainFreeVisualMediaBlock extends ExplainBlockBase {
+  kind: 'free_visual_media';
+  visualLayout: ExplainVisualMediaLayout;
+  imageUrl: string;
+  modelCode: string;
+  aiImagePrompt: string;
+  badgeText: string;
+  headline: string;
+  caption: string;
+  specPills: string;
+}
+
 export type ExplainModularBlock =
   | ExplainHeroHeaderBlock
   | ExplainBigMetricBlock
@@ -240,7 +305,9 @@ export type ExplainModularBlock =
   | ExplainStepFlowBlock
   | ExplainVisualSpotlightBlock
   | ExplainChecklistQaBlock
-  | ExplainFooterWayfindingBlock;
+  | ExplainFooterWayfindingBlock
+  | ExplainPosterTypographyBlock
+  | ExplainFreeVisualMediaBlock;
 
 export interface ExplainBlockCatalogMeta {
   kind: ExplainBlockKind;
@@ -299,6 +366,20 @@ export const EXPLAIN_BLOCK_CATALOG: readonly ExplainBlockCatalogMeta[] = [
     title: '⑦ 필수 조건 체크리스트 & 1분 Q&A',
     badge: '조건·문답',
     desc: '투명 혜택 조건 체크리스트 또는 고객 최다 질문 Q&A 말풍선 보드',
+  },
+  {
+    kind: 'poster_typography',
+    shortLabel: '글자전용 빅타이포',
+    title: '⑨ 무박스 빅타이포 · 글자전용 포스터 보드',
+    badge: '글자 POP 특화',
+    desc: '아이콘·박스 틀 없이 초대형 타이포그래피와 하이라이트만으로 용지를 압도하는 글자 보드',
+  },
+  {
+    kind: 'free_visual_media',
+    shortLabel: '실사·AI이미지 화보',
+    title: '⑩ 자유 비주얼 · 실사누끼 & AI 이미지 화보',
+    badge: '이미지 결합',
+    desc: '제품 실사 투명 누끼 또는 나노 바나나 생성 비주얼 이미지를 크게 띄우는 매거진 화보 블록',
   },
   {
     kind: 'footer_wayfinding',
@@ -468,6 +549,32 @@ export function createDefaultExplainBlock(kind: ExplainBlockKind): ExplainModula
             detailOrA: '복잡한 일정 조율과 폐가전 처리 부담을 한 번에 해결해 드립니다',
           },
         ],
+      };
+    case 'poster_typography':
+      return {
+        id,
+        kind: 'poster_typography',
+        typoLayout: 'impact_center',
+        accentStyle: 'highlight_box',
+        topStamp: 'LOTTE HIMART SPECIAL NOTICE',
+        line1: '망설이던 프리미엄 가전',
+        line2: '오늘 가장 좋은 조건으로',
+        line3: '직접 비교하고 결정하세요!',
+        pillTags: '무료 사전실측, 36·60개월 구독비교, 지정일 안심배송',
+        bodyCopy: '복잡한 카드·결합 혜택부터 우리 집 설치 치수까지 전문 매니저가 1:1로 투명하게 안내해 드립니다.',
+      };
+    case 'free_visual_media':
+      return {
+        id,
+        kind: 'free_visual_media',
+        visualLayout: 'split_showcase',
+        imageUrl: '',
+        modelCode: '',
+        aiImagePrompt: '깔끔하고 모던한 프리미엄 아파트 거실·주방 가전 쇼룸 화보',
+        badgeText: 'VISUAL SHOWCASE',
+        headline: '공간의 격을 높이는 프리미엄 오브제 디자인',
+        caption: '모델코드를 입력해 실사 투명 누끼를 불러오거나 AI 비주얼 이미지를 생성해 결합할 수 있습니다.',
+        specPills: '빌트인 슬림핏, 고효율 AI 절전, 하이마트 안심케어',
       };
     case 'footer_wayfinding':
       return {
@@ -999,6 +1106,63 @@ export const EXPLAIN_DIRECTOR_STARTER_CHIPS: readonly ExplainDirectorStarterChip
       },
     ],
   },
+  {
+    id: 'pure_typo_impact_board',
+    label: '🔤 글자 전용 빅타이포 임팩트 공지',
+    badge: '글자POP I',
+    recommendedFrame: 'I',
+    recommendedMood: 'impact',
+    recommendedLandscape: false,
+    promptSample:
+      '아이콘이나 박스 틀 없이 오직 글자만으로 멀리서도 한눈에 꽂히게 이사·혼수 다품목 동시구매 특별 상담주간 공지 POP 만들어줘',
+    buildBlocks: () => [
+      {
+        id: nextExplainUid('ptypo'),
+        kind: 'poster_typography',
+        typoLayout: 'impact_center',
+        accentStyle: 'highlight_box',
+        topStamp: 'SPECIAL EVENT · LOTTE HIMART',
+        line1: '이사 · 혼수 가전 준비',
+        line2: '품목이 늘어날수록 커지는 혜택',
+        line3: '한 자리에서 끝내세요!',
+        pillTags: '브랜드 교차 비교, 일시불 vs 36·60개월 구독, 입주 지정일 배송',
+        bodyCopy:
+          '삼성·LG부터 인기 주방·생활가전까지 따로 발품 팔 필요 없이 우리 집 예산에 딱 맞는 최적 조합을 설계해 드립니다.',
+      },
+    ],
+  },
+  {
+    id: 'visual_magazine_showcase',
+    label: '🖼 실사·이미지 결합 매거진 포스터',
+    badge: '비주얼POP J',
+    recommendedFrame: 'J',
+    recommendedMood: 'objet',
+    recommendedLandscape: false,
+    promptSample:
+      '삼성 비스포크 AI 콤보 WD25DB8995BZ 실사 이미지를 크게 넣고 세탁부터 건조까지 한 통으로 끝나는 핵심 장점 3가지를 화보 포스터처럼 만들어줘',
+    buildBlocks: () => [
+      {
+        id: nextExplainUid('vmedia'),
+        kind: 'free_visual_media',
+        visualLayout: 'split_showcase',
+        imageUrl: '',
+        modelCode: 'WD25DB8995BZ',
+        aiImagePrompt: '햇살이 들어오는 모던한 세탁실 공간 화보',
+        badgeText: 'ALL-IN-ONE LAUNDRY',
+        headline: '세탁부터 건조까지 빨래 옮김 ZERO!',
+        caption: '한 통에서 대용량 세탁과 부스터 열교환 저온 제습 건조까지 알아서 완성하는 올인원 라이프',
+        specPills: '25/20kg 초대용량, 부스터 열교환기, 직수 자동세척',
+      },
+      {
+        id: nextExplainUid('foot'),
+        kind: 'footer_wayfinding',
+        arrowDir: 'down',
+        badgeText: '실물 전시 중',
+        calloutText: '전시된 실물 도어를 직접 열어 내부 드럼 크기와 풀터치 스크린을 확인해 보세요!',
+        subNote: '',
+      },
+    ],
+  },
 ];
 
 /**
@@ -1070,6 +1234,24 @@ export function isExplainBlockMeaningful(block: ExplainModularBlock): boolean {
           block.rows.some(
             (r) => isMeaningfulPopValue(r.titleOrQ) || isMeaningfulPopValue(r.detailOrA)
           ))
+      );
+    case 'poster_typography':
+      return (
+        isMeaningfulPopValue(block.topStamp) ||
+        isMeaningfulPopValue(block.line1) ||
+        isMeaningfulPopValue(block.line2) ||
+        isMeaningfulPopValue(block.line3) ||
+        isMeaningfulPopValue(block.pillTags) ||
+        isMeaningfulPopValue(block.bodyCopy)
+      );
+    case 'free_visual_media':
+      return (
+        Boolean(block.imageUrl) ||
+        isMeaningfulPopValue(block.modelCode) ||
+        isMeaningfulPopValue(block.badgeText) ||
+        isMeaningfulPopValue(block.headline) ||
+        isMeaningfulPopValue(block.caption) ||
+        isMeaningfulPopValue(block.specPills)
       );
     case 'footer_wayfinding':
       return (
@@ -1214,6 +1396,58 @@ export function sanitizeExplainModularBlocks(raw: unknown): ExplainModularBlock[
           titleOrQ: String(r?.titleOrQ ?? ''),
           detailOrA: String(r?.detailOrA ?? ''),
         })),
+      });
+    } else if (kind === 'poster_typography') {
+      const validLayouts: ExplainTypoPosterLayout[] = [
+        'impact_center',
+        'swiss_left',
+        'diagonal_shout',
+        'notice_editorial',
+      ];
+      const validAccents: ExplainTypoAccentStyle[] = [
+        'highlight_box',
+        'brush_underline',
+        'color_ink',
+        'outline_pop',
+      ];
+      out.push({
+        id,
+        kind: 'poster_typography',
+        styleOverride,
+        typoLayout: validLayouts.includes(rec.typoLayout) ? rec.typoLayout : 'impact_center',
+        accentStyle: validAccents.includes(rec.accentStyle) ? rec.accentStyle : 'highlight_box',
+        topStamp: String(rec.topStamp ?? ''),
+        line1: String(rec.line1 ?? ''),
+        line2: String(rec.line2 ?? ''),
+        line3: String(rec.line3 ?? ''),
+        pillTags: Array.isArray(rec.pillTags)
+          ? rec.pillTags.map(String).join(', ')
+          : String(rec.pillTags ?? ''),
+        bodyCopy: String(rec.bodyCopy ?? ''),
+      });
+    } else if (kind === 'free_visual_media') {
+      const validVisLayouts: ExplainVisualMediaLayout[] = [
+        'split_showcase',
+        'hero_banner',
+        'polaroid_collage',
+        'full_visual_card',
+      ];
+      out.push({
+        id,
+        kind: 'free_visual_media',
+        styleOverride,
+        visualLayout: validVisLayouts.includes(rec.visualLayout)
+          ? rec.visualLayout
+          : 'split_showcase',
+        imageUrl: String(rec.imageUrl ?? ''),
+        modelCode: String(rec.modelCode ?? ''),
+        aiImagePrompt: String(rec.aiImagePrompt ?? ''),
+        badgeText: String(rec.badgeText ?? ''),
+        headline: String(rec.headline ?? ''),
+        caption: String(rec.caption ?? ''),
+        specPills: Array.isArray(rec.specPills)
+          ? rec.specPills.map(String).join(', ')
+          : String(rec.specPills ?? ''),
       });
     } else if (kind === 'footer_wayfinding') {
       const ad = String(rec.arrowDir || 'none');
