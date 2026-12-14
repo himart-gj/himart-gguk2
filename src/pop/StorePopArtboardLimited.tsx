@@ -14,6 +14,10 @@ import {
 } from './StorePopVectorParts';
 
 export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ ctx }) => {
+  const rawSvgUid = React.useId();
+  const svgUid = rawSvgUid.replace(/[^a-zA-Z0-9_-]/g, '') || 'lim';
+  const vipBeamLId = `vip-beam-l-${svgUid}`;
+  const vipBeamRId = `vip-beam-r-${svgUid}`;
   const {
     spec,
     theme,
@@ -134,17 +138,17 @@ export const StorePopArtboardLimited: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 1 }}
         >
           <defs>
-            <linearGradient id="vip-beam-l" x1="0%" y1="0%" x2="65%" y2="100%">
+            <linearGradient id={vipBeamLId} x1="0%" y1="0%" x2="65%" y2="100%">
               <stop offset="0%" stopColor={theme.gold} stopOpacity="0.34" />
               <stop offset="100%" stopColor={theme.gold} stopOpacity="0" />
             </linearGradient>
-            <linearGradient id="vip-beam-r" x1="100%" y1="0%" x2="35%" y2="100%">
+            <linearGradient id={vipBeamRId} x1="100%" y1="0%" x2="35%" y2="100%">
               <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.26" />
               <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
             </linearGradient>
           </defs>
-          <polygon points="70,0 210,0 590,640 240,640" fill="url(#vip-beam-l)" />
-          <polygon points="730,0 590,0 210,640 560,640" fill="url(#vip-beam-r)" />
+          <polygon points="70,0 210,0 590,640 240,640" fill={`url(#${vipBeamLId})`} />
+          <polygon points="730,0 590,0 210,640 560,640" fill={`url(#${vipBeamRId})`} />
           <ellipse cx="400" cy="615" rx="235" ry="34" fill={theme.gold} fillOpacity="0.16" stroke={theme.gold} strokeOpacity="0.45" strokeWidth="2" />
         </svg>
 
