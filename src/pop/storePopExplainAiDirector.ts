@@ -21,6 +21,7 @@ import { SolutionExpPopFields } from './storePopIspConfig';
 import {
   normalizeHex6,
   pickAiShuffledPalette,
+  pickContextAwareDesignerPalette,
   PopColorConfig,
   PopInteriorMood,
   sanitizeAndValidatePopPalette,
@@ -47,10 +48,6 @@ function rgbToHex(r: number, g: number, b: number): string {
   );
 }
 
-/**
- * 업로드/붙여넣기한 본사 POP·매장 참고 사진을 Gemini 비전 최적 크기(최대 1280px)로 경량화하고
- * 가로/세로 비율 및 대표 포인트 색상을 즉시 추출
- */
 export async function processExplainReferenceImageFile(
   file: File | Blob,
   maxEdge = 1280
@@ -175,10 +172,6 @@ function extractJsonObject<T>(raw: string): T | null {
   }
 }
 
-/**
- * modularBlocks의 핵심 타이틀과 Q&A 항목을 기존 solution 필드에도 자동 미러링하여
- * 보관함 라벨·파일명·하위호환 테스트와 100% 일관성 유지
- */
 export function syncSolutionWithModularBlocks(
   prevSolution: SolutionExpPopFields,
   blocks: ExplainModularBlock[],
@@ -210,13 +203,6 @@ export function syncSolutionWithModularBlocks(
   };
 }
 
-/**
- * 오프라인 또는 API 키 미설정 환경에서도 사용자의 한국어 지시어와 참고 사진 비율·색상을 정밀 분석하여
- * 4대 골격 + 8종 황금비율 블록을 디자이너 기준으로 즉시 조립하는 결정론적 컴포저
- */
-/**
- * 프롬프트 내 '컷팅/자유분방/팝아트/말풍선/방패/전구마키' 키워드 또는 현재 선택된 자유 조형(E~H) 감지
- */
 export function resolvePreferredFreeformFrame(
   promptText: string,
   currentFrame?: ExplainMasterFrameCode
@@ -265,7 +251,6 @@ function composeExplainPopBaseDeterministic(params: {
   const q = stripStyleAndOrientationMetaFromPrompt(rawQ) || rawQ;
   const curFrame = ((spec.solutionVariant as ExplainMasterFrameCode) || 'A');
 
-  // 참고 이미지 비율이나 텍스트 내 방향 지시 감지
   const asksLandscape =
     /가로|와이드|옆으로|상단\s*보드|세탁기\s*위|냉장고\s*위/i.test(rawQ) ||
     Boolean(referenceMeta?.aspectRatio && referenceMeta.aspectRatio >= 1.15);
@@ -278,14 +263,12 @@ function composeExplainPopBaseDeterministic(params: {
     ? 'portrait'
     : null;
 
-  // 문장 내 핵심 수치+단위 추출 (예: 20kg, 52만원, 69분, 100도, 0개, 1등급)
   const metricMatch = q.match(
     /(\d+(?:,\d+)?(?:\.\d+)?)\s*(만원|원|kg|KG|L|리터|분|시간|개|%|도|℃|인치|형|년|일|등급)/
   );
   const extractedVal = metricMatch ? metricMatch[1] : '';
   const extractedUnit = metricMatch ? metricMatch[2] : '';
 
-  // 프롬프트가 비어있고 참고 사진도 없을 때는 현재 골격(A/B/C/D)에 가장 어울리는 대표 구성 반환
   if (!q) {
     if (curFrame === 'B') {
       const chip = EXPLAIN_DIRECTOR_STARTER_CHIPS[1];
@@ -331,7 +314,6 @@ function composeExplainPopBaseDeterministic(params: {
     };
   }
 
-  // 1) 보상판매 / 캐시백 / 환급 / 지원금 정책 안내
   if (/보상|반납|환급|지원금|캐시백|상품권|으뜸|만원\s*혜택|현금/i.test(q)) {
     const val = extractedVal || '52';
     const unit = extractedUnit || '만원';
@@ -401,7 +383,6 @@ function composeExplainPopBaseDeterministic(params: {
     };
   }
 
-  // 2) 동선 / 층별 / 위치 / 코너 화살표 안내
   if (/층|1F|2F|1층|2층|동선|위치|엘리베이터|계단|화살표|코너\s*안내|상담존\s*안내/i.test(q)) {
     const dir: ExplainArrowDir = /아래|내려|1층으로/i.test(q)
       ? 'down'
@@ -426,7 +407,6 @@ function composeExplainPopBaseDeterministic(params: {
     };
   }
 
-  // 3) LIVE 체험존 / 직접 만져보기 / 작동 유도
   if (/체험|만져|터치|돌려|청음|작동|테스트|스탠바이미|미라이|LIVE|라이브/i.test(q)) {
     const base = EXPLAIN_DIRECTOR_STARTER_CHIPS[3].buildBlocks();
     return {
@@ -439,7 +419,6 @@ function composeExplainPopBaseDeterministic(params: {
     };
   }
 
-  // 4) Q&A / 자주 묻는 질문
   if (/Q&A|qna|질문|문답|궁금증|자주\s*묻는/i.test(q)) {
     const base = EXPLAIN_DIRECTOR_STARTER_CHIPS[5].buildBlocks();
     return {
@@ -452,7 +431,6 @@ function composeExplainPopBaseDeterministic(params: {
     };
   }
 
-  // 5) 시공 전·후 (무타공 / 슬림수전) 또는 기술 원리 비교 (열교환기 / 건조 / 세척 / AI 원리 등)
   const isNoDrill = /무타공|벽걸이|타공|아트월|브라켓/i.test(q);
   const isFaucet = /수전|슬림수전|수도꼭지|배관|다용도실/i.test(q);
   if (isNoDrill) {
@@ -537,7 +515,6 @@ function composeExplainPopBaseDeterministic(params: {
     };
   }
 
-  // 6) 범용 맞춤형 가전 핵심 기술·특장점 원리 보드 (사용자 입력 주제어를 자연스럽게 주인공으로 배치!)
   const badgeVal = extractedVal ? `${extractedVal}${extractedUnit}` : 'AI TECH';
   const cleanedTopic = q
     .replace(/만들어\s*줘|설명해\s*줘|짜\s*줘|깔끔하게|보기\s*좋게|가로형으로|세로형으로|팝|POP/gi, '')
@@ -696,11 +673,6 @@ export interface ComposeExplainPopResult {
   summary: string;
 }
 
-/**
- * [멀티모달 AI 황금비율 설명형 디렉터]
- * - 자연어 프롬프트 + (선택) 본사 POP / 매장 참고 사진 비전 분석을 결합하여
- *   4대 마스터 골격(A/B/C/D) + 8종 황금비율 블록 조합 + 아이콘/도해 + 60-30-10 배색 + 세로/가로 방향을 한 번에 생성
- */
 export async function composeExplainPopWithAi(params: {
   spec: StorePopSpec;
   promptText?: string;
@@ -952,7 +924,6 @@ ${cleanPrompt ? `- 추가 반영할 사용자 수정 지시: "${cleanPrompt}"` :
     }
   }
 
-  // 결정론적 오프라인/즉시 황금비율 컴포저 실행
   const det = composeExplainPopDeterministic({
     spec,
     promptText: cleanPrompt,
@@ -978,7 +949,15 @@ ${cleanPrompt ? `- 추가 반영할 사용자 수정 지시: "${cleanPrompt}"` :
         accentColor: '#D97706',
       });
     } else if (cleanPrompt) {
-      nextColor = pickAiShuffledPalette(spec.colorConfig, det.mood);
+      nextColor = pickContextAwareDesignerPalette({
+        category: 'explain',
+        tpl: 'solution_exp',
+        variant: det.frame,
+        productText: cleanPrompt,
+        month: spec.month,
+        targetMood: det.mood,
+        current: spec.colorConfig,
+      });
     }
   }
 
@@ -1006,9 +985,6 @@ ${cleanPrompt ? `- 추가 반영할 사용자 수정 지시: "${cleanPrompt}"` :
   };
 }
 
-/**
- * Step 2에서 새 블록을 추가할 때 현재 주제와 자연스럽게 어우러지는 블록 생성
- */
 export function appendNewExplainBlockToSpec(
   spec: StorePopSpec,
   kind: ExplainModularBlock['kind']
@@ -1017,7 +993,6 @@ export function appendNewExplainBlockToSpec(
     ? [...spec.solution.modularBlocks]
     : [];
   const newBlk = createDefaultExplainBlock(kind);
-  // footer_wayfinding이 이미 맨 아래에 있으면 그 바로 위에 삽입해 황금비율 상하 구조 유지
   const lastIdx = curBlocks.length - 1;
   if (
     kind !== 'footer_wayfinding' &&
