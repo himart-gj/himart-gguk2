@@ -14,6 +14,8 @@ import {
   isMeaningfulPopValue,
   mixHexColors,
 } from './storePopPaletteAndTypo';
+import { getCachedCustomTemplates } from './storePopCustomTemplateEngine';
+import { CustomPopTemplateDef } from './storePopStudioConfig';
 import { ArtboardSharedCtx, HimartOfficialCiSvg } from './StorePopVectorParts';
 
 type ContourPass = 'cutline' | 'sticker_margin' | 'extrude_3d' | 'keyline' | 'foreground';
@@ -38,7 +40,10 @@ function splitHeroLines(raw: string, fallback = ''): [string, string] {
   return [target, ''];
 }
 
-export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ ctx }) => {
+export const StorePopArtboardCutting: React.FC<{
+  ctx: ArtboardSharedCtx;
+  customTemplates?: CustomPopTemplateDef[];
+}> = ({ ctx, customTemplates }) => {
   const {
     spec,
     theme,
@@ -130,6 +135,311 @@ export const StorePopArtboardCutting: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
 
     if (!line1 && !hasCategory && !hasKicker && !hasSub) {
       return <div key={`${b.id}_${cellIdx}`} style={{ width: '100%', height: '100%' }} />;
+    }
+
+    const customPool = customTemplates || getCachedCustomTemplates();
+    const matchedCustomCut = String(styleCode).startsWith('custom_')
+      ? customPool.find((c) => c.id === styleCode)
+      : undefined;
+
+    if (matchedCustomCut) {
+      const cMeta = matchedCustomCut.cuttingMeta;
+      const cutPath =
+        cMeta?.cutlineSvgPath ||
+        'M 56 42 L 404 42 Q 432 42 432 70 L 432 298 Q 432 326 404 326 L 56 326 Q 28 326 28 298 L 28 70 Q 28 42 56 42 Z';
+      const customMarginCol = manual.cardColor ? surfaceBg : '#FFFFFF';
+      const customStrokeCol = manual.headerColor
+        ? theme.primary
+        : cMeta?.heroStrokeColor || '#0F172A';
+      const baseCustomHeroCol =
+        sectorHeadlineColor ||
+        (manual.priceColor
+          ? priceColor
+          : b.rankNum === 2
+          ? '#38BDF8'
+          : b.rankNum === 3
+          ? '#FB923C'
+          : cMeta?.heroTextColor || '#FFE600');
+      const customHeroEndCol = mixHexColors(baseCustomHeroCol, '#FFFFFF', 0.22);
+      const customRibbonBg = manual.headerColor
+        ? theme.primary
+        : cMeta?.ribbonBgColor || '#0F172A';
+      const customRibbonFg = ensureReadableTextOnBg(
+        manual.titleColor ? titleColor : cMeta?.ribbonTextColor || '#FFFFFF',
+        customRibbonBg,
+        4.5
+      );
+
+      const cMaxLen = Math.max(line1.length, line2.length, 3);
+      const cBaseHeroPx = line2
+        ? cMaxLen <= 4
+          ? 64
+          : cMaxLen <= 6
+          ? 52
+          : 44
+        : cMaxLen <= 4
+        ? 78
+        : cMaxLen <= 5
+        ? 66
+        : cMaxLen <= 6
+        ? 56
+        : 46;
+      const cHeroPx = Math.max(22, Math.round(cBaseHeroPx * titleScale * sectorSizeRatio));
+      const cTilt = b.tiltDeg != null ? b.tiltDeg : -3;
+
+      const cItemScale = Math.max(0.45, Math.min(1.65, (b.scalePct ?? 100) / 100));
+      const cEffectiveScale = Number((globalBadgeScale * cItemScale).toFixed(3));
+      const cSvgW = resolvedGrid === '1up' ? '96%' : resolvedGrid === '2up' ? '95%' : '93%';
+      const cSvgH = resolvedGrid === '1up' ? '94%' : resolvedGrid === '2up' ? '91%' : '88%';
+
+      const cGradId = `custom_cut_grad_${cellIdx}`;
+      const cShadowId = `custom_cut_sh_${cellIdx}`;
+      const normY368 = (val: number | undefined, fbRatio: number) =>
+        val == null ? Math.round(fbRatio * 368) : val <= 2 ? Math.round(val * 368) : Math.round(val);
+      const heroMidY = normY368(cMeta?.heroCenterY, 0.54);
+      const cLine1Y = line2
+        ? heroMidY - Math.round(cHeroPx * 0.20)
+        : heroMidY + Math.round(cHeroPx * 0.32);
+      const cLine2Y = heroMidY + Math.round(cHeroPx * 0.74);
+      const kickerY = normY368(cMeta?.kickerCenterY, 0.21);
+      const subY = normY368(cMeta?.subCenterY, 0.85);
+      const topLabelText = hasCategory ? b.categoryLabel : hasKicker ? b.topKicker : '';
+      const topPillW = Math.min(340, Math.max(150, topLabelText.length * 19 + 46));
+      const subPillW = Math.min(360, Math.max(170, b.subCopy.length * 17 + 62));
+
+      return (
+        <div
+          key={`${b.id}_${cellIdx}`}
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <svg
+            viewBox="-24 0 508 368"
+            style={{
+              width: cSvgW,
+              height: cSvgH,
+              overflow: 'visible',
+              transform: cEffectiveScale !== 1 ? `scale(${cEffectiveScale})` : undefined,
+              transformOrigin: 'center center',
+            }}
+          >
+            <defs>
+              <linearGradient id={cGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor={customHeroEndCol} />
+                <stop offset="60%" stopColor={baseCustomHeroCol} />
+                <stop offset="100%" stopColor={mixHexColors(baseCustomHeroCol, '#000000', 0.14)} />
+              </linearGradient>
+              <filter id={cShadowId} x="-18%" y="-18%" width="136%" height="140%">
+                <feDropShadow dx="0" dy="8" stdDeviation="6" floodColor="#0F172A" floodOpacity="0.2" />
+              </filter>
+            </defs>
+
+            {ct.showCutLine && (
+              <path
+                d={cutPath}
+                fill="none"
+                stroke="#64748B"
+                strokeWidth={22}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                strokeDasharray="10 8"
+              />
+            )}
+            <path
+              d={cutPath}
+              fill={customMarginCol}
+              stroke={customMarginCol}
+              strokeWidth={16}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              filter={`url(#${cShadowId})`}
+            />
+
+            <image
+              href={matchedCustomCut.bgImageDataUrl}
+              x="0"
+              y="0"
+              width="460"
+              height="368"
+              preserveAspectRatio="xMidYMid meet"
+            />
+
+            {b.customImg && (
+              <image
+                href={b.customImg}
+                x="332"
+                y="34"
+                width="98"
+                height="98"
+                preserveAspectRatio="xMidYMid meet"
+              />
+            )}
+
+            <g transform={`rotate(${cTilt}, 230, 184)`}>
+              {topLabelText && (
+                <g transform={`translate(230, ${kickerY})`}>
+                  <rect
+                    x={-topPillW / 2}
+                    y={-18}
+                    width={topPillW}
+                    height={36}
+                    rx={18}
+                    fill={customRibbonBg}
+                    stroke="#FFFFFF"
+                    strokeWidth={3}
+                  />
+                  <text
+                    x="0"
+                    y="6"
+                    textAnchor="middle"
+                    data-pop-sector="kicker"
+                    style={secStyle('kicker', {
+                      fontFamily: "'GmarketSans', 'Pretendard Variable', sans-serif",
+                      fontSize: '18px',
+                      fontWeight: 800,
+                      fill: customRibbonFg,
+                    })}
+                  >
+                    {topLabelText}
+                  </text>
+                </g>
+              )}
+
+              {line1 && (
+                <g data-pop-sector="headline" data-pop-sized="1">
+                  <text
+                    x="230"
+                    y={cLine1Y + 5}
+                    textAnchor="middle"
+                    style={{
+                      fontFamily: sectorHeadlineFont,
+                      fontSize: `${cHeroPx}px`,
+                      fontWeight: sectorWeight,
+                      fill: customStrokeCol,
+                      stroke: customStrokeCol,
+                      strokeWidth: 18,
+                      strokeLinejoin: 'round',
+                      paintOrder: 'stroke fill',
+                    }}
+                  >
+                    {line1}
+                  </text>
+                  <text
+                    x="230"
+                    y={cLine1Y}
+                    textAnchor="middle"
+                    style={{
+                      fontFamily: sectorHeadlineFont,
+                      fontSize: `${cHeroPx}px`,
+                      fontWeight: sectorWeight,
+                      fill: `url(#${cGradId})`,
+                      stroke: customStrokeCol,
+                      strokeWidth: 11,
+                      strokeLinejoin: 'round',
+                      paintOrder: 'stroke fill',
+                    }}
+                  >
+                    {line1}
+                  </text>
+                </g>
+              )}
+
+              {line2 && (
+                <g data-pop-sector="headline" data-pop-sized="1">
+                  <text
+                    x="230"
+                    y={cLine2Y + 5}
+                    textAnchor="middle"
+                    style={{
+                      fontFamily: sectorHeadlineFont,
+                      fontSize: `${cHeroPx}px`,
+                      fontWeight: sectorWeight,
+                      fill: customStrokeCol,
+                      stroke: customStrokeCol,
+                      strokeWidth: 18,
+                      strokeLinejoin: 'round',
+                      paintOrder: 'stroke fill',
+                    }}
+                  >
+                    {line2}
+                  </text>
+                  <text
+                    x="230"
+                    y={cLine2Y}
+                    textAnchor="middle"
+                    style={{
+                      fontFamily: sectorHeadlineFont,
+                      fontSize: `${cHeroPx}px`,
+                      fontWeight: sectorWeight,
+                      fill: `url(#${cGradId})`,
+                      stroke: customStrokeCol,
+                      strokeWidth: 11,
+                      strokeLinejoin: 'round',
+                      paintOrder: 'stroke fill',
+                    }}
+                  >
+                    {line2}
+                  </text>
+                </g>
+              )}
+
+              {hasSub && (
+                <g transform={`translate(230, ${subY})`}>
+                  <rect
+                    x={-subPillW / 2}
+                    y={-17}
+                    width={subPillW}
+                    height={34}
+                    rx={14}
+                    fill={customRibbonBg}
+                    stroke="#FFFFFF"
+                    strokeWidth={2.5}
+                  />
+                  <text
+                    x="0"
+                    y="6"
+                    textAnchor="middle"
+                    data-pop-sector="subhead"
+                    style={secStyle('subhead', {
+                      fontFamily: "'GmarketSans', 'Pretendard Variable', sans-serif",
+                      fontSize: '16.5px',
+                      fontWeight: 800,
+                      fill: customRibbonFg,
+                    })}
+                  >
+                    ★ {b.subCopy} ★
+                  </text>
+                </g>
+              )}
+            </g>
+          </svg>
+
+          {ct.showFoldGuide && (
+            <div
+              style={{
+                marginTop: '-10px',
+                padding: '3px 14px',
+                borderRadius: '99px',
+                border: '1.5px dashed #94A3B8',
+                background: 'rgba(248,250,252,0.92)',
+                fontSize: '10.5px',
+                fontWeight: 800,
+                color: '#475569',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              ▲ 모서리 돌출선 · 아래쪽 테이프 부착
+            </div>
+          )}
+        </div>
+      );
     }
 
     const stickerMarginCol = manual.cardColor ? surfaceBg : '#FFFFFF';
