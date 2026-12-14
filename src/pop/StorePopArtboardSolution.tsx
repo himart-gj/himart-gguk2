@@ -29,7 +29,13 @@ import {
   isMeaningfulPopValue,
   mixHexColors,
 } from './storePopPaletteAndTypo';
-import { calcHeadlineFontPx } from './storePopStudioConfig';
+import { buildDefaultExplainCanvasZones } from './storePopAiDesignCreator';
+import {
+  calcHeadlineFontPx,
+  CustomExplainCanvasZone,
+  CustomExplainCardStyle,
+  CustomPopTemplateDef,
+} from './storePopStudioConfig';
 import { ArtboardSharedCtx, HimartOfficialCiSvg } from './StorePopVectorParts';
 
 function blockIntrinsicWeight(blk: ExplainModularBlock, isWide: boolean): number {
@@ -220,7 +226,15 @@ function buildStarPolygonPoints(
   return pts.join(' ');
 }
 
-export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({ ctx }) => {
+export const StorePopArtboardSolution: React.FC<{
+  ctx: ArtboardSharedCtx;
+  customTemplate?: CustomPopTemplateDef | null;
+  onUpdateCustomExplainZone?: (
+    templateId: string,
+    slotIndex: number,
+    patch: Partial<CustomExplainCanvasZone>
+  ) => void;
+}> = ({ ctx, customTemplate, onUpdateCustomExplainZone }) => {
   const {
     spec,
     theme,
@@ -288,7 +302,17 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
       : totalWeight <= 4.7
       ? 0.98
       : Math.max(0.75, Number((4.55 / totalWeight).toFixed(3)));
-  const density = isFreeform
+  const density = customTemplate
+    ? Number(
+        Math.max(
+          0.66,
+          Math.min(
+            0.86,
+            rawDensity * (customTemplate.explainMeta?.isDieCutCanvas ? 0.77 : 0.83)
+          )
+        ).toFixed(3)
+      )
+    : isFreeform
     ? Number(Math.max(0.70, Math.min(0.97, rawDensity * 0.90)).toFixed(3))
     : rawDensity;
 
@@ -330,8 +354,18 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
   const edBlock = (blockId: string, pathSuffix: string) =>
     makeEdProps('solution', `block::${blockId}::${pathSuffix}`);
 
+  const customExplainCardMode: CustomExplainCardStyle | undefined = customTemplate
+    ? customTemplate.explainMeta?.defaultCardStyle || 'glass_light'
+    : undefined;
+  const effectiveDefaultCardSurface =
+    customExplainCardMode === 'glass_dark'
+      ? '#111827'
+      : customExplainCardMode
+      ? '#FFFFFF'
+      : surfaceBg;
+
   const getBlockPalette = (ov?: ExplainBlockStyleOverride) => {
-    const blkCardBg = ov?.cardBgHex || surfaceBg;
+    const blkCardBg = ov?.cardBgHex || effectiveDefaultCardSurface;
     const blkCardDark = isDarkHexColor(blkCardBg);
     const blkInk =
       ov?.textHex ||
@@ -1968,6 +2002,386 @@ export const StorePopArtboardSolution: React.FC<{ ctx: ArtboardSharedCtx }> = ({
       </div>
     );
   };
+
+  const explainBoardRef = React.useRef<HTMLElement | null>(null);
+  const explainDragRef = React.useRef<{
+    slotIndex: number;
+    mode: 'move' | 'resize';
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    origW: number;
+    origH: number;
+  } | null>(null);
+
+  if (customTemplate && (customTemplate.renderKind === 'explain_canvas' || customTemplate.tpl === 'solution_exp')) {
+    const eMeta = customTemplate.explainMeta;
+    const isDieCutBoard = Boolean(eMeta?.isDieCutCanvas);
+    const cardMode: CustomExplainCardStyle = eMeta?.defaultCardStyle || 'glass_light';
+    const showDieCutLine = sl.showDieCutLine !== false;
+    const freeformScale = Math.max(
+      0.68,
+      Math.min(1.18, Number(sl.freeformScalePct ?? 100) / 100)
+    );
+    const tiltLv: ExplainFreeformTiltLevel = sl.freeformTiltLevel || 'dynamic';
+    const tiltFactor = tiltLv === 'extreme' ? 1.8 : tiltLv === 'subtle' ? 0.25 : 1.0;
+
+    const fallbackZones = buildDefaultExplainCanvasZones(
+      Math.max(1, activeBlocks.length),
+      isDieCutBoard,
+      cardMode
+    );
+    const savedZones = Array.isArray(eMeta?.blockZones) ? eMeta!.blockZones : [];
+
+    const resolveZoneForIdx = (idx: number): CustomExplainCanvasZone => {
+      const saved = savedZones.find((z) => z.slotIndex === idx);
+      const fb = fallbackZones[idx] || {
+        slotIndex: idx,
+        x: 0.06,
+        y: Math.min(0.84, 0.08 + idx * 0.2),
+        w: 0.88,
+        h: 0.18,
+        rotateDeg: 0,
+        cardStyle: cardMode,
+      };
+      const base = saved ? { ...fb, ...saved, cardStyle: cardMode } : fb;
+      // 가로 와이드형 출력 시 세로 원본 좌표이고 사용자가 아직 직접 옮기지 않은 경우 가로 2열 황금비율로 자동 배치
+      const tplIsPortrait = (customTemplate.aspect || 0.75) < 1.05;
+      if (isWide && tplIsPortrait && activeBlocks.length >= 3 && !saved) {
+        if (idx === 0) {
+          return { ...base, x: 0.045, y: 0.06, w: 0.35, h: 0.86 };
+        }
+        const remCnt = activeBlocks.length - 1;
+        const rIdx = idx - 1;
+        const gap = 0.025;
+        const availH = 0.86 - gap * Math.max(0, remCnt - 1);
+        const unitH = Number((availH / remCnt).toFixed(4));
+        return {
+          ...base,
+          x: 0.42,
+          y: Number((0.06 + rIdx * (unitH + gap)).toFixed(4)),
+          w: 0.535,
+          h: unitH,
+        };
+      }
+      return base;
+    };
+
+    const handleExplainZoneDown = (
+      e: React.PointerEvent<HTMLSpanElement>,
+      z: CustomExplainCanvasZone,
+      mode: 'move' | 'resize'
+    ) => {
+      if (!ctx.interactive || !onUpdateCustomExplainZone) return;
+      e.stopPropagation();
+      e.preventDefault();
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      explainDragRef.current = {
+        slotIndex: z.slotIndex,
+        mode,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: z.x,
+        origY: z.y,
+        origW: z.w,
+        origH: z.h,
+      };
+    };
+
+    const handleExplainZoneMove = (e: React.PointerEvent<HTMLSpanElement>) => {
+      const ds = explainDragRef.current;
+      if (!ds || !explainBoardRef.current || !onUpdateCustomExplainZone) return;
+      const rect = explainBoardRef.current.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const dx = (e.clientX - ds.startX) / rect.width;
+      const dy = (e.clientY - ds.startY) / rect.height;
+
+      if (ds.mode === 'move') {
+        const nx = Math.max(0.01, Math.min(0.98 - ds.origW, ds.origX + dx));
+        const ny = Math.max(0.01, Math.min(0.98 - ds.origH, ds.origY + dy));
+        onUpdateCustomExplainZone(customTemplate.id, ds.slotIndex, {
+          x: Number(nx.toFixed(4)),
+          y: Number(ny.toFixed(4)),
+        });
+      } else {
+        const nw = Math.max(0.24, Math.min(0.98 - ds.origX, ds.origW + dx));
+        const nh = Math.max(0.08, Math.min(0.98 - ds.origY, ds.origH + dy));
+        onUpdateCustomExplainZone(customTemplate.id, ds.slotIndex, {
+          w: Number(nw.toFixed(4)),
+          h: Number(nh.toFixed(4)),
+        });
+      }
+    };
+
+    const handleExplainZoneUp = (e: React.PointerEvent<HTMLSpanElement>) => {
+      if (!explainDragRef.current) return;
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+      explainDragRef.current = null;
+    };
+
+    const getWrapperSurfaceStyle = (mode: CustomExplainCardStyle): React.CSSProperties => {
+      if (mode === 'sticker_white') {
+        return {
+          background: '#FFFFFF',
+          border: '3px solid #111827',
+          borderRadius: '22px',
+          boxShadow: '6px 7px 0px rgba(15,23,42,0.88)',
+          padding: '8px 12px',
+        };
+      }
+      if (mode === 'glass_dark') {
+        return {
+          background: 'rgba(15, 23, 42, 0.84)',
+          backdropFilter: 'blur(10px)',
+          border: `1.5px solid ${mixHexColors(theme.gold, '#38BDF8', 0.45)}`,
+          borderRadius: '20px',
+          boxShadow: '0 14px 32px rgba(0,0,0,0.34)',
+          padding: '8px 12px',
+          color: '#F8FAFC',
+        };
+      }
+      if (mode === 'floating_clean') {
+        return {
+          background: 'rgba(255, 255, 255, 0.94)',
+          border: '1px solid rgba(15,23,42,0.1)',
+          borderRadius: '18px',
+          boxShadow: '0 8px 24px rgba(15,23,42,0.12)',
+          padding: '8px 12px',
+        };
+      }
+      return {
+        background: 'rgba(255, 255, 255, 0.86)',
+        backdropFilter: 'blur(10px)',
+        border: '1.5px solid rgba(255,255,255,0.92)',
+        borderRadius: '20px',
+        boxShadow: '0 12px 30px rgba(15,23,42,0.16)',
+        padding: '8px 12px',
+      };
+    };
+
+    const manual = spec.colorConfig?.manualSlots || {};
+    const dieCutStickerMargin = manual.cardColor ? surfaceBg : '#FFFFFF';
+
+    return (
+      <article
+        ref={(el) => {
+          explainBoardRef.current = el;
+        }}
+        className="store-pop-artboard"
+        data-explain-frame={customTemplate.id}
+        data-explain-custom-canvas="true"
+        style={{
+          ...baseBoardStyle,
+          background: '#FFFFFF',
+          border: 'none',
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            transform:
+              isDieCutBoard && freeformScale !== 1 ? `scale(${freeformScale})` : undefined,
+            transformOrigin: 'center center',
+          }}
+        >
+          {isDieCutBoard && eMeta?.outerCutlinePath1000 && (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 1000 1000"
+              preserveAspectRatio="none"
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                pointerEvents: 'none',
+                zIndex: 0,
+              }}
+            >
+              <defs>
+                <filter id="custom_exp_diecut_sh" x="-10%" y="-10%" width="120%" height="122%">
+                  <feDropShadow dx="0" dy="8" stdDeviation="7" floodColor="#0F172A" floodOpacity="0.18" />
+                </filter>
+              </defs>
+              {showDieCutLine && (
+                <path
+                  d={eMeta.outerCutlinePath1000}
+                  fill="none"
+                  stroke="#64748B"
+                  strokeWidth={18}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  strokeDasharray="12 9"
+                />
+              )}
+              <path
+                d={eMeta.outerCutlinePath1000}
+                fill={dieCutStickerMargin}
+                stroke={dieCutStickerMargin}
+                strokeWidth={12}
+                strokeLinejoin="round"
+                filter="url(#custom_exp_diecut_sh)"
+              />
+            </svg>
+          )}
+
+          <img
+            src={customTemplate.bgImageDataUrl}
+            alt={customTemplate.title}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: isDieCutBoard ? 'contain' : 'cover',
+              pointerEvents: 'none',
+              zIndex: 1,
+            }}
+          />
+
+          {!sl.hideTopMasthead && isMeaningfulPopValue(spec.store.branchName) && (
+            <div
+              style={{
+                position: 'absolute',
+                top: isDieCutBoard ? '5.5%' : '2.2%',
+                left: isDieCutBoard ? '11%' : '5.5%',
+                zIndex: 6,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '5px 12px',
+                borderRadius: '99px',
+                background:
+                  cardMode === 'glass_dark'
+                    ? 'rgba(15,23,42,0.85)'
+                    : 'rgba(255,255,255,0.9)',
+                boxShadow: '0 4px 14px rgba(0,0,0,0.12)',
+              }}
+            >
+              <HimartOfficialCiSvg white={cardMode === 'glass_dark'} heightPx={17} />
+              <span
+                {...makeEdProps('store', 'branchName')}
+                style={{
+                  fontSize: '13.5px',
+                  fontWeight: 900,
+                  color: cardMode === 'glass_dark' ? '#F8FAFC' : '#0F172A',
+                }}
+              >
+                {spec.store.branchName}
+              </span>
+            </div>
+          )}
+
+          {activeBlocks.map((blk, idx) => {
+            const z = resolveZoneForIdx(idx);
+            const defaultTilt =
+              z.rotateDeg != null
+                ? z.rotateDeg
+                : idx % 2 === 0
+                ? -0.9
+                : 1.0;
+            const effRot =
+              cardMode === 'sticker_white' || isDieCutBoard
+                ? Number((defaultTilt * tiltFactor).toFixed(2))
+                : Number(((z.rotateDeg || 0) * tiltFactor).toFixed(2));
+
+            return (
+              <div
+                key={blk.id}
+                style={{
+                  position: 'absolute',
+                  left: `${(z.x * 100).toFixed(2)}%`,
+                  top: `${(z.y * 100).toFixed(2)}%`,
+                  width: `${(z.w * 100).toFixed(2)}%`,
+                  minHeight: `${(z.h * 100).toFixed(2)}%`,
+                  transform: effRot !== 0 ? `rotate(${effRot}deg)` : undefined,
+                  transformOrigin: 'center center',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'center',
+                  boxSizing: 'border-box',
+                  zIndex: 4 + idx,
+                  ...getWrapperSurfaceStyle(cardMode),
+                }}
+              >
+                {ctx.interactive && onUpdateCustomExplainZone && (
+                  <>
+                    <span
+                      className="no-print"
+                      title="드래그하여 이 설명 블록 위치 이동"
+                      onPointerDown={(e) => handleExplainZoneDown(e, z, 'move')}
+                      onPointerMove={handleExplainZoneMove}
+                      onPointerUp={handleExplainZoneUp}
+                      style={{
+                        position: 'absolute',
+                        top: '-11px',
+                        right: '10px',
+                        padding: '1px 7px',
+                        borderRadius: '6px',
+                        background: 'rgba(15,23,42,0.82)',
+                        color: '#FACC15',
+                        fontSize: '10px',
+                        fontWeight: 900,
+                        cursor: 'grab',
+                        userSelect: 'none',
+                        touchAction: 'none',
+                        zIndex: 12,
+                      }}
+                    >
+                      ✥ 블록 이동
+                    </span>
+                    <span
+                      className="no-print"
+                      title="드래그하여 이 설명 블록 크기 조절"
+                      onPointerDown={(e) => handleExplainZoneDown(e, z, 'resize')}
+                      onPointerMove={handleExplainZoneMove}
+                      onPointerUp={handleExplainZoneUp}
+                      style={{
+                        position: 'absolute',
+                        right: '-8px',
+                        bottom: '-8px',
+                        width: '20px',
+                        height: '20px',
+                        borderRadius: '99px',
+                        background: '#2563EB',
+                        color: '#FFFFFF',
+                        fontSize: '11px',
+                        fontWeight: 900,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'nwse-resize',
+                        userSelect: 'none',
+                        touchAction: 'none',
+                        zIndex: 12,
+                      }}
+                    >
+                      ↘
+                    </span>
+                  </>
+                )}
+                {renderAnyBlock(blk, {
+                  inBannerHeader: cardMode === 'glass_dark' && blk.kind === 'hero_header',
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </article>
+    );
+  }
 
   if (isFreeform) {
     const natW = isWide ? (spec.fmt === 'TV_16_9' ? 1280 : 1188) : 840;
