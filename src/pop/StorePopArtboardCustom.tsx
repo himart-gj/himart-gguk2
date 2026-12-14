@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { isMeaningfulPopValue } from './storePopPaletteAndTypo';
 import {
   calcHeadlineFontPx,
   calcHeroPriceFontPx,
@@ -35,6 +36,9 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
     thumbnailMode,
     selectedPkgItemId,
     stageRef,
+    secStyle,
+    titleScale,
+    priceScale,
     onSelectPkgItem,
     makeEdProps,
     handleItemPointerDown,
@@ -66,9 +70,9 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
     };
   };
 
-  // 와이드(TV 16:9) 출력 시 메인 타이틀과 최종 행사가 영역을 대폭 키워 멀리서도 선명하게 인지되도록 매핑
+  // 와이드(TV 16:9 / 가로형) 출력 시 세로형 배경 시안을 좌우 황금 분할로 자동 매핑
   const resolveRect = (z: CustomPopFieldZone) => {
-    const tplIsPortrait = (template.aspect || 0.7) < 1.05;
+    const tplIsPortrait = (template.aspect || 0.75) < 1.05;
     if (isWide && tplIsPortrait) {
       if (z.role === 'productStage') {
         return { x: 0.54, y: 0.09, w: 0.42, h: 0.82, align: 'center' as const };
@@ -154,7 +158,7 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
           userSelect: 'none',
           touchAction: 'none',
           zIndex: 9,
-          opacity: 0.65,
+          opacity: 0.72,
         }}
       >
         ✥ 이동
@@ -165,7 +169,9 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
   const tpl = spec.tpl;
   const isPkg = tpl === 'package';
   const isDisp = tpl === 'display';
-  const isSub = isPkg && spec.pkg.saleMode === 'sub';
+  const isSubSingle = !isPkg && !isDisp && spec.singleSaleKind === 'sub';
+  const isSubPkg = isPkg && spec.pkg.saleMode === 'sub';
+  const isSub = isSubSingle || isSubPkg;
 
   const kickerVal = isPkg
     ? spec.pkg.subKicker
@@ -209,8 +215,12 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
 
   const benefitVal = isPkg
     ? [
-        spec.pkg.showCardBenefit ? `${spec.pkg.cardBenefitTitle}: ${spec.pkg.cardBenefitDesc}` : '',
-        spec.pkg.showPreedBenefit ? `${spec.pkg.preedBenefitTitle}: ${spec.pkg.preedBenefitDesc}` : '',
+        spec.pkg.showCardBenefit && isMeaningfulPopValue(spec.pkg.cardBenefitDesc)
+          ? `${spec.pkg.cardBenefitTitle}: ${spec.pkg.cardBenefitDesc}`
+          : '',
+        spec.pkg.showPreedBenefit && isMeaningfulPopValue(spec.pkg.preedBenefitDesc)
+          ? `${spec.pkg.preedBenefitTitle}: ${spec.pkg.preedBenefitDesc}`
+          : '',
       ]
         .filter(Boolean)
         .join(' · ') || spec.pkg.condNote
@@ -220,34 +230,60 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
   const benefitSection = isPkg ? 'pkg' : isDisp ? 'display' : 'single';
   const benefitField = isPkg ? 'condNote' : 'benefit';
 
-  const hasFinal = Boolean(rawFinal);
-  const dispFinalNum = hasFinal
-    ? formatManwonDisplay(rawFinal)
-    : thumbnailMode
-    ? isSub
-      ? '14.9'
-      : '249'
-    : interactive
-    ? '000'
-    : '';
-  const dispBaseNum = rawBase
-    ? formatManwonDisplay(rawBase)
-    : thumbnailMode
-    ? isSub
-      ? '23.8'
-      : '289'
-    : '';
+  // 일반(만원) vs 구독 단품·세트(원 또는 만원) 가격 포맷 완벽 호환
+  const formatCustomHeroPrice = (
+    raw: string
+  ): { prefix: string; num: string; unit: string } => {
+    const clean = String(raw || '').trim();
+    if (!clean || !isMeaningfulPopValue(clean)) {
+      return thumbnailMode
+        ? isSub
+          ? { prefix: '월 ', num: isSubSingle ? '42,900' : '14.9', unit: isSubSingle ? '원' : '만원' }
+          : { prefix: '', num: '249', unit: '만원' }
+        : { prefix: '', num: '', unit: '' };
+    }
+    if (isSub) {
+      const stripped = clean.replace(/월|\s|원|만/g, '').replace(/,/g, '');
+      const n = parseFloat(stripped);
+      if (Number.isFinite(n) && n >= 500) {
+        return { prefix: '월 ', num: Math.round(n).toLocaleString('ko-KR'), unit: '원' };
+      }
+      if (Number.isFinite(n) && n > 0) {
+        return { prefix: '월 ', num: formatManwonDisplay(String(n)), unit: '만원' };
+      }
+      return {
+        prefix: clean.startsWith('월') ? '' : '월 ',
+        num: clean.replace(/^월\s*/, ''),
+        unit: '',
+      };
+    }
+    return { prefix: '', num: formatManwonDisplay(clean), unit: '만원' };
+  };
+
+  const heroParts = formatCustomHeroPrice(rawFinal);
+  const baseParts = isMeaningfulPopValue(rawBase)
+    ? formatCustomHeroPrice(rawBase)
+    : { prefix: '', num: '', unit: '' };
+
+  const hasFinal = Boolean(heroParts.num);
+  const hasBase = Boolean(baseParts.num);
 
   const nBase = parseManwonNumber(rawBase);
   const nFin = parseManwonNumber(rawFinal);
-  const autoSaveBadge =
-    (!isDisp &&
-      (isPkg ? spec.pkg.saveOverride : spec.single.saveOverride)) ||
-    (Number.isFinite(nBase) && Number.isFinite(nFin) && nBase > nFin
-      ? isSub
-        ? `월 -${Math.round((nBase - nFin) * 10) / 10}만 혜택`
-        : `-${Math.round((nBase - nFin) * 10) / 10}만원 혜택`
-      : '');
+  const manualSaveOverride = !isDisp
+    ? isPkg
+      ? spec.pkg.saveOverride
+      : spec.single.saveOverride
+    : '';
+  const autoSaveBadge = isMeaningfulPopValue(manualSaveOverride)
+    ? manualSaveOverride
+    : !isSubSingle && Number.isFinite(nBase) && Number.isFinite(nFin) && nBase > nFin && nFin > 0
+    ? isSubPkg
+      ? `월 -${Math.round((nBase - nFin) * 10) / 10}만 혜택`
+      : `-${Math.round((nBase - nFin) * 10) / 10}만원 혜택`
+    : isSubSingle && hasFinal && manualSaveOverride === undefined
+    ? `${spec.salesCalc.subPeriod}개월 가전구독`
+    : '';
 
   const zBranch = getZone('branchName');
   const zKicker = getZone('kicker');
@@ -292,10 +328,29 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
     zIndex,
   });
 
-  const baseHeroPx = Math.min(138, Math.max(72, Math.round(rFinal.h * boardH * 0.88)));
-  const heroPricePx = calcHeroPriceFontPx(dispFinalNum, baseHeroPx, 46);
-  const baseHeadPx = Math.min(82, Math.max(44, Math.round(rHeadline.h * boardH * 0.58)));
-  const headlinePx = calcHeadlineFontPx(headlineVal, baseHeadPx, 32);
+  const headSectorScale = ((spec.sectorStyles?.headline?.sizePct ?? 100) / 100) * titleScale;
+  const priceSectorScale = ((spec.sectorStyles?.finalPrice?.sizePct ?? 100) / 100) * priceScale;
+
+  const baseHeroPx = Math.min(132, Math.max(66, Math.round(rFinal.h * boardH * 0.84)));
+  const heroPricePx = Math.max(
+    18,
+    Math.round(calcHeroPriceFontPx(`${heroParts.prefix}${heroParts.num || '249'}`, baseHeroPx, 36) * priceSectorScale)
+  );
+  const baseHeadPx = Math.min(82, Math.max(40, Math.round(rHeadline.h * boardH * 0.56)));
+  const headlinePx = Math.max(
+    18,
+    Math.round(calcHeadlineFontPx(headlineVal || 'TITLE', baseHeadPx, 28) * headSectorScale)
+  );
+
+  const brandCatVal = isDisp ? spec.display.brandCat : spec.single.brandCat;
+  const modelCodeVal = isDisp ? spec.display.modelCode : spec.single.modelCode;
+  const hasModelZoneContent = isPkg
+    ? spec.pkg.items.length > 0 || thumbnailMode
+    : isMeaningfulPopValue(brandCatVal) || isMeaningfulPopValue(modelCodeVal) || thumbnailMode;
+
+  const manualSlots = spec.colorConfig?.manualSlots || {};
+  const resolvedHeadCol = manualSlots.titleColor ? spec.colorConfig.titleColor : zHeadline.textColor;
+  const resolvedPriceCol = manualSlots.priceColor ? spec.colorConfig.priceColor : zFinal.textColor;
 
   return (
     <article
@@ -322,135 +377,162 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         }}
       />
 
-      <div style={zoneBoxCss(rBranch, zBranch.maskBgColor, template.maskSampleText, 5)}>
-        {renderMoveHandle(zBranch)}
-        <span
-          {...makeEdProps('store', 'branchName')}
-          style={{
-            fontSize: '17px',
-            fontWeight: 900,
-            color: zBranch.textColor,
-            letterSpacing: '-0.02em',
-          }}
-        >
-          롯데하이마트 {spec.store.branchName}
-        </span>
-      </div>
-
-      <div
-        data-pop-role="kicker"
-        style={zoneBoxCss(rKicker, zKicker.maskBgColor, template.maskSampleText, 5)}
-      >
-        {renderMoveHandle(zKicker)}
-        <span
-          {...makeEdProps(kickerSection, kickerField)}
-          style={{
-            display: 'inline-block',
-            background: theme.accent,
-            color: '#FFFFFF',
-            fontSize: '15px',
-            fontWeight: 900,
-            padding: '5px 15px',
-            borderRadius: '99px',
-            letterSpacing: '-0.01em',
-          }}
-        >
-          {kickerVal}
-        </span>
-      </div>
-
-      <div style={zoneBoxCss(rHeadline, zHeadline.maskBgColor, template.maskSampleText, 5)}>
-        {renderMoveHandle(zHeadline)}
-        <h1
-          data-pop-role="headline"
-          {...makeEdProps(headlineSection, headlineField)}
-          style={{
-            fontSize: `${headlinePx}px`,
-            fontWeight: 900,
-            lineHeight: 1.04,
-            letterSpacing: '-0.046em',
-            color: zHeadline.textColor,
-            wordBreak: 'keep-all',
-            margin: 0,
-          }}
-        >
-          {headlineVal}
-        </h1>
-      </div>
-
-      <div style={zoneBoxCss(rModel, zModel.maskBgColor, template.maskSampleText, 5)}>
-        {renderMoveHandle(zModel)}
-        {isPkg ? (
-          <div
+      {isMeaningfulPopValue(spec.store.branchName) && (
+        <div style={zoneBoxCss(rBranch, zBranch.maskBgColor, template.maskSampleText, 5)}>
+          {renderMoveHandle(zBranch)}
+          <span
+            data-pop-sector="footer"
+            {...makeEdProps('store', 'branchName')}
             style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '6px',
-              justifyContent:
-                rModel.align === 'center'
-                  ? 'center'
-                  : rModel.align === 'right'
-                  ? 'flex-end'
-                  : 'flex-start',
+              fontSize: '17px',
+              fontWeight: 900,
+              color: zBranch.textColor,
+              letterSpacing: '-0.02em',
             }}
           >
-            {spec.pkg.items.length > 0 ? (
-              spec.pkg.items.map((it, idx) => (
+            롯데하이마트 {spec.store.branchName}
+          </span>
+        </div>
+      )}
+
+      {isMeaningfulPopValue(kickerVal) && (
+        <div
+          data-pop-role="kicker"
+          style={zoneBoxCss(rKicker, zKicker.maskBgColor, template.maskSampleText, 5)}
+        >
+          {renderMoveHandle(zKicker)}
+          <span
+            data-pop-sector="kicker"
+            {...makeEdProps(kickerSection, kickerField)}
+            style={secStyle('kicker', {
+              display: 'inline-block',
+              background: theme.accent,
+              color: '#FFFFFF',
+              fontSize: '15px',
+              fontWeight: 900,
+              padding: '5px 15px',
+              borderRadius: '99px',
+              letterSpacing: '-0.01em',
+            })}
+          >
+            {kickerVal}
+          </span>
+        </div>
+      )}
+
+      {isMeaningfulPopValue(headlineVal) && (
+        <div style={zoneBoxCss(rHeadline, zHeadline.maskBgColor, template.maskSampleText, 5)}>
+          {renderMoveHandle(zHeadline)}
+          <h1
+            data-pop-role="headline"
+            data-pop-sector="headline"
+            data-pop-sized="1"
+            {...makeEdProps(headlineSection, headlineField)}
+            style={{
+              fontSize: `${headlinePx}px`,
+              fontWeight: 900,
+              lineHeight: 1.06,
+              letterSpacing: '-0.045em',
+              color: resolvedHeadCol,
+              wordBreak: 'keep-all',
+              margin: 0,
+              textShadow:
+                resolvedHeadCol === '#FFFFFF'
+                  ? '0 4px 18px rgba(0,0,0,0.38)'
+                  : '0 2px 10px rgba(255,255,255,0.45)',
+            }}
+          >
+            {headlineVal}
+          </h1>
+        </div>
+      )}
+
+      {hasModelZoneContent && (
+        <div style={zoneBoxCss(rModel, zModel.maskBgColor, template.maskSampleText, 5)}>
+          {renderMoveHandle(zModel)}
+          {isPkg ? (
+            <div
+              data-pop-sector="model"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '6px',
+                justifyContent:
+                  rModel.align === 'center'
+                    ? 'center'
+                    : rModel.align === 'right'
+                    ? 'flex-end'
+                    : 'flex-start',
+              }}
+            >
+              {spec.pkg.items.length > 0 ? (
+                spec.pkg.items.map((it, idx) => (
+                  <span
+                    key={it.id}
+                    style={{
+                      background: 'rgba(15,23,42,0.84)',
+                      color: '#FFFFFF',
+                      fontSize: '12.5px',
+                      fontWeight: 800,
+                      padding: '3px 10px',
+                      borderRadius: '99px',
+                    }}
+                  >
+                    {idx + 1}. {it.cat} {it.model ? `(${it.model})` : ''}
+                  </span>
+                ))
+              ) : (
                 <span
-                  key={it.id}
                   style={{
-                    background: 'rgba(15,23,42,0.84)',
-                    color: '#FFFFFF',
-                    fontSize: '12.5px',
+                    fontSize: '14.5px',
                     fontWeight: 800,
-                    padding: '3px 10px',
-                    borderRadius: '99px',
+                    color: zModel.textColor,
+                    opacity: 0.72,
                   }}
                 >
-                  {idx + 1}. {it.cat} {it.model ? `(${it.model})` : ''}
+                  TV + 냉장고 + 세탁건조기 세트
                 </span>
-              ))
-            ) : (
-              <span style={{ fontSize: '14.5px', fontWeight: 800, color: zModel.textColor, opacity: 0.72 }}>
-                {thumbnailMode ? 'TV + 냉장고 + 세탁건조기 세트' : '좌측에서 세트 품목을 추가해 주세요'}
-              </span>
-            )}
-          </div>
-        ) : (
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '9px',
-              flexWrap: 'wrap',
-            }}
-          >
-            <span
-              {...makeEdProps(isDisp ? 'display' : 'single', 'brandCat')}
+              )}
+            </div>
+          ) : (
+            <div
+              data-pop-sector="model"
               style={{
-                fontSize: '16px',
-                fontWeight: 800,
-                color: zModel.textColor,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '9px',
+                flexWrap: 'wrap',
               }}
             >
-              {(isDisp ? spec.display.brandCat : spec.single.brandCat) ||
-                (thumbnailMode ? '프리미엄 가전' : interactive ? '브랜드 · 품목명' : '')}
-            </span>
-            <code
-              {...makeEdProps(isDisp ? 'display' : 'single', 'modelCode')}
-              style={{
-                fontFamily: 'Inter, sans-serif',
-                fontSize: '17.5px',
-                fontWeight: 900,
-                color: theme.accent,
-              }}
-            >
-              {(isDisp ? spec.display.modelCode : spec.single.modelCode) ||
-                (thumbnailMode ? 'CUSTOM-01' : interactive ? '모델코드' : '')}
-            </code>
-          </div>
-        )}
-      </div>
+              {isMeaningfulPopValue(brandCatVal) && (
+                <span
+                  {...makeEdProps(isDisp ? 'display' : 'single', 'brandCat')}
+                  style={{
+                    fontSize: '16px',
+                    fontWeight: 800,
+                    color: zModel.textColor,
+                  }}
+                >
+                  {brandCatVal}
+                </span>
+              )}
+              {isMeaningfulPopValue(modelCodeVal) && (
+                <code
+                  {...makeEdProps(isDisp ? 'display' : 'single', 'modelCode')}
+                  style={{
+                    fontFamily: 'Inter, sans-serif',
+                    fontSize: '17.5px',
+                    fontWeight: 900,
+                    color: theme.accent,
+                  }}
+                >
+                  {modelCodeVal}
+                </code>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <div
         ref={stageRef}
@@ -474,7 +556,10 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
           spec.pkg.items.length > 0 ? (
             spec.pkg.items.map((item, idx) => {
               const isSel = interactive && selectedPkgItemId === item.id;
-              const widthPct = Math.max(12, Math.min(78, (item.baseW || 0.24) * 150 * (item.scale || 1)));
+              const widthPct = Math.max(
+                12,
+                Math.min(78, (item.baseW || 0.24) * 150 * (item.scale || 1))
+              );
               return (
                 <div
                   key={item.id}
@@ -586,10 +671,11 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         )}
       </div>
 
-      {(dispBaseNum || autoSaveBadge || interactive) && (
+      {(hasBase || isMeaningfulPopValue(autoSaveBadge)) && (
         <div style={zoneBoxCss(rBase, zBase.maskBgColor, template.maskSampleText, 6)}>
           {renderMoveHandle(zBase)}
           <div
+            data-pop-sector="priceLabel"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
@@ -597,30 +683,31 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
               flexWrap: 'wrap',
             }}
           >
-            {(dispBaseNum || interactive) && (
+            {hasBase && (
               <span
                 style={{
                   fontSize: '18.5px',
                   fontWeight: 800,
                   color: zBase.textColor,
-                  opacity: 0.8,
-                  textDecoration: dispBaseNum ? 'line-through' : 'none',
+                  opacity: 0.84,
+                  textDecoration: 'line-through',
                   whiteSpace: 'nowrap',
                 }}
               >
-                {isDisp ? '출고가 ' : isSub ? '월 기본료 ' : '기준가 '}
+                {isDisp ? '출고가 ' : isSub ? '기본 ' : '기준가 '}
                 <span {...makeEdProps(baseSection, baseField)}>
-                  {dispBaseNum || (interactive ? '000' : '')}
+                  {baseParts.prefix}
+                  {baseParts.num}
                 </span>
-                만원
+                {baseParts.unit}
               </span>
             )}
-            {autoSaveBadge && (
+            {isMeaningfulPopValue(autoSaveBadge) && (
               <span
                 style={{
                   background: theme.accent,
                   color: '#FFFFFF',
-                  fontSize: '17px',
+                  fontSize: '16.5px',
                   fontWeight: 900,
                   padding: '4px 13px',
                   borderRadius: '7px',
@@ -634,75 +721,81 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         </div>
       )}
 
-      <div
-        data-pop-role="hero-price"
-        style={zoneBoxCss(rFinal, zFinal.maskBgColor, template.maskSampleText, 6)}
-      >
-        {renderMoveHandle(zFinal)}
+      {hasFinal && (
         <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'baseline',
-            gap: '6px',
-            whiteSpace: 'nowrap',
-            maxWidth: '100%',
-          }}
+          data-pop-role="hero-price"
+          style={zoneBoxCss(rFinal, zFinal.maskBgColor, template.maskSampleText, 6)}
         >
-          {isSub && (
-            <span
-              style={{
-                fontSize: `${Math.max(24, Math.round(heroPricePx * 0.34))}px`,
-                fontWeight: 900,
-                color: zFinal.textColor,
-              }}
-            >
-              월
-            </span>
-          )}
-          <span
-            {...makeEdProps(finalSection, finalField)}
+          {renderMoveHandle(zFinal)}
+          <div
+            data-pop-sector="finalPrice"
+            data-pop-sized="1"
             style={{
-              fontFamily: 'Inter, Pretendard, sans-serif',
-              fontSize: hasFinal || thumbnailMode ? `${heroPricePx}px` : '52px',
-              fontWeight: 900,
-              lineHeight: 0.86,
-              letterSpacing: '-0.054em',
-              color: zFinal.textColor,
-              fontVariantNumeric: 'tabular-nums',
-              opacity: hasFinal || thumbnailMode ? 1 : interactive ? 0.3 : 0,
+              display: 'inline-flex',
+              alignItems: 'baseline',
+              gap: '6px',
+              whiteSpace: 'nowrap',
+              maxWidth: '100%',
             }}
           >
-            {dispFinalNum}
-          </span>
-          {(hasFinal || interactive || thumbnailMode) && (
+            {heroParts.prefix && (
+              <span
+                style={{
+                  fontSize: `${Math.max(24, Math.round(heroPricePx * 0.36))}px`,
+                  fontWeight: 900,
+                  color: resolvedPriceCol,
+                }}
+              >
+                {heroParts.prefix.trim()}
+              </span>
+            )}
             <span
+              {...makeEdProps(finalSection, finalField)}
               style={{
-                fontSize: `${Math.max(24, Math.round(heroPricePx * 0.32))}px`,
+                fontFamily: 'Inter, Pretendard, sans-serif',
+                fontSize: `${heroPricePx}px`,
                 fontWeight: 900,
-                color: zFinal.textColor,
+                lineHeight: 0.88,
+                letterSpacing: '-0.05em',
+                color: resolvedPriceCol,
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
-              만원
+              {heroParts.num}
             </span>
-          )}
+            {heroParts.unit && (
+              <span
+                style={{
+                  fontSize: `${Math.max(24, Math.round(heroPricePx * 0.32))}px`,
+                  fontWeight: 900,
+                  color: resolvedPriceCol,
+                }}
+              >
+                {heroParts.unit}
+              </span>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
-      <div style={zoneBoxCss(rBenefit, zBenefit.maskBgColor, template.maskSampleText, 5)}>
-        {renderMoveHandle(zBenefit)}
-        <div
-          {...makeEdProps(benefitSection, benefitField)}
-          style={{
-            fontSize: '13px',
-            fontWeight: 700,
-            color: zBenefit.textColor,
-            lineHeight: 1.3,
-            wordBreak: 'keep-all',
-          }}
-        >
-          {benefitVal}
+      {isMeaningfulPopValue(benefitVal) && (
+        <div style={zoneBoxCss(rBenefit, zBenefit.maskBgColor, template.maskSampleText, 5)}>
+          {renderMoveHandle(zBenefit)}
+          <div
+            data-pop-sector="benefit"
+            {...makeEdProps(benefitSection, benefitField)}
+            style={secStyle('benefit', {
+              fontSize: '13.5px',
+              fontWeight: 800,
+              color: zBenefit.textColor,
+              lineHeight: 1.32,
+              wordBreak: 'keep-all',
+            })}
+          >
+            {benefitVal}
+          </div>
         </div>
-      </div>
+      )}
     </article>
   );
 };
