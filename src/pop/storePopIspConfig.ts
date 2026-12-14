@@ -173,8 +173,8 @@ export const STORE_POP_HUB_MENUS: readonly StorePopHubMenuMeta[] = [
   {
     id: 'solution_exp',
     num: '05',
-    badge: 'AI 황금비율 조립 · 정형 4종 + 자유컷팅 조형 4종',
-    variantCountLabel: '8종 시안',
+    badge: 'AI 무제약 전범위 조립 · 오픈/정형 6종 + 자유컷팅 4종',
+    variantCountLabel: '10종 시안',
     title: '설치솔루션 · 체험 · 동선 · Q&A 안내',
     subtitle: '슬림수전·무타공 TV 도해 · LIVE 체험존 카드 · 1F/2F 동선 보드 · 매니저 1분 핵심 Q&A',
     desc: '설치 고민 비포·애프터 도해, 상시 작동 체험 유도, 층별 동선 안내, 고객 최다 질문 3문 3답 카드를 제공합니다.',

@@ -245,7 +245,7 @@ test('1. 7대 대표 카테고리 및 모든 하위 서브그룹의 시안 개�
     sub_set: 6,
     compare: 6,
     cutting: 10,
-    explain: 8,
+    explain: 10,
   };
 
   for (const catMeta of POP_PRIMARY_CATEGORIES) {
@@ -483,8 +483,8 @@ test('5. 시안 개별 삭제 · [기본으로 저장] · 저장 전 [복원] ·
   const swText = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf-8');
   const mainText = fs.readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf-8');
   const mapText = fs.readFileSync(path.join(ROOT, 'MODIFICATION_MAP.md'), 'utf-8');
-  assert.ok(/himart-shell-v12\d/.test(swText) && /himart-data-v12\d/.test(swText));
-  assert.ok(/APP_BUILD_VERSION = 'v12\d'/.test(mainText) && /\.\/sw\.js\?v=12\d/.test(mainText));
+  assert.ok(/himart-shell-v1[2-9]\d/.test(swText) && /himart-data-v1[2-9]\d/.test(swText));
+  assert.ok(/APP_BUILD_VERSION = 'v1[2-9]\d'/.test(mainText) && /\.\/sw\.js\?v=1[2-9]\d/.test(mainText));
   assert.ok(mapText.includes('**v120**'));
 
   const untouchedFiles = [

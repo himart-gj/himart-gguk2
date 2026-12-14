@@ -5,10 +5,12 @@ import {
   ExplainDirectionArrowSvg,
   ExplainFeatureGridBlock,
   ExplainFooterWayfindingBlock,
+  ExplainFreeVisualMediaBlock,
   ExplainHeroHeaderBlock,
   ExplainLandscapeLayoutMode,
   ExplainMasterFrameCode,
   ExplainModularBlock,
+  ExplainPosterTypographyBlock,
   ExplainBigMetricBlock,
   ExplainStepFlowBlock,
   ExplainVectorGraphic,
@@ -68,6 +70,10 @@ function blockIntrinsicWeight(blk: ExplainModularBlock, isWide: boolean): number
       );
       return 0.44 * rCnt + 0.35;
     }
+    case 'poster_typography':
+      return isWide ? 1.85 : 2.1;
+    case 'free_visual_media':
+      return isWide ? 1.75 : 1.95;
     case 'footer_wayfinding':
       return 0.62;
   }
@@ -272,7 +278,9 @@ export const StorePopArtboardSolution: React.FC<{
     spec.solutionVariant === 'E' ||
     spec.solutionVariant === 'F' ||
     spec.solutionVariant === 'G' ||
-    spec.solutionVariant === 'H'
+    spec.solutionVariant === 'H' ||
+    spec.solutionVariant === 'I' ||
+    spec.solutionVariant === 'J'
       ? spec.solutionVariant
       : 'A';
   const isFreeform = isFreeformExplainFrame(frame);
@@ -364,8 +372,10 @@ export const StorePopArtboardSolution: React.FC<{
   const customExplainCardMode: CustomExplainCardStyle | undefined = customTemplate
     ? customTemplate.explainMeta?.defaultCardStyle || 'glass_light'
     : undefined;
+  const customIsDarkCanvas = Boolean(customTemplate?.explainMeta?.isDarkCanvas);
   const effectiveDefaultCardSurface =
-    customExplainCardMode === 'glass_dark'
+    customExplainCardMode === 'glass_dark' ||
+    (customExplainCardMode === 'pure_transparent' && customIsDarkCanvas)
       ? '#111827'
       : customExplainCardMode
       ? '#FFFFFF'
@@ -1923,11 +1933,561 @@ export const StorePopArtboardSolution: React.FC<{
     );
   };
 
+
+  const renderPosterTypographyBlock = (blk: ExplainPosterTypographyBlock) => {
+    const ov = blk.styleOverride;
+    const isUnboxedOpen =
+      frame === 'I' || customExplainCardMode === 'pure_transparent';
+    const { blkInk, blkSub, blkAccent, blkLine } = getBlockPalette(ov);
+    const openOnDarkCustom =
+      customExplainCardMode === 'pure_transparent' && customIsDarkCanvas;
+    const openOnLightCustom =
+      customExplainCardMode === 'pure_transparent' &&
+      Boolean(customTemplate) &&
+      !customIsDarkCanvas;
+    const effectiveInk = openOnDarkCustom
+      ? '#F8FAFC'
+      : openOnLightCustom
+      ? '#0F172A'
+      : isUnboxedOpen
+      ? titleColor
+      : blkInk;
+    const effectiveSub = openOnDarkCustom
+      ? '#E2E8F0'
+      : openOnLightCustom
+      ? '#334155'
+      : isUnboxedOpen
+      ? subColor
+      : blkSub;
+    const isSoloFocus = activeBlocks.length <= 2;
+
+    const maxChars = Math.max(
+      (blk.line1 || '').length,
+      (blk.line2 || '').length,
+      (blk.line3 || '').length,
+      6
+    );
+    const baseDisplayPx = isSoloFocus
+      ? isWide
+        ? maxChars <= 9
+          ? 84
+          : maxChars <= 13
+          ? 68
+          : 54
+        : maxChars <= 9
+        ? 92
+        : maxChars <= 13
+        ? 72
+        : 56
+      : isWide
+      ? maxChars <= 10
+        ? 60
+        : 46
+      : maxChars <= 10
+      ? 64
+      : 48;
+    const displayPx = Math.max(
+      28,
+      Math.round(baseDisplayPx * globalHeadScale * (isSoloFocus ? 1 : density))
+    );
+
+    const alignItems =
+      blk.typoLayout === 'swiss_left' || blk.typoLayout === 'notice_editorial'
+        ? 'flex-start'
+        : 'center';
+    const textAlign =
+      blk.typoLayout === 'swiss_left' || blk.typoLayout === 'notice_editorial'
+        ? ('left' as const)
+        : ('center' as const);
+
+    const pills = String(blk.pillTags || '')
+      .split(/[,·|]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const accentFg = ensureReadableTextOnBg('#FFFFFF', blkAccent, 4.3);
+
+    return (
+      <section
+        key={blk.id}
+        data-explain-block="poster_typography"
+        style={{
+          ...(isUnboxedOpen
+            ? {
+                background: 'transparent',
+                border:
+                  blk.typoLayout === 'notice_editorial'
+                    ? `3px solid ${headerBg}`
+                    : 'none',
+                borderRadius: blk.typoLayout === 'notice_editorial' ? '24px' : '0px',
+                padding: isSoloFocus
+                  ? `${Math.round(28 * density)}px ${Math.round(18 * density)}px`
+                  : `${Math.round(14 * density)}px ${Math.round(10 * density)}px`,
+              }
+            : getCardContainerStyle(ov, true)),
+          flex: isSoloFocus ? 1 : undefined,
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'center',
+          alignItems,
+          textAlign,
+          gap: `${Math.round((isSoloFocus ? 22 : 14) * density)}px`,
+          borderLeft:
+            blk.typoLayout === 'swiss_left'
+              ? `10px solid ${blkAccent}`
+              : undefined,
+          paddingLeft:
+            blk.typoLayout === 'swiss_left'
+              ? `${Math.round(28 * density)}px`
+              : undefined,
+          transform:
+            blk.typoLayout === 'diagonal_shout' ? 'rotate(-1.8deg)' : undefined,
+        }}
+      >
+        {isMeaningfulPopValue(blk.topStamp) && (
+          <span
+            data-pop-sector="kicker"
+            {...edBlock(blk.id, 'topStamp')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '6px 18px',
+              borderRadius: blk.typoLayout === 'swiss_left' ? '6px' : '999px',
+              background: headerBg,
+              color: headerFg,
+              fontSize: `${Math.max(12, Math.round(15 * density))}px`,
+              fontWeight: 900,
+              letterSpacing: '0.08em',
+            }}
+          >
+            {blk.topStamp}
+          </span>
+        )}
+
+        <div
+          style={{
+            width: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems,
+            gap: `${Math.round((isSoloFocus ? 14 : 9) * density)}px`,
+          }}
+        >
+          {isMeaningfulPopValue(blk.line1) && (
+            <div
+              data-pop-role="headline"
+              data-pop-sector="headline"
+              data-pop-sized="1"
+              {...edBlock(blk.id, 'line1')}
+              style={{
+                lineHeight: 1.08,
+                letterSpacing: '-0.04em',
+                wordBreak: 'keep-all',
+                ...resolveBlockTextStyle(
+                  ov,
+                  'title',
+                  Math.round(displayPx * 0.92),
+                  effectiveInk,
+                  headlineFontFamily,
+                  900
+                ),
+              }}
+            >
+              {blk.line1}
+            </div>
+          )}
+
+          {isMeaningfulPopValue(blk.line2) && (
+            <div
+              data-pop-role="headline"
+              data-pop-sector="headline"
+              data-pop-sized="1"
+              {...edBlock(blk.id, 'line2')}
+              style={
+                blk.accentStyle === 'highlight_box'
+                  ? {
+                      display: 'inline-block',
+                      padding: `${Math.round(8 * density)}px ${Math.round(24 * density)}px`,
+                      borderRadius: blk.typoLayout === 'swiss_left' ? '12px' : '20px',
+                      background: blkAccent,
+                      lineHeight: 1.1,
+                      letterSpacing: '-0.04em',
+                      wordBreak: 'keep-all',
+                      boxShadow: '0 12px 28px rgba(15,23,42,0.15)',
+                      ...resolveBlockTextStyle(
+                        { ...ov, textHex: ov?.textHex || accentFg },
+                        'title',
+                        displayPx,
+                        accentFg,
+                        headlineFontFamily,
+                        900
+                      ),
+                    }
+                  : blk.accentStyle === 'brush_underline'
+                  ? {
+                      display: 'inline-block',
+                      padding: '0 8px',
+                      background: `linear-gradient(180deg, transparent 58%, ${mixHexColors(
+                        blkAccent,
+                        '#FEF08A',
+                        0.45
+                      )} 58%)`,
+                      lineHeight: 1.1,
+                      letterSpacing: '-0.04em',
+                      wordBreak: 'keep-all',
+                      ...resolveBlockTextStyle(
+                        ov,
+                        'title',
+                        displayPx,
+                        effectiveInk,
+                        headlineFontFamily,
+                        900
+                      ),
+                    }
+                  : blk.accentStyle === 'outline_pop'
+                  ? {
+                      lineHeight: 1.1,
+                      letterSpacing: '-0.035em',
+                      wordBreak: 'keep-all',
+                      textShadow: `3px 4px 0 ${headerBg}`,
+                      ...resolveBlockTextStyle(
+                        { ...ov, textHex: ov?.textHex || blkAccent },
+                        'title',
+                        Math.round(displayPx * 1.04),
+                        blkAccent,
+                        headlineFontFamily,
+                        900
+                      ),
+                    }
+                  : {
+                      lineHeight: 1.1,
+                      letterSpacing: '-0.04em',
+                      wordBreak: 'keep-all',
+                      ...resolveBlockTextStyle(
+                        { ...ov, textHex: ov?.textHex || blkAccent },
+                        'title',
+                        displayPx,
+                        blkAccent,
+                        headlineFontFamily,
+                        900
+                      ),
+                    }
+              }
+            >
+              {blk.line2}
+            </div>
+          )}
+
+          {isMeaningfulPopValue(blk.line3) && (
+            <div
+              data-pop-role="headline"
+              data-pop-sector="headline"
+              data-pop-sized="1"
+              {...edBlock(blk.id, 'line3')}
+              style={{
+                lineHeight: 1.1,
+                letterSpacing: '-0.04em',
+                wordBreak: 'keep-all',
+                ...resolveBlockTextStyle(
+                  ov,
+                  'title',
+                  Math.round(displayPx * 0.9),
+                  effectiveInk,
+                  headlineFontFamily,
+                  900
+                ),
+              }}
+            >
+              {blk.line3}
+            </div>
+          )}
+        </div>
+
+        {pills.length > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: alignItems === 'center' ? 'center' : 'flex-start',
+              gap: '10px',
+              paddingTop: '4px',
+            }}
+          >
+            {pills.map((pt, pIdx) => (
+              <span
+                key={pIdx}
+                style={{
+                  padding: `${Math.round(7 * density)}px ${Math.round(18 * density)}px`,
+                  borderRadius: '999px',
+                  background: theme.surfaceTint,
+                  border: `1.5px solid ${blkLine}`,
+                  color: ensureReadableTextOnBg(effectiveInk, theme.surfaceTint, 4.5),
+                  fontSize: `${Math.max(13, Math.round(16.5 * density * globalBodyScale))}px`,
+                  fontWeight: 850,
+                }}
+              >
+                ✓ {pt}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {isMeaningfulPopValue(blk.bodyCopy) && (
+          <p
+            data-pop-sector="body"
+            data-pop-sized="1"
+            {...edBlock(blk.id, 'bodyCopy')}
+            style={{
+              margin: 0,
+              maxWidth: '92%',
+              paddingTop: `${Math.round(10 * density)}px`,
+              borderTop: `1.5px solid ${blkLine}`,
+              lineHeight: 1.5,
+              wordBreak: 'keep-all',
+              whiteSpace: 'pre-line',
+              ...resolveBlockTextStyle(
+                ov,
+                'body',
+                Math.max(14, Math.round((isSoloFocus ? 21 : 17.5) * density * globalBodyScale)),
+                effectiveSub,
+                undefined,
+                750
+              ),
+            }}
+          >
+            {blk.bodyCopy}
+          </p>
+        )}
+      </section>
+    );
+  };
+
+  const renderFreeVisualMediaBlock = (blk: ExplainFreeVisualMediaBlock) => {
+    const ov = blk.styleOverride;
+    const { blkCardBg, blkCardDark, blkInk, blkSub, blkAccent, blkLine } =
+      getBlockPalette(ov);
+    const pills = String(blk.specPills || '')
+      .split(/[,·|]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const isSideBySide =
+      blk.visualLayout === 'split_showcase' ||
+      blk.visualLayout === 'polaroid_collage' ||
+      (isWide && blk.visualLayout !== 'hero_banner');
+    const isSoloVisual = activeBlocks.length <= 2;
+
+    const visualStageNode = (
+      <div
+        style={{
+          position: 'relative',
+          minHeight: `${Math.round((isSoloVisual ? 330 : 215) * density)}px`,
+          borderRadius: blk.visualLayout === 'polaroid_collage' ? '14px' : '18px',
+          background: blkCardDark
+            ? 'radial-gradient(circle at 50% 45%, rgba(255,255,255,0.14), rgba(15,23,42,0.5) 75%)'
+            : `radial-gradient(circle at 50% 45%, #FFFFFF 0%, ${theme.surfaceTint} 85%)`,
+          border:
+            blk.visualLayout === 'polaroid_collage'
+              ? '10px solid #FFFFFF'
+              : `1.5px solid ${blkLine}`,
+          boxShadow:
+            blk.visualLayout === 'polaroid_collage'
+              ? '0 16px 32px rgba(15,23,42,0.18)'
+              : 'inset 0 0 24px rgba(255,255,255,0.35)',
+          transform:
+            blk.visualLayout === 'polaroid_collage' ? 'rotate(-1.6deg)' : undefined,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          overflow: 'hidden',
+          padding: blk.imageUrl ? '10px' : '18px',
+        }}
+      >
+        {blk.imageUrl ? (
+          <img
+            src={blk.imageUrl}
+            alt={blk.headline || blk.modelCode || '비주얼 이미지'}
+            style={{
+              width: '100%',
+              height: '100%',
+              maxHeight: `${Math.round((isSoloVisual ? 380 : 250) * density)}px`,
+              objectFit:
+                blk.visualLayout === 'full_visual_card' ? 'cover' : 'contain',
+              filter: 'drop-shadow(0 14px 22px rgba(15,23,42,0.18))',
+            }}
+          />
+        ) : (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '8px',
+              textAlign: 'center',
+            }}
+          >
+            <ExplainVectorGraphic
+              iconId="sparkles"
+              accent={blkAccent}
+              ink={blkInk}
+              dark={blkCardDark}
+              sizePx={Math.round(64 * density)}
+            />
+            {isMeaningfulPopValue(blk.modelCode) && (
+              <span
+                style={{
+                  fontSize: `${Math.round(13 * density)}px`,
+                  fontWeight: 900,
+                  color: blkAccent,
+                  letterSpacing: '0.05em',
+                }}
+              >
+                {blk.modelCode}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    );
+
+    return (
+      <section
+        key={blk.id}
+        data-explain-block="free_visual_media"
+        style={{
+          ...getCardContainerStyle(ov, frame === 'J'),
+          background: frame === 'J' ? blkCardBg : getCardContainerStyle(ov).background,
+          flex: isSoloVisual ? 1 : undefined,
+          display: 'grid',
+          gridTemplateColumns: isSideBySide ? '0.96fr 1.04fr' : '1fr',
+          alignItems: 'center',
+          gap: `${Math.round(22 * density)}px`,
+        }}
+      >
+        {visualStageNode}
+
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+            gap: `${Math.round(11 * density)}px`,
+            minWidth: 0,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {isMeaningfulPopValue(blk.badgeText) && (
+              <span
+                {...edBlock(blk.id, 'badgeText')}
+                style={{
+                  padding: '4px 13px',
+                  borderRadius: '999px',
+                  background: blkAccent,
+                  color: ensureReadableTextOnBg('#FFFFFF', blkAccent, 4.2),
+                  fontSize: `${Math.round(12.5 * density)}px`,
+                  fontWeight: 900,
+                  letterSpacing: '0.04em',
+                }}
+              >
+                {blk.badgeText}
+              </span>
+            )}
+            {isMeaningfulPopValue(blk.modelCode) && (
+              <span
+                {...edBlock(blk.id, 'modelCode')}
+                style={{
+                  fontSize: `${Math.round(13 * density)}px`,
+                  fontWeight: 800,
+                  color: blkSub,
+                  fontFamily: numberFontFamily,
+                }}
+              >
+                {blk.modelCode}
+              </span>
+            )}
+          </div>
+
+          {isMeaningfulPopValue(blk.headline) && (
+            <h2
+              data-pop-role="headline"
+              data-pop-sector="headline"
+              data-pop-sized="1"
+              {...edBlock(blk.id, 'headline')}
+              style={{
+                margin: 0,
+                lineHeight: 1.18,
+                letterSpacing: '-0.035em',
+                wordBreak: 'keep-all',
+                ...resolveBlockTextStyle(
+                  ov,
+                  'title',
+                  Math.round((isSoloVisual ? 36 : 28) * density * globalHeadScale),
+                  blkInk,
+                  headlineFontFamily,
+                  900
+                ),
+              }}
+            >
+              {blk.headline}
+            </h2>
+          )}
+
+          {isMeaningfulPopValue(blk.caption) && (
+            <p
+              data-pop-sector="body"
+              data-pop-sized="1"
+              {...edBlock(blk.id, 'caption')}
+              style={{
+                margin: 0,
+                lineHeight: 1.44,
+                wordBreak: 'keep-all',
+                ...resolveBlockTextStyle(
+                  ov,
+                  'body',
+                  Math.round(16 * density * globalBodyScale),
+                  blkSub,
+                  undefined,
+                  700
+                ),
+              }}
+            >
+              {blk.caption}
+            </p>
+          )}
+
+          {pills.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', paddingTop: '2px' }}>
+              {pills.map((sp, sIdx) => (
+                <span
+                  key={sIdx}
+                  style={{
+                    padding: '5px 13px',
+                    borderRadius: '10px',
+                    background: theme.surfaceTint,
+                    border: `1px solid ${blkLine}`,
+                    color: ensureReadableTextOnBg(blkInk, theme.surfaceTint, 4.4),
+                    fontSize: `${Math.round(13.5 * density)}px`,
+                    fontWeight: 850,
+                  }}
+                >
+                  • {sp}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  };
+
   const renderAnyBlock = (
     blk: ExplainModularBlock,
     opts?: { inBannerHeader?: boolean; compactColumn?: boolean }
   ) => {
     switch (blk.kind) {
+      case 'poster_typography':
+        return renderPosterTypographyBlock(blk);
+      case 'free_visual_media':
+        return renderFreeVisualMediaBlock(blk);
       case 'hero_header':
         return renderHeroBlock(
           blk,
@@ -2136,6 +2696,15 @@ export const StorePopArtboardSolution: React.FC<{
     };
 
     const getWrapperSurfaceStyle = (mode: CustomExplainCardStyle): React.CSSProperties => {
+      if (mode === 'pure_transparent') {
+        return {
+          background: 'transparent',
+          border: 'none',
+          borderRadius: '0px',
+          boxShadow: 'none',
+          padding: '4px 8px',
+        };
+      }
       if (mode === 'sticker_white') {
         return {
           background: '#FFFFFF',

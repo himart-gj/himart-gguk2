@@ -22,7 +22,7 @@ import { createDefaultStorePopSpec, StorePopSpec } from '../../pop/storePopStudi
 import { getOrderedTextFieldsForSpec } from '../../pop/storePopWizardConfig';
 
 test('v122 1. 8종 황금비율 조립 블록과 27종 벡터 도해·아이콘이 세로(A4) 및 가로(A4_LANDSCAPE · 황금분할/파노라마)에서 깨짐 없이 렌더링된다', () => {
-  assert.equal(EXPLAIN_BLOCK_CATALOG.length, 8);
+  assert.equal(EXPLAIN_BLOCK_CATALOG.length, 10);
   assert.ok(EXPLAIN_VECTOR_ICON_OPTIONS.length >= 27);
 
   const all8Kinds: ExplainBlockKind[] = [

@@ -251,11 +251,13 @@ export function getDesignsForPrimaryCategory(cat: PopPrimaryCategory): CategoryD
   }
 
   return [
-    // 그룹 1: 황금비율 정형 포스터 골격 (4종 짝수)
-    { id: 'exp_a', groupLabel: '황금비율 정형 포스터 골격 (4종)', tpl: 'solution_exp', variant: 'A', badge: '골격 A · 매거진', title: '에디토리얼 갤러리 골격', desc: '여유로운 화이트 갤러리 여백과 원형 배지 (기술 원리·신기능 소개 최적)' },
-    { id: 'exp_b', groupLabel: '황금비율 정형 포스터 골격 (4종)', tpl: 'solution_exp', variant: 'B', badge: '골격 B · 배너형', title: '인포그래픽 풀배너 골격', desc: '상단 풀컬러 임팩트 헤더와 빅넘버 강조 (보상판매·프로모션 안내 최적)' },
-    { id: 'exp_c', groupLabel: '황금비율 정형 포스터 골격 (4종)', tpl: 'solution_exp', variant: 'C', badge: '골격 C · 테크도면', title: '건축 그리드 & 도해 골격', desc: '정교한 더블 키라인과 단면 도해 구획 (일반 vs 신기술·전후 비교 최적)' },
-    { id: 'exp_d', groupLabel: '황금비율 정형 포스터 골격 (4종)', tpl: 'solution_exp', variant: 'D', badge: '골격 D · 고대비', title: '고시인성 사인이지 골격', desc: '원거리 시인성 극대화 외곽 프레임 (LIVE 체험 유도·층별 동선 최적)' },
+    // 그룹 1: 오픈 포스터 & 황금비율 골격 (6종 짝수)
+    { id: 'exp_i', groupLabel: '오픈 타이포 · 화보 & 정형 골격 (6종)', tpl: 'solution_exp', variant: 'I', badge: 'NEW · 골격 I · 글자전용', title: '무박스 오픈 빅타이포 포스터', desc: '틀 제약 없이 초대형 글자와 여백만으로 용지를 압도하는 글자 전용 보드' },
+    { id: 'exp_j', groupLabel: '오픈 타이포 · 화보 & 정형 골격 (6종)', tpl: 'solution_exp', variant: 'J', badge: 'NEW · 골격 J · 비주얼화보', title: '비주얼 히어로 · 실사&이미지 보드', desc: '제품 실사 누끼나 AI 비주얼 이미지를 화보처럼 크게 띄우는 포스터 보드' },
+    { id: 'exp_a', groupLabel: '오픈 타이포 · 화보 & 정형 골격 (6종)', tpl: 'solution_exp', variant: 'A', badge: '골격 A · 매거진', title: '에디토리얼 갤러리 골격', desc: '여유로운 화이트 갤러리 여백과 원형 배지 (기술 원리·신기능 소개 최적)' },
+    { id: 'exp_b', groupLabel: '오픈 타이포 · 화보 & 정형 골격 (6종)', tpl: 'solution_exp', variant: 'B', badge: '골격 B · 배너형', title: '인포그래픽 풀배너 골격', desc: '상단 풀컬러 임팩트 헤더와 빅넘버 강조 (보상판매·프로모션 안내 최적)' },
+    { id: 'exp_c', groupLabel: '오픈 타이포 · 화보 & 정형 골격 (6종)', tpl: 'solution_exp', variant: 'C', badge: '골격 C · 테크도면', title: '건축 그리드 & 도해 골격', desc: '정교한 더블 키라인과 단면 도해 구획 (일반 vs 신기술·전후 비교 최적)' },
+    { id: 'exp_d', groupLabel: '오픈 타이포 · 화보 & 정형 골격 (6종)', tpl: 'solution_exp', variant: 'D', badge: '골격 D · 고대비', title: '고시인성 사인이지 골격', desc: '원거리 시인성 극대화 외곽 프레임 (LIVE 체험 유도·층별 동선 최적)' },
 
     // 그룹 2: 자유형 다이컷 · 팝아트 조형 (4종 짝수 — 네모 틀 탈피 외곽 오림 칼선 지원!)
     { id: 'exp_e', groupLabel: '자유형 다이컷 · 팝아트 조형 (4종)', tpl: 'solution_exp', variant: 'E', badge: 'NEW · 자유컷팅 E', title: '팝아트 액션 버스트 & 스티커 콜라주', desc: '사각 틀 탈피! 폭발 스타버스트·번개 윙 다이컷과 기울어진 팝아트 스티커 콜라주' },
@@ -525,6 +527,19 @@ export function getOrderedTextFieldsForSpec(spec: StorePopSpec): OrderedTextFiel
           pushBlkField(blk.id, `rows::${rIdx}::titleOrQ`, 'subhead', `${pfx} 항목${rIdx + 1} 제목/질문`, '질문/항목', (b) => b.rows?.[rIdx]?.titleOrQ || '');
           pushBlkField(blk.id, `rows::${rIdx}::detailOrA`, 'body', `${pfx} 항목${rIdx + 1} 설명/답변`, '답변/설명', (b) => b.rows?.[rIdx]?.detailOrA || '', true);
         });
+      } else if (blk.kind === 'poster_typography') {
+        pushBlkField(blk.id, 'topStamp', 'kicker', `${pfx} 상단 스탬프`, 'SPECIAL NOTICE', (b) => b.topStamp);
+        pushBlkField(blk.id, 'line1', 'headline', `${pfx} 빅타이포 1줄`, '첫째 줄 대제목', (b) => b.line1);
+        pushBlkField(blk.id, 'line2', 'headline', `${pfx} 빅타이포 강조 2줄`, '강조 둘째 줄', (b) => b.line2);
+        pushBlkField(blk.id, 'line3', 'headline', `${pfx} 빅타이포 3줄`, '셋째 줄', (b) => b.line3);
+        pushBlkField(blk.id, 'pillTags', 'subhead', `${pfx} 핵심 키워드 칩`, '쉼표로 구분', (b) => b.pillTags);
+        pushBlkField(blk.id, 'bodyCopy', 'body', `${pfx} 하단 본문 안내`, '안내 문장', (b) => b.bodyCopy, true);
+      } else if (blk.kind === 'free_visual_media') {
+        pushBlkField(blk.id, 'badgeText', 'kicker', `${pfx} 상단 배지`, 'VISUAL FOCUS', (b) => b.badgeText);
+        pushBlkField(blk.id, 'modelCode', 'model', `${pfx} 모델코드`, 'WD25DB8995BZ', (b) => b.modelCode);
+        pushBlkField(blk.id, 'headline', 'headline', `${pfx} 비주얼 메인 제목`, '메인 제목', (b) => b.headline);
+        pushBlkField(blk.id, 'caption', 'body', `${pfx} 비주얼 설명`, '보조 설명', (b) => b.caption, true);
+        pushBlkField(blk.id, 'specPills', 'subhead', `${pfx} 핵심 스펙 칩`, '쉼표로 구분', (b) => b.specPills);
       } else if (blk.kind === 'footer_wayfinding') {
         pushBlkField(blk.id, 'badgeText', 'kicker', `${pfx} 안내 배지`, '상담 안내', (b) => b.badgeText);
         pushBlkField(blk.id, 'calloutText', 'footer', `${pfx} 행동 유도 멘트`, '안내 문구', (b) => b.calloutText);
