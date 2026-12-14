@@ -66,11 +66,13 @@ import {
   formatWonToManwonStr,
   resolvePrimaryCategoryForSpec,
   STORE_POP_HI_PLUS_PLANS,
+  CustomPopTemplateDef,
   StorePopFormat,
   StorePopSpec,
   syncPackageSubAutoFields,
 } from './storePopStudioConfig';
 import {
+  doesCustomTemplateMatchCategory,
   getAllowedFormatsForCategory,
   getCategoryMeta,
   getOrderedTextFieldsForSpec,
@@ -778,6 +780,7 @@ export const StorePopWizardStep3: React.FC<StorePopWizardStep3Props> = ({
 export interface StorePopWizardStep4Props {
   spec: StorePopSpec;
   setSpec: React.Dispatch<React.SetStateAction<StorePopSpec>>;
+  customTemplates?: CustomPopTemplateDef[];
   selectedFreeTextId: string | null;
   setSelectedFreeTextId: React.Dispatch<React.SetStateAction<string | null>>;
   notify: (msg: string) => void;
@@ -786,6 +789,7 @@ export interface StorePopWizardStep4Props {
 export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
   spec,
   setSpec,
+  customTemplates = [],
   selectedFreeTextId,
   setSelectedFreeTextId,
   notify,
@@ -1451,6 +1455,19 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                         <option value="H">스타일 8 · 스트리트 테이프 & 썬더윙</option>
                         <option value="I">스타일 9 · 로얄 골드윙 & 왁스실링</option>
                         <option value="J">스타일 10 · 3D 무지개 아치 웨이브</option>
+                        {customTemplates.filter((ct) =>
+                          doesCustomTemplateMatchCategory(ct, 'cutting')
+                        ).length > 0 && (
+                          <optgroup label="★ 내가 창조한 AI 투명 다이컷 시안">
+                            {customTemplates
+                              .filter((ct) => doesCustomTemplateMatchCategory(ct, 'cutting'))
+                              .map((ct) => (
+                                <option key={ct.id} value={ct.id}>
+                                  ★ AI 창조 · {ct.title}
+                                </option>
+                              ))}
+                          </optgroup>
+                        )}
                       </select>
                     </div>
                     <div>
@@ -1973,6 +1990,7 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
    ═══════════════════════════════════════════════════════════════════════════ */
 export interface StorePopWizardStep5Props {
   spec: StorePopSpec;
+  customTemplates?: CustomPopTemplateDef[];
   setSpec: React.Dispatch<React.SetStateAction<StorePopSpec>>;
   queueCount: number;
   isExporting: boolean;
@@ -1988,6 +2006,7 @@ export interface StorePopWizardStep5Props {
 
 export const StorePopWizardStep5: React.FC<StorePopWizardStep5Props> = ({
   spec,
+  customTemplates = [],
   setSpec,
   queueCount,
   isExporting,
@@ -2137,7 +2156,7 @@ export const StorePopWizardStep5: React.FC<StorePopWizardStep5Props> = ({
               </button>
             </div>
 
-            {isFreeformExplainFrame(spec.solutionVariant) && (
+            {(isFreeformExplainFrame(spec.solutionVariant) || Boolean(spec.solutionVariant?.startsWith('custom_') && customTemplates.find((c) => c.id === spec.solutionVariant)?.explainMeta?.isDieCutCanvas)) && (
               <div className="pt-1.5 border-t border-[#CBD5E1] dark:border-slate-700 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[10.5px] font-black text-[#E60012]">

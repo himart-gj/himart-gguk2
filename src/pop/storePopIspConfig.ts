@@ -622,7 +622,8 @@ export type CuttingPopStyleCode =
   | 'G'
   | 'H'
   | 'I'
-  | 'J';
+  | 'J'
+  | `custom_${string}`;
 
 export interface CuttingBadgeItem {
   id: string;

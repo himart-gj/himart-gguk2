@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { DisplayCatalogEntry } from './displayTypes';
 import {
+  CustomExplainCardStyle,
   CustomPopTemplateDef,
   resolvePrimaryCategoryForSpec,
   StorePopMasterKind,
@@ -43,6 +44,11 @@ export interface StorePopLeftSidebarProps {
   onRedo: () => void;
   customTemplates: CustomPopTemplateDef[];
   onToggleCustomMask: (tplId: string, nextMask: boolean) => void;
+  onOpenAiDesignCreator?: () => void;
+  onUpdateCustomExplainCardStyle?: (
+    templateId: string,
+    cardStyle: CustomExplainCardStyle
+  ) => void;
   excelCatalog: DisplayCatalogEntry[];
   showStoreCfg: boolean;
   setShowStoreCfg: React.Dispatch<React.SetStateAction<boolean>>;
@@ -97,6 +103,10 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
   canRedo,
   onUndo,
   onRedo,
+  customTemplates,
+  onToggleCustomMask,
+  onOpenAiDesignCreator,
+  onUpdateCustomExplainCardStyle,
   showStoreCfg,
   setShowStoreCfg,
   modelQuery,
@@ -366,6 +376,10 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
           <StorePopWizardStep1
             spec={spec}
             setSpec={setSpec}
+            customTemplates={customTemplates}
+            onToggleCustomMask={onToggleCustomMask}
+            onOpenAiDesignCreator={onOpenAiDesignCreator}
+            onUpdateCustomExplainCardStyle={onUpdateCustomExplainCardStyle}
             workingDeletedDesignIds={workingDeletedDesignIds}
             savedDeletedDesignIds={savedDeletedDesignIds}
             onDeleteDesignOption={onDeleteDesignOption}
@@ -406,6 +420,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
           <StorePopWizardStep4
             spec={spec}
             setSpec={setSpec}
+            customTemplates={customTemplates}
             selectedFreeTextId={selectedFreeTextId}
             setSelectedFreeTextId={setSelectedFreeTextId}
             notify={notify}
@@ -416,6 +431,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
           <StorePopWizardStep5
             spec={spec}
             setSpec={setSpec}
+            customTemplates={customTemplates}
             queueCount={queueCount}
             isExporting={isExporting}
             onAddCurrentToQueue={onAddCurrentToQueue}

@@ -143,9 +143,55 @@ export interface CustomPopFieldZone {
   fontScale?: number;
 }
 
+export type CustomPopRenderKind = 'main_poster' | 'cutting_diecut' | 'explain_canvas';
+
+export interface CustomCuttingDieCutMeta {
+  /** viewBox "0 0 460 368" 좌표계에서 추출된 외곽 다이컷 SVG path (`✂ 오림 점선` + 흰색 스티커 코팅 여백용) */
+  cutlineSvgPath: string;
+  marginStrokePx?: number;
+  kickerCenterY?: number;
+  heroCenterY?: number;
+  subCenterY?: number;
+  heroTextColor?: string;
+  heroStrokeColor?: string;
+  ribbonBgColor?: string;
+  ribbonTextColor?: string;
+}
+
+export type CustomExplainCardStyle =
+  | 'glass_light'
+  | 'glass_dark'
+  | 'sticker_white'
+  | 'floating_clean';
+
+export interface CustomExplainCanvasZone {
+  slotIndex: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rotateDeg?: number;
+  cardStyle?: CustomExplainCardStyle;
+  accentColor?: string;
+}
+
+export interface CustomExplainCanvasMeta {
+  blockZones: CustomExplainCanvasZone[];
+  /** 자유 다이컷 보드일 때 viewBox "0 0 1000 1000" 정규화 외곽 다이컷 SVG path */
+  outerCutlinePath1000?: string;
+  isDieCutCanvas?: boolean;
+  defaultCardStyle?: CustomExplainCardStyle;
+}
+
 export interface CustomPopTemplateDef {
   id: `custom_${string}`;
   tpl: StorePopMasterKind;
+  renderKind?: CustomPopRenderKind;
+  targetCategories?: PopPrimaryCategory[];
+  aiPromptUsed?: string;
+  aiModelUsed?: string;
+  cuttingMeta?: CustomCuttingDieCutMeta;
+  explainMeta?: CustomExplainCanvasMeta;
   title: string;
   badge: string;
   desc: string;

@@ -52,6 +52,7 @@ import {
 getAllowedFormatsForCategory,
 getCategoryMeta,
 getDesignsForPrimaryCategory,
+getMergedDesignsForPrimaryCategory,
 getWizardStepsForCategory,
 PopWizardStepKey,
 } from './storePopWizardConfig';
@@ -71,6 +72,7 @@ getCachedCustomTemplates,
 hydrateCustomTemplates,
 updateCustomPopTemplate,
 } from './storePopCustomTemplateEngine';
+import StorePopAiDesignCreatorModal from './StorePopAiDesignCreatorModal';
 import StorePopDesignWizardModal from './StorePopDesignWizardModal';
 import StorePopFormatModal from './StorePopFormatModal';
 import StorePopLeftSidebar from './StorePopLeftSidebar';
@@ -82,6 +84,8 @@ createDefaultStorePopSpec,
   StorePopFormat,
   isValidHigherBasePrice,
   stripPriceTokensFromSpecText,
+CustomExplainCanvasZone,
+CustomExplainCardStyle,
 CustomFieldRole,
 CustomPopFieldZone,
 CustomPopTemplateDef,
@@ -376,6 +380,7 @@ const [hubMood, setHubMood] = useState<PopInteriorMood>(() => spec.colorConfig?.
 const [activeCornerRule, setActiveCornerRule] = useState<string | null>(null);
 const [wizardTheme, setWizardTheme] = useState<StorePopMasterKind | null>(null);
 const [isFormatModalOpen, setIsFormatModalOpen] = useState<boolean>(false);
+const [isAiCreatorOpen, setIsAiCreatorOpen] = useState<boolean>(false);
 const [selectedPkgItemId, setSelectedPkgItemId] = useState<string | null>(null);
 const [modelQuery, setModelQuery] = useState<string>('');
 const [pkgModelInput, setPkgModelInput] = useState<string>('');
@@ -496,7 +501,7 @@ setToast((prev) => (prev === msg ? null : prev));
 const handleDeleteDesignOption = useCallback(
 (designId: string) => {
 const cat = resolvePrimaryCategoryForSpec(spec);
-const catDesigns = getDesignsForPrimaryCategory(cat);
+const catDesigns = getMergedDesignsForPrimaryCategory(cat, customTemplates);
 const visibleNow = catDesigns.filter((d) => !workingDeletedDesignIds.includes(d.id));
 if (visibleNow.length <= 1) {
 notify('이 유형에서 최소 1개의 시안은 남겨두어야 합니다.');
@@ -528,10 +533,18 @@ primaryCategory: cat, fmt: nextFmt,
 });
 }
 }
-notify('시안을 삭제했습니다. [기본으로 저장] 시 기본값으로 고정되며, 저장 전 [복원] 시 되돌아갑니다.');
+notify('시안을 목록에서 제외했습니다. [기본으로 저장] 시 고정되며, [AI로 새 시안 창조 → 보관함]에서 영구 삭제·재적용할 수 있습니다.');
 },
-[spec, workingDeletedDesignIds, notify, setSpec]
+[spec, customTemplates, workingDeletedDesignIds, notify, setSpec]
 );
+const handleUnhideDesignId = useCallback((designId: string) => {
+setWorkingDeletedDesignIds((prev) => prev.filter((x) => x !== designId));
+setSavedDeletedDesignIds((prev) => {
+const next = prev.filter((x) => x !== designId);
+saveDeletedDesignIdsAsDefault(next);
+return next;
+});
+}, []);
 const handleSaveDesignListAsDefault = useCallback(() => {
 const persisted = saveDeletedDesignIdsAsDefault(workingDeletedDesignIds);
 setSavedDeletedDesignIds(persisted);
@@ -546,7 +559,7 @@ const handleFactoryRestoreDesigns = useCallback(
 (onlyCurrentCategory = false) => {
 if (onlyCurrentCategory) {
 const catIds = new Set(
-getDesignsForPrimaryCategory(resolvePrimaryCategoryForSpec(spec)).map((d) => d.id)
+getMergedDesignsForPrimaryCategory(resolvePrimaryCategoryForSpec(spec), customTemplates).map((d) => d.id)
 );
 const nextList = savedDeletedDesignIds.filter((id) => !catIds.has(id));
 const persisted = saveDeletedDesignIdsAsDefault(nextList);
@@ -572,7 +585,7 @@ saveHiddenBuiltinVariants(emptyHidden);
 setHiddenVariants(emptyHidden);
 notify('모든 기본 시안과 신규 파격 시안 전체를 초기 상태로 되살렸습니다.');
 },
-[spec, savedDeletedDesignIds, notify]
+[spec, customTemplates, savedDeletedDesignIds, notify]
 );
 const updatePopSplitPct = useCallback((nextRaw: number) => {
 const clamped = Math.max(18, Math.min(55, Math.round(nextRaw * 10) / 10));
@@ -1080,6 +1093,56 @@ void updateCustomPopTemplate(tplId, (prev) => ({
 maskSampleText: nextMask,
 }));
 }, []);
+const handleUpdateCustomExplainZone = useCallback(
+(tplId: string, slotIndex: number, patch: Partial<CustomExplainCanvasZone>) => {
+void updateCustomPopTemplate(tplId, (prev) => {
+if (!prev.explainMeta) return prev;
+const existing = prev.explainMeta.blockZones || [];
+const hasSlot = existing.some((z) => z.slotIndex === slotIndex);
+const nextZones: CustomExplainCanvasZone[] = hasSlot
+? existing.map((z) => (z.slotIndex === slotIndex ? { ...z, ...patch } : z))
+: [
+...existing,
+{
+slotIndex,
+x: 0.08,
+y: 0.18,
+w: 0.84,
+h: 0.16,
+rotateDeg: 0,
+...patch,
+},
+];
+return {
+...prev,
+explainMeta: {
+...prev.explainMeta,
+blockZones: nextZones,
+},
+};
+});
+},
+[]
+);
+const handleUpdateCustomExplainCardStyle = useCallback(
+(tplId: string, cardStyle: CustomExplainCardStyle) => {
+void updateCustomPopTemplate(tplId, (prev) => {
+if (!prev.explainMeta) return prev;
+return {
+...prev,
+explainMeta: {
+...prev.explainMeta,
+defaultCardStyle: cardStyle,
+blockZones: (prev.explainMeta.blockZones || []).map((z) => ({
+...z,
+cardStyle,
+})),
+},
+};
+});
+},
+[]
+);
 const handleHideBuiltinVariant = useCallback(
 (kind: StorePopMasterKind, v: BuiltinVariantKind) => {
 setHiddenVariants((prev) => {
@@ -2264,6 +2327,8 @@ onUndo={handleUndo}
 onRedo={handleRedo}
 customTemplates={customTemplates}
 onToggleCustomMask={handleToggleCustomMask}
+onOpenAiDesignCreator={() => setIsAiCreatorOpen(true)}
+onUpdateCustomExplainCardStyle={handleUpdateCustomExplainCardStyle}
 excelCatalog={excelCatalog}
 showStoreCfg={showStoreCfg}
 setShowStoreCfg={setShowStoreCfg}
@@ -2552,6 +2617,7 @@ className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover
                   }));
                 }}
                 onUpdateCustomZoneRect={handleUpdateCustomZoneRect}
+                onUpdateCustomExplainZone={handleUpdateCustomExplainZone}
                 onInlineEdit={handleInlineEdit}
               />
             </div>
@@ -2696,6 +2762,16 @@ forceWide={offscreenStageJob.forceWide ? true : undefined}
 />
 </div>
 )}
+<StorePopAiDesignCreatorModal
+isOpen={isAiCreatorOpen}
+onClose={() => setIsAiCreatorOpen(false)}
+spec={spec}
+setSpec={setSpec}
+customTemplates={customTemplates}
+workingDeletedDesignIds={workingDeletedDesignIds}
+onUnhideDesignId={handleUnhideDesignId}
+notify={notify}
+/>
 <StorePopDesignWizardModal
 isOpen={wizardTheme !== null}
 themeKind={wizardTheme}

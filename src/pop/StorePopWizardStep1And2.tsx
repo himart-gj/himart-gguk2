@@ -50,6 +50,8 @@ import {
   applyThemeVariantMonthPreset,
   areDeletedDesignListsEqual,
   computeAutoPackageStageLayout,
+  CustomExplainCardStyle,
+  CustomPopTemplateDef,
   cutoutUploadedFile,
   estimateApplianceBaseWidth,
   getActiveVariantForSpec,
@@ -67,6 +69,7 @@ import {
   getAllowedFormatsForCategory,
   getDesignsForPrimaryCategory,
   getManualColorSlotsForSpec,
+  getMergedDesignsForPrimaryCategory,
   isHandwritingDockVariant,
 } from './storePopWizardConfig';
 
@@ -88,6 +91,13 @@ const QUICK_COLOR_SWATCHES = [
 export interface StorePopWizardStep1Props {
   spec: StorePopSpec;
   setSpec: React.Dispatch<React.SetStateAction<StorePopSpec>>;
+  customTemplates?: CustomPopTemplateDef[];
+  onToggleCustomMask?: (tplId: string, nextMask: boolean) => void;
+  onOpenAiDesignCreator?: () => void;
+  onUpdateCustomExplainCardStyle?: (
+    templateId: string,
+    cardStyle: CustomExplainCardStyle
+  ) => void;
   workingDeletedDesignIds?: string[];
   savedDeletedDesignIds?: string[];
   onDeleteDesignOption?: (designId: string) => void;
@@ -100,6 +110,10 @@ export interface StorePopWizardStep1Props {
 export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
   spec,
   setSpec,
+  customTemplates = [],
+  onToggleCustomMask,
+  onOpenAiDesignCreator,
+  onUpdateCustomExplainCardStyle,
   workingDeletedDesignIds = [],
   savedDeletedDesignIds = [],
   onDeleteDesignOption,
@@ -109,7 +123,7 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
   notify,
 }) => {
   const activeCat = resolvePrimaryCategoryForSpec(spec);
-  const allCatDesigns = getDesignsForPrimaryCategory(activeCat);
+  const allCatDesigns = getMergedDesignsForPrimaryCategory(activeCat, customTemplates);
   const filteredDesigns = allCatDesigns.filter((d) => !workingDeletedDesignIds.includes(d.id));
   const designs = filteredDesigns.length > 0 ? filteredDesigns : [allCatDesigns[0]];
   const deletedInCurCatCount = allCatDesigns.length - designs.length;
@@ -135,7 +149,7 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
   };
 
   const handleSelectPrimaryCategory = (nextCat: PopPrimaryCategory) => {
-    const rawCatDesigns = getDesignsForPrimaryCategory(nextCat);
+    const rawCatDesigns = getMergedDesignsForPrimaryCategory(nextCat, customTemplates);
     const visCatDesigns = rawCatDesigns.filter((d) => !workingDeletedDesignIds.includes(d.id));
     const catDesigns = visCatDesigns.length > 0 ? visCatDesigns : rawCatDesigns;
     const currentStillValid = catDesigns.find(
@@ -364,7 +378,20 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
 
       {/* 2. 설명형일 때는 AI 황금비율 블록 조립 + 참고사진 비전 역설계 패널 발동 / 그 외 유형은 디자인 시안 선택 */}
       {activeCat === 'explain' ? (
-        <StorePopExplainStep1Director spec={spec} setSpec={setSpec} notify={notify} />
+        <StorePopExplainStep1Director
+          spec={spec}
+          setSpec={setSpec}
+          customTemplates={customTemplates}
+          workingDeletedDesignIds={workingDeletedDesignIds}
+          savedDeletedDesignIds={savedDeletedDesignIds}
+          onDeleteDesignOption={onDeleteDesignOption}
+          onSaveDesignListAsDefault={onSaveDesignListAsDefault}
+          onRevertUnsavedDesignList={onRevertUnsavedDesignList}
+          onFactoryRestoreDesigns={onFactoryRestoreDesigns}
+          onOpenAiDesignCreator={onOpenAiDesignCreator}
+          onUpdateCustomExplainCardStyle={onUpdateCustomExplainCardStyle}
+          notify={notify}
+        />
       ) : (
       <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-1.5 flex-wrap">
@@ -372,6 +399,16 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
             ② POP 디자인 시안 ({designs.length}종)
           </span>
           <div className="flex items-center gap-1 flex-wrap">
+            {onOpenAiDesignCreator && (
+              <button
+                type="button"
+                onClick={onOpenAiDesignCreator}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#E60012] to-[#7C3AED] text-white text-[10.5px] font-black shadow-2xs cursor-pointer hover:opacity-95"
+              >
+                <Plus className="w-3 h-3" />
+                <span>AI로 새 시안 창조</span>
+              </button>
+            )}
             {hasUnsavedDesignDeletes && (
               <>
                 <button
@@ -477,6 +514,56 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
             </div>
           );
         })}
+
+        {/* 1단계 시안 목록 하단 상시 [+ AI로 새 시안 창조] 직관 카드 */}
+        {onOpenAiDesignCreator && (
+          <button
+            type="button"
+            onClick={onOpenAiDesignCreator}
+            className="w-full p-2.5 rounded-xl border-2 border-dashed border-[#A855F7] dark:border-purple-500 bg-gradient-to-r from-[#FAF5FF] via-[#FFF1F2] to-[#EFF6FF] dark:from-purple-950/40 dark:to-blue-950/30 hover:border-[#E60012] text-left transition cursor-pointer flex items-center justify-between gap-2"
+          >
+            <div className="min-w-0">
+              <div className="text-[10.5px] font-black text-[#E60012] flex items-center gap-1">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>나노 바나나 AI 시안 창조 · 보관함</span>
+              </div>
+              <div className="text-xs font-black text-[#191F28] dark:text-white mt-0.5 truncate">
+                + AI로 새 시안 창조 (내 시안 목록에 영구 추가·삭제·$0 재사용)
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-lg bg-[#191F28] text-[#FACC15] text-[10.5px] font-black shrink-0">
+              시안 창조 →
+            </span>
+          </button>
+        )}
+
+        {/* AI·커스텀 메인 포스터 시안 적용 중일 때: 드래그 안내 및 배경 샘플글자 마스킹 토글 */}
+        {activeVar.startsWith('custom_') &&
+          activeCat !== 'cutting' &&
+          (() => {
+            const curCt = customTemplates.find((c) => c.id === activeVar);
+            if (!curCt) return null;
+            return (
+              <div className="p-2 rounded-xl bg-[#FAF5FF] dark:bg-purple-950/30 border border-[#D8B4FE] dark:border-purple-700/60 flex items-center justify-between gap-2 flex-wrap">
+                <span className="text-[10.5px] font-extrabold text-[#581C87] dark:text-purple-200">
+                  ★ <b>{curCt.title}</b> 적용 중 · 우측 미리보기에서 <b>[✥ 이동]</b>으로 영역 위치 조절 가능
+                </span>
+                {onToggleCustomMask && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleCustomMask(curCt.id, !curCt.maskSampleText)}
+                    className={`px-2 py-0.5 rounded-lg text-[10px] font-black border cursor-pointer ${
+                      curCt.maskSampleText
+                        ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
+                        : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#CBD5E1]'
+                    }`}
+                  >
+                    배경 샘플글자 가림 {curCt.maskSampleText ? 'ON' : 'OFF'}
+                  </button>
+                )}
+              </div>
+            );
+          })()}
 
         {/* 손글씨 특가 선택 시 인쇄 마카 / 코팅 수기용 빈칸 1초 전환 (B, C, D, E 전원 지원) */}
         {spec.tpl === 'dock_hand' && isHandwritingDockVariant(spec.dockHandVariant) && (

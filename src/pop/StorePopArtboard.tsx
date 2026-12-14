@@ -11,6 +11,7 @@ import {
   PopSectorKey,
 } from './storePopPaletteAndTypo';
 import {
+  CustomExplainCanvasZone,
   CustomFieldRole,
   CustomPopFieldZone,
   CustomPopTemplateDef,
@@ -78,6 +79,11 @@ export interface StorePopArtboardProps {
     templateId: string,
     role: CustomFieldRole,
     patch: Partial<CustomPopFieldZone>
+  ) => void;
+  onUpdateCustomExplainZone?: (
+    templateId: string,
+    slotIndex: number,
+    patch: Partial<CustomExplainCanvasZone>
   ) => void;
   onInlineEdit?: (
     section: EditableSpecSection,
@@ -154,6 +160,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
   onSelectFreeText,
   onUpdateFreeTextBox,
   onUpdateCustomZoneRect,
+  onUpdateCustomExplainZone,
   onInlineEdit,
 }) => {
   const spec = sanitizeSpecBasePricesForRender(rawSpec);
@@ -731,11 +738,29 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
   };
 
   const renderInnerArtboard = () => {
+    const pool = customTemplates || getCachedCustomTemplates();
     const activeVariant = getActiveVariantForSpec(normalizedSpec);
     if (!isBuiltinVariant(activeVariant)) {
-      const pool = customTemplates || getCachedCustomTemplates();
       const matchedCustom = pool.find((c) => c.id === activeVariant);
       if (matchedCustom) {
+        if (
+          normalizedTpl === 'edge_cutting' ||
+          matchedCustom.renderKind === 'cutting_diecut'
+        ) {
+          return <StorePopArtboardCutting ctx={sharedCtx} customTemplates={pool} />;
+        }
+        if (
+          normalizedTpl === 'solution_exp' ||
+          matchedCustom.renderKind === 'explain_canvas'
+        ) {
+          return (
+            <StorePopArtboardSolution
+              ctx={sharedCtx}
+              customTemplate={matchedCustom}
+              onUpdateCustomExplainZone={onUpdateCustomExplainZone}
+            />
+          );
+        }
         return (
           <StorePopArtboardCustom
             ctx={sharedCtx}
@@ -753,7 +778,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
       return <StorePopArtboardCompare ctx={sharedCtx} />;
     }
     if (normalizedTpl === 'edge_cutting') {
-      return <StorePopArtboardCutting ctx={sharedCtx} />;
+      return <StorePopArtboardCutting ctx={sharedCtx} customTemplates={pool} />;
     }
     if (normalizedTpl === 'solution_exp') {
       return <StorePopArtboardSolution ctx={sharedCtx} />;
