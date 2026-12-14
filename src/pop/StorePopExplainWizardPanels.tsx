@@ -45,7 +45,13 @@ import {
   POP_FONT_CATALOG,
   PopFontFamilyId,
 } from './storePopPaletteAndTypo';
-import { cutoutUploadedFile, StorePopSpec } from './storePopStudioConfig';
+import {
+  CustomExplainCardStyle,
+  CustomPopTemplateDef,
+  cutoutUploadedFile,
+  StorePopSpec,
+} from './storePopStudioConfig';
+import { doesCustomTemplateMatchCategory } from './storePopWizardConfig';
 
 const EXPLAIN_MASTER_FRAMES: ReadonlyArray<{
   code: ExplainMasterFrameCode;
@@ -151,8 +157,33 @@ const IconSelectDropdown: React.FC<{
 export const StorePopExplainStep1Director: React.FC<{
   spec: StorePopSpec;
   setSpec: React.Dispatch<React.SetStateAction<StorePopSpec>>;
+  customTemplates?: CustomPopTemplateDef[];
+  workingDeletedDesignIds?: string[];
+  savedDeletedDesignIds?: string[];
+  onDeleteDesignOption?: (designId: string) => void;
+  onSaveDesignListAsDefault?: () => void;
+  onRevertUnsavedDesignList?: () => void;
+  onFactoryRestoreDesigns?: (onlyCurrentCategory?: boolean) => void;
+  onOpenAiDesignCreator?: () => void;
+  onUpdateCustomExplainCardStyle?: (
+    templateId: string,
+    cardStyle: CustomExplainCardStyle
+  ) => void;
   notify: (msg: string) => void;
-}> = ({ spec, setSpec, notify }) => {
+}> = ({
+  spec,
+  setSpec,
+  customTemplates = [],
+  workingDeletedDesignIds = [],
+  savedDeletedDesignIds = [],
+  onDeleteDesignOption,
+  onSaveDesignListAsDefault,
+  onRevertUnsavedDesignList,
+  onFactoryRestoreDesigns,
+  onOpenAiDesignCreator,
+  onUpdateCustomExplainCardStyle,
+  notify,
+}) => {
   const [promptInput, setPromptInput] = useState<string>(
     spec.solution.aiPrompt || ''
   );
@@ -161,17 +192,32 @@ export const StorePopExplainStep1Director: React.FC<{
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const rawSolutionVar = spec.solutionVariant || 'A';
+  const isCustomExplainActive = rawSolutionVar.startsWith('custom_');
   const curFrame: ExplainMasterFrameCode =
-    spec.solutionVariant === 'B' ||
-    spec.solutionVariant === 'C' ||
-    spec.solutionVariant === 'D' ||
-    spec.solutionVariant === 'E' ||
-    spec.solutionVariant === 'F' ||
-    spec.solutionVariant === 'G' ||
-    spec.solutionVariant === 'H'
-      ? spec.solutionVariant
+    rawSolutionVar === 'B' ||
+    rawSolutionVar === 'C' ||
+    rawSolutionVar === 'D' ||
+    rawSolutionVar === 'E' ||
+    rawSolutionVar === 'F' ||
+    rawSolutionVar === 'G' ||
+    rawSolutionVar === 'H'
+      ? rawSolutionVar
       : 'A';
-  const isCurFreeform = isFreeformExplainFrame(curFrame);
+  const isCurFreeform = !isCustomExplainActive && isFreeformExplainFrame(curFrame);
+  const explainCustomAll = customTemplates.filter((ct) =>
+    doesCustomTemplateMatchCategory(ct, 'explain')
+  );
+  const explainCustomVisible = explainCustomAll.filter(
+    (ct) => !workingDeletedDesignIds.includes(`custom::${ct.id}`)
+  );
+  const hiddenExplainCustomCount = explainCustomAll.length - explainCustomVisible.length;
+  const activeCustomExplainTpl = isCustomExplainActive
+    ? explainCustomAll.find((ct) => ct.id === rawSolutionVar) || null
+    : null;
+  const hasUnsavedExplainDeletes =
+    workingDeletedDesignIds.length !== savedDeletedDesignIds.length ||
+    workingDeletedDesignIds.some((id) => !savedDeletedDesignIds.includes(id));
 
   const curRefMode: ExplainReferenceMode =
     spec.solution.referenceMode || 'reconstruct';
@@ -273,14 +319,21 @@ export const StorePopExplainStep1Director: React.FC<{
 
   return (
     <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-3">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
+      <div className="flex items-center justify-between gap-1.5 flex-wrap">
         <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#191F28] dark:text-white">
           <Sparkles className="w-3.5 h-3.5 text-[#E60012]" />
-          <span>② AI 황금비율 블록 조립 & 참고사진 역설계</span>
+          <span>② AI 황금비율 조립 & 자유 시안 창조</span>
         </span>
-        <span className="px-2 py-0.5 rounded-md bg-[#EFF6FF] dark:bg-blue-500/20 text-[#1B64DA] dark:text-blue-300 text-[10px] font-black">
-          고정 시안 ZERO · 자유 레고 조립
-        </span>
+        {onOpenAiDesignCreator && (
+          <button
+            type="button"
+            onClick={onOpenAiDesignCreator}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#E60012] to-[#7C3AED] text-white text-[10.5px] font-black shadow-2xs cursor-pointer hover:opacity-95"
+          >
+            <Plus className="w-3 h-3" />
+            <span>AI로 새 시안 창조</span>
+          </button>
+        )}
       </div>
 
       {/* 1. 자연어 지시어 입력창 */}
@@ -520,7 +573,7 @@ export const StorePopExplainStep1Director: React.FC<{
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {EXPLAIN_MASTER_FRAMES.filter((f) => f.group === 'standard').map((fr) => {
-              const selected = curFrame === fr.code;
+              const selected = !isCustomExplainActive && curFrame === fr.code;
               return (
                 <button
                   key={fr.code}
@@ -572,7 +625,7 @@ export const StorePopExplainStep1Director: React.FC<{
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {EXPLAIN_MASTER_FRAMES.filter((f) => f.group === 'freeform').map((fr) => {
-              const selected = curFrame === fr.code;
+              const selected = !isCustomExplainActive && curFrame === fr.code;
               return (
                 <button
                   key={fr.code}
@@ -746,6 +799,193 @@ export const StorePopExplainStep1Director: React.FC<{
                 }
                 className="w-full accent-[#E60012] cursor-pointer"
               />
+            </div>
+          </div>
+        )}
+
+        {/* ③ 나노 바나나 AI 완전 자유 캔버스 · 다이컷 시안 목록 + [+ AI로 새 시안 창조] */}
+        <div className="space-y-1.5 pt-1.5 border-t border-dashed border-[#CBD5E1] dark:border-slate-700">
+          <div className="flex items-center justify-between gap-1 flex-wrap">
+            <span className="text-[11px] font-black text-[#6D28D9] dark:text-purple-300">
+              ③ 내가 창조한 AI 자유 캔버스 시안 ({explainCustomVisible.length}종)
+            </span>
+            <div className="flex items-center gap-1">
+              {hasUnsavedExplainDeletes && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onSaveDesignListAsDefault?.()}
+                    className="px-2 py-0.5 rounded bg-[#1B64DA] text-white text-[10px] font-black cursor-pointer"
+                  >
+                    기본으로 저장
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRevertUnsavedDesignList?.()}
+                    className="px-2 py-0.5 rounded bg-[#F2F4F6] dark:bg-slate-800 border border-[#CBD5E1] text-[10px] font-black cursor-pointer"
+                  >
+                    복원
+                  </button>
+                </>
+              )}
+              {hiddenExplainCustomCount > 0 && onFactoryRestoreDesigns && (
+                <button
+                  type="button"
+                  onClick={() => onFactoryRestoreDesigns(true)}
+                  className="px-2 py-0.5 rounded bg-[#FFF1F2] border border-[#FECDD3] text-[#E60012] text-[10px] font-black cursor-pointer"
+                >
+                  숨김 복원 (+{hiddenExplainCustomCount})
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            {explainCustomVisible.map((ct) => {
+              const selected = rawSolutionVar === ct.id;
+              const isDie = Boolean(ct.explainMeta?.isDieCutCanvas);
+              return (
+                <div key={ct.id} className="relative group">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSpec((prev) => ({
+                        ...prev,
+                        tpl: 'solution_exp',
+                        solutionVariant: ct.id,
+                      }))
+                    }
+                    className={`w-full h-full p-2 pr-6 rounded-xl border text-left transition cursor-pointer ${
+                      selected
+                        ? 'bg-gradient-to-br from-[#6D28D9] to-[#191F28] text-white border-[#6D28D9] shadow-xs'
+                        : 'bg-[#FAF5FF] dark:bg-purple-950/30 text-[#191F28] dark:text-slate-100 border-[#D8B4FE] dark:border-purple-700/60 hover:border-[#6D28D9]'
+                    }`}
+                  >
+                    <div
+                      className={`text-[9.5px] font-black mb-0.5 truncate ${
+                        selected ? 'text-[#FACC15]' : 'text-[#6D28D9] dark:text-purple-300'
+                      }`}
+                    >
+                      {isDie ? '★ AI 자유다이컷 ✂' : '★ AI 자유캔버스'}
+                    </div>
+                    <div className="text-[11.5px] font-black leading-tight truncate">
+                      {ct.title}
+                    </div>
+                    <div
+                      className={`text-[10px] font-medium leading-tight mt-0.5 line-clamp-2 ${
+                        selected ? 'text-purple-100' : 'text-[#6B7684] dark:text-slate-400'
+                      }`}
+                    >
+                      {isDie
+                        ? '투명 조형 보드 + 자동 ✂ 오림점선 + 자유 이동 블록'
+                        : '나노 바나나 전면 아트워크 + 자유 이동·편집 블록'}
+                    </div>
+                  </button>
+                  {onDeleteDesignOption && (
+                    <button
+                      type="button"
+                      title="이 시안을 목록에서 숨김/삭제 (보관함에서 언제든 복원·영구삭제 가능)"
+                      aria-label={`${ct.title} 시안 삭제`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteDesignOption(`custom::${ct.id}`);
+                      }}
+                      className={`absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-black transition cursor-pointer ${
+                        selected
+                          ? 'text-white/75 hover:text-white hover:bg-white/20'
+                          : 'text-slate-400 hover:text-[#E60012] hover:bg-rose-50'
+                      }`}
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+
+            {onOpenAiDesignCreator && (
+              <button
+                type="button"
+                onClick={onOpenAiDesignCreator}
+                className="p-2.5 rounded-xl border-2 border-dashed border-[#A855F7] dark:border-purple-500 bg-gradient-to-br from-[#FAF5FF] to-[#FFF1F2] dark:from-purple-950/40 dark:to-rose-950/30 hover:border-[#E60012] text-left transition cursor-pointer flex flex-col justify-center"
+              >
+                <div className="inline-flex items-center gap-1 text-[10px] font-black text-[#E60012]">
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>나노 바나나 AI 스튜디오</span>
+                </div>
+                <div className="text-xs font-black text-[#191F28] dark:text-white mt-0.5">
+                  + AI로 새 시안 창조
+                </div>
+                <div className="text-[10px] font-semibold text-[#6B7684] dark:text-slate-300 leading-tight mt-0.5">
+                  기존 틀 없는 완전 자유 캔버스·다이컷 창조 및 보관함 관리
+                </div>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* AI 자유 캔버스 시안 선택 시: 블록 카드 표면 스타일 4종 + 외곽 칼선 즉시 제어 */}
+        {activeCustomExplainTpl && (
+          <div className="p-2.5 rounded-xl bg-[#FAF5FF] dark:bg-purple-950/35 border border-[#D8B4FE] dark:border-purple-700/60 space-y-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] font-black text-[#581C87] dark:text-purple-200">
+                ✨ AI 자유 캔버스 블록 질감 · 배치 설정
+              </span>
+              {activeCustomExplainTpl.explainMeta?.isDieCutCanvas && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSpec((prev) => ({
+                      ...prev,
+                      solution: {
+                        ...prev.solution,
+                        showDieCutLine: prev.solution.showDieCutLine === false,
+                      },
+                    }))
+                  }
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-black border cursor-pointer ${
+                    spec.solution.showDieCutLine !== false
+                      ? 'bg-[#191F28] text-[#FACC15] border-[#191F28]'
+                      : 'bg-white text-[#6B7684] border-[#CBD5E1]'
+                  }`}
+                >
+                  ✂ 외곽 오림점선 {spec.solution.showDieCutLine !== false ? 'ON' : 'OFF'}
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-1">
+              {(
+                [
+                  { id: 'glass_light', label: '투명 화이트글래스' },
+                  { id: 'sticker_white', label: '입체 팝아트스티커' },
+                  { id: 'glass_dark', label: '다크 홀로그램' },
+                  { id: 'floating_clean', label: '미니멀 플로팅' },
+                ] as Array<{ id: CustomExplainCardStyle; label: string }>
+              ).map((cs) => {
+                const curCs = activeCustomExplainTpl.explainMeta?.defaultCardStyle || 'glass_light';
+                const act = curCs === cs.id;
+                return (
+                  <button
+                    key={cs.id}
+                    type="button"
+                    onClick={() =>
+                      onUpdateCustomExplainCardStyle?.(activeCustomExplainTpl.id, cs.id)
+                    }
+                    className={`py-1.5 px-2 rounded-lg text-[10px] font-black border cursor-pointer ${
+                      act
+                        ? 'bg-[#6D28D9] text-white border-[#6D28D9]'
+                        : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#CBD5E1]'
+                    }`}
+                  >
+                    {cs.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="text-[10px] font-bold text-[#6B21A8] dark:text-purple-200 leading-snug">
+              우측 미리보기에서 각 블록 상단 <b>[✥ 블록 이동]</b>이나 우측 하단 <b>[↘]</b> 핸들을 끌어 위치·크기를 자유롭게 배치할 수 있습니다.
             </div>
           </div>
         )}
