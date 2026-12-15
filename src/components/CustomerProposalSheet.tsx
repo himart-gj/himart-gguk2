@@ -434,7 +434,7 @@ export const SubscriptionMobileViewerBody: React.FC<
           </div>
         )}
 
-        <div className="border-y-2 border-[#111827] dark:border-blue-500 bg-[#FAFAFA] dark:bg-slate-900/70 p-3.5 sm:p-4 space-y-2.5 overflow-hidden">
+        <div className="border-y-2 border-[#111827] dark:border-rose-500 bg-[#FAFAFA] dark:bg-slate-900/70 p-3.5 sm:p-4 space-y-2.5 overflow-hidden">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-extrabold text-[#111827] dark:text-white break-keep">
               {heroLabel}
@@ -457,9 +457,9 @@ export const SubscriptionMobileViewerBody: React.FC<
                       : viewerMonthlyVal >= 100_000
                       ? 'text-[clamp(1.36rem,5.6vw,1.78rem)] tracking-tighter'
                       : 'text-[clamp(1.52rem,6.5vw,1.9rem)] tracking-tight'
-                  } font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap ml-auto leading-tight`}
+                  } font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums whitespace-nowrap ml-auto leading-tight`}
                 >
-                  <span className="font-sans text-[11px] sm:text-xs font-extrabold text-[#1D4ED8] dark:text-blue-300 mr-1.5 align-baseline">
+                  <span className="font-sans text-[11px] sm:text-xs font-extrabold text-[#E60012] dark:text-[#FF4D5A] mr-1.5 align-baseline">
                     체감가
                   </span>
                   {finalSurplus.isSurplusZone ? (
@@ -474,7 +474,7 @@ export const SubscriptionMobileViewerBody: React.FC<
               </div>
 
               {finalSurplus.monthlySurplus > 0 && (
-                <div className="rounded-[4px] bg-[#1D4ED8] text-white px-2.5 py-1.5 text-xs font-bold text-center font-mono tabular-nums break-keep">
+                <div className="rounded-[4px] bg-[#E60012] text-white px-2.5 py-1.5 text-xs font-bold text-center font-mono tabular-nums break-keep">
                   + 매월 {finalSurplus.monthlySurplus.toLocaleString()}원 계좌 초과 입금
                 </div>
               )}
@@ -585,7 +585,7 @@ export const SubscriptionMobileViewerBody: React.FC<
                 {phaseSegments.map((seg) => (
                   <span
                     key={`mob-phase-${seg.key}`}
-                    className="text-xs sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 leading-snug break-keep"
+                    className="text-xs sm:text-sm font-black text-[#E60012] dark:text-[#FF4D5A] leading-snug break-keep"
                   >
                     <span className="text-[11px] font-bold text-[#374151] dark:text-slate-300 mr-1.5">
                       {seg.startMonth}~{seg.endMonth}개월
@@ -602,7 +602,7 @@ export const SubscriptionMobileViewerBody: React.FC<
               <span className="ledger-row-label font-extrabold text-[#111827] dark:text-white">
                 최종 월 체감 구독료
               </span>
-              <span className="ledger-row-value font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+              <span className="ledger-row-value font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums">
                 {finalSurplus.isSurplusZone
                   ? '월 0원'
                   : `월 ${viewerMonthlyVal.toLocaleString()}원`}
@@ -645,7 +645,7 @@ export const SubscriptionMobileViewerBody: React.FC<
               <div className="text-[10px] sm:text-[11px] font-bold text-[#111827] dark:text-slate-200 break-keep leading-tight">
                 120회 만기환급
               </div>
-              <div className="text-[11px] sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 mt-0.5 font-mono tabular-nums break-keep leading-tight">
+              <div className="text-[11px] sm:text-sm font-black text-[#E60012] dark:text-[#FF4D5A] mt-0.5 font-mono tabular-nums break-keep leading-tight">
                 {Math.round(hiPlusSummary.totalMaturityRefund / 10000).toLocaleString()}만원
               </div>
             </div>
@@ -1290,7 +1290,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                   </div>
                 </div>
 
-                <div className="bg-[#F8FAFC] dark:bg-blue-950/25 p-3 sm:p-3.5 flex flex-col justify-between min-w-0 overflow-hidden">
+                <div className="bg-[#F8FAFC] dark:bg-rose-950/25 p-3 sm:p-3.5 flex flex-col justify-between min-w-0 overflow-hidden">
                   <div className="flex items-center justify-between gap-1.5 flex-wrap">
                     <span className="text-[11.5px] font-black text-[#111827] dark:text-white break-keep">
                       ③ 최종 혜택가
@@ -1307,7 +1307,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                         Math.abs(generalSummary.rawNet) >= 10_000_000
                           ? 'text-xl @min-[740px]:text-[1.5rem] tracking-tighter'
                           : 'text-xl @min-[740px]:text-[1.58rem] tracking-tight'
-                      } font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep leading-tight`}
+                      } font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums break-keep leading-tight`}
                     >
                       <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
                     </div>
@@ -1333,7 +1333,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
             <GeneralPriceWaterfallCard
               planData={simState}
               stepBadge="STEP 2"
-              accentTone="blue"
+              accentTone="crimson"
             />
           )}
 
@@ -1366,7 +1366,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                 <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300 shrink-0" />
                 <span>
                   ↳ [위 선지원금 조건] {generalHiPreed.comboLabel || 'Hi프리드'} · 1~150회 별도 납입 후 만기 시 원금{' '}
-                  <strong className="text-[#1D4ED8] dark:text-blue-300 font-black font-mono tabular-nums break-keep">
+                  <strong className="text-[#E60012] dark:text-[#FF4D5A] font-black font-mono tabular-nums break-keep">
                     {generalHiPreed.totalMaturityRefund.toLocaleString()}원 100% 환급
                   </strong>{' '}
                   (미이용 시)
@@ -1452,7 +1452,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
               )}
             </div>
 
-            <div className="border-y-2 border-[#111827] dark:border-blue-500 bg-[#FAFAFA] dark:bg-slate-900/70 p-3.5 sm:p-4 space-y-3 overflow-hidden">
+            <div className="border-y-2 border-[#111827] dark:border-rose-500 bg-[#FAFAFA] dark:bg-slate-900/70 p-3.5 sm:p-4 space-y-3 overflow-hidden">
               {!isQuoteLocked && onSelectSubCompareMode && (effectiveOriginHasPreed || effectiveOriginHasCard) && (
                 <div className="no-print">
                   {effectiveOriginHasPreed && effectiveOriginHasCard ? (
@@ -1568,9 +1568,9 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                             : Math.max(0, subSummary.finalMonthlyFee) >= 100_000
                             ? 'text-2xl sm:text-[2rem] tracking-tighter'
                             : 'text-3xl sm:text-[2.25rem] tracking-tight'
-                        } font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap ml-auto leading-tight`}
+                        } font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums whitespace-nowrap ml-auto leading-tight`}
                       >
-                        <span className="font-sans text-xs sm:text-sm font-extrabold text-[#1D4ED8] dark:text-blue-300 mr-1.5 align-baseline">
+                        <span className="font-sans text-xs sm:text-sm font-extrabold text-[#E60012] dark:text-[#FF4D5A] mr-1.5 align-baseline">
                           체감가
                         </span>
                         {subSurplus.isSurplusZone ? (
@@ -1588,7 +1588,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                     </div>
 
                     {subSurplus.monthlySurplus > 0 && (
-                      <div className="rounded-[4px] bg-[#1D4ED8] text-white px-3 py-1.5 text-xs sm:text-sm font-bold text-center font-mono tabular-nums break-keep">
+                      <div className="rounded-[4px] bg-[#E60012] text-white px-3 py-1.5 text-xs sm:text-sm font-bold text-center font-mono tabular-nums break-keep">
                         + 매월 {subSurplus.monthlySurplus.toLocaleString()}원 고객 계좌 초과 입금
                       </div>
                     )}
@@ -1684,7 +1684,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                             {phaseSegments.map((seg) => (
                               <span
                                 key={`cust-boxa-preed-${seg.key}`}
-                                className="text-xs sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 leading-snug break-keep"
+                                className="text-xs sm:text-sm font-black text-[#E60012] dark:text-[#FF4D5A] leading-snug break-keep"
                               >
                                 <span className="text-[11px] font-bold text-[#374151] dark:text-slate-300 mr-1.5">
                                   {seg.startMonth}~{seg.endMonth}개월
@@ -1701,7 +1701,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                           <span className="ledger-row-label text-xs font-extrabold text-[#111827] dark:text-white">
                             최종 월 체감 구독료
                           </span>
-                          <span className="ledger-row-value text-base sm:text-lg font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+                          <span className="ledger-row-value text-base sm:text-lg font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums">
                             {subSurplus.isSurplusZone ? (
                               <>
                                 <span className="inline-block">월 0원</span>{' '}
@@ -1752,7 +1752,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                           <div className="text-[10px] sm:text-[10.5px] font-bold text-[#111827] dark:text-slate-200 break-keep leading-tight">
                             120회 만기환급
                           </div>
-                          <div className="text-[10.5px] @min-[680px]:text-sm font-black tracking-tighter text-[#1D4ED8] dark:text-blue-300 min-[360px]:mt-0.5 font-mono tabular-nums break-keep leading-tight">
+                          <div className="text-[10.5px] @min-[680px]:text-sm font-black tracking-tighter text-[#E60012] dark:text-[#FF4D5A] min-[360px]:mt-0.5 font-mono tabular-nums break-keep leading-tight">
                             {Math.round((hiPlusSummary?.totalMaturityRefund || 0) / 10000).toLocaleString()}만원
                           </div>
                         </div>
@@ -1820,7 +1820,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                               {phaseSegments.map((seg) => (
                                 <span
                                   key={`cust-boxa-card-${seg.key}`}
-                                  className="text-xs sm:text-sm font-black text-[#1D4ED8] dark:text-blue-300 leading-snug break-keep"
+                                  className="text-xs sm:text-sm font-black text-[#E60012] dark:text-[#FF4D5A] leading-snug break-keep"
                                 >
                                   <span className="text-[11px] font-bold text-[#374151] dark:text-slate-300 mr-1.5">
                                     {seg.startMonth}~{seg.endMonth}개월
@@ -1837,7 +1837,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                             <span className="ledger-row-label text-xs font-extrabold text-[#111827] dark:text-white">
                               제휴카드 반영 월 체감가
                             </span>
-                            <span className="ledger-row-value text-base sm:text-lg font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+                            <span className="ledger-row-value text-base sm:text-lg font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums">
                               {subSurplus.isSurplusZone
                                 ? '월 0원'
                                 : `월 ${Math.max(0, subSummary.finalMonthlyFee).toLocaleString()}원`}
@@ -1878,7 +1878,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                             <div className="text-[10px] sm:text-[10.5px] font-bold text-[#111827] dark:text-slate-200 break-keep leading-tight">
                               약정 총 혜택
                             </div>
-                            <div className="text-[10.5px] @min-[680px]:text-sm font-black tracking-tighter text-[#1D4ED8] dark:text-blue-300 min-[360px]:mt-0.5 font-mono tabular-nums break-keep leading-tight">
+                            <div className="text-[10.5px] @min-[680px]:text-sm font-black tracking-tighter text-[#E60012] dark:text-[#FF4D5A] min-[360px]:mt-0.5 font-mono tabular-nums break-keep leading-tight">
                               -{subSummary.totalSubBenefit.toLocaleString()}원
                             </div>
                           </div>
