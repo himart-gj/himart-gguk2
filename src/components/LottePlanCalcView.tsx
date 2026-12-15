@@ -1490,7 +1490,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                       >
                         <span>{idx + 1}안</span>
                         {ev && ev.totalPrice > 0 && (
-                          <span className="font-mono text-[11px] text-[#1D4ED8] dark:text-blue-300 tabular-nums">
+                          <span className="font-mono text-[11px] text-[#E60012] dark:text-[#FF4D5A] tabular-nums">
                             {Math.round(ev.finalNetPrice / 10000).toLocaleString()}만
                           </span>
                         )}
@@ -2507,7 +2507,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
               </div>
 
               {/* 3단계: 캐시백·적립 후 최종 혜택가 */}
-              <div className="bg-white dark:bg-blue-950/30 rounded-xl p-3 border-2 border-[#111827] dark:border-blue-500 space-y-1">
+              <div className="bg-[#FFF1F2]/70 dark:bg-rose-950/30 rounded-xl p-3 border-2 border-[#E60012] dark:border-rose-500 space-y-1">
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-[11.5px] font-black text-[#111827] dark:text-white">
                     ③ 최종 혜택가
@@ -2518,7 +2518,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     </span>
                   )}
                 </div>
-                <div className="text-lg font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+                <div className="text-lg font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums">
                   {calc.finalNetPrice.toLocaleString()}원
                 </div>
               </div>
@@ -2534,7 +2534,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                     )
                     .join(' vs ')}
                 </span>
-                <span className="font-mono font-extrabold text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap ml-auto">
+                <span className="font-mono font-extrabold text-[#E60012] dark:text-[#FF4D5A] whitespace-nowrap ml-auto">
                   {(() => {
                     const nets = validPricedPlans.map((p) => p.ev.finalNetPrice);
                     if (validPricedPlans.length === 2) {
