@@ -1551,13 +1551,13 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                   </div>
 
                   <div>
-                    <div className="flex items-center justify-between text-[10.5px] font-extrabold mb-1">
+                    <div className="flex items-center justify-between gap-1 flex-wrap text-[10.5px] font-extrabold mb-1">
                       <span>
                         {editScope === 'all'
                           ? `전체 배지 크기 (${bMetrics.scalePct}%)`
                           : `#${targetIdx + 1}번 배지 단독 크기 (${bMetrics.scalePct}%)`}
                       </span>
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 flex-wrap">
                         {[75, 90, 100, 115, 130].map((pct) => (
                           <button
                             key={pct}
@@ -2123,40 +2123,12 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                     </div>
                   )}
 
-                  {/* 하단 출력 용지 분할 빠른 전환 */}
-                  <div className="p-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E5E8EB] dark:border-slate-700 space-y-1.5">
-                    <div className="flex items-center justify-between text-[10.5px] font-black">
-                      <span>📐 시트 용지 분할 빠른 전환</span>
-                      {seqPages.length > 1 && (
-                        <span className="text-[#1B64DA]">
-                          활성 {activeMeaningfulCount}개 → {seqPages.length}장 연속 출력
-                        </span>
-                      )}
+                  {seqPages.length > 1 && (
+                    <div className="px-2.5 py-1.5 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/30 border border-[#BFDBFE] text-[10.5px] font-extrabold text-[#1E3A8A] dark:text-blue-200 flex items-center justify-between">
+                      <span>연속 분할 시트 자동 구성됨</span>
+                      <span>활성 {activeMeaningfulCount}개 → {seqPages.length}장 (다음 단계에서 규격 변경)</span>
                     </div>
-                    <div className="grid grid-cols-3 gap-1">
-                      {[
-                        { label: '표준 6개(A3)', fmt: 'CUTTING_A3_6UP' as StorePopFormat, grid: '6up' as CuttingSheetGridKind },
-                        { label: '소형 6개(A4)', fmt: 'CUTTING_A4_6UP' as StorePopFormat, grid: '6up' as CuttingSheetGridKind },
-                        { label: '중형 4개(A4)', fmt: 'CUTTING_A4_4UP' as StorePopFormat, grid: '4up' as CuttingSheetGridKind },
-                        { label: '대형 2개(A4)', fmt: 'CUTTING_A4_2UP' as StorePopFormat, grid: '2up' as CuttingSheetGridKind },
-                        { label: '특대 1개(A4)', fmt: 'CUTTING_A4_1UP' as StorePopFormat, grid: '1up' as CuttingSheetGridKind },
-                        { label: '초대형 1개(A3)', fmt: 'CUTTING_A3_1UP' as StorePopFormat, grid: '1up' as CuttingSheetGridKind },
-                      ].map((opt) => (
-                        <button
-                          key={opt.fmt}
-                          type="button"
-                          onClick={() => applyQuickCuttingSize(opt.fmt, opt.grid)}
-                          className={`py-1 px-1.5 rounded-lg border text-[10px] font-black truncate cursor-pointer ${
-                            spec.fmt === opt.fmt
-                              ? 'bg-[#191F28] text-white border-[#191F28]'
-                              : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#D1D6DB]'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  )}
                 </div>
               </>
             );
@@ -3011,14 +2983,7 @@ export const StorePopWizardStep5: React.FC<StorePopWizardStep5Props> = ({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onAddCurrentToQueue}
-          className="w-full py-2 px-3 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <Plus className="w-3.5 h-3.5 text-[#1B64DA]" />
-          <span>출력 보관함에 담기 (현재 {queueCount}건 보관 중)</span>
-        </button>
+
 
         {catMeta.allowsTvVideoOutput && (
           <div className="pt-2 border-t border-[#E5E8EB] dark:border-slate-800 grid grid-cols-2 gap-1.5">
