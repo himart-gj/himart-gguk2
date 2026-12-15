@@ -378,7 +378,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 )}
               </div>
               {dispListNum && (
-                <div style={{ fontSize: '18px', fontWeight: 800, color: subColor, marginTop: '4px', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: '18px', fontWeight: 800, color: subColor, marginTop: '4px', whiteSpace: dp.showExtraCard && dispMidNum ? 'normal' : 'nowrap', wordBreak: 'keep-all' }}>
                   출고가 <s {...makeEdProps('display', 'listPrice')}>{dispListNum}만원</s>
                   {dp.showExtraCard && dispMidNum ? ` → 진열가 ${dispMidNum}만원` : ''}
                 </div>
@@ -683,7 +683,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 </span>
               )}
               {dispListNum && (
-                <div style={{ fontSize: '17.5px', fontWeight: 700, color: 'rgba(255,255,255,0.75)', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: '17.5px', fontWeight: 700, color: 'rgba(255,255,255,0.75)', whiteSpace: dp.showExtraCard && dispMidNum ? 'normal' : 'nowrap', wordBreak: 'keep-all' }}>
                   출고가 <s {...makeEdProps('display', 'listPrice')}>{dispListNum}만원</s>
                   {dp.showExtraCard && dispMidNum ? ` → 진열가 ${dispMidNum}만원` : ''}
                 </div>
@@ -1327,7 +1327,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               </span>
             )}
             {dispListNum && (
-              <span style={{ fontSize: '18.5px', fontWeight: 700, color: 'rgba(255,255,255,0.74)', whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: '18.5px', fontWeight: 700, color: 'rgba(255,255,255,0.74)', whiteSpace: dp.showExtraCard && dispMidNum ? 'normal' : 'nowrap', wordBreak: 'keep-all' }}>
                 출고가 <s {...makeEdProps('display', 'listPrice')}>{dispListNum}만원</s>
                 {dp.showExtraCard && dispMidNum ? ` → 진열가 ${dispMidNum}만원` : ''}
               </span>
