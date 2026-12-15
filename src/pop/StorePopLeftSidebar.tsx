@@ -305,6 +305,14 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
   const curIdx = foundIdx >= 0 ? foundIdx : 0;
   const currentStep = steps[curIdx] || steps[0];
 
+  React.useEffect(() => {
+    if (curIdx >= 2) {
+      setShowUniversalAiBar(false);
+    } else if (curIdx === 0) {
+      setShowUniversalAiBar(true);
+    }
+  }, [curIdx]);
+
   const inputCls =
     'w-full h-9 px-2.5 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-[#191F28] dark:text-slate-100 focus:outline-none focus:border-[#191F28] min-w-0';
   const labelCls =
@@ -312,28 +320,69 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
 
   return (
     <aside className="bg-white dark:bg-[#111827] border-b min-[600px]:border-b-0 min-[600px]:border-r border-[#D1D6DB] dark:border-slate-800 p-3 sm:p-3.5 space-y-3 min-w-0">
-      {/* 1. 최상단 지점명 · 연락처 · 인장 (직접 눌러 수정할 때 외에는 항상 깔끔하게 접힘 유지) */}
+      {/* 1. 최상단 통합 컴팩트 컨트롤 스트립: 지점명 설정 + 되돌리기/다시하기 + 스타일 잠금 */}
       <div className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/70 overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setShowStoreCfg((v) => !v)}
-          className="w-full px-3 py-2 flex items-center justify-between gap-1.5 text-left cursor-pointer"
-        >
-          <span className="inline-flex items-center gap-1.5 text-xs font-black min-w-0">
+        <div className="px-2.5 py-1.5 flex items-center justify-between gap-1.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowStoreCfg((v) => !v)}
+            className="inline-flex items-center gap-1.5 h-7 px-2 rounded-xl bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[11px] font-black cursor-pointer min-w-0"
+            title="지점명 · 연락처 · 하단 안내바 설정 열기"
+          >
             <Building2 className="w-3.5 h-3.5 text-[#E60012] shrink-0" />
-            <span className="truncate">지점명 · 연락처 · 하단 표시</span>
-          </span>
-          <span className="inline-flex items-center gap-1 shrink-0">
-            <span className="px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[10px] font-extrabold text-[#191F28] dark:text-slate-200 max-w-[90px] truncate">
-              {spec.store.branchName || '비움'}
-            </span>
+            <span className="truncate max-w-[92px]">{spec.store.branchName || '지점 설정'}</span>
             {showStoreCfg ? (
-              <ChevronUp className="w-3.5 h-3.5 text-[#6B7684]" />
+              <ChevronUp className="w-3 h-3 text-[#6B7684] shrink-0" />
             ) : (
-              <ChevronDown className="w-3.5 h-3.5 text-[#6B7684]" />
+              <ChevronDown className="w-3 h-3 text-[#6B7684] shrink-0" />
             )}
-          </span>
-        </button>
+          </button>
+
+          <div className="inline-flex items-center gap-1 ml-auto shrink-0">
+            <button
+              type="button"
+              disabled={!canUndo}
+              onClick={onUndo}
+              title="실행 취소 (Ctrl+Z)"
+              className="h-7 px-2 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-extrabold inline-flex items-center gap-0.5 disabled:opacity-40 cursor-pointer"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={!canRedo}
+              onClick={onRedo}
+              title="다시 하기 (Ctrl+Y)"
+              className="h-7 px-2 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-extrabold inline-flex items-center gap-0.5 disabled:opacity-40 cursor-pointer"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const nextLocked = !spec.styleLocked;
+                setSpec((p) => ({ ...p, styleLocked: nextLocked }));
+                notify(
+                  nextLocked
+                    ? '🔒 스타일 잠금 켜짐: 다른 상품·유형으로 바꿔도 현재 색감과 글꼴이 유지됩니다.'
+                    : '스타일 잠금을 해제했습니다.'
+                );
+              }}
+              className={`h-7 px-2 rounded-xl border text-[10.5px] font-black inline-flex items-center gap-1 cursor-pointer transition ${
+                spec.styleLocked
+                  ? 'bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]'
+                  : 'bg-white dark:bg-slate-800 border-[#D1D6DB] dark:border-slate-700 text-[#4E5968] dark:text-slate-300'
+              }`}
+            >
+              {spec.styleLocked ? (
+                <Lock className="w-3 h-3 text-[#D97706]" />
+              ) : (
+                <Unlock className="w-3 h-3" />
+              )}
+              <span>{spec.styleLocked ? '잠금중' : '잠금'}</span>
+            </button>
+          </div>
+        </div>
 
         {showStoreCfg && (
           <div className="px-3 pb-3 pt-1 border-t border-[#E5E8EB] dark:border-slate-800 space-y-2">
@@ -439,57 +488,8 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
         )}
       </div>
 
-      {/* 2. 편의 컨트롤 바: 되돌리기 / 다시하기 / 스타일 잠금 */}
-      <div className="flex items-center justify-between gap-1.5">
-        <div className="inline-flex items-center gap-1">
-          <button
-            type="button"
-            disabled={!canUndo}
-            onClick={onUndo}
-            title="실행 취소 (Ctrl+Z)"
-            className="h-8 px-2.5 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[11px] font-extrabold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-          >
-            <Undo2 className="w-3.5 h-3.5" />
-            <span>되돌리기</span>
-          </button>
-          <button
-            type="button"
-            disabled={!canRedo}
-            onClick={onRedo}
-            title="다시 하기 (Ctrl+Y)"
-            className="h-8 px-2 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 text-[11px] font-extrabold inline-flex items-center gap-1 disabled:opacity-40 cursor-pointer"
-          >
-            <Redo2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            const nextLocked = !spec.styleLocked;
-            setSpec((p) => ({ ...p, styleLocked: nextLocked }));
-            notify(
-              nextLocked
-                ? '🔒 스타일 잠금 켜짐: 다른 상품·유형으로 바꿔도 현재 색감과 글꼴이 유지됩니다.'
-                : '스타일 잠금을 해제했습니다.'
-            );
-          }}
-          className={`h-8 px-2.5 rounded-xl border text-[11px] font-black inline-flex items-center gap-1 cursor-pointer transition ${
-            spec.styleLocked
-              ? 'bg-[#FEF3C7] border-[#F59E0B] text-[#92400E]'
-              : 'bg-[#F8FAFC] dark:bg-slate-800 border-[#D1D6DB] dark:border-slate-700 text-[#4E5968] dark:text-slate-300'
-          }`}
-        >
-          {spec.styleLocked ? (
-            <Lock className="w-3.5 h-3.5 text-[#D97706]" />
-          ) : (
-            <Unlock className="w-3.5 h-3.5" />
-          )}
-          <span>{spec.styleLocked ? '스타일 잠금중' : '스타일 잠금'}</span>
-        </button>
-      </div>
-
-      {/* 2-B. 전 7대 카테고리 만능 AI 원클릭 자동 완성 바 (모델·가격·구독료·멘트 → 누끼+전 입력칸 완성) */}
+      {/* 2. 만능 AI 원클릭 자동 완성 바 (설명형은 하단 전용 AI 조립기가 있으므로 중복 미노출) */}
+      {activeCat !== 'explain' && (
       <div className="rounded-2xl border border-[#C7D2FE] dark:border-indigo-500/50 bg-gradient-to-br from-[#EEF2FF] via-[#FFF1F2] to-[#F8FAFC] dark:from-indigo-950/50 dark:via-slate-900 dark:to-slate-900 overflow-hidden shadow-2xs">
         <button
           type="button"
@@ -564,6 +564,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
           </div>
         )}
       </div>
+      )}
 
       {/* 3. 단계 진행 인디케이터 (클릭 이동 가능) */}
       <div className="rounded-2xl bg-[#191F28] dark:bg-slate-900 text-white p-2.5 space-y-2">

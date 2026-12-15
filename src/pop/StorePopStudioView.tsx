@@ -82,8 +82,7 @@ hydrateCustomTemplates,
 updateCustomPopTemplate,
 } from './storePopCustomTemplateEngine';
 import StorePopAiDesignCreatorModal from './StorePopAiDesignCreatorModal';
-import StorePopDesignWizardModal from './StorePopDesignWizardModal';
-import StorePopFormatModal from './StorePopFormatModal';
+
 import StorePopLeftSidebar from './StorePopLeftSidebar';
 import {
 applySmartThemeVariantTransition,
@@ -137,7 +136,7 @@ if (typeof window === 'undefined') return DEFAULT_POP_SPLIT_PCT;
 try {
 const raw = Number(localStorage.getItem(POP_SPLIT_PCT_KEY));
 if (Number.isFinite(raw) && raw >= 18 && raw <= 55) {
-return Math.round(raw * 10) / 10;
+return Math.max(24, Math.round(raw * 10) / 10);
 }
 } catch {
 }
@@ -318,32 +317,34 @@ if (Array.isArray(arr)) return arr;
 }
 return [];
 }
-export const StorePopStudioView: React.FC<StorePopStudioViewProps> = ({ backLabel, onBackToHome }) => {
+export const StorePopStudioView: React.FC<StorePopStudioViewProps> = () => {
 const [spec, rawSetSpec] = useState<StorePopSpec>(() => loadSavedSpec());
+const specRef = useRef<StorePopSpec>(spec);
+specRef.current = spec;
 const [undoStack, setUndoStack] = useState<StorePopSpec[]>([]);
 const [redoStack, setRedoStack] = useState<StorePopSpec[]>([]);
 const lastHistoryPushTsRef = useRef<number>(0);
 const setSpec: React.Dispatch<React.SetStateAction<StorePopSpec>> = useCallback((updater) => {
-rawSetSpec((prev) => {
+const prev = specRef.current;
 const next = typeof updater === 'function' ? (updater as (p: StorePopSpec) => StorePopSpec)(prev) : updater;
-if (next === prev) return prev;
+if (next === prev) return;
+specRef.current = next;
 const now = Date.now();
 if (now - lastHistoryPushTsRef.current > 550) {
 setUndoStack((st) => [prev, ...st].slice(0, 35));
 lastHistoryPushTsRef.current = now;
 }
 setRedoStack([]);
-return next;
-});
+rawSetSpec(next);
 }, []);
 const handleUndo = useCallback(() => {
 setUndoStack((prevUndo) => {
 if (prevUndo.length === 0) return prevUndo;
 const [target, ...rest] = prevUndo;
-rawSetSpec((cur) => {
+const cur = specRef.current;
+specRef.current = target;
 setRedoStack((r) => [cur, ...r].slice(0, 35));
-return target;
-});
+rawSetSpec(target);
 lastHistoryPushTsRef.current = 0;
 return rest;
 });
@@ -352,10 +353,10 @@ const handleRedo = useCallback(() => {
 setRedoStack((prevRedo) => {
 if (prevRedo.length === 0) return prevRedo;
 const [target, ...rest] = prevRedo;
-rawSetSpec((cur) => {
+const cur = specRef.current;
+specRef.current = target;
 setUndoStack((u) => [cur, ...u].slice(0, 35));
-return target;
-});
+rawSetSpec(target);
 lastHistoryPushTsRef.current = 0;
 return rest;
 });
@@ -549,9 +550,12 @@ notify('시안을 목록에서 제외했습니다. [기본으로 저장] 시 고
 [spec, customTemplates, workingDeletedDesignIds, notify, setSpec]
 );
 const handleUnhideDesignId = useCallback((designId: string) => {
-setWorkingDeletedDesignIds((prev) => prev.filter((x) => x !== designId));
+const cleanId = designId.replace(/^custom::/, '');
+const aliasId = `custom::${cleanId}`;
+const keepFn = (x: string) => x !== designId && x !== cleanId && x !== aliasId;
+setWorkingDeletedDesignIds((prev) => prev.filter(keepFn));
 setSavedDeletedDesignIds((prev) => {
-const next = prev.filter((x) => x !== designId);
+const next = prev.filter(keepFn);
 saveDeletedDesignIdsAsDefault(next);
 return next;
 });
@@ -599,7 +603,7 @@ notify('모든 기본 시안과 신규 파격 시안 전체를 초기 상태로 
 [spec, customTemplates, savedDeletedDesignIds, notify]
 );
 const updatePopSplitPct = useCallback((nextRaw: number) => {
-const clamped = Math.max(18, Math.min(55, Math.round(nextRaw * 10) / 10));
+const clamped = Math.max(24, Math.min(55, Math.round(nextRaw * 10) / 10));
 setPopSplitPct(clamped);
 try {
 localStorage.setItem(POP_SPLIT_PCT_KEY, String(clamped));
@@ -677,6 +681,7 @@ window.removeEventListener('resize', recalcScale);
 }, [recalcScale, popSplitPct]);
 useEffect(() => {
 const onPaste = async (e: ClipboardEvent) => {
+if (isAiCreatorOpen || isExcelModalOpen || isTvOpen) return;
 const items = e.clipboardData?.items;
 if (!items) return;
 for (let i = 0; i < items.length; i++) {
@@ -689,6 +694,13 @@ const cut = await cutoutUploadedFile(file);
 setSpec((prev) => {
 if (prev.tpl === 'display') {
 return { ...prev, display: { ...prev.display, customImg: cut.dataUrl } };
+}
+if (prev.tpl === 'dock_hand') {
+return {
+...prev,
+dockHand: { ...prev.dockHand, customImg: cut.dataUrl },
+single: { ...prev.single, customImg: cut.dataUrl },
+};
 }
 if (prev.tpl === 'package') {
 if (selectedPkgItemId) {
@@ -742,7 +754,7 @@ break;
 };
 window.addEventListener('paste', onPaste);
 return () => window.removeEventListener('paste', onPaste);
-}, [selectedPkgItemId, notify]);
+}, [selectedPkgItemId, isAiCreatorOpen, isExcelModalOpen, isTvOpen, notify, setSpec]);
 useEffect(() => {
 if (!isTvOpen) return;
 const onResize = () => {
@@ -863,7 +875,12 @@ return out;
 const handleFetchSingleOrDisplayAiCutout = useCallback(
 async (target: 'single' | 'display', overrideCode?: string) => {
 const code = String(
-overrideCode ?? (target === 'display' ? spec.display.modelCode : spec.single.modelCode)
+overrideCode ??
+(target === 'display'
+? spec.display.modelCode
+: spec.tpl === 'dock_hand'
+? spec.dockHand.modelCode || spec.single.modelCode
+: spec.single.modelCode)
 ).trim();
 if (code.length < 3) {
 notify('모델코드를 3자리 이상 입력해 주세요.');
@@ -932,7 +949,7 @@ notify(res.errorMessage || '실사 이미지를 찾지 못했습니다.');
 setAiCutoutBusyKey(null);
 }
 },
-[spec.display.modelCode, spec.single.modelCode, notify]
+[spec.tpl, spec.display.modelCode, spec.dockHand.modelCode, spec.single.modelCode, notify, setSpec]
 );
 const handleAddPkgByModelAi = useCallback(
 async (rawModel?: string, presetCat?: string) => {
@@ -1061,18 +1078,31 @@ displayPrice: item.f || item.p || prev.display.displayPrice,
 }));
 await handleFetchSingleOrDisplayAiCutout('display', item.m);
 } else {
-setSpec((prev) => ({
+setSpec((prev) => {
+const mergedBrandCat = [item.b, item.c, item.s].filter(Boolean).join(' · ');
+const mergedSpecs = item.pt ? item.pt.replace(/·/g, ',') : '';
+return {
 ...prev,
 single: {
 ...prev.single,
 modelCode: item.m,
-brandCat: [item.b, item.c, item.s].filter(Boolean).join(' · '),
-specs: item.pt ? item.pt.replace(/·/g, ',') : prev.single.specs,
+brandCat: mergedBrandCat,
+specs: mergedSpecs || prev.single.specs,
 basePrice: item.p || prev.single.basePrice,
 finalPrice: item.f || item.p || prev.single.finalPrice,
 benefit: item.bn || prev.single.benefit,
 },
-}));
+dockHand: {
+...prev.dockHand,
+modelCode: item.m,
+brandCat: mergedBrandCat,
+specPills: mergedSpecs || prev.dockHand.specPills,
+listPrice: item.p || prev.dockHand.listPrice,
+salePrice: item.f || item.p || prev.dockHand.salePrice,
+cardBenefitNote: item.bn || prev.dockHand.cardBenefitNote,
+},
+};
+});
 await handleFetchSingleOrDisplayAiCutout('single', item.m);
 }
 };
@@ -1365,6 +1395,27 @@ display: {
 ...clean.display,
 badgeText: prev.display.badgeText, conditionGrade: prev.display.conditionGrade, headline: prev.display.headline,
 },
+dockHand: {
+...prev.dockHand,
+modelCode: '',
+brandCat: '',
+specPills: '',
+listPrice: '',
+salePrice: '',
+subMonthlyText: '',
+customImg: '',
+},
+compare: {
+...prev.compare,
+models: prev.compare.models.map((m) => ({
+...m,
+modelCode: '',
+basePriceText: '',
+salePriceText: '',
+subMonthlyText: '',
+customImg: '',
+})),
+},
 pkg: syncPackageSubAutoFields({
 ...clean.pkg,
 saleMode: prev.pkg.saleMode,
@@ -1506,34 +1557,29 @@ mount.querySelectorAll('.studio-print-sheet')
 if (sheets.length === 0) {
 return;
 }
-const isLandscape =
-spec.fmt === 'A5_2UP' ||
-spec.fmt === 'A3_LANDSCAPE' ||
-spec.fmt === 'A4_LANDSCAPE' ||
-spec.fmt === 'CUTTING_A4_1UP' ||
-spec.fmt === 'CUTTING_A3_1UP';
-const pdfFormat =
-spec.fmt === 'A3' ||
-spec.fmt === 'A3_LANDSCAPE' ||
-spec.fmt === 'CUTTING_A3_1UP' ||
-spec.fmt === 'CUTTING_A3_2UP' ||
-spec.fmt === 'CUTTING_A3_4UP' ||
-spec.fmt === 'CUTTING_A3_6UP'
-? 'a3'
-: 'a4';
+const readSheetGeometry = (el: HTMLElement) => {
+const wMm = Number(el.dataset.sheetWMm) || 210;
+const hMm = Number(el.dataset.sheetHMm) || 297;
+const orient: 'landscape' | 'portrait' = wMm > hMm ? 'landscape' : 'portrait';
+const isA3Sheet = Math.max(wMm, hMm) >= 380;
+return { wMm, hMm, orient, pixelRatio: isA3Sheet ? 3.2 : 4.0 };
+};
+const firstGeo = readSheetGeometry(sheets[0]);
 const pdf = new jsPDF({
-orientation: isLandscape ? 'landscape' : 'portrait',
-unit: 'mm', format: pdfFormat, compress: true,
+orientation: firstGeo.orient,
+unit: 'mm',
+format: [firstGeo.wMm, firstGeo.hMm],
+compress: true,
 });
-const pageW = pdf.internal.pageSize.getWidth();
-const pageH = pdf.internal.pageSize.getHeight();
-const sheetPixelRatio = pdfFormat === 'a3' ? 3.2 : 4.0;
 for (let i = 0; i < sheets.length; i++) {
-if (i > 0) pdf.addPage();
+const geo = readSheetGeometry(sheets[i]);
+if (i > 0) pdf.addPage([geo.wMm, geo.hMm], geo.orient);
+const curW = pdf.internal.pageSize.getWidth();
+const curH = pdf.internal.pageSize.getHeight();
 const dataUrl = await toPng(sheets[i], {
-quality: 1, pixelRatio: sheetPixelRatio, cacheBust: true,
+quality: 1, pixelRatio: geo.pixelRatio, cacheBust: true,
 });
-pdf.addImage(dataUrl, 'PNG', 0, 0, pageW, pageH, undefined, 'FAST');
+pdf.addImage(dataUrl, 'PNG', 0, 0, curW, curH, undefined, 'FAST');
 }
         pdf.save(`[매장POP]_${spec.store.branchName}_${spec.fmt}_${label}.pdf`);
 notify(
@@ -1654,9 +1700,13 @@ const { boardW: natW, boardH: natH } = getArtboardNaturalDimensions(spec);
 const activeFmtShort =
 STORE_POP_FORMAT_OPTIONS.find((f) => f.id === spec.fmt)?.shortLabel || spec.fmt;
 const hasSavedQueue = queue.length > 0;
-const renderPrintSheets = (targets: StorePopSpec[]) => {
-if (targets.length === 0) return null;
-if (spec.fmt === 'ESL_DOCK_4UP') {
+const renderPrintSheetsForFormat = (
+targets: StorePopSpec[],
+fmt: StorePopFormat,
+keyPrefix = 'sh'
+): React.ReactNode[] => {
+if (targets.length === 0) return [];
+if (fmt === 'ESL_DOCK_4UP') {
 const padded = [...targets];
 while (padded.length % 4 !== 0) {
 padded.push(padded[padded.length - 1]);
@@ -1668,8 +1718,10 @@ quads.push(padded.slice(i, i + 4));
 const cellScale = 396.85 / 840;
 return quads.map((qGroup, idx) => (
 <div
-key={idx}
+key={`${keyPrefix}_esl_${idx}`}
 className="studio-print-sheet"
+data-sheet-w-mm="210"
+data-sheet-h-mm="297"
 style={{
 width: '210mm', height: '297mm', display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr', background: '#FFFFFF', overflow: 'hidden', breakInside: 'avoid',
 pageBreakInside: 'avoid',
@@ -1705,17 +1757,19 @@ forceWide={false}
 </div>
 ));
 }
-if (spec.fmt === 'A4_LANDSCAPE' || spec.fmt === 'CUTTING_A4_1UP') {
+if (fmt === 'A4_LANDSCAPE' || fmt === 'CUTTING_A4_1UP') {
 const a4LandScale = 1122.5 / 1188;
 return targets.map((sp, idx) => {
 const landSpec: StorePopSpec = {
 ...sp,
-fmt: spec.fmt === 'CUTTING_A4_1UP' ? 'CUTTING_A4_1UP' : 'A4_LANDSCAPE',
+fmt: fmt === 'CUTTING_A4_1UP' ? 'CUTTING_A4_1UP' : 'A4_LANDSCAPE',
 };
 return (
 <div
-key={idx}
+key={`${keyPrefix}_a4l_${idx}`}
 className="studio-print-sheet"
+data-sheet-w-mm="297"
+data-sheet-h-mm="210"
 style={{
 width: '297mm', height: '210mm', background: '#FFFFFF', overflow: 'hidden', breakInside: 'avoid', pageBreakInside: 'avoid',
 breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
@@ -1736,17 +1790,19 @@ transformOrigin: 'top left',
 );
 });
 }
-if (spec.fmt === 'A3_LANDSCAPE' || spec.fmt === 'CUTTING_A3_1UP') {
+if (fmt === 'A3_LANDSCAPE' || fmt === 'CUTTING_A3_1UP') {
 const a3LandScale = 1587.4 / 1188;
 return targets.map((sp, idx) => {
 const landSpec: StorePopSpec = {
 ...sp,
-fmt: spec.fmt === 'CUTTING_A3_1UP' ? 'CUTTING_A3_1UP' : 'A3_LANDSCAPE',
+fmt: fmt === 'CUTTING_A3_1UP' ? 'CUTTING_A3_1UP' : 'A3_LANDSCAPE',
 };
 return (
 <div
-key={idx}
+key={`${keyPrefix}_a3l_${idx}`}
 className="studio-print-sheet"
+data-sheet-w-mm="420"
+data-sheet-h-mm="297"
 style={{
 width: '420mm', height: '297mm', background: '#FFFFFF', overflow: 'hidden', breakInside: 'avoid', pageBreakInside: 'avoid',
 breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
@@ -1770,10 +1826,10 @@ customTemplates={customTemplates}
 );
 });
 }
-if (spec.fmt === 'A3_SPLIT_A4_2UP' || spec.fmt === 'CUTTING_A3_SPLIT_A4_2UP') {
+if (fmt === 'A3_SPLIT_A4_2UP' || fmt === 'CUTTING_A3_SPLIT_A4_2UP') {
 const halfScale = 793.7 / 594;
 const innerFmt: StorePopFormat =
-spec.fmt === 'CUTTING_A3_SPLIT_A4_2UP' ? 'CUTTING_A3_1UP' : 'A3_LANDSCAPE';
+fmt === 'CUTTING_A3_SPLIT_A4_2UP' ? 'CUTTING_A3_1UP' : 'A3_LANDSCAPE';
 const splitPages: Array<{ sp: StorePopSpec; half: 'left' | 'right' }> = [];
 for (const sp of targets) {
 splitPages.push({ sp: { ...sp, fmt: innerFmt }, half: 'left' });
@@ -1781,8 +1837,10 @@ splitPages.push({ sp: { ...sp, fmt: innerFmt }, half: 'right' });
 }
 return splitPages.map((pg, idx) => (
 <div
-key={idx}
+key={`${keyPrefix}_a3sp_${idx}`}
 className="studio-print-sheet"
+data-sheet-w-mm="210"
+data-sheet-h-mm="297"
 style={{
 width: '210mm', height: '297mm', background: '#FFFFFF', overflow: 'hidden', position: 'relative', breakInside: 'avoid', pageBreakInside: 'avoid',
 breakAfter: idx < splitPages.length - 1 ? 'page' : 'auto',
@@ -1813,7 +1871,7 @@ customTemplates={customTemplates}
 </div>
 ));
 }
-if (spec.fmt === 'A5_2UP') {
+if (fmt === 'A5_2UP') {
 const padded = targets.length >= 2 ? targets : [targets[0], targets[0]];
 const pairs: Array<[StorePopSpec, StorePopSpec]> = [];
 for (let i = 0; i < padded.length; i += 2) {
@@ -1822,8 +1880,10 @@ pairs.push([padded[i], padded[i + 1] || padded[0]]);
 const cellScale = 560.7 / 840;
 return pairs.map(([leftSp, rightSp], idx) => (
 <div
-key={idx}
+key={`${keyPrefix}_a5_${idx}`}
 className="studio-print-sheet"
+data-sheet-w-mm="297"
+data-sheet-h-mm="210"
 style={{
 width: '297mm', height: '210mm', display: 'grid', gridTemplateColumns: '1fr 1fr', background: '#FFFFFF', overflow: 'hidden', breakInside: 'avoid', pageBreakInside: 'avoid',
 breakAfter: idx < pairs.length - 1 ? 'page' : 'auto',
@@ -1865,12 +1925,14 @@ forceWide={false}
 </div>
 ));
 }
-if (spec.fmt === 'A3' || spec.fmt === 'CUTTING_A3_2UP' || spec.fmt === 'CUTTING_A3_4UP' || spec.fmt === 'CUTTING_A3_6UP') {
+if (fmt === 'A3' || fmt === 'CUTTING_A3_2UP' || fmt === 'CUTTING_A3_4UP' || fmt === 'CUTTING_A3_6UP') {
 const a3Scale = 1122.5 / 840;
 return targets.map((sp, idx) => (
 <div
-key={idx}
+key={`${keyPrefix}_a3p_${idx}`}
 className="studio-print-sheet"
+data-sheet-w-mm="297"
+data-sheet-h-mm="420"
 style={{
 width: '297mm', height: '420mm', background: '#FFFFFF', overflow: 'hidden', breakInside: 'avoid', pageBreakInside: 'avoid',
 breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
@@ -1894,12 +1956,14 @@ forceWide={false}
 </div>
 ));
 }
-if (spec.fmt === 'TV_16_9') {
+if (fmt === 'TV_16_9') {
 const tvScale = 1122.5 / 1280;
 return targets.map((sp, idx) => (
 <div
-key={idx}
+key={`${keyPrefix}_tv_${idx}`}
 className="studio-print-sheet"
+data-sheet-w-mm="297"
+data-sheet-h-mm="210"
 style={{
 width: '297mm', height: '210mm', background: '#0F172A', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', breakInside: 'avoid', pageBreakInside: 'avoid',
 breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
@@ -1930,8 +1994,10 @@ transformOrigin: 'top left',
 const a4Scale = 793.7 / 840;
 return targets.map((sp, idx) => (
 <div
-key={idx}
+key={`${keyPrefix}_a4p_${idx}`}
 className="studio-print-sheet"
+data-sheet-w-mm="210"
+data-sheet-h-mm="297"
 style={{
 width: '210mm', height: '297mm', background: '#FFFFFF', overflow: 'hidden', breakInside: 'avoid', pageBreakInside: 'avoid',
 breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
@@ -1950,6 +2016,25 @@ transformOrigin: 'top left',
 </div>
 </div>
 ));
+};
+const renderPrintSheets = (targets: StorePopSpec[]) => {
+if (targets.length === 0) return null;
+if (spec.fmt === 'A5_2UP' || spec.fmt === 'ESL_DOCK_4UP') {
+return renderPrintSheetsForFormat(targets, spec.fmt, 'batch');
+}
+const groups: Array<{ fmt: StorePopFormat; items: StorePopSpec[] }> = [];
+for (const sp of targets) {
+const itemFmt: StorePopFormat = sp.fmt || spec.fmt || 'A4';
+const prev = groups[groups.length - 1];
+if (prev && prev.fmt === itemFmt) {
+prev.items.push(sp);
+} else {
+groups.push({ fmt: itemFmt, items: [sp] });
+}
+}
+return groups.flatMap((grp, gIdx) =>
+renderPrintSheetsForFormat(grp.items, grp.fmt, `g${gIdx}`)
+);
 };
   const pageCssRule = `@media print {
     @page { size: ${
@@ -2036,8 +2121,6 @@ onSwitchPopType={() => openPopTypeSelectModal()}
 </>
 );
 }
-const wizardStepsForHeader = getWizardStepsForCategory(resolvePrimaryCategoryForSpec(spec));
-const currentStepIndex = Math.max(0, wizardStepsForHeader.findIndex((st) => st.key === activeStepKey));
 return (
 <div className="min-h-screen bg-[#EDECE8] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100">
 <style>{pageCssRule}</style>
@@ -2048,21 +2131,6 @@ className="sticky z-30 bg-white/95 dark:bg-[#131C2E]/95 backdrop-blur-md border-
 >
 <div className="max-w-[1680px] mx-auto px-2.5 sm:px-4 py-2 flex items-center justify-between gap-1.5 sm:gap-2">
 <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-{onBackToHome && (
-<button
-type="button"
-onClick={onBackToHome}
-title={
-currentStepIndex > 0
-? '이전 입력 단계로 돌아가기'
-: backLabel || '이전 화면으로 돌아가기'
-}
-className="inline-flex items-center gap-1 h-7 px-2 rounded-lg bg-[#F2F4F6] dark:bg-slate-800 hover:bg-[#E5E8EB] dark:hover:bg-slate-700 text-[#191F28] dark:text-slate-100 border border-[#D1D6DB] dark:border-slate-700 text-[11px] font-extrabold cursor-pointer whitespace-nowrap shrink-0"
->
-<ArrowLeft className="w-3.5 h-3.5 shrink-0 text-[#1B64DA] dark:text-blue-400" />
-<span>{currentStepIndex > 0 ? '이전 단계' : '이전'}</span>
-</button>
-)}
 <span className="hidden sm:inline-block px-2 py-0.5 rounded-md bg-[#E60012] text-white text-[10.5px] font-black tracking-wide shrink-0">
 POP STUDIO
 </span>
@@ -2163,7 +2231,7 @@ className="rounded-2xl bg-white dark:bg-[#131C2E] border border-[#D1D6DB] dark:b
 </div>
 <input
 type="range"
-min={18}
+min={24}
 max={55}
 step={1}
 value={Math.round(popSplitPct)}
@@ -2172,9 +2240,9 @@ className="w-full accent-[#E60012] cursor-pointer"
 />
 <div className="grid grid-cols-4 gap-1">
 {[
-{ pct: 22, label: '22:78' },
-{ pct: 28, label: '기본' },
-{ pct: 36, label: '36:64' },
+{ pct: 25, label: '25:75' },
+{ pct: 32, label: '기본' },
+{ pct: 38, label: '38:62' },
 { pct: 45, label: '45:55' },
 ].map((pr) => {
 const active = Math.abs(popSplitPct - pr.pct) <= 1.5;
@@ -2288,6 +2356,7 @@ className="w-full px-2.5 py-2 rounded-xl hover:bg-[#FFF1F2] dark:hover:bg-rose-5
 <span>제품·가격 입력칸 비우기</span>
 </span>
 </button>
+{(workingDeletedDesignIds.length > 0 || savedDeletedDesignIds.length > 0) && (
 <button
 type="button"
 onClick={() => {
@@ -2298,14 +2367,13 @@ className="w-full px-2.5 py-2 rounded-xl hover:bg-[#F2F4F6] dark:hover:bg-slate-
 >
 <span className="inline-flex items-center gap-2">
 <RotateCcw className="w-4 h-4 text-[#1B64DA] shrink-0" />
-<span>기본 복원 모드 (삭제 시안 전체 되살리기)</span>
+<span>삭제·숨김 시안 되살리기</span>
 </span>
-{(workingDeletedDesignIds.length > 0 || savedDeletedDesignIds.length > 0) && (
 <span className="px-1.5 py-0.5 rounded bg-[#E60012] text-white text-[10px] font-black">
 {Math.max(workingDeletedDesignIds.length, savedDeletedDesignIds.length)}개 복원
 </span>
-)}
 </button>
+)}
 </div>
 </ViewportSafePopover>
 {activeCornerRule && (
@@ -2337,7 +2405,7 @@ className="px-2.5 py-1 rounded-lg bg-[#D97706] text-white font-extrabold cursor-
 <div
 ref={studioGridRef}
           style={{ ['--pop-left-pct' as any]: `${popSplitPct}%` }}
-className="max-w-[1680px] mx-auto grid grid-cols-1 min-[600px]:grid-cols-[minmax(195px,var(--pop-left-pct))_10px_minmax(0,1fr)] items-start"
+className="max-w-[1680px] mx-auto grid grid-cols-1 min-[600px]:grid-cols-[minmax(285px,var(--pop-left-pct))_10px_minmax(0,1fr)] items-start"
 >
 <StorePopLeftSidebar
 spec={spec}
@@ -2955,44 +3023,7 @@ workingDeletedDesignIds={workingDeletedDesignIds}
 onUnhideDesignId={handleUnhideDesignId}
 notify={notify}
 />
-<StorePopDesignWizardModal
-isOpen={wizardTheme !== null}
-themeKind={wizardTheme}
-currentSpec={spec}
-customTemplates={customTemplates}
-hiddenVariants={hiddenVariants}
-onHideBuiltinVariant={handleHideBuiltinVariant}
-onRestoreBuiltinVariants={handleRestoreBuiltinVariants}
-onClose={() => setWizardTheme(null)}
-onChangeThemeKind={(nextKind) => setWizardTheme(nextKind)}
-onApplyComplete={(tpl, variant, month) => {
-setSelectedPkgItemId(null);
-setSpec((prev) => {
-const wasSameTheme = prev.tpl === tpl;
-const transitioned = applySmartThemeVariantTransition(prev, tpl, variant, month);
-const tmTitle = STORE_POP_MASTER_THEMES.find((t) => t.id === tpl)?.title || tpl;
-            const vDisp = variant.startsWith('custom_') ? '커스텀 디자인' : `시안 ${variant}`;
-notify(
-wasSameTheme
-                ? `${tmTitle} · ${vDisp} · ${month}월 컬러로 변경했습니다 (입력 내용 전체 유지).`
-                : `${tmTitle} · ${vDisp} · ${month}월 컬러로 변경했습니다 (모델명·제품 누끼 유지).`
-);
-return transitioned;
-});
-}}
-notify={notify}
-/>
-<StorePopFormatModal
-isOpen={isFormatModalOpen}
-currentFormat={spec.fmt}
-queueCount={queue.length}
-onSelectFormat={(fmt) => {
-setSpec((prev) => ({ ...prev, fmt }));
-const meta = STORE_POP_FORMAT_OPTIONS.find((f) => f.id === fmt);
-          notify(`출력 규격이 「${meta?.title || fmt}」으로 변경되었습니다.`);
-}}
-onClose={() => setIsFormatModalOpen(false)}
-/>
+
 <FlagshipModalShell
 isOpen={isExcelModalOpen}
 onClose={() => setIsExcelModalOpen(false)}
