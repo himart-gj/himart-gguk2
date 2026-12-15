@@ -12,7 +12,7 @@ import {
   Undo2,
   Unlock,
 } from 'lucide-react';
-import { PopPrimaryCategory } from './storePopIspConfig';
+import { PopPrimaryCategory, SelectedCuttingLayerTarget } from './storePopIspConfig';
 import { autofillPopSpecFromFreeformPrompt } from './storePopUniversalAiBuilder';
 import { DisplayCatalogEntry } from './displayTypes';
 import {
@@ -195,6 +195,8 @@ export interface StorePopLeftSidebarProps {
   setSelectedPkgItemId: React.Dispatch<React.SetStateAction<string | null>>;
   selectedFreeTextId: string | null;
   setSelectedFreeTextId: React.Dispatch<React.SetStateAction<string | null>>;
+  selectedCuttingTarget?: SelectedCuttingLayerTarget | null;
+  setSelectedCuttingTarget?: React.Dispatch<React.SetStateAction<SelectedCuttingLayerTarget | null>>;
   setIsExcelModalOpen: React.Dispatch<React.SetStateAction<boolean>>;
   onOpenDesignWizard: (kind: StorePopMasterKind) => void;
   onOpenFormatModal: () => void;
@@ -246,6 +248,8 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
   setSelectedPkgItemId,
   selectedFreeTextId,
   setSelectedFreeTextId,
+  selectedCuttingTarget,
+  setSelectedCuttingTarget,
   setIsExcelModalOpen,
   queueCount,
   isExporting,
@@ -652,6 +656,8 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
             customTemplates={customTemplates}
             selectedFreeTextId={selectedFreeTextId}
             setSelectedFreeTextId={setSelectedFreeTextId}
+            selectedCuttingTarget={selectedCuttingTarget}
+            setSelectedCuttingTarget={setSelectedCuttingTarget}
             notify={notify}
           />
         )}
@@ -661,6 +667,7 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
             spec={spec}
             setSpec={setSpec}
             customTemplates={customTemplates}
+            selectedCuttingTarget={selectedCuttingTarget}
             queueCount={queueCount}
             isExporting={isExporting}
             onAddCurrentToQueue={onAddCurrentToQueue}
