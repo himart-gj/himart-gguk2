@@ -970,7 +970,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                       fontWeight: 900,
                       padding: '5px 14px',
                       borderRadius: '8px',
-                      whiteSpace: 'nowrap',
+                      whiteSpace: autoSave.length > 14 ? 'normal' : 'nowrap', wordBreak: 'keep-all', maxWidth: '100%',
                     }}
                   >
                     {autoSave}
@@ -1301,7 +1301,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                       fontWeight: 900,
                       padding: '4px 13px',
                       borderRadius: '8px',
-                      whiteSpace: 'nowrap',
+                      whiteSpace: autoSave.length > 14 ? 'normal' : 'nowrap', wordBreak: 'keep-all', maxWidth: '100%',
                     }}
                   >
                     {autoSave}
@@ -1627,7 +1627,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                     padding: '4px 14px',
                     borderRadius: '8px',
                     marginBottom: '6px',
-                    whiteSpace: 'nowrap',
+                    whiteSpace: autoSave.length > 14 ? 'normal' : 'nowrap', wordBreak: 'keep-all', maxWidth: '100%',
                   }}
                 >
                   {autoSave}
@@ -1896,7 +1896,7 @@ export const StorePopArtboardEveryday: React.FC<{ ctx: ArtboardSharedCtx }> = ({
                   padding: '4px 13px',
                   borderRadius: '7px',
                   marginBottom: '6px',
-                  whiteSpace: 'nowrap',
+                  whiteSpace: autoSave.length > 14 ? 'normal' : 'nowrap', wordBreak: 'keep-all', maxWidth: '100%',
                 }}
               >
                 {autoSave}
