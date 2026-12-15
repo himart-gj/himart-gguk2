@@ -28,6 +28,11 @@ import {
 import { StorePopArtboardCompare } from './StorePopArtboardCompare';
 import StorePopArtboardCustom from './StorePopArtboardCustom';
 import { StorePopArtboardCutting } from './StorePopArtboardCutting';
+import type {
+  CuttingLayerKey,
+  CuttingLayerOffset,
+  SelectedCuttingLayerTarget,
+} from './storePopIspConfig';
 import { StorePopArtboardDisplay } from './StorePopArtboardDisplay';
 import { StorePopArtboardDockHand } from './StorePopArtboardDockHand';
 import { StorePopArtboardEveryday } from './StorePopArtboardEveryday';
@@ -71,7 +76,15 @@ export interface StorePopArtboardProps {
   thumbnailMode?: boolean;
   selectedPkgItemId?: string | null;
   selectedFreeTextId?: string | null;
+  selectedCuttingTarget?: SelectedCuttingLayerTarget | null;
   customTemplates?: CustomPopTemplateDef[];
+  onSelectCuttingTarget?: (target: SelectedCuttingLayerTarget | null) => void;
+  onUpdateCuttingLayerOffset?: (
+    badgeIndex: number,
+    layer: CuttingLayerKey,
+    offset: CuttingLayerOffset
+  ) => void;
+  onUpdateCuttingBadgeScale?: (badgeIndex: number, nextBadgeScale: number) => void;
   onSelectPkgItem?: (id: string | null) => void;
   onUpdatePkgItemTransform?: (id: string, patch: Partial<PackageStageItem>) => void;
   onSelectFreeText?: (id: string | null) => void;
@@ -155,7 +168,11 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
   thumbnailMode = false,
   selectedPkgItemId = null,
   selectedFreeTextId = null,
+  selectedCuttingTarget = null,
   customTemplates,
+  onSelectCuttingTarget,
+  onUpdateCuttingLayerOffset,
+  onUpdateCuttingBadgeScale,
   onSelectPkgItem,
   onUpdatePkgItemTransform,
   onSelectFreeText,
@@ -751,7 +768,14 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
           normalizedTpl === 'edge_cutting' ||
           matchedCustom.renderKind === 'cutting_diecut'
         ) {
-          return <StorePopArtboardCutting ctx={sharedCtx} customTemplates={pool} />;
+          return <StorePopArtboardCutting
+            ctx={sharedCtx}
+            customTemplates={pool}
+            selectedCuttingTarget={selectedCuttingTarget}
+            onSelectCuttingTarget={onSelectCuttingTarget}
+            onUpdateCuttingLayerOffset={onUpdateCuttingLayerOffset}
+            onUpdateCuttingBadgeScale={onUpdateCuttingBadgeScale}
+          />;
         }
         if (
           normalizedTpl === 'solution_exp' ||
@@ -782,7 +806,14 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
       return <StorePopArtboardCompare ctx={sharedCtx} />;
     }
     if (normalizedTpl === 'edge_cutting') {
-      return <StorePopArtboardCutting ctx={sharedCtx} customTemplates={pool} />;
+      return <StorePopArtboardCutting
+            ctx={sharedCtx}
+            customTemplates={pool}
+            selectedCuttingTarget={selectedCuttingTarget}
+            onSelectCuttingTarget={onSelectCuttingTarget}
+            onUpdateCuttingLayerOffset={onUpdateCuttingLayerOffset}
+            onUpdateCuttingBadgeScale={onUpdateCuttingBadgeScale}
+          />;
     }
     if (normalizedTpl === 'solution_exp') {
       return <StorePopArtboardSolution ctx={sharedCtx} />;
@@ -823,7 +854,7 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
           font-family: ${typoMeta.headlineFamily};
           font-weight: ${typoMeta.headlineWeight};
         }
-        ${(['kicker','headline','subhead','model','body','priceLabel','finalPrice','benefit','footer'] as PopSectorKey[])
+        ${(normalizedTpl === 'edge_cutting' ? [] : ['kicker','headline','subhead','model','body','priceLabel','finalPrice','benefit','footer'] as PopSectorKey[])
           .map((sk) => {
             const ov = spec.sectorStyles?.[sk];
             if (!ov) return '';
