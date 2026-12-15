@@ -454,6 +454,12 @@ export function synthesizeDeterministicTypoCuttingRecipe(
       accentColor,
       microOrnament,
       defaultTiltDeg,
+      useGiantRankCrown: !strictPureLetters && /판매\s*\d|순위|1위|2위|3위|왕관|크라운/i.test(q),
+      applianceIcon:
+        !strictPureLetters &&
+        /에어컨|냉장고|김치|mini\s*led|tv|올레드|밥솥|청정기|로봇청소|청소기|세탁|건조|정수기|음식물/i.test(q)
+          ? 'auto'
+          : 'none',
     },
   };
 }
@@ -493,12 +499,17 @@ export function buildTypoCuttingPreviewSvgDataUrl(
   <g transform="rotate(${tilt}, 230, 188)">
     ${
       recipe.ribbonStyle !== 'none'
-        ? `<rect x="115" y="68" width="230" height="38" rx="19" fill="none" stroke="#64748B" stroke-width="18" stroke-dasharray="9 7" stroke-linejoin="round"/>
-           <rect x="115" y="68" width="230" height="38" rx="19" fill="${recipe.stickerMarginColor}" stroke="${recipe.stickerMarginColor}" stroke-width="13" stroke-linejoin="round"/>`
+        ? `<rect x="115" y="68" width="230" height="38" rx="19" fill="none" stroke="#64748B" stroke-width="20" stroke-dasharray="9 7" stroke-linejoin="round"/>`
         : ''
     }
-    <text x="230" y="218" text-anchor="middle" font-family="${escapeXmlText(fm.cssFamily)}" font-size="68" font-weight="900" fill="none" stroke="#64748B" stroke-width="44" stroke-linejoin="round" stroke-dasharray="10 8">${cleanMain}</text>
-    <text x="230" y="218" text-anchor="middle" font-family="${escapeXmlText(fm.cssFamily)}" font-size="68" font-weight="900" fill="${recipe.stickerMarginColor}" stroke="${recipe.stickerMarginColor}" stroke-width="36" stroke-linejoin="round">${cleanMain}</text>
+    <text x="230" y="218" text-anchor="middle" font-family="${escapeXmlText(fm.cssFamily)}" font-size="68" font-weight="900" fill="none" stroke="#64748B" stroke-width="46" stroke-linejoin="round" stroke-dasharray="10 8">${cleanMain}</text>
+    ${
+      recipe.ribbonStyle !== 'none'
+        ? `<line x1="230" y1="88" x2="230" y2="196" stroke="${recipe.stickerMarginColor}" stroke-width="96" stroke-linecap="round"/>
+           <rect x="115" y="68" width="230" height="38" rx="19" fill="${recipe.stickerMarginColor}" stroke="${recipe.stickerMarginColor}" stroke-width="15" stroke-linejoin="round"/>`
+        : ''
+    }
+    <text x="230" y="218" text-anchor="middle" font-family="${escapeXmlText(fm.cssFamily)}" font-size="68" font-weight="900" fill="${recipe.stickerMarginColor}" stroke="${recipe.stickerMarginColor}" stroke-width="38" stroke-linejoin="round">${cleanMain}</text>
     ${
       dx !== 0 || dy !== 0
         ? `<text x="${230 + dx}" y="${218 + dy}" text-anchor="middle" font-family="${escapeXmlText(fm.cssFamily)}" font-size="68" font-weight="900" fill="${recipe.extrudeColor}" stroke="${recipe.extrudeColor}" stroke-width="${recipe.outerKeylinePx + 2}" stroke-linejoin="round">${cleanMain}</text>`

@@ -1,5 +1,7 @@
 import {
   CompareBest3PopFields,
+  CuttingApplianceIconKind,
+  CuttingLayerKey,
   createDefaultCompareBest3Fields,
   createDefaultDockHandFields,
   createDefaultEdgeCuttingFields,
@@ -195,6 +197,9 @@ export interface CustomCuttingTypoRecipe {
   accentColor: string;
   microOrnament: CustomCuttingMicroOrnament;
   defaultTiltDeg: number;
+  useGiantRankCrown?: boolean;
+  applianceIcon?: CuttingApplianceIconKind;
+  defaultLayerOrder?: CuttingLayerKey[];
 }
 
 export interface CustomCuttingDieCutMeta {
@@ -848,63 +853,63 @@ export const THEME_VARIANT_OPTIONS: Record<StorePopMasterKind, VariantDesignMeta
   edge_cutting: [
     {
       v: 'A',
-      badge: '스타일 1 · 크라운 3D 순위',
-      title: '크라운 3D 입체 타이포 순위형 (BEST 1·2·3)',
-      desc: '기울어진 3D 입체 글씨 위에 메탈 왕관과 별 리본이 얹히고 글자 모양을 따라 칼선이 움직이는 순위 엠블럼',
+      badge: '스타일 1 · 화려 왕관 1·2·3위',
+      title: '판매 1·2·3위 화려 왕관 자이언트형',
+      desc: '기울어진 3D 입체 판매 글자와 압도적 자이언트 숫자 1·2·3 정수리에 황금 왕관과 스피드선이 맞물리는 실물 스티커',
     },
     {
       v: 'B',
-      badge: '스타일 2 · 선버스트 폭발',
-      title: '팝아트 액션 선버스트 특가형 (단독특가!)',
-      desc: '방사형 폭발 광선과 번개가 글자 길이에 맞춰 터져 나오는 시선 강탈 팝아트 다이컷 스티커',
+      badge: '스타일 2 · 초록·다크 순위형',
+      title: '판매 1·2·3위 시그니처 초록·다크 순위형',
+      desc: '묵직한 다크그린·블랙 블록 타이포와 자이언트 숫자 위 골드 왕관·방사 강조선이 돋보이는 본사 순정 순위 스티커',
     },
     {
       v: 'C',
-      badge: '스타일 3 · 로얄 월계수 기품',
-      title: '로얄 월계수 & 리본 보증형 (점장추천)',
-      desc: '화려하면서도 기품 있는 백화점 월계수 크레스트와 입체 타이포 윤곽선이 어우러진 VIP 추천 엠블럼',
+      badge: '스타일 3 · 품목+판매1위',
+      title: '품목 타이틀 + 판매 1위 스피드 결합형',
+      desc: '전기밥솥·공기청정기·로봇청소기 등 상단 화이트 품목명과 하단 왕관 판매 1위가 사선 한 덩어리로 묶인 다이컷',
     },
     {
       v: 'D',
-      badge: '스타일 4 · 샤우팅 말풍선',
-      title: '샤우팅 콜아웃 말풍선형 (핵심 장점 어필)',
-      desc: '"말만하면 온도조절!", "전기세 걱정 끝!"처럼 제품이 직접 말을 거는 역동적 입체 포인터 타이포 스티커',
+      badge: '스타일 4 · 숨은추천 3단태그',
+      title: '숨은 추천 3단 캡슐 & 곡선 리본 태그 (w140)',
+      desc: '상단 노란 알약(놓치기 아쉬운) + 중앙 레드 캡슐(숨은 추천 상품) + 하단 곡선 화이트 리본 일체형 태그',
     },
     {
       v: 'E',
-      badge: '스타일 5 · 네온 테크 빅넘버',
-      title: '네온 아케이드 스펙 빅넘버형 (Mini LED / 1등급)',
-      desc: '테크 오빗 링과 별빛 스파클, 다중 아웃라인 타이포로 핵심 기술명·용량·등급을 각인하는 테크 스티커',
+      badge: '스타일 5 · BEST+가전일러스트',
+      title: 'BEST 왕관 메달 + 품목 가전 일러스트 아치형',
+      desc: 'BEST 1 왕관 인장과 냉장고·김치냉장고·세탁기 등 자동 매칭 입체 가전 일러스트, 아치 글자·리본이 결합된 다이컷',
     },
     {
       v: 'F',
-      badge: '스타일 6 · 실사 제품+타이포',
-      title: '제품 미니 누끼 + 입체 타이포 일체형',
-      desc: 'AI 제품 투명 누끼 메달리온과 입체 타이포 전체 실루엣을 하나의 다이컷 칼선이 일체형으로 감싸는 프리미엄 커팅',
+      badge: '스타일 6 · 가전쇼케이스+말풍선',
+      title: '가전 실사/일러스트 + 말풍선 블록 쇼케이스형',
+      desc: '프리미엄 에어컨 감성! 좌측 입체 가전(또는 실사 누끼)과 말풍선, 2단 입체 블록 레터링이 하나로 묶인 스티커',
     },
     {
       v: 'G',
-      badge: 'NEW · 스타일 7 · 브로드웨이 마키',
-      title: '브로드웨이 아치 전구 마키 & 페넌트 쇼타임형',
-      desc: '레트로 극장 아치 간판과 반짝이는 마키 전구 도트, 제비꼬리 페넌트가 글자 폭에 맞춰 늘어나는 화려한 쇼타임 커팅',
+      badge: '스타일 7 · 캐릭터TV+빅레터링',
+      title: '캐릭터 스크린 + 2단 팝아트 빅레터링형 (Mini LED)',
+      desc: '상단 귀여운 무지개/품목 일러스트와 큼직한 2단 3D 입체 레터링, 반짝이 별이 어우러진 캐릭터 굿즈형 다이컷',
     },
     {
       v: 'H',
-      badge: 'NEW · 스타일 8 · 스트리트 그래피티',
-      title: '스트리트 대각 슬래시 & 썬더 윙 팝아트형',
-      desc: '역동적인 좌우 번개 날개와 아티스트 마스킹 테이프 슬래시, 페인트 스플래시 별이 터지는 Z세대 감성 파격 커팅',
+      badge: '스타일 8 · 썬더폭발 특가',
+      title: '스트리트 썬더 & 폭발 액션 단독특가형',
+      desc: '네모 판 없이 굵직한 입체 특가 글자 옆구리에서 노란 번개 날개와 슬래시 테이프가 터져 나오는 액션 다이컷',
     },
     {
       v: 'I',
-      badge: 'NEW · 스타일 9 · 로얄 윙 왁스실링',
-      title: '로얄 골드 윙(Wing) & 왁스 실링 인장형',
-      desc: '16각 로얄 왁스 실링 로제트와 좌우 황금 트로피 날개가 글자 길이에 따라 활짝 펼쳐지는 백화점 최상위 품격 커팅',
+      badge: '스타일 9 · 골드월계수 보증',
+      title: '로얄 크라운 & 골드 월계수 VIP 점장추천형',
+      desc: '답답한 배경 원판 없이 입체 글자 좌우를 황금 월계수 잎사귀와 크라운 배지가 우아하게 감싸는 기품 다이컷',
     },
     {
       v: 'J',
-      badge: 'NEW · 스타일 10 · 3D 무지개 아치웨이브',
-      title: '3D 곡선 아치 웨이브 & 메가폰 붐 타이포형',
-      desc: '글자 자체가 둥근 무지개 아치 곡선을 타고 휘어지며 입체 메가폰과 하트·스타 버스트가 함께 춤추는 곡선 타이포 커팅',
+      badge: '스타일 10 · 아치웨이브 콜아웃',
+      title: '3D 아치 커브 레터링 & 메가폰 콜아웃형',
+      desc: '글자 자체가 둥근 아치 곡선을 타고 탱탱하게 부풀어 오르며 좌측 입체 확성기와 스파클이 한 덩어리로 묶인 다이컷',
     },
   ],
   solution_exp: [

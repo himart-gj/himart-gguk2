@@ -35,10 +35,19 @@ OPEN_STORE_POP_HUB_EVENT,
 openPopTypeSelectModal,
 } from './popModeSelector';
 import {
+applyCuttingBadgePatchWithScope,
 buildCuttingSequentialPages,
 COMPARE_CATEGORY_PRESETS,
 createDefaultFourthCompareModel,
+CUTTING_LAYER_LABELS,
+CuttingLayerKey,
+CuttingLayerOffset,
+CuttingLayerZAction,
 Isp30CornerPreset,
+resetCuttingBadgeTransform,
+resolveCuttingBadgeMetrics,
+SelectedCuttingLayerTarget,
+shiftCuttingLayerOrder,
 SOLUTION_EXP_PRESETS,
 StorePopHubMenuId,
 } from './storePopIspConfig';
@@ -353,6 +362,8 @@ return rest;
 }, []);
 const [activeStepKey, setActiveStepKey] = useState<PopWizardStepKey>('type_design_color');
 const [selectedFreeTextId, setSelectedFreeTextId] = useState<string | null>(null);
+const [selectedCuttingTarget, setSelectedCuttingTarget] =
+  useState<SelectedCuttingLayerTarget | null>({ badgeIndex: 0, layer: 'main' });
 const [queue, setQueue] = useState<StorePopSpec[]>(() => loadSavedQueue());
 const [excelCatalog, setExcelCatalog] = useState<DisplayCatalogEntry[]>(() =>
 loadSavedExcelCatalog()
@@ -2360,6 +2371,8 @@ adjustSelectedPkgItem={adjustSelectedPkgItem}
 setSelectedPkgItemId={setSelectedPkgItemId}
 selectedFreeTextId={selectedFreeTextId}
 setSelectedFreeTextId={setSelectedFreeTextId}
+selectedCuttingTarget={selectedCuttingTarget}
+setSelectedCuttingTarget={setSelectedCuttingTarget}
 setIsExcelModalOpen={setIsExcelModalOpen}
 onOpenDesignWizard={(kind) => setWizardTheme(kind)}
 onOpenFormatModal={() => setIsFormatModalOpen(true)}
@@ -2471,6 +2484,136 @@ className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover
 </div>
 </div>
 )}
+{spec.tpl === 'edge_cutting' && (() => {
+  const cBadges = spec.cutting.badges || [];
+  const selBIdx = Math.max(0, Math.min(selectedCuttingTarget?.badgeIndex ?? 0, Math.max(0, cBadges.length - 1)));
+  const selLayer: CuttingLayerKey = selectedCuttingTarget?.layer ?? 'main';
+  const curB = cBadges[selBIdx] || cBadges[0];
+  const curM = resolveCuttingBadgeMetrics(curB, spec.cutting);
+  const zIdx = curM.layerOrder.indexOf(selLayer);
+  const isAllScope = spec.cutting.editScope === 'all';
+  const runZ = (act: CuttingLayerZAction) => {
+    const nextOrder = shiftCuttingLayerOrder(curM.layerOrder, selLayer, act);
+    setSpec((prev) => ({
+      ...prev,
+      cutting: applyCuttingBadgePatchWithScope(prev.cutting, selBIdx, { layerOrder: nextOrder }),
+    }));
+  };
+  const stepBadgeScale = (deltaPct: number) => {
+    setSpec((prev) => ({
+      ...prev,
+      cutting: applyCuttingBadgePatchWithScope(prev.cutting, selBIdx, {
+        scalePct: Math.max(55, Math.min(155, curM.scalePct + deltaPct)),
+      }),
+    }));
+  };
+  return (
+    <div className="bg-[#191F28] text-white px-3 py-2 flex items-center justify-between gap-2 flex-wrap text-xs border-b border-slate-800">
+      <div className="flex items-center gap-1 flex-wrap">
+        <span className="px-2 py-0.5 rounded-md bg-[#E60012] text-white text-[10.5px] font-black">
+          #{selBIdx + 1}번 배지 ({curM.scalePct}%)
+        </span>
+        {(['main', 'topSub', 'bottomSub', 'decor'] as CuttingLayerKey[]).map((lk) => (
+          <button
+            key={lk}
+            type="button"
+            onClick={() => setSelectedCuttingTarget({ badgeIndex: selBIdx, layer: lk })}
+            className={`px-2 py-0.5 rounded-lg text-[10.5px] font-extrabold cursor-pointer ${
+              selLayer === lk
+                ? 'bg-[#FACC15] text-[#111827]'
+                : 'bg-white/10 hover:bg-white/20 text-slate-200'
+            }`}
+          >
+            {CUTTING_LAYER_LABELS[lk]}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-1 flex-wrap">
+        <button
+          type="button"
+          disabled={zIdx >= 3}
+          onClick={() => runZ('front')}
+          className="px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 disabled:opacity-35 text-[10.5px] font-black cursor-pointer"
+        >
+          ⇈ 맨앞
+        </button>
+        <button
+          type="button"
+          disabled={zIdx >= 3}
+          onClick={() => runZ('forward')}
+          className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-35 text-[10.5px] font-bold cursor-pointer"
+        >
+          ↑ 앞
+        </button>
+        <button
+          type="button"
+          disabled={zIdx <= 0}
+          onClick={() => runZ('backward')}
+          className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 disabled:opacity-35 text-[10.5px] font-bold cursor-pointer"
+        >
+          ↓ 뒤
+        </button>
+        <button
+          type="button"
+          disabled={zIdx <= 0}
+          onClick={() => runZ('back')}
+          className="px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 disabled:opacity-35 text-[10.5px] font-black cursor-pointer"
+        >
+          ⇊ 맨뒤
+        </button>
+        <span className="mx-0.5 text-slate-600">|</span>
+        <button
+          type="button"
+          onClick={() => stepBadgeScale(-8)}
+          className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10.5px] font-black cursor-pointer"
+          title="이 배지 작게"
+        >
+          작게 -
+        </button>
+        <button
+          type="button"
+          onClick={() => stepBadgeScale(8)}
+          className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10.5px] font-black cursor-pointer"
+          title="이 배지 크게"
+        >
+          크게 +
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            setSpec((p) => ({
+              ...p,
+              cutting: { ...p.cutting, editScope: isAllScope ? 'slot' : 'all' },
+            }))
+          }
+          className={`px-2 py-0.5 rounded-lg text-[10px] font-black cursor-pointer ${
+            isAllScope ? 'bg-[#E60012] text-white' : 'bg-[#1B64DA] text-white'
+          }`}
+        >
+          {isAllScope ? '🔗 전체동시' : '🎯 개별조절'}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setSpec((prev) => ({
+              ...prev,
+              cutting: {
+                ...prev.cutting,
+                badges: prev.cutting.badges.map((it, i) =>
+                  i === selBIdx ? resetCuttingBadgeTransform(it) : it
+                ),
+              },
+            }));
+            notify(`#${selBIdx + 1}번 배지 위치·크기·순서를 초기화했습니다.`);
+          }}
+          className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold cursor-pointer"
+        >
+          초기화
+        </button>
+      </div>
+    </div>
+  );
+})()}
 {(() => {
   const cutSeqPages =
     spec.tpl === 'edge_cutting'
@@ -2617,7 +2760,35 @@ className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover
                 interactive
                 selectedPkgItemId={selectedPkgItemId}
                 selectedFreeTextId={selectedFreeTextId}
+                selectedCuttingTarget={selectedCuttingTarget}
                 onSelectPkgItem={setSelectedPkgItemId}
+                onSelectCuttingTarget={setSelectedCuttingTarget}
+                onUpdateCuttingLayerOffset={(
+                  badgeIndex: number,
+                  layer: CuttingLayerKey,
+                  offset: CuttingLayerOffset
+                ) => {
+                  setSpec((prev) => {
+                    const curItem = prev.cutting.badges[badgeIndex];
+                    return {
+                      ...prev,
+                      cutting: applyCuttingBadgePatchWithScope(prev.cutting, badgeIndex, {
+                        layerOffsets: {
+                          ...(curItem?.layerOffsets || {}),
+                          [layer]: offset,
+                        },
+                      }),
+                    };
+                  });
+                }}
+                onUpdateCuttingBadgeScale={(badgeIndex: number, nextBadgeScale: number) => {
+                  setSpec((prev) => ({
+                    ...prev,
+                    cutting: applyCuttingBadgePatchWithScope(prev.cutting, badgeIndex, {
+                      badgeScale: nextBadgeScale,
+                    }),
+                  }));
+                }}
                 onUpdatePkgItemTransform={handleUpdatePkgTransform}
                 onSelectFreeText={setSelectedFreeTextId}
                 onUpdateFreeTextBox={(boxId, patch: Partial<FreePopTextBox>) => {

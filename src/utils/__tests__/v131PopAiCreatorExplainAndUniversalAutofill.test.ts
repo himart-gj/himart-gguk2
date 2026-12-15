@@ -520,14 +520,13 @@ test('v131 Pass 3 격리 & PWA 버전 동기화 감사: POP 외 계산기·공�
   const swJs = fs.readFileSync(path.join(repoRoot, 'public/sw.js'), 'utf8');
   const modMap = fs.readFileSync(path.join(repoRoot, 'MODIFICATION_MAP.md'), 'utf8');
 
+  const verMatch = mainTsx.match(/APP_BUILD_VERSION\s*=\s*'v(\d+)'/);
+  assert.ok(verMatch && Number(verMatch[1]) >= 131, 'src/main.tsx APP_BUILD_VERSION >= v131');
+  const verNum = verMatch![1];
+  assert.ok(mainTsx.includes(`./sw.js?v=${verNum}`), `src/main.tsx sw.js?v=${verNum}`);
   assert.ok(
-    mainTsx.includes("APP_BUILD_VERSION = 'v131'"),
-    'src/main.tsx APP_BUILD_VERSION === v131'
-  );
-  assert.ok(mainTsx.includes('./sw.js?v=131'), 'src/main.tsx sw.js?v=131');
-  assert.ok(
-    swJs.includes("'himart-shell-v131'") && swJs.includes("'himart-data-v131'"),
-    'public/sw.js v131'
+    swJs.includes(`'himart-shell-v${verNum}'`) && swJs.includes(`'himart-data-v${verNum}'`),
+    `public/sw.js v${verNum} 1:1 동기화`
   );
   assert.ok(modMap.includes('| **v131** |'), 'MODIFICATION_MAP.md v131 기록');
 

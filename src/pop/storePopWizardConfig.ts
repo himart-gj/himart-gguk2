@@ -237,16 +237,16 @@ export function getDesignsForPrimaryCategory(cat: PopPrimaryCategory): CategoryD
 
   if (cat === 'cutting') {
     return [
-      { id: 'cut_a', groupLabel: '팝아트 · 기품 다이컷 10스타일', tpl: 'edge_cutting', variant: 'A', badge: '스타일 1 · 왕관순위', title: '크라운 3D 팝아트 순위형 (판매 1·2·3위)', desc: '입체 글자 위 메탈 왕관 + 별 리본 + 글자 윤곽선 화이트 칼선' },
-      { id: 'cut_b', groupLabel: '팝아트 · 기품 다이컷 10스타일', tpl: 'edge_cutting', variant: 'B', badge: '스타일 2 · 폭발특가', title: '선버스트 액션 폭발 특가형 (단독특가!)', desc: '방사형 폭발 스파이크와 번개가 글자 크기에 맞춰 터지는 팝아트' },
-      { id: 'cut_c', groupLabel: '팝아트 · 기품 다이컷 10스타일', tpl: 'edge_cutting', variant: 'C', badge: '스타일 3 · 월계수보증', title: '로얄 골드 월계수 기품 보증형 (점장추천)', desc: '좌우 황금 월계수 리스와 크레스트가 감싸는 기품 있는 다이컷' },
-      { id: 'cut_d', groupLabel: '팝아트 · 기품 다이컷 10스타일', tpl: 'edge_cutting', variant: 'D', badge: '스타일 4 · 말풍선', title: '샤우팅 입체 말풍선 콜아웃형 (장점 한방)', desc: '"말만하면 온도조절!"처럼 제품이 말을 거는 입체 포인터 타이포' },
-      { id: 'cut_e', groupLabel: '팝아트 · 기품 다이컷 10스타일', tpl: 'edge_cutting', variant: 'E', badge: '스타일 5 · 테크스펙', title: '네온 아케이드 스펙 빅넘버형 (Mini LED)', desc: '테크 오빗 링과 스파클로 기술명·용량·등급을 각인하는 스티커' },
-      { id: 'cut_f', groupLabel: '팝아트 · 기품 다이컷 10스타일', tpl: 'edge_cutting', variant: 'F', badge: '스타일 6 · 실사결합', title: '실사 제품 누끼 + 입체 타이포 일체형', desc: '제품 투명 누끼와 입체 글씨를 하나의 화이트 칼선으로 감싼 커팅' },
-      { id: 'cut_g', groupLabel: '팝아트 · 기품 다이컷 10스타일', tpl: 'edge_cutting', variant: 'G', badge: 'NEW · 스타일 7 · 마키전구', title: '브로드웨이 아치 전구 마키 & 페넌트형', desc: '레트로 극장 아치 간판과 반짝이는 전구 도트가 글자 폭만큼 확장' },
-      { id: 'cut_h', groupLabel: '팝아트 · 기품 다이컷 10스타일', tpl: 'edge_cutting', variant: 'H', badge: 'NEW · 스타일 8 · 그래피티', title: '스트리트 대각 테이프 & 썬더 윙 팝아트형', desc: '대각선 아티스트 테이프 슬래시와 좌우 번개 날개가 터지는 파격 커팅' },
-      { id: 'cut_i', groupLabel: '팝아트 · 기품 다이컷 10스타일', tpl: 'edge_cutting', variant: 'I', badge: 'NEW · 스타일 9 · 윙왁스실링', title: '로얄 골드 윙(Wing) & 왁스 실링 인장형', desc: '16각 로얄 왁스 실링 로제트와 좌우 황금 날개가 펼쳐지는 VIP 인장' },
-      { id: 'cut_j', groupLabel: '팝아트 · 기품 다이컷 10스타일', tpl: 'edge_cutting', variant: 'J', badge: 'NEW · 스타일 10 · 아치웨이브', title: '3D 무지개 곡선 아치 웨이브 & 메가폰형', desc: '글자 자체가 둥근 무지개 아치 곡선을 타고 휘어지는 파격 곡선 커팅' },
+      { id: 'cut_a', groupLabel: '하이마트 실물 다이컷 10스타일', tpl: 'edge_cutting', variant: 'A', badge: '스타일 1 · 화려 왕관순위', title: '판매 1·2·3위 화려 왕관 자이언트형', desc: '기울어진 판매 + 압도적 입체 숫자 1·2·3 위 황금 왕관 & 스피드선 일체형' },
+      { id: 'cut_b', groupLabel: '하이마트 실물 다이컷 10스타일', tpl: 'edge_cutting', variant: 'B', badge: '스타일 2 · 초록·다크 순위', title: '판매 1·2·3위 시그니처 초록·다크 순위형', desc: '본사 순정 다크그린·차콜 블록 타이포 + 숫자 위 골드 왕관 & 강조선' },
+      { id: 'cut_c', groupLabel: '하이마트 실물 다이컷 10스타일', tpl: 'edge_cutting', variant: 'C', badge: '스타일 3 · 품목+판매1위', title: '품목 타이틀 + 판매 1위 스피드 결합형', desc: '전기밥솥·공기청정기·로봇청소기 등 상단 품목명 + 사선 판매 1위 일체형' },
+      { id: 'cut_d', groupLabel: '하이마트 실물 다이컷 10스타일', tpl: 'edge_cutting', variant: 'D', badge: '스타일 4 · 숨은추천 태그', title: '숨은 추천 3단 캡슐 & 곡선 리본 태그', desc: '놓치기 아쉬운 노란 알약 + 숨은 추천 레드 캡슐 + 하단 곡선 화이트 리본' },
+      { id: 'cut_e', groupLabel: '하이마트 실물 다이컷 10스타일', tpl: 'edge_cutting', variant: 'E', badge: '스타일 5 · BEST+가전아이콘', title: 'BEST 왕관 메달 + 가전 일러스트 아치형', desc: 'BEST 1 왕관 인장 + 냉장고·김치냉장고 등 입체 가전 일러스트 + 아치 레터링' },
+      { id: 'cut_f', groupLabel: '하이마트 실물 다이컷 10스타일', tpl: 'edge_cutting', variant: 'F', badge: '스타일 6 · 가전+말풍선', title: '가전 실사/일러스트 + 말풍선 블록 쇼케이스형', desc: '프리미엄 에어컨 스타일! 좌측 가전(실사/일러스트) + 말풍선 + 2단 입체 글씨' },
+      { id: 'cut_g', groupLabel: '하이마트 실물 다이컷 10스타일', tpl: 'edge_cutting', variant: 'G', badge: '스타일 7 · 캐릭터+빅레터링', title: '캐릭터 스크린 + 2단 팝아트 빅레터링형', desc: 'Mini LED 스타일! 상단 무지개/품목 캐릭터 + 2단 3D 블록 타이포 & 별 장식' },
+      { id: 'cut_h', groupLabel: '하이마트 실물 다이컷 10스타일', tpl: 'edge_cutting', variant: 'H', badge: '스타일 8 · 썬더폭발 특가', title: '스트리트 썬더 & 폭발 액션 단독특가형', desc: '네모 판 없이 입체 특가 글자 옆구리에서 노란 번개 날개가 터지는 다이컷' },
+      { id: 'cut_i', groupLabel: '하이마트 실물 다이컷 10스타일', tpl: 'edge_cutting', variant: 'I', badge: '스타일 9 · 골드월계수 보증', title: '로얄 크라운 & 골드 월계수 VIP 보증형', desc: '배경 원판 없이 입체 글자 좌우를 황금 월계수와 크라운이 감싸는 점장추천' },
+      { id: 'cut_j', groupLabel: '하이마트 실물 다이컷 10스타일', tpl: 'edge_cutting', variant: 'J', badge: '스타일 10 · 아치웨이브', title: '3D 아치 커브 레터링 & 메가폰 콜아웃형', desc: '글자 자체가 아치 곡선을 타고 휘어지며 입체 확성기와 스파클이 묶인 다이컷' },
     ];
   }
 

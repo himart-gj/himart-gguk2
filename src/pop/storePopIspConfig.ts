@@ -1,5 +1,7 @@
 import type { StorePopFormat } from './storePopStudioConfig';
-import { isMeaningfulPopValue, PopInteriorMood } from './storePopPaletteAndTypo';
+import { isMeaningfulPopValue, PopFontFamilyId, PopInteriorMood } from './storePopPaletteAndTypo';
+import type { CuttingApplianceIconKind } from './StorePopCuttingApplianceIcons';
+export type { CuttingApplianceIconKind } from './StorePopCuttingApplianceIcons';
 import {
   createInitialExplainModularBlocks,
   ExplainBubbleTailDir,
@@ -625,6 +627,40 @@ export type CuttingPopStyleCode =
   | 'J'
   | `custom_${string}`;
 
+export type CuttingLayerKey = 'decor' | 'bottomSub' | 'topSub' | 'main';
+
+export type CuttingLayerZAction = 'front' | 'forward' | 'backward' | 'back';
+
+export interface CuttingLayerOffset {
+  /** SVG 로컬 X 오프셋 (-180 ~ +180, 기본 0) */
+  x: number;
+  /** SVG 로컬 Y 오프셋 (-140 ~ +140, 기본 0) */
+  y: number;
+}
+
+export type CuttingLayerOffsetsMap = Partial<Record<CuttingLayerKey, CuttingLayerOffset>>;
+
+export interface SelectedCuttingLayerTarget {
+  /** spec.cutting.badges 배열 내 원본 인덱스 (0-base) */
+  badgeIndex: number;
+  layer: CuttingLayerKey;
+}
+
+/** SVG DOM 전경 렌더링 순서 (index 0 = 맨뒤 배경쪽, index 3 = 맨앞 최상단; 칼선·흰여백은 항상 이 아래 최하단 고정) */
+export const DEFAULT_CUTTING_LAYER_ORDER: readonly CuttingLayerKey[] = [
+  'decor',
+  'bottomSub',
+  'topSub',
+  'main',
+] as const;
+
+export const CUTTING_LAYER_LABELS: Record<CuttingLayerKey, string> = {
+  main: '메인글자',
+  topSub: '상단 서브글자',
+  bottomSub: '하단 서브글자',
+  decor: '왕관·가전 아이콘',
+};
+
 export interface CuttingBadgeItem {
   id: string;
   rankNum: 0 | 1 | 2 | 3; // 1=골드1위, 2=실버블루2위, 3=브론즈3위, 0=테마컬러 강조
@@ -635,13 +671,37 @@ export interface CuttingBadgeItem {
   metricBig: string;
   /** 칸별 개별 스타일 오버라이드 (미지정 시 시트 대표 스타일 적용) */
   styleOverride?: CuttingPopStyleCode;
-  /** 스타일 F(실사 제품 누끼 + 타이포 결합형) 전용 제품 누끼 이미지 */
+  /** 실사 제품 누끼 이미지 (스타일 F 등 결합용) */
   customImg?: string;
   modelCode?: string;
-  /** 글자 기울기 각도 (-15 ~ +15도) */
+  /** 품목별 벡터 가전 일러스트 아이콘 종류 ('auto'이면 문구에서 자동 매칭) */
+  applianceIcon?: CuttingApplianceIconKind;
+  /** 글자 기울기 각도 (-16 ~ +16도) */
   tiltDeg?: number;
-  /** 칸별 개별 크기 배율 (50 ~ 160%, 기본 100) */
+  /** 칸별 개별 크기 배율 퍼센트 (50 ~ 160%, 기본 100 — 하위호환 동기화) */
   scalePct?: number;
+  /** 칸별 완전 독립 전체 스케일 (0.50 ~ 1.60, 기본 1.0) */
+  badgeScale?: number;
+  /** 칸별 독립 메인글자 크기 배율 (0.50 ~ 2.20, 기본 1.0) */
+  mainFontScale?: number;
+  /** 칸별 독립 상단 서브글자·알약 크기 배율 (0.50 ~ 2.00, 기본 1.0) */
+  topSubFontScale?: number;
+  /** 칸별 독립 하단 서브글자·리본 크기 배율 (0.50 ~ 2.00, 기본 1.0) */
+  bottomSubFontScale?: number;
+  /** 칸별 독립 왕관·가전 일러스트 아이콘 크기 배율 (0.50 ~ 2.00, 기본 1.0) */
+  decorScale?: number;
+  /** 칸별 독립 서체·굵기·색상 오버라이드 (전역 sectorStyles 오염 원천 차단) */
+  mainFontId?: PopFontFamilyId;
+  mainWeight?: number;
+  mainColor?: string;
+  topSubFontId?: PopFontFamilyId;
+  topSubColor?: string;
+  bottomSubFontId?: PopFontFamilyId;
+  bottomSubColor?: string;
+  /** 칸별 메인·상단서브·하단서브·아이콘 개별 X/Y 위치 오프셋 */
+  layerOffsets?: CuttingLayerOffsetsMap;
+  /** 칸별 전경 레이어 맨앞/맨뒤 순서 배열 (index 0=맨뒤 -> index 3=맨앞) */
+  layerOrder?: CuttingLayerKey[];
 }
 
 export type CuttingSheetGridKind = '1up' | '2up' | '4up' | '6up';
@@ -650,8 +710,14 @@ export interface EdgeCuttingPopFields {
   sheetGrid: CuttingSheetGridKind;
   /** 'duplicate_first': 1번 칸 내용을 시트 전체 칸에 동일 복제 / 'individual': 칸마다 다른 문구·순위 연속 출력 */
   fillMode?: 'duplicate_first' | 'individual';
-  /** 시트 전체 커팅 배지 공통 크기 배율 (50 ~ 160%, 기본 100) */
+  /** 시트 전체 마스터 스케일 (기본 100 — 개별 배지 크기는 각 배지의 badgeScale/scalePct로 독립 작동) */
   badgeScalePct?: number;
+  /** 크기·위치·레이어 조작 범위: 'slot'(선택한 1개 배지만 독립 변경, 기본값!) | 'all'(6개 전체 배지 일괄 변경) */
+  editScope?: 'slot' | 'all';
+  /** 전체 배지 공통 기본 X/Y 위치 오프셋 */
+  globalLayerOffsets?: CuttingLayerOffsetsMap;
+  /** 전체 배지 공통 기본 레이어 순서 */
+  globalLayerOrder?: CuttingLayerKey[];
   /** 인쇄 시 상단 시트 안내바를 숨겨 배지 여백을 최대로 확보할지 여부 */
   hideSheetHeader?: boolean;
   /** 큰 사이즈(1UP/2UP/4UP) 연속 페이지 분할 시 미리보기에서 현재 보고 있는 시트 번호(0-base) */
@@ -660,6 +726,279 @@ export interface EdgeCuttingPopFields {
   showFoldGuide: boolean;
   /** 최소 1개 ~ 최대 12개 가변 커팅 배지 배열 (기본 6개, 4모델 비교 연동 시 최대 8개 자동 확장) */
   badges: CuttingBadgeItem[];
+}
+
+const VALID_CUTTING_LAYER_SET = new Set<CuttingLayerKey>([
+  'decor',
+  'bottomSub',
+  'topSub',
+  'main',
+]);
+
+export function normalizeCuttingLayerOrder(
+  raw?: readonly string[] | null,
+  fallback: readonly CuttingLayerKey[] = DEFAULT_CUTTING_LAYER_ORDER
+): CuttingLayerKey[] {
+  const out: CuttingLayerKey[] = [];
+  if (Array.isArray(raw)) {
+    for (const k of raw) {
+      if (VALID_CUTTING_LAYER_SET.has(k as CuttingLayerKey) && !out.includes(k as CuttingLayerKey)) {
+        out.push(k as CuttingLayerKey);
+      }
+    }
+  }
+  for (const fb of fallback) {
+    if (!out.includes(fb)) out.push(fb);
+  }
+  for (const def of DEFAULT_CUTTING_LAYER_ORDER) {
+    if (!out.includes(def)) out.push(def);
+  }
+  return out;
+}
+
+export function shiftCuttingLayerOrder(
+  order: readonly CuttingLayerKey[] | undefined,
+  key: CuttingLayerKey,
+  action: CuttingLayerZAction
+): CuttingLayerKey[] {
+  const cur = normalizeCuttingLayerOrder(order);
+  const idx = cur.indexOf(key);
+  if (idx < 0) return cur;
+  if (action === 'front') {
+    return [...cur.filter((k) => k !== key), key];
+  }
+  if (action === 'back') {
+    return [key, ...cur.filter((k) => k !== key)];
+  }
+  if (action === 'forward' && idx < cur.length - 1) {
+    const next = [...cur];
+    [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+    return next;
+  }
+  if (action === 'backward' && idx > 0) {
+    const next = [...cur];
+    [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+    return next;
+  }
+  return cur;
+}
+
+export interface ResolvedCuttingBadgeMetrics {
+  badgeScale: number;
+  scalePct: number;
+  mainFontScale: number;
+  topSubFontScale: number;
+  bottomSubFontScale: number;
+  decorScale: number;
+  offsets: Record<CuttingLayerKey, CuttingLayerOffset>;
+  layerOrder: CuttingLayerKey[];
+}
+
+export function resolveCuttingBadgeMetrics(
+  b?: CuttingBadgeItem | null,
+  cutting?: EdgeCuttingPopFields | null
+): ResolvedCuttingBadgeMetrics {
+  const rawBadgeScale =
+    b?.badgeScale != null && Number.isFinite(b.badgeScale)
+      ? b.badgeScale
+      : b?.scalePct != null && Number.isFinite(b.scalePct)
+      ? b.scalePct / 100
+      : 1.0;
+
+  const badgeScale = Math.max(0.5, Math.min(1.6, Number(rawBadgeScale.toFixed(3))));
+  const scalePct = Math.round(badgeScale * 100);
+  const mainFontScale = Math.max(
+    0.5,
+    Math.min(2.2, Number((b?.mainFontScale ?? 1.0).toFixed(3)))
+  );
+  const topSubFontScale = Math.max(
+    0.5,
+    Math.min(2.0, Number((b?.topSubFontScale ?? 1.0).toFixed(3)))
+  );
+  const bottomSubFontScale = Math.max(
+    0.5,
+    Math.min(2.0, Number((b?.bottomSubFontScale ?? 1.0).toFixed(3)))
+  );
+  const decorScale = Math.max(
+    0.5,
+    Math.min(2.0, Number((b?.decorScale ?? 1.0).toFixed(3)))
+  );
+
+  const clampX = (v?: number) =>
+    v != null && Number.isFinite(v) ? Math.max(-180, Math.min(180, Math.round(v))) : 0;
+  const clampY = (v?: number) =>
+    v != null && Number.isFinite(v) ? Math.max(-140, Math.min(140, Math.round(v))) : 0;
+
+  const resolveOff = (k: CuttingLayerKey): CuttingLayerOffset => {
+    const src = b?.layerOffsets?.[k] ?? cutting?.globalLayerOffsets?.[k];
+    return { x: clampX(src?.x), y: clampY(src?.y) };
+  };
+
+  const fallbackOrder = normalizeCuttingLayerOrder(cutting?.globalLayerOrder);
+  const layerOrder = normalizeCuttingLayerOrder(b?.layerOrder, fallbackOrder);
+
+  return {
+    badgeScale,
+    scalePct,
+    mainFontScale,
+    topSubFontScale,
+    bottomSubFontScale,
+    decorScale,
+    offsets: {
+      decor: resolveOff('decor'),
+      bottomSub: resolveOff('bottomSub'),
+      topSub: resolveOff('topSub'),
+      main: resolveOff('main'),
+    },
+    layerOrder,
+  };
+}
+
+function normalizeScalePatch(patch: Partial<CuttingBadgeItem>): Partial<CuttingBadgeItem> {
+  const next = { ...patch };
+  if (next.badgeScale != null && Number.isFinite(next.badgeScale)) {
+    const clamped = Math.max(0.5, Math.min(1.6, Number(next.badgeScale.toFixed(3))));
+    next.badgeScale = clamped;
+    next.scalePct = Math.round(clamped * 100);
+  } else if (next.scalePct != null && Number.isFinite(next.scalePct)) {
+    const clampedPct = Math.max(50, Math.min(160, Math.round(next.scalePct)));
+    next.scalePct = clampedPct;
+    next.badgeScale = Number((clampedPct / 100).toFixed(3));
+  }
+  return next;
+}
+
+/**
+ * 선택한 1개 슬롯만 독립 변경('slot', 기본값)하거나 전체 배지에 동시 반영('all')
+ * - 문구/순위/모델 이미지 같은 고유 데이터는 'all' 모드에서도 절대 다른 배지를 덮어쓰지 않고,
+ *   크기·서체·위치·레이어 순서 등 스타일/변형 속성만 안전하게 범위 분기!
+ */
+export function applyCuttingBadgePatchWithScope(
+  cutting: EdgeCuttingPopFields,
+  targetIdx: number,
+  rawPatch: Partial<CuttingBadgeItem>,
+  scopeOverride?: 'slot' | 'all'
+): EdgeCuttingPopFields {
+  const patch = normalizeScalePatch(rawPatch);
+  const scope = scopeOverride ?? cutting.editScope ?? 'slot';
+  const badges = Array.isArray(cutting.badges) ? cutting.badges : [];
+  if (badges.length === 0) return cutting;
+
+  const safeIdx = Math.max(0, Math.min(targetIdx, badges.length - 1));
+  const CONTENT_KEYS: Array<keyof CuttingBadgeItem> = [
+    'id',
+    'rankNum',
+    'topKicker',
+    'categoryLabel',
+    'mainTitle',
+    'subCopy',
+    'metricBig',
+    'customImg',
+    'modelCode',
+  ];
+  const hasContentMutation = CONTENT_KEYS.some((k) => k in patch);
+
+  if (scope === 'slot' || hasContentMutation) {
+    const nextBadges = badges.map((item, idx) =>
+      idx === safeIdx ? { ...item, ...patch } : item
+    );
+    return { ...cutting, badges: nextBadges };
+  }
+
+  // scope === 'all' on transform / scale / layerOrder / typography attributes
+  const nextBadges = badges.map((item) => {
+    const mergedOffsets = patch.layerOffsets
+      ? { ...(item.layerOffsets || {}), ...patch.layerOffsets }
+      : item.layerOffsets;
+    return {
+      ...item,
+      ...patch,
+      layerOffsets: mergedOffsets,
+    };
+  });
+
+  return {
+    ...cutting,
+    globalLayerOrder: patch.layerOrder
+      ? normalizeCuttingLayerOrder(patch.layerOrder)
+      : cutting.globalLayerOrder,
+    globalLayerOffsets: patch.layerOffsets
+      ? { ...(cutting.globalLayerOffsets || {}), ...patch.layerOffsets }
+      : cutting.globalLayerOffsets,
+    badges: nextBadges,
+  };
+}
+
+/**
+ * 현재 선택된 배지의 크기·글자배율·기울기·레이어 위치/순서를 나머지 모든 배지 슬롯에 원클릭 동기화
+ * (각 배지의 고유 문구·순위·이미지는 100% 보존!)
+ */
+export function syncCuttingBadgeStyleToAll(
+  cutting: EdgeCuttingPopFields,
+  sourceIdx: number
+): EdgeCuttingPopFields {
+  const badges = Array.isArray(cutting.badges) ? cutting.badges : [];
+  const src = badges[sourceIdx];
+  if (!src) return cutting;
+  const m = resolveCuttingBadgeMetrics(src, cutting);
+  const clonedOffsets: CuttingLayerOffsetsMap = {
+    decor: { ...m.offsets.decor },
+    bottomSub: { ...m.offsets.bottomSub },
+    topSub: { ...m.offsets.topSub },
+    main: { ...m.offsets.main },
+  };
+  const clonedOrder = [...m.layerOrder];
+
+  return {
+    ...cutting,
+    globalLayerOffsets: clonedOffsets,
+    globalLayerOrder: clonedOrder,
+    badges: badges.map((b) => ({
+      ...b,
+      scalePct: m.scalePct,
+      badgeScale: m.badgeScale,
+      mainFontScale: m.mainFontScale,
+      topSubFontScale: m.topSubFontScale,
+      bottomSubFontScale: m.bottomSubFontScale,
+      decorScale: m.decorScale,
+      tiltDeg: src.tiltDeg,
+      mainFontId: src.mainFontId,
+      mainWeight: src.mainWeight,
+      mainColor: src.mainColor,
+      topSubFontId: src.topSubFontId,
+      topSubColor: src.topSubColor,
+      bottomSubFontId: src.bottomSubFontId,
+      bottomSubColor: src.bottomSubColor,
+      layerOffsets: {
+        decor: { ...m.offsets.decor },
+        bottomSub: { ...m.offsets.bottomSub },
+        topSub: { ...m.offsets.topSub },
+        main: { ...m.offsets.main },
+      },
+      layerOrder: [...clonedOrder],
+    })),
+  };
+}
+
+export function resetCuttingBadgeTransform(badge: CuttingBadgeItem): CuttingBadgeItem {
+  return {
+    ...badge,
+    scalePct: 100,
+    badgeScale: 1,
+    mainFontScale: 1,
+    topSubFontScale: 1,
+    bottomSubFontScale: 1,
+    decorScale: 1,
+    mainFontId: undefined,
+    mainWeight: undefined,
+    mainColor: undefined,
+    topSubFontId: undefined,
+    topSubColor: undefined,
+    bottomSubFontId: undefined,
+    bottomSubColor: undefined,
+    layerOffsets: undefined,
+    layerOrder: [...DEFAULT_CUTTING_LAYER_ORDER],
+  };
 }
 
 export function createEmptyCuttingBadge(index: number): CuttingBadgeItem {
@@ -671,7 +1010,9 @@ export function createEmptyCuttingBadge(index: number): CuttingBadgeItem {
     mainTitle: `추천 POINT ${index + 1}`,
     subCopy: '매장 단독 특별 혜택',
     metricBig: 'PICK!',
-    tiltDeg: -4,
+    tiltDeg: -5,
+    scalePct: 100,
+    badgeScale: 1,
   };
 }
 
@@ -738,7 +1079,7 @@ export function buildCuttingSequentialPages(
         totalPages: 1,
         slotCount,
         badges: filled,
-        sourceIndices: first ? [0] : [],
+        sourceIndices: first ? Array.from({ length: slotCount }, () => 0) : [],
         pageSummary: first?.mainTitle?.trim() || '1번 동일 복사',
       },
     ];
@@ -794,6 +1135,7 @@ export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
     sheetGrid: '6up',
     fillMode: 'individual',
     badgeScalePct: 100,
+    editScope: 'slot',
     hideSheetHeader: false,
     showCutLine: true,
     showFoldGuide: true,
@@ -806,7 +1148,9 @@ export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
         mainTitle: '판매 1위',
         subCopy: '후회 없는 최다 선택!',
         metricBig: 'BEST 1',
-        tiltDeg: -5,
+        tiltDeg: -6,
+        scalePct: 100,
+        badgeScale: 1,
       },
       {
         id: 'cut_2',
@@ -816,7 +1160,9 @@ export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
         mainTitle: '판매 2위',
         subCopy: '미니워시 분리세탁 인기!',
         metricBig: 'BEST 2',
-        tiltDeg: -4,
+        tiltDeg: -6,
+        scalePct: 100,
+        badgeScale: 1,
       },
       {
         id: 'cut_3',
@@ -826,40 +1172,50 @@ export function createDefaultEdgeCuttingFields(): EdgeCuttingPopFields {
         mainTitle: '판매 3위',
         subCopy: '동시가동 실속 베스트!',
         metricBig: 'BEST 3',
-        tiltDeg: -4,
+        tiltDeg: -6,
+        scalePct: 100,
+        badgeScale: 1,
       },
       {
         id: 'cut_4',
         rankNum: 0,
-        topKicker: '',
-        categoryLabel: '매니저 특별배정',
-        mainTitle: '점장추천!',
-        subCopy: '실사용 만족도 압도적 1등',
+        topKicker: '놓치기 아쉬운',
+        categoryLabel: '',
+        mainTitle: '숨은 추천 상품',
+        subCopy: '알아보면 더 좋은 가성비·기능·혜택',
         metricBig: 'PICK!',
-        styleOverride: 'I',
-        tiltDeg: -3,
+        styleOverride: 'D',
+        tiltDeg: 0,
+        scalePct: 100,
+        badgeScale: 1,
       },
       {
         id: 'cut_5',
-        rankNum: 0,
-        topKicker: '',
-        categoryLabel: '오늘만 추가혜택',
-        mainTitle: '단독특가!',
-        subCopy: '제휴카드 + 캐시백 총동원',
-        metricBig: 'SALE!',
-        styleOverride: 'G',
-        tiltDeg: -5,
+        rankNum: 1,
+        topKicker: 'BEST 1',
+        categoryLabel: '프리미엄 냉장고',
+        mainTitle: '냉장고',
+        subCopy: '판매 1위!',
+        metricBig: 'BEST 1',
+        applianceIcon: 'fridge_4door',
+        styleOverride: 'E',
+        tiltDeg: 0,
+        scalePct: 100,
+        badgeScale: 1,
       },
       {
         id: 'cut_6',
         rankNum: 0,
         topKicker: '',
-        categoryLabel: '전기세 걱정 끝!',
-        mainTitle: '초고효율 1등급',
-        subCopy: '365일 안심 절전 설계',
-        metricBig: '1등급',
-        styleOverride: 'J',
+        categoryLabel: '',
+        mainTitle: 'Mini\nLED',
+        subCopy: '초고휘도 프리미엄 화질',
+        metricBig: 'Mini LED',
+        applianceIcon: 'tv_miniled',
+        styleOverride: 'G',
         tiltDeg: -3,
+        scalePct: 100,
+        badgeScale: 1,
       },
     ],
   };
