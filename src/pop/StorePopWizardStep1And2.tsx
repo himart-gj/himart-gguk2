@@ -422,7 +422,7 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
             유형별 맞춤 메뉴 자동 전환
           </span>
         </div>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-2 min-[360px]:grid-cols-4 gap-1.5">
           {POP_PRIMARY_CATEGORIES.map((cat) => {
             const isAct = activeCat === cat.id;
             return (
@@ -430,7 +430,7 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => handleSelectPrimaryCategory(cat.id)}
-                className={`py-2 px-1.5 rounded-xl text-xs font-black border transition cursor-pointer text-center truncate ${
+                className={`py-2 px-1 rounded-xl text-[11.5px] font-black border transition cursor-pointer text-center break-keep leading-tight ${
                   isAct
                     ? 'bg-[#E60012] text-white border-[#E60012] shadow-xs'
                     : 'bg-white dark:bg-slate-800 text-[#191F28] dark:text-slate-200 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
@@ -466,16 +466,6 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
             ② POP 디자인 시안 ({designs.length}종)
           </span>
           <div className="flex items-center gap-1 flex-wrap">
-            {onOpenAiDesignCreator && (
-              <button
-                type="button"
-                onClick={onOpenAiDesignCreator}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#E60012] to-[#7C3AED] text-white text-[10.5px] font-black shadow-2xs cursor-pointer hover:opacity-95"
-              >
-                <Plus className="w-3 h-3" />
-                <span>AI로 새 시안 창조</span>
-              </button>
-            )}
             {hasUnsavedDesignDeletes && (
               <>
                 <button
@@ -887,56 +877,6 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
           )}
         </div>
 
-        {/* 한 줄 분위기 요청 AI 아트디렉터 조색 + 감성 퀵 태그 */}
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5">
-            <input
-              type="text"
-              value={aiMoodPrompt}
-              onChange={(e) => setAiMoodPrompt(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  void handleRunCustomAiPromptColor();
-                }
-              }}
-              placeholder="원하는 감성 입력 (예: 성수 팝업 화보, 비스포크 베이지, 백화점 VIP)"
-              className="flex-1 h-9 px-2.5 rounded-xl border border-[#D1D6DB] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-900 text-xs font-bold min-w-0"
-            />
-            <button
-              type="button"
-              disabled={aiColorBusy}
-              onClick={() => void handleRunCustomAiPromptColor()}
-              className="h-9 px-3 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] text-white text-xs font-black inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
-            >
-              {aiColorBusy ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Sparkles className="w-3.5 h-3.5" />
-              )}
-              <span>AI 조색</span>
-            </button>
-          </div>
-          <div className="flex items-center gap-1 flex-wrap">
-            {[
-              '성수 팝업 에디토리얼',
-              '비스포크 캐시미어 베이지',
-              '백화점 VIP 오닉스 골드',
-              '스위스 미니멀 포스터',
-              '청량한 아이스 쿨링',
-            ].map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={() => void handleRunCustomAiPromptColor(chip)}
-                className="px-2 py-0.5 rounded-full bg-[#F2F4F6] dark:bg-slate-800 hover:bg-[#E5E8EB] text-[10px] font-bold text-[#4E5968] dark:text-slate-300 cursor-pointer"
-              >
-                #{chip}
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* 내 저장 컬러셋 목록 */}
         {savedPalettes.length > 0 && (
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -1005,7 +945,7 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
             className="w-full py-1.5 flex items-center justify-between text-xs font-extrabold text-[#191F28] dark:text-slate-200 cursor-pointer"
           >
             <span>
-              🎨 부위별 세밀 조색 & 색상 잠금 ({manualSlotsMeta.length}곳 맞춤)
+              🎨 AI 감성 조색 · 부위별 세밀 색상/잠금 ({manualSlotsMeta.length}곳)
             </span>
             {showManualColors ? (
               <ChevronUp className="w-4 h-4" />
@@ -1016,6 +956,55 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
 
           {showManualColors && (
             <div className="mt-2 space-y-2.5">
+              {/* 한 줄 분위기 요청 AI 아트디렉터 조색 + 감성 퀵 태그 */}
+              <div className="p-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#E5E8EB] dark:border-slate-700 space-y-1.5">
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={aiMoodPrompt}
+                    onChange={(e) => setAiMoodPrompt(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleRunCustomAiPromptColor();
+                      }
+                    }}
+                    placeholder="감성 입력 (예: 성수 팝업 화보, 비스포크 베이지)"
+                    className="flex-1 h-8 px-2.5 rounded-lg border border-[#D1D6DB] dark:border-slate-700 bg-white dark:bg-slate-900 text-[11.5px] font-bold min-w-0"
+                  />
+                  <button
+                    type="button"
+                    disabled={aiColorBusy}
+                    onClick={() => void handleRunCustomAiPromptColor()}
+                    className="h-8 px-2.5 rounded-lg bg-[#1B64DA] hover:bg-[#1552B5] text-white text-[11px] font-black inline-flex items-center gap-1 shrink-0 cursor-pointer disabled:opacity-50"
+                  >
+                    {aiColorBusy ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    <span>AI 조색</span>
+                  </button>
+                </div>
+                <div className="flex items-center gap-1 flex-wrap">
+                  {[
+                    '성수 팝업 에디토리얼',
+                    '비스포크 캐시미어 베이지',
+                    '백화점 VIP 오닉스 골드',
+                    '스위스 미니멀 포스터',
+                    '청량한 아이스 쿨링',
+                  ].map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => void handleRunCustomAiPromptColor(chip)}
+                      className="px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 hover:bg-[#E5E8EB] border border-[#E5E8EB] dark:border-slate-700 text-[10px] font-bold text-[#4E5968] dark:text-slate-300 cursor-pointer"
+                    >
+                      #{chip}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={handleHarmonizeUnlockedAroundManual}
@@ -1837,40 +1826,9 @@ export const StorePopWizardStep2: React.FC<StorePopWizardStep2Props> = ({
               />
             </label>
             {items.length > 0 && (
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => adjustSelectedPkgItem('auto')}
-                  title="무대 자동 정렬"
-                  className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={!selectedPkgItemId}
-                  onClick={() => adjustSelectedPkgItem('bigger')}
-                  className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] disabled:opacity-40 cursor-pointer"
-                >
-                  <Maximize2 className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={!selectedPkgItemId}
-                  onClick={() => adjustSelectedPkgItem('smaller')}
-                  className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] disabled:opacity-40 cursor-pointer"
-                >
-                  <Minimize2 className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={!selectedPkgItemId}
-                  onClick={() => adjustSelectedPkgItem('flip')}
-                  className="p-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#D1D6DB] disabled:opacity-40 cursor-pointer"
-                >
-                  <FlipHorizontal className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              <span className="text-[10.5px] font-bold text-[#6B7684] dark:text-slate-400">
+                미리보기 상단 바에서 크기·정렬 조절
+              </span>
             )}
           </div>
         </section>
