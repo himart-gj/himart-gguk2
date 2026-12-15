@@ -672,6 +672,174 @@ export function cloneGeneralPlanData(
 
 export const MAX_QUOTE_PLANS = 6;
 
+export interface PlanVisualTheme {
+  planNum: number;
+  labelName: string;
+  accentHex: string;
+  softBgHex: string;
+  softBorderHex: string;
+  textHex: string;
+  darkAccentHex: string;
+  badgeSolidCls: string;
+  badgeOutlineCls: string;
+  cardInactiveCls: string;
+  cardActiveCls: string;
+  staffTabActiveCls: string;
+  staffTabDotCls: string;
+}
+
+export const PLAN_VISUAL_THEMES: readonly PlanVisualTheme[] = [
+  {
+    planNum: 1,
+    labelName: '블루',
+    accentHex: '#1D4ED8',
+    softBgHex: '#EFF6FF',
+    softBorderHex: '#93C5FD',
+    textHex: '#1E40AF',
+    darkAccentHex: '#60A5FA',
+    badgeSolidCls: 'bg-[#1D4ED8] text-white border border-[#1D4ED8]',
+    badgeOutlineCls: 'bg-[#EFF6FF] dark:bg-blue-950/60 text-[#1D4ED8] dark:text-blue-300 border border-[#93C5FD] dark:border-blue-500/50',
+    cardInactiveCls: 'bg-[#EFF6FF]/65 dark:bg-blue-950/25 text-[#111827] dark:text-slate-100 border-[#93C5FD] dark:border-blue-500/40 hover:border-[#1D4ED8]',
+    cardActiveCls: 'bg-[#EFF6FF] dark:bg-blue-950/60 text-[#111827] dark:text-white border-[#1D4ED8] dark:border-blue-400 ring-2 ring-[#1D4ED8]/25 shadow-sm',
+    staffTabActiveCls: 'bg-[#EFF6FF] dark:bg-blue-950/55 text-[#1E40AF] dark:text-blue-200 border-[#1D4ED8] dark:border-blue-400 shadow-xs',
+    staffTabDotCls: 'bg-[#1D4ED8] dark:bg-blue-400',
+  },
+  {
+    planNum: 2,
+    labelName: '그린',
+    accentHex: '#059669',
+    softBgHex: '#ECFDF5',
+    softBorderHex: '#6EE7B7',
+    textHex: '#065F46',
+    darkAccentHex: '#34D399',
+    badgeSolidCls: 'bg-[#059669] text-white border border-[#059669]',
+    badgeOutlineCls: 'bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#059669] dark:text-emerald-300 border border-[#6EE7B7] dark:border-emerald-500/50',
+    cardInactiveCls: 'bg-[#ECFDF5]/65 dark:bg-emerald-950/25 text-[#111827] dark:text-slate-100 border-[#6EE7B7] dark:border-emerald-500/40 hover:border-[#059669]',
+    cardActiveCls: 'bg-[#ECFDF5] dark:bg-emerald-950/60 text-[#111827] dark:text-white border-[#059669] dark:border-emerald-400 ring-2 ring-[#059669]/25 shadow-sm',
+    staffTabActiveCls: 'bg-[#ECFDF5] dark:bg-emerald-950/55 text-[#065F46] dark:text-emerald-200 border-[#059669] dark:border-emerald-400 shadow-xs',
+    staffTabDotCls: 'bg-[#059669] dark:bg-emerald-400',
+  },
+  {
+    planNum: 3,
+    labelName: '퍼플',
+    accentHex: '#7C3AED',
+    softBgHex: '#F5F3FF',
+    softBorderHex: '#C4B5FD',
+    textHex: '#5B21B6',
+    darkAccentHex: '#A78BFA',
+    badgeSolidCls: 'bg-[#7C3AED] text-white border border-[#7C3AED]',
+    badgeOutlineCls: 'bg-[#F5F3FF] dark:bg-violet-950/60 text-[#7C3AED] dark:text-violet-300 border border-[#C4B5FD] dark:border-violet-500/50',
+    cardInactiveCls: 'bg-[#F5F3FF]/65 dark:bg-violet-950/25 text-[#111827] dark:text-slate-100 border-[#C4B5FD] dark:border-violet-500/40 hover:border-[#7C3AED]',
+    cardActiveCls: 'bg-[#F5F3FF] dark:bg-violet-950/60 text-[#111827] dark:text-white border-[#7C3AED] dark:border-violet-400 ring-2 ring-[#7C3AED]/25 shadow-sm',
+    staffTabActiveCls: 'bg-[#F5F3FF] dark:bg-violet-950/55 text-[#5B21B6] dark:text-violet-200 border-[#7C3AED] dark:border-violet-400 shadow-xs',
+    staffTabDotCls: 'bg-[#7C3AED] dark:bg-violet-400',
+  },
+  {
+    planNum: 4,
+    labelName: '앰버',
+    accentHex: '#D97706',
+    softBgHex: '#FFFBEB',
+    softBorderHex: '#FCD34D',
+    textHex: '#92400E',
+    darkAccentHex: '#FBBF24',
+    badgeSolidCls: 'bg-[#D97706] text-white border border-[#D97706]',
+    badgeOutlineCls: 'bg-[#FFFBEB] dark:bg-amber-950/60 text-[#B45309] dark:text-amber-300 border border-[#FCD34D] dark:border-amber-500/50',
+    cardInactiveCls: 'bg-[#FFFBEB]/75 dark:bg-amber-950/25 text-[#111827] dark:text-slate-100 border-[#FCD34D] dark:border-amber-500/40 hover:border-[#D97706]',
+    cardActiveCls: 'bg-[#FFFBEB] dark:bg-amber-950/60 text-[#111827] dark:text-white border-[#D97706] dark:border-amber-400 ring-2 ring-[#D97706]/25 shadow-sm',
+    staffTabActiveCls: 'bg-[#FFFBEB] dark:bg-amber-950/55 text-[#92400E] dark:text-amber-200 border-[#D97706] dark:border-amber-400 shadow-xs',
+    staffTabDotCls: 'bg-[#D97706] dark:bg-amber-400',
+  },
+  {
+    planNum: 5,
+    labelName: '로즈',
+    accentHex: '#E11D48',
+    softBgHex: '#FFF1F2',
+    softBorderHex: '#FDA4AF',
+    textHex: '#9F1239',
+    darkAccentHex: '#FB7185',
+    badgeSolidCls: 'bg-[#E11D48] text-white border border-[#E11D48]',
+    badgeOutlineCls: 'bg-[#FFF1F2] dark:bg-rose-950/60 text-[#E11D48] dark:text-rose-300 border border-[#FDA4AF] dark:border-rose-500/50',
+    cardInactiveCls: 'bg-[#FFF1F2]/65 dark:bg-rose-950/25 text-[#111827] dark:text-slate-100 border-[#FDA4AF] dark:border-rose-500/40 hover:border-[#E11D48]',
+    cardActiveCls: 'bg-[#FFF1F2] dark:bg-rose-950/60 text-[#111827] dark:text-white border-[#E11D48] dark:border-rose-400 ring-2 ring-[#E11D48]/25 shadow-sm',
+    staffTabActiveCls: 'bg-[#FFF1F2] dark:bg-rose-950/55 text-[#9F1239] dark:text-rose-200 border-[#E11D48] dark:border-rose-400 shadow-xs',
+    staffTabDotCls: 'bg-[#E11D48] dark:bg-rose-400',
+  },
+  {
+    planNum: 6,
+    labelName: '틸',
+    accentHex: '#0891B2',
+    softBgHex: '#ECFEFF',
+    softBorderHex: '#67E8F9',
+    textHex: '#155E75',
+    darkAccentHex: '#22D3EE',
+    badgeSolidCls: 'bg-[#0891B2] text-white border border-[#0891B2]',
+    badgeOutlineCls: 'bg-[#ECFEFF] dark:bg-cyan-950/60 text-[#0891B2] dark:text-cyan-300 border border-[#67E8F9] dark:border-cyan-500/50',
+    cardInactiveCls: 'bg-[#ECFEFF]/65 dark:bg-cyan-950/25 text-[#111827] dark:text-slate-100 border-[#67E8F9] dark:border-cyan-500/40 hover:border-[#0891B2]',
+    cardActiveCls: 'bg-[#ECFEFF] dark:bg-cyan-950/60 text-[#111827] dark:text-white border-[#0891B2] dark:border-cyan-400 ring-2 ring-[#0891B2]/25 shadow-sm',
+    staffTabActiveCls: 'bg-[#ECFEFF] dark:bg-cyan-950/55 text-[#155E75] dark:text-cyan-200 border-[#0891B2] dark:border-cyan-400 shadow-xs',
+    staffTabDotCls: 'bg-[#0891B2] dark:bg-cyan-400',
+  },
+];
+
+export function getPlanVisualTheme(planNum?: number): PlanVisualTheme {
+  const safeIdx = Math.max(0, (Math.floor(Number(planNum) || 1) - 1)) % PLAN_VISUAL_THEMES.length;
+  return PLAN_VISUAL_THEMES[safeIdx];
+}
+
+export function hasPlanMeaningfulContentForMode(
+  plan?: Partial<GeneralPlanData> | null,
+  mode?: QuoteMode
+): boolean {
+  if (!plan) return false;
+  const hasGenItems = (plan.generalItems || []).some(
+    (it) =>
+      (it.category || '').trim() !== '' ||
+      (it.modelName || '').trim() !== '' ||
+      (Number(it.unitPrice) || 0) > 0
+  );
+  const genFreed =
+    (plan.generalHiPreedCounts?.hf75 || 0) +
+    (plan.generalHiPreedCounts?.hf150 || 0) +
+    (plan.generalHiPreedCounts?.hf225 || 0) +
+    (plan.generalHiPreedCounts?.hf300 || 0);
+  const hasGenSide =
+    hasGenItems ||
+    (Number(plan.instantDiscount) || 0) > 0 ||
+    (Number(plan.extraCashback) || 0) > 0 ||
+    (Number(plan.manualTierCashback) || 0) > 0 ||
+    (Number(plan.pointUsed) || 0) > 0 ||
+    (Number(plan.earnedPoints) || 0) > 0 ||
+    (plan.extraBenefits || []).some(
+      (b) => (Number(b.amount) || 0) > 0 || (b.description || '').trim() !== ''
+    ) ||
+    genFreed > 0;
+
+  const hasSubItems = (plan.items || []).some(
+    (it) =>
+      (it.category || '').trim() !== '' ||
+      (it.modelName || '').trim() !== '' ||
+      (Number(it.monthlyFee) || 0) > 0 ||
+      (Number(it.contractAmount) || 0) > 0
+  );
+  const subFreed =
+    (plan.hiPlusCounts?.hi72 || 0) +
+    (plan.hiPlusCounts?.hi90 || 0) +
+    (plan.hiPlusCounts?.hi108 || 0);
+  const hasSubSide =
+    hasSubItems ||
+    (Number(plan.subExtraCashback) || 0) > 0 ||
+    (Number(plan.subInstantDiscount) || 0) > 0 ||
+    (Number(plan.subManualTierCashback) || 0) > 0 ||
+    (Number(plan.subPrepayAmount) || 0) > 0 ||
+    Boolean(plan.subLotteBilling5p) ||
+    subFreed > 0;
+
+  if (mode === 'general') return hasGenSide;
+  if (mode === 'subscription') return hasSubSide;
+  if (mode === 'hybrid') return hasGenSide || hasSubSide;
+  return hasGenSide || hasSubSide;
+}
+
 export function hasPlanMeaningfulContent(
   plan?: Partial<GeneralPlanData> | null
 ): boolean {
@@ -769,6 +937,18 @@ export function syncActivePlanIntoGeneralPlans(
   return {
     ...state,
     ...activeData,
+    modeConfigs: {
+      ...(state.modeConfigs || {}),
+      [mode]: activeData,
+    },
+    modePlans: {
+      ...(state.modePlans || {}),
+      [mode]: nextPlans,
+    },
+    modeActivePlans: {
+      ...(state.modeActivePlans || {}),
+      [mode]: clampedActive,
+    },
     activeGeneralPlan: clampedActive,
     generalPlans: nextPlans,
     generalPlan1: nextPlans[0],
@@ -823,9 +1003,22 @@ export function switchGeneralPlanInState(
     hideSubPreed: Boolean(nextActive.hideSubPreed),
   };
 
+  const mode: QuoteMode = prev.quoteMode || 'general';
   return {
     ...prev,
     ...nextActive,
+    modeConfigs: {
+      ...(prev.modeConfigs || {}),
+      [mode]: nextActive,
+    },
+    modePlans: {
+      ...(prev.modePlans || {}),
+      [mode]: plans,
+    },
+    modeActivePlans: {
+      ...(prev.modeActivePlans || {}),
+      [mode]: target,
+    },
     activeGeneralPlan: target,
     generalPlans: plans,
     generalPlan1: plans[0],
@@ -854,7 +1047,18 @@ export function addEmptyGeneralPlanInState(prev: ProposalState): ProposalState {
   return {
     ...prev,
     ...freshPlan,
-    compareModes: undefined,
+    modeConfigs: {
+      ...(prev.modeConfigs || {}),
+      [mode]: freshPlan,
+    },
+    modePlans: {
+      ...(prev.modePlans || {}),
+      [mode]: nextPlans,
+    },
+    modeActivePlans: {
+      ...(prev.modeActivePlans || {}),
+      [mode]: newPlanNum,
+    },
     activeGeneralPlan: newPlanNum,
     generalPlans: nextPlans,
     generalPlan1: nextPlans[0],
@@ -900,7 +1104,18 @@ export function duplicateActiveGeneralPlanInState(
   return {
     ...prev,
     ...clonedPlan,
-    compareModes: undefined,
+    modeConfigs: {
+      ...(prev.modeConfigs || {}),
+      [mode]: extractGeneralPlanData(clonedPlan),
+    },
+    modePlans: {
+      ...(prev.modePlans || {}),
+      [mode]: nextPlans,
+    },
+    modeActivePlans: {
+      ...(prev.modeActivePlans || {}),
+      [mode]: newPlanNum,
+    },
     activeGeneralPlan: newPlanNum,
     generalPlans: nextPlans,
     generalPlan1: nextPlans[0],
@@ -944,6 +1159,18 @@ export function deleteGeneralPlanInState(
   return {
     ...prev,
     ...nextActiveData,
+    modeConfigs: {
+      ...(prev.modeConfigs || {}),
+      [mode]: nextActiveData,
+    },
+    modePlans: {
+      ...(prev.modePlans || {}),
+      [mode]: nextPlans,
+    },
+    modeActivePlans: {
+      ...(prev.modeActivePlans || {}),
+      [mode]: nextActivePlan,
+    },
     activeGeneralPlan: nextActivePlan,
     generalPlans: nextPlans,
     generalPlan1: nextPlans[0],
@@ -975,6 +1202,18 @@ export function confirmActiveGeneralPlanInState(
   return {
     ...prev,
     ...chosenData,
+    modeConfigs: {
+      ...(prev.modeConfigs || {}),
+      [mode]: chosenData,
+    },
+    modePlans: {
+      ...(prev.modePlans || {}),
+      [mode]: [chosenData],
+    },
+    modeActivePlans: {
+      ...(prev.modeActivePlans || {}),
+      [mode]: 1,
+    },
     activeGeneralPlan: 1,
     generalPlans: [chosenData],
     generalPlan1: chosenData,
@@ -2069,6 +2308,41 @@ export function getAllGeneralPlanSummaries(
   });
 }
 
+export function getModePlanSummaries(
+  state: ProposalState,
+  mode: QuoteMode
+): ResolvedPlanSummaryEntry[] {
+  const plans = resolveModePlansFromState(state, mode);
+  return plans.map((data, idx) => {
+    const genSummary = calculateGeneralPurchaseSummary(data);
+    const subSummary = calculateSubscriptionSummary(data);
+    const hasGen =
+      genSummary.sum > 0 ||
+      data.generalItems.some(
+        (it) =>
+          (it.category || '').trim() !== '' ||
+          (it.modelName || '').trim() !== ''
+      );
+    const hasSub = subSummary.hasSubData;
+    const hasData =
+      mode === 'general'
+        ? hasGen
+        : mode === 'subscription'
+        ? hasSub
+        : hasGen || hasSub;
+
+    return {
+      planNum: idx + 1,
+      data,
+      genSummary,
+      subSummary,
+      hasGen,
+      hasSub,
+      hasData,
+    };
+  });
+}
+
 export function getGeneralPlan1And2Summaries(state: ProposalState) {
   const allPlans = getAllGeneralPlanSummaries(state);
   const mode: QuoteMode = state.quoteMode || 'general';
@@ -2240,6 +2514,16 @@ export interface ProposalState {
     general?: GeneralPlanData;
     subscription?: GeneralPlanData;
     hybrid?: GeneralPlanData;
+  };
+  modePlans?: {
+    general?: GeneralPlanData[];
+    subscription?: GeneralPlanData[];
+    hybrid?: GeneralPlanData[];
+  };
+  modeActivePlans?: {
+    general?: number;
+    subscription?: number;
+    hybrid?: number;
   };
 
   // 다중 견적안 상태 (1안 ~ 최대 6안, 하위호환 generalPlan1/generalPlan2 동기화)
@@ -2488,10 +2772,6 @@ export function calculateHiPlusSummary(
 }
 
 export function getActiveCompareModes(state: ProposalState): QuoteMode[] {
-  // 1안 / 2안 등 다중 설계안이 존재하는 경우 교차 구매방식(compareModes)보다 다중 안 비교를 우선하여 덮어쓰기 방지
-  if (Array.isArray(state.generalPlans) && state.generalPlans.length >= 2) {
-    return [state.quoteMode];
-  }
   const raw = Array.isArray(state.compareModes) ? state.compareModes : [];
   const valid = raw.filter(
     (m): m is QuoteMode =>
@@ -2536,9 +2816,26 @@ export function resolveComparisonModePlanData(
   if (state.quoteMode === mode) {
     return liveData;
   }
-  const configured = state.modeConfigs?.[mode]
-    ? extractGeneralPlanData(state.modeConfigs[mode]!)
-    : null;
+  const rawModePlans = state.modePlans?.[mode];
+  const activeModePlanIdx = Math.max(
+    0,
+    Math.min(
+      (Array.isArray(rawModePlans) ? rawModePlans.length : 1) - 1,
+      Math.floor(Number(state.modeActivePlans?.[mode]) || 1) - 1
+    )
+  );
+  const fromModePlans =
+    Array.isArray(rawModePlans) &&
+    rawModePlans.length > 0 &&
+    (rawModePlans.length >= 2 ||
+      rawModePlans.some((p) => hasPlanMeaningfulContentForMode(p, mode)))
+      ? extractGeneralPlanData(rawModePlans[activeModePlanIdx] || rawModePlans[0])
+      : null;
+  const configured =
+    fromModePlans ||
+    (state.modeConfigs?.[mode]
+      ? extractGeneralPlanData(state.modeConfigs[mode]!)
+      : null);
 
   const genFallback =
     state.quoteMode === 'general' || hasMeaningfulGeneralItems(liveData)
@@ -2652,14 +2949,69 @@ export function resolveComparisonModePlanData(
   };
 }
 
+export function resolveModePlansFromState(
+  state: ProposalState,
+  mode: QuoteMode
+): GeneralPlanData[] {
+  if (state.quoteMode === mode) {
+    return resolveGeneralPlansFromState(state);
+  }
+  const stored = state.modePlans?.[mode];
+  if (Array.isArray(stored) && stored.length > 0) {
+    const normalized = stored
+      .slice(0, MAX_QUOTE_PLANS)
+      .map((p) => extractGeneralPlanData(p));
+    if (
+      normalized.length >= 2 ||
+      normalized.some((p) => hasPlanMeaningfulContentForMode(p, mode))
+    ) {
+      return normalized;
+    }
+  }
+  return [resolveComparisonModePlanData(state, mode)];
+}
+
+export function resolveShareableModePlansFromState(
+  state: ProposalState,
+  mode: QuoteMode
+): GeneralPlanData[] {
+  const plans = resolveModePlansFromState(state, mode);
+  const valid = plans.filter(
+    (p) => hasPlanMeaningfulContentForMode(p, mode) || hasPlanMeaningfulContent(p)
+  );
+  return valid.length > 0
+    ? valid
+    : [plans[0] || resolveComparisonModePlanData(state, mode)];
+}
+
 export function switchQuoteModeInState(
   prev: ProposalState,
   targetMode: QuoteMode
 ): ProposalState {
   if (prev.quoteMode === targetMode) return prev;
-  const currentSnapshot = extractGeneralPlanData(prev);
-  const targetData = resolveComparisonModePlanData(prev, targetMode);
-  const emptyPlan2 = createEmptyGeneralPlanData(targetMode, 2);
+  const currentPlans = resolveGeneralPlansFromState(prev);
+  const currentActivePlan = Math.min(
+    currentPlans.length,
+    Math.max(1, Math.floor(Number(prev.activeGeneralPlan) || 1))
+  );
+  const currentSnapshot =
+    currentPlans[currentActivePlan - 1] || extractGeneralPlanData(prev);
+
+  const targetPlans = resolveModePlansFromState(prev, targetMode);
+  const savedTargetActive = prev.modeActivePlans?.[targetMode];
+  const targetActivePlan = Math.min(
+    targetPlans.length,
+    Math.max(1, Math.floor(Number(savedTargetActive) || 1))
+  );
+  const targetData = extractGeneralPlanData(
+    targetPlans[targetActivePlan - 1] || targetPlans[0]
+  );
+  const fallbackPlan2: GeneralPlanData = {
+    ...createEmptyGeneralPlanData(targetMode, 2),
+    hideHiPreed: Boolean(targetData.hideHiPreed),
+    hideSubPreed: Boolean(targetData.hideSubPreed),
+  };
+
   return {
     ...prev,
     quoteMode: targetMode,
@@ -2668,10 +3020,20 @@ export function switchQuoteModeInState(
       [prev.quoteMode]: currentSnapshot,
       [targetMode]: targetData,
     },
-    activeGeneralPlan: 1,
-    generalPlans: [targetData],
-    generalPlan1: targetData,
-    generalPlan2: emptyPlan2,
+    modePlans: {
+      ...(prev.modePlans || {}),
+      [prev.quoteMode]: currentPlans,
+      [targetMode]: targetPlans,
+    },
+    modeActivePlans: {
+      ...(prev.modeActivePlans || {}),
+      [prev.quoteMode]: currentActivePlan,
+      [targetMode]: targetActivePlan,
+    },
+    activeGeneralPlan: targetActivePlan,
+    generalPlans: targetPlans,
+    generalPlan1: targetPlans[0],
+    generalPlan2: targetPlans[1] ?? fallbackPlan2,
     ...targetData,
   };
 }

@@ -1,5 +1,5 @@
 import React, { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppStep, createEmptyGeneralPlanData, createInitialState, extractGeneralPlanData, getSubscriptionPeriodSummary, hasMeaningfulGeneralItems, hasMeaningfulSubItems, hasPlanMeaningfulContent, MAX_QUOTE_PLANS, normalizeSubscriptionPeriod, ProposalState, QuoteMode, resolveComparisonModePlanData, SUB_CARE_OPTIONS, SubscriptionPeriod, syncActivePlanIntoGeneralPlans } from './types/proposal';
+import { AppStep, createEmptyGeneralPlanData, createInitialState, extractGeneralPlanData, getSubscriptionPeriodSummary, hasMeaningfulGeneralItems, hasMeaningfulSubItems, hasPlanMeaningfulContent, hasPlanMeaningfulContentForMode, MAX_QUOTE_PLANS, normalizeSubscriptionPeriod, ProposalState, QuoteMode, resolveComparisonModePlanData, resolveGeneralPlansFromState, SUB_CARE_OPTIONS, SubscriptionPeriod, syncActivePlanIntoGeneralPlans } from './types/proposal';
 import { ControlPanel } from './components/ControlPanel';
 import { ProposalPreview } from './components/ProposalPreview';
 import { fetchRemoteSchedules } from './components/ScheduleModal';
@@ -967,6 +967,9 @@ export function App() {
     const genSnap = extractGeneralPlanData(generalState);
     const subSnap = extractGeneralPlanData(subscriptionState);
     const hybSnap = extractGeneralPlanData(hybridState);
+    const genPlans = resolveGeneralPlansFromState(generalState);
+    const subPlans = resolveGeneralPlansFromState(subscriptionState);
+    const hybPlans = resolveGeneralPlansFromState(hybridState);
     return {
       ...rawCurrentState,
       modeConfigs: {
@@ -974,6 +977,18 @@ export function App() {
         general: genSnap,
         subscription: subSnap,
         hybrid: hybSnap,
+      },
+      modePlans: {
+        ...(rawCurrentState.modePlans || {}),
+        general: genPlans,
+        subscription: subPlans,
+        hybrid: hybPlans,
+      },
+      modeActivePlans: {
+        ...(rawCurrentState.modeActivePlans || {}),
+        general: generalState.activeGeneralPlan || 1,
+        subscription: subscriptionState.activeGeneralPlan || 1,
+        hybrid: hybridState.activeGeneralPlan || 1,
       },
     };
   }, [rawCurrentState, generalState, subscriptionState, hybridState]);
@@ -1002,6 +1017,18 @@ export function App() {
               general: extractGeneralPlanData(generalState),
               subscription: extractGeneralPlanData(subscriptionState),
               hybrid: extractGeneralPlanData(hybridState),
+            },
+            modePlans: {
+              ...(prev.modePlans || {}),
+              general: resolveGeneralPlansFromState(generalState),
+              subscription: resolveGeneralPlansFromState(subscriptionState),
+              hybrid: resolveGeneralPlansFromState(hybridState),
+            },
+            modeActivePlans: {
+              ...(prev.modeActivePlans || {}),
+              general: generalState.activeGeneralPlan || 1,
+              subscription: subscriptionState.activeGeneralPlan || 1,
+              hybrid: hybridState.activeGeneralPlan || 1,
             },
           };
           const nextState =
@@ -1037,41 +1064,52 @@ export function App() {
 
   const handleSwitchQuoteModeInPlace = useCallback(
     (nextMode: QuoteMode) => {
-      if (nextMode === 'general' && !hasMeaningfulGeneralItems(generalState)) {
-        const seeded = resolveComparisonModePlanData(currentState, 'general');
-        if (hasMeaningfulGeneralItems(seeded)) {
-          setGeneralState((prev) =>
-            syncActivePlanIntoGeneralPlans({
-              ...prev,
-              ...seeded,
-              quoteMode: 'general',
-              activeGeneralPlan: 1,
-              generalPlans: [seeded],
-              generalPlan1: seeded,
-            })
-          );
+      if (nextMode === 'general') {
+        const genPlans = resolveGeneralPlansFromState(generalState);
+        const alreadyConfigured =
+          genPlans.length >= 2 ||
+          genPlans.some((p) => hasPlanMeaningfulContentForMode(p, 'general'));
+        if (!alreadyConfigured) {
+          const seeded = resolveComparisonModePlanData(currentState, 'general');
+          if (hasMeaningfulGeneralItems(seeded)) {
+            setGeneralState((prev) =>
+              syncActivePlanIntoGeneralPlans({
+                ...prev,
+                ...seeded,
+                quoteMode: 'general',
+                activeGeneralPlan: 1,
+                generalPlans: [seeded],
+                generalPlan1: seeded,
+              })
+            );
+          }
         }
-      } else if (
-        nextMode === 'subscription' &&
-        !hasMeaningfulSubItems(subscriptionState)
-      ) {
-        const seeded = resolveComparisonModePlanData(currentState, 'subscription');
-        if (hasMeaningfulSubItems(seeded)) {
-          setSubscriptionState((prev) =>
-            syncActivePlanIntoGeneralPlans({
-              ...prev,
-              ...seeded,
-              quoteMode: 'subscription',
-              activeGeneralPlan: 1,
-              generalPlans: [seeded],
-              generalPlan1: seeded,
-            })
-          );
+      } else if (nextMode === 'subscription') {
+        const subPlans = resolveGeneralPlansFromState(subscriptionState);
+        const alreadyConfigured =
+          subPlans.length >= 2 ||
+          subPlans.some((p) => hasPlanMeaningfulContentForMode(p, 'subscription'));
+        if (!alreadyConfigured) {
+          const seeded = resolveComparisonModePlanData(currentState, 'subscription');
+          if (hasMeaningfulSubItems(seeded)) {
+            setSubscriptionState((prev) =>
+              syncActivePlanIntoGeneralPlans({
+                ...prev,
+                ...seeded,
+                quoteMode: 'subscription',
+                activeGeneralPlan: 1,
+                generalPlans: [seeded],
+                generalPlan1: seeded,
+              })
+            );
+          }
         }
       } else if (nextMode === 'hybrid') {
-        const hasGen = hasMeaningfulGeneralItems(hybridState);
-        const hasSub = hasMeaningfulSubItems(hybridState);
-        if (!hasGen || !hasSub) {
+        const hybPlans = resolveGeneralPlansFromState(hybridState);
+        const hasMultiHyb = hybPlans.length >= 2;
+        const hasGen = hybPlans.some((p) => hasMeaningfulGeneralItems(p));
+        const hasSub = hybPlans.some((p) => hasMeaningfulSubItems(p));
+        if (!hasMultiHyb && (!hasGen || !hasSub)) {
           const seeded = resolveComparisonModePlanData(currentState, 'hybrid');
           setHybridState((prev) =>
             syncActivePlanIntoGeneralPlans({

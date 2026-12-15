@@ -129,6 +129,25 @@ export function maskProposalStateModels(state: ProposalState): ProposalState {
       cloned.modeConfigs.hybrid.items = maskSubList(cloned.modeConfigs.hybrid.items);
     }
   }
+  if (cloned.modePlans) {
+    const maskPlanArr = (arr?: ProposalState['generalPlans']) =>
+      Array.isArray(arr)
+        ? arr.map((plan) => ({
+            ...plan,
+            generalItems: maskGenList(plan.generalItems),
+            items: maskSubList(plan.items),
+          }))
+        : arr;
+    if (cloned.modePlans.general) {
+      cloned.modePlans.general = maskPlanArr(cloned.modePlans.general);
+    }
+    if (cloned.modePlans.subscription) {
+      cloned.modePlans.subscription = maskPlanArr(cloned.modePlans.subscription);
+    }
+    if (cloned.modePlans.hybrid) {
+      cloned.modePlans.hybrid = maskPlanArr(cloned.modePlans.hybrid);
+    }
+  }
 
   return cloned;
 }

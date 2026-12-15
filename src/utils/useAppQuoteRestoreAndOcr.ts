@@ -208,43 +208,63 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
             createEmptyGeneralPlanData(targetMode, 2),
         };
 
-        if (parsed.modeConfigs && typeof parsed.modeConfigs === 'object') {
-          if (parsed.modeConfigs.general) {
-            const gBase = createInitialState('general');
-            const gSnap = extractGeneralPlanData({ ...gBase, ...parsed.modeConfigs.general });
-            setGeneralState({
-              ...gBase,
-              ...gSnap,
-              quoteMode: 'general',
+        const restoreModeSlice = (
+          m: QuoteMode,
+          setter: React.Dispatch<React.SetStateAction<ProposalState>>
+        ) => {
+          const mBase = createInitialState(m);
+          const rawMPlans = Array.isArray(parsed.modePlans?.[m])
+            ? parsed.modePlans[m]
+            : null;
+          if (rawMPlans && rawMPlans.length > 0) {
+            const mPlans = rawMPlans
+              .slice(0, MAX_QUOTE_PLANS)
+              .map((p: any, idx: number) =>
+                extractGeneralPlanData({
+                  ...createEmptyGeneralPlanData(m, idx + 1),
+                  ...(p || {}),
+                })
+              );
+            const mAct = Math.min(
+              mPlans.length,
+              Math.max(1, Math.floor(Number(parsed.modeActivePlans?.[m]) || 1))
+            );
+            const mSnap = mPlans[mAct - 1] || mPlans[0];
+            setter({
+              ...mBase,
+              ...mSnap,
+              quoteMode: m,
               compareModes: parsed.compareModes,
-              generalPlans: [gSnap],
-              generalPlan1: gSnap,
+              activeGeneralPlan: mAct,
+              generalPlans: mPlans,
+              generalPlan1: mPlans[0],
+              generalPlan2: mPlans[1] ?? createEmptyGeneralPlanData(m, 2),
+            });
+            return;
+          }
+          if (parsed.modeConfigs?.[m]) {
+            const mSnap = extractGeneralPlanData({
+              ...mBase,
+              ...parsed.modeConfigs[m],
+            });
+            setter({
+              ...mBase,
+              ...mSnap,
+              quoteMode: m,
+              compareModes: parsed.compareModes,
+              generalPlans: [mSnap],
+              generalPlan1: mSnap,
             });
           }
-          if (parsed.modeConfigs.subscription) {
-            const sBase = createInitialState('subscription');
-            const sSnap = extractGeneralPlanData({ ...sBase, ...parsed.modeConfigs.subscription });
-            setSubscriptionState({
-              ...sBase,
-              ...sSnap,
-              quoteMode: 'subscription',
-              compareModes: parsed.compareModes,
-              generalPlans: [sSnap],
-              generalPlan1: sSnap,
-            });
-          }
-          if (parsed.modeConfigs.hybrid) {
-            const hBase = createInitialState('hybrid');
-            const hSnap = extractGeneralPlanData({ ...hBase, ...parsed.modeConfigs.hybrid });
-            setHybridState({
-              ...hBase,
-              ...hSnap,
-              quoteMode: 'hybrid',
-              compareModes: parsed.compareModes,
-              generalPlans: [hSnap],
-              generalPlan1: hSnap,
-            });
-          }
+        };
+
+        if (
+          (parsed.modeConfigs && typeof parsed.modeConfigs === 'object') ||
+          (parsed.modePlans && typeof parsed.modePlans === 'object')
+        ) {
+          restoreModeSlice('general', setGeneralState);
+          restoreModeSlice('subscription', setSubscriptionState);
+          restoreModeSlice('hybrid', setHybridState);
         }
 
         if (targetMode === 'general') {
