@@ -1532,7 +1532,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                               Math.abs(generalSummary.rawNet) >= 10_000_000
                                 ? 'text-xl @min-[740px]:text-[1.5rem] tracking-tighter'
                                 : 'text-xl @min-[740px]:text-[26px] tracking-tight'
-                            } font-black text-[#1D4ED8] font-mono tabular-nums break-keep leading-tight`}
+                            } font-black text-[#E60012] font-mono tabular-nums break-keep leading-tight`}
                           >
                             <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
                           </div>
@@ -1577,7 +1577,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                       </div>
                     </>
                   ) : (
-                    <GeneralPriceWaterfallCard planData={state} stepBadge="STEP 2" accentTone="blue" />
+                    <GeneralPriceWaterfallCard planData={state} stepBadge="STEP 2" accentTone="crimson" />
                   )}
 
                   {!state.hideHiPreed && generalHiPreedSummary.totalAccounts > 0 && (
@@ -1586,7 +1586,7 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                         <ShieldCheck className="w-4 h-4 text-[#374151] shrink-0" />
                         <span>
                           ↳ [위 선지원금 조건] {generalHiPreedSummary.comboLabel || 'Hi프리드'} · 1~150회 별도 납입 후 만기 시 원금{' '}
-                          <strong className="font-black text-[#1D4ED8] font-mono tabular-nums whitespace-nowrap">
+                          <strong className="font-black text-[#E60012] font-mono tabular-nums whitespace-nowrap">
                             {generalHiPreedSummary.totalMaturityRefund.toLocaleString()}원 100% 환급
                           </strong>{' '}
                           (미이용 시)
