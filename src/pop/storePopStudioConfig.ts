@@ -1022,7 +1022,8 @@ export function calcHeroPriceFontPx(
   if (len === 4) return Math.max(minPx, Math.round(basePx * 0.93));
   if (len === 5) return Math.max(minPx, Math.round(basePx * 0.83));
   if (len === 6) return Math.max(minPx, Math.round(basePx * 0.73));
-  return Math.max(minPx, Math.round(basePx * 0.63));
+  if (len === 7) return Math.max(minPx, Math.round(basePx * 0.62));
+  return Math.max(minPx, Math.round(basePx * 0.54));
 }
 
 /** 대화형 타이틀("이 모든 걸 다 해도 요 금액" 등 16~28자)도 작아지지 않고 큼직하게 꽂히도록 스케일링 */

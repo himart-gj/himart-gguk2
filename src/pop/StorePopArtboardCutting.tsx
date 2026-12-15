@@ -2989,6 +2989,9 @@ export const StorePopArtboardCutting: React.FC<StorePopArtboardCuttingProps> = (
                 fontWeight: 900,
                 color: '#0F172A',
                 whiteSpace: 'nowrap',
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
               }}
             >
               {spec.store.branchName ? `${spec.store.branchName} · ` : ''}팝아트 다이컷 커팅 시트 (

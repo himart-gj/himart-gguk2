@@ -951,7 +951,7 @@ export const PreedPromotionPopupModal: React.FC<
                             : `월 ${row.monthlyDeposit.toLocaleString()}원`}
                         </div>
                         {wjDisplay?.depositSub && (
-                          <div className="text-[10px] sm:text-[10.5px] font-extrabold text-[#1D4ED8] dark:text-blue-300 leading-tight whitespace-nowrap mt-0.5">
+                          <div className="text-[10px] sm:text-[10.5px] font-extrabold text-[#E60012] dark:text-[#FF4D5A] leading-tight whitespace-nowrap mt-0.5">
                             {wjDisplay.depositSub}
                           </div>
                         )}
@@ -1151,13 +1151,13 @@ export const PreedPromotionTriggerBanner: React.FC<
         type="button"
         onClick={() => setIsPopupOpen(true)}
         data-testid={`open-preed-promo-${variant}`}
-        className={`no-print w-full min-h-[52px] sm:min-h-[58px] px-5 py-3.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] active:scale-[0.995] text-white border-2 border-[#1E40AF] dark:border-blue-400 shadow-xs flex items-center justify-center gap-2.5 cursor-pointer transition ${className}`}
+        className={`no-print w-full min-h-[52px] sm:min-h-[58px] px-5 py-3.5 rounded-xl bg-[#E60012] hover:bg-[#C8000F] active:scale-[0.995] text-white border-2 border-[#B91C1C] dark:border-rose-400 shadow-sm flex items-center justify-center gap-2.5 cursor-pointer transition ${className}`}
       >
-        <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 shrink-0 text-blue-200" />
-        <span className="text-lg sm:text-xl font-black tracking-tight leading-none">
-          {brandTitle} 프로모션
+        <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 shrink-0 text-rose-100" />
+        <span className="text-lg sm:text-xl font-black tracking-tight leading-none break-keep">
+          {isCustomerViewer ? '클릭하여 프로모션 직접체험' : `${brandTitle} 프로모션`}
         </span>
-        <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6 shrink-0 text-blue-200" />
+        <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6 shrink-0 text-rose-100" />
       </button>
 
       <PreedPromotionPopupModal

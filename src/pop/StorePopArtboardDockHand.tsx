@@ -204,7 +204,7 @@ padding: '5px 14px', borderRadius: '99px', background: headerBg, color: headerOn
 )}
 {(isMeaningfulPopValue(dh.modelCode) || thumbnailMode) && (
 <span
-style={{
+style={{ maxWidth: '100%', overflowWrap: 'anywhere',
 fontFamily: numberFontFamily, fontSize: '16.5px', fontWeight: 900,
 color: isDark ? '#CBD5E1' : '#475569',
 letterSpacing: '0.02em',
@@ -642,7 +642,7 @@ whiteSpace: 'nowrap',
 {(isMeaningfulPopValue(dh.modelCode) || thumbnailMode) && (
 <code
 {...makeEdProps('dockHand', 'modelCode')}
-style={{
+style={{ maxWidth: '100%', overflowWrap: 'anywhere',
 fontFamily: numberFontFamily, fontSize: '16px', fontWeight: 900, padding: '4px 12px', borderRadius: '8px', background: theme.surfaceTint, color: priceColor,
 }}
 >
@@ -827,7 +827,7 @@ const neonPink = ensureReadableTextOnBg(priceColor, chalkBg, 3.8);
 const neonCyan = '#38BDF8';
 const markerPx = Math.max(
 18,
-Math.round((saleWonStr.length >= 9 ? 94 : 108) * (isWide ? 0.78 : 1) * priceSectorScale)
+Math.round((saleWonStr.length >= 10 ? 80 : saleWonStr.length >= 9 ? 92 : 108) * (isWide ? 0.78 : 1) * priceSectorScale)
 );
 const titleKwPx = Math.max(
 18,
@@ -953,7 +953,7 @@ textAlign: 'center',
 {(isMeaningfulPopValue(dh.modelCode) || thumbnailMode) && (
 <div
 {...makeEdProps('dockHand', 'modelCode')}
-style={{
+style={{ maxWidth: '100%', overflowWrap: 'anywhere',
 fontFamily: markerFontStack,
 fontSize: isWide ? '46px' : '58px',
 fontWeight: 900, color: '#FFFFFF', lineHeight: 1.05,
@@ -1067,7 +1067,7 @@ flexWrap: 'wrap', fontSize: '14.5px', fontWeight: 800, color: '#CBD5E1',
 if (variant === 'E') {
 const markerPx = Math.max(
 18,
-Math.round((saleWonStr.length >= 9 ? 94 : 108) * (isWide ? 0.78 : 1) * priceSectorScale)
+Math.round((saleWonStr.length >= 10 ? 80 : saleWonStr.length >= 9 ? 92 : 108) * (isWide ? 0.78 : 1) * priceSectorScale)
 );
 const splashKwPx = Math.max(
 18,
@@ -1192,7 +1192,7 @@ padding: '8px 18px', borderRadius: '99px', background: '#F1F5F9', color: '#47556
 {(isMeaningfulPopValue(dh.modelCode) || thumbnailMode) && (
 <div
 {...makeEdProps('dockHand', 'modelCode')}
-style={{
+style={{ maxWidth: '100%', overflowWrap: 'anywhere',
 fontFamily: markerFontStack,
 fontSize: isWide ? '46px' : '58px',
 fontWeight: 900, color: '#0F172A', lineHeight: 1.05,
@@ -1506,7 +1506,7 @@ fontWeight: 900, color: '#475569', marginBottom: '4px',
 {(isMeaningfulPopValue(dh.modelCode) || thumbnailMode) && (
 <div
 {...makeEdProps('dockHand', 'modelCode')}
-style={{
+style={{ maxWidth: '100%', overflowWrap: 'anywhere',
 fontFamily: markerFontStack,
 fontSize: isWide ? '50px' : '64px',
 fontWeight: 900, color: '#0F172A', letterSpacing: '0.01em', lineHeight: 1.05, transform: 'rotate(-0.8deg)',

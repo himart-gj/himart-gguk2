@@ -439,7 +439,7 @@ export const LottePlanTopThreeStageBanner: React.FC<{
           </div>
 
           {/* 3단계: 캐시백 · 적립 후 최종 혜택가 */}
-          <div className="bg-[#F8FAFC] dark:bg-blue-950/25 p-3 sm:p-3.5 flex flex-col justify-between min-w-0 overflow-hidden">
+          <div className="bg-[#FFF1F2]/55 dark:bg-rose-950/25 p-3 sm:p-3.5 flex flex-col justify-between min-w-0 overflow-hidden">
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
               <span className="text-[11.5px] font-black text-[#111827] dark:text-white break-keep">
                 ③ 최종 혜택가
@@ -456,7 +456,7 @@ export const LottePlanTopThreeStageBanner: React.FC<{
                   Math.abs(story.finalNetPrice) >= 10_000_000
                     ? 'text-xl @min-[740px]:text-[1.5rem] tracking-tighter'
                     : 'text-xl @min-[740px]:text-[1.58rem] tracking-tight'
-                } font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep leading-tight`}
+                } font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums break-keep leading-tight`}
               >
                 <SpringNumberFlow value={story.finalNetPrice} suffix="원" />
               </div>
@@ -716,18 +716,18 @@ export const LottePlanStoryWaterfallCard: React.FC<{
           )}
 
           {/* 3단계 최종 결론: 최종 혜택가 */}
-          <div className="ledger-row px-3.5 sm:px-5 py-3.5 bg-[#F8FAFC] dark:bg-blue-950/35 border-t-2 border-[#111827] dark:border-blue-500">
+          <div className="ledger-row px-3.5 sm:px-5 py-3.5 bg-[#FFF1F2]/55 dark:bg-rose-950/35 border-t-2 border-[#E60012] dark:border-rose-500">
             <div className="ledger-row-label space-y-0.5">
               <div className="text-sm sm:text-base font-black text-[#111827] dark:text-white">
                 ③ 최종 혜택가
               </div>
               {story.finalNetPrice < 0 && (
-                <div className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#1D4ED8] text-white text-[10.5px] font-bold">
+                <div className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#E60012] text-white text-[10.5px] font-bold">
                   +{Math.abs(story.finalNetPrice).toLocaleString()}원 초과 혜택
                 </div>
               )}
             </div>
-            <span className="ledger-row-value text-xl sm:text-2xl font-black font-mono tabular-nums text-[#1D4ED8] dark:text-blue-300">
+            <span className="ledger-row-value text-xl sm:text-2xl font-black font-mono tabular-nums text-[#E60012] dark:text-[#FF4D5A]">
               <SpringNumberFlow value={story.finalNetPrice} suffix="원" />
             </span>
           </div>
@@ -846,7 +846,7 @@ export const LottePlanMonthlyFlowSheetBox: React.FC<{
         <div className="rounded-[4px] bg-white dark:bg-slate-900 border border-[#D1D5DB] dark:border-slate-700 px-3 py-2 flex flex-wrap items-center justify-between gap-1.5">
           <span className="font-semibold text-[#374151] dark:text-slate-200 break-keep">
             ↳ [위 청구할인 조건] Hi웅진플랜 별도 납입 · 120개월 만기 시{' '}
-            <strong className="text-[#1D4ED8] dark:text-blue-300 font-extrabold font-mono tabular-nums whitespace-nowrap">
+            <strong className="text-[#E60012] dark:text-[#FF4D5A] font-extrabold font-mono tabular-nums whitespace-nowrap">
               {bd.woongjinSummary.totalMaturityRefund.toLocaleString()}원 100% 환급
             </strong>{' '}
             (미이용 시)

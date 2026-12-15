@@ -61,7 +61,7 @@ export const CardSpendSimulationBadge: React.FC<
               {recognizedPreedSpend.toLocaleString()}원
             </strong>{' '}
             →{' '}
-            <strong className="font-extrabold text-[#1D4ED8] dark:text-blue-300">
+            <strong className="font-extrabold text-[#E60012] dark:text-[#FF4D5A]">
               카드 전월실적 100% 자동 충족
             </strong>
           </span>
@@ -151,7 +151,7 @@ export const HiPlusInBoxCallout: React.FC<HiPlusInBoxCalloutProps> = ({
         } font-semibold text-[#374151] dark:text-slate-200 leading-snug break-keep`}
       >
         90회 완납 · 30개월 0원 거치 후 120개월 만기 시{' '}
-        <strong className="font-mono tabular-nums font-extrabold text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
+        <strong className="font-mono tabular-nums font-extrabold text-[#E60012] dark:text-[#FF4D5A] whitespace-nowrap">
           {totalMaturityRefund.toLocaleString()}원(100%)
         </strong>{' '}
         전액 환급 (미이용 시)
@@ -268,10 +268,10 @@ export const HiPlusInlineSummaryCard: React.FC<
             <span className="text-[11px] font-bold text-[#111827] dark:text-slate-200 tracking-tight break-keep">
               ④ 120회 만기 환급금
             </span>
-            <span className="text-sm sm:text-base lg:text-lg font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep tracking-tight mt-1">
+            <span className="text-sm sm:text-base lg:text-lg font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums break-keep tracking-tight mt-1">
               {hiSummary.totalMaturityRefund.toLocaleString()}원
             </span>
-            <span className="text-[10.5px] font-bold text-[#1D4ED8] dark:text-blue-300 mt-0.5 leading-snug break-keep">
+            <span className="text-[10.5px] font-bold text-[#E60012] dark:text-[#FF4D5A] mt-0.5 leading-snug break-keep">
               미이용 시 원금 100% 환급
             </span>
           </div>
@@ -287,7 +287,7 @@ export const HiPlusInlineSummaryCard: React.FC<
                   월 {generalHiPreedSummary.totalMonthlyDeposit.toLocaleString()}원
                 </strong>
               </span>
-              <span className="font-mono tabular-nums font-extrabold text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
+              <span className="font-mono tabular-nums font-extrabold text-[#E60012] dark:text-[#FF4D5A] whitespace-nowrap">
                 만기 100% 환급 {generalHiPreedSummary.totalMaturityRefund.toLocaleString()}원
               </span>
             </div>
@@ -508,10 +508,10 @@ export const SubscriptionRefundTimelineCard: React.FC<
             <span className="text-[11.5px] font-bold text-[#111827] dark:text-slate-200 tracking-tight whitespace-nowrap">
               120회 만기 환급금
             </span>
-            <span className="text-sm sm:text-base lg:text-lg font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep tracking-tight mt-1">
+            <span className="text-sm sm:text-base lg:text-lg font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums break-keep tracking-tight mt-1">
               {hiSummary.totalMaturityRefund.toLocaleString()}원
             </span>
-            <span className="text-[10.5px] font-bold text-[#1D4ED8] dark:text-blue-300 mt-0.5 break-keep">
+            <span className="text-[10.5px] font-bold text-[#E60012] dark:text-[#FF4D5A] mt-0.5 break-keep">
               미이용 시 원금 100% 환급
             </span>
           </div>
@@ -527,7 +527,7 @@ export const SubscriptionRefundTimelineCard: React.FC<
                   월 {generalHiPreedSummary.totalMonthlyDeposit.toLocaleString()}원
                 </strong>
               </span>
-              <span className="font-mono tabular-nums font-extrabold text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
+              <span className="font-mono tabular-nums font-extrabold text-[#E60012] dark:text-[#FF4D5A] whitespace-nowrap">
                 만기 100% 환급 {generalHiPreedSummary.totalMaturityRefund.toLocaleString()}원
               </span>
             </div>
@@ -744,6 +744,7 @@ export interface GeneralPriceWaterfallCardProps {
 export const GeneralPriceWaterfallCard: React.FC<GeneralPriceWaterfallCardProps> = ({
   planData,
   stepBadge = 'STEP 2',
+  accentTone = 'crimson',
   customPostRows,
 }) => {
   const wf = buildGeneralWaterfallBreakdown(planData as GeneralPlanData);
@@ -869,19 +870,35 @@ export const GeneralPriceWaterfallCard: React.FC<GeneralPriceWaterfallCardProps>
           </>
         )}
 
-        {/* 최종 혜택가 (단 하나의 임팩트 컬러 #1D4ED8) */}
-        <div className="ledger-row px-3.5 sm:px-5 py-3.5 bg-[#F8FAFC] dark:bg-blue-950/35 border-t-2 border-[#111827] dark:border-blue-500">
+        {/* 최종 혜택가 (임팩트 레드 #E60012 강조) */}
+        <div
+          className={`ledger-row px-3.5 sm:px-5 py-3.5 border-t-2 ${
+            accentTone === 'blue'
+              ? 'bg-[#F8FAFC] dark:bg-blue-950/35 border-[#111827] dark:border-blue-500'
+              : 'bg-[#FFF1F2]/55 dark:bg-rose-950/35 border-[#E60012] dark:border-rose-500'
+          }`}
+        >
           <div className="ledger-row-label space-y-0.5">
             <div className="text-sm sm:text-base font-black text-[#111827] dark:text-white">
               ② 최종 혜택가
             </div>
             {wf.surplusNetAmount > 0 && (
-              <div className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#1D4ED8] text-white text-[10.5px] font-bold">
+              <div
+                className={`inline-flex items-center px-2 py-0.5 rounded-[3px] text-white text-[10.5px] font-bold ${
+                  accentTone === 'blue' ? 'bg-[#1D4ED8]' : 'bg-[#E60012]'
+                }`}
+              >
                 +{wf.surplusNetAmount.toLocaleString()}원 초과 혜택
               </div>
             )}
           </div>
-          <span className="ledger-row-value text-xl sm:text-2xl font-black font-mono tabular-nums text-[#1D4ED8] dark:text-blue-300">
+          <span
+            className={`ledger-row-value text-xl sm:text-2xl font-black font-mono tabular-nums ${
+              accentTone === 'blue'
+                ? 'text-[#E60012] dark:text-[#FF4D5A]'
+                : 'text-[#E60012] dark:text-[#FF4D5A]'
+            }`}
+          >
             <SpringNumberFlow value={wf.finalNetPrice} suffix="원" />
           </span>
         </div>
@@ -1003,7 +1020,7 @@ export const SubscriptionBillingExamplePopupModal: React.FC<
                 ① 회차별 실제 카드 청구금 · {benefitTitle}
               </span>
               {hasAnyBenefit && (
-                <span className="text-[10.5px] font-bold text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep">
+                <span className="text-[10.5px] font-bold text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums break-keep">
                   {hasPreed && hasCard
                     ? `지원금 -${hiPlusMonthly.toLocaleString()}원 · 카드 -${cardDiscount.toLocaleString()}원`
                     : hasPreed
@@ -1059,7 +1076,7 @@ export const SubscriptionBillingExamplePopupModal: React.FC<
                             : '0원'}
                         </td>
                       )}
-                      <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-black text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
+                      <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-black text-[#E60012] dark:text-[#FF4D5A] whitespace-nowrap">
                         {idx === 0
                           ? fmtFeel(row.netFeel)
                           : `월 ${fmtFeel(row.netFeel)}`}
@@ -1123,7 +1140,7 @@ export const SubscriptionBillingExamplePopupModal: React.FC<
                           <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-semibold text-[#374151] dark:text-slate-300 whitespace-nowrap">
                             <div>{it.billedPrincipal.toLocaleString()}원</div>
                             {it.principalDiscount > 0 && (
-                              <div className="text-[9.5px] text-[#1D4ED8] dark:text-blue-300">
+                              <div className="text-[9.5px] text-[#E60012] dark:text-[#FF4D5A]">
                                 (-{it.principalDiscount.toLocaleString()}원 반영)
                               </div>
                             )}
@@ -1147,7 +1164,7 @@ export const SubscriptionBillingExamplePopupModal: React.FC<
                         <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums text-[#374151] dark:text-slate-300 whitespace-nowrap">
                           {totalBilledPrincipal.toLocaleString()}원
                         </td>
-                        <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-black text-[#1D4ED8] dark:text-blue-300 whitespace-nowrap">
+                        <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-black text-[#E60012] dark:text-[#FF4D5A] whitespace-nowrap">
                           {meta.firstMonthCardBill.toLocaleString()}원
                         </td>
                         <td className="py-2 px-2 sm:px-2.5 text-right font-mono tabular-nums font-black text-[#111827] dark:text-white whitespace-nowrap">
@@ -1291,14 +1308,14 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
                       <span className="text-[11px] font-bold text-[#374151] dark:text-slate-300 break-keep">
                         체감 구독료
                       </span>
-                      <span className="text-sm sm:text-base font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums ml-auto leading-tight">
+                      <span className="text-sm sm:text-base font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums ml-auto leading-tight">
                         <span className="font-sans text-[10.5px] font-extrabold mr-1 align-baseline">
                           체감가
                         </span>
                         월{'\u00A0'}0원
                       </span>
                     </div>
-                    <div className="inline-flex items-center px-1.5 py-0.5 rounded-[3px] bg-[#1D4ED8] text-white text-[10px] font-bold font-mono tabular-nums break-keep max-w-full">
+                    <div className="inline-flex items-center px-1.5 py-0.5 rounded-[3px] bg-[#E60012] text-white text-[10px] font-bold font-mono tabular-nums break-keep max-w-full">
                       +월{'\u00A0'}{phase.surplusFinalMonthly.toLocaleString()}원 입금
                     </div>
                   </div>
@@ -1307,7 +1324,7 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
                     <span className="text-[11px] font-bold text-[#374151] dark:text-slate-300 break-keep">
                       체감 구독료
                     </span>
-                    <span className="text-sm sm:text-base font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums ml-auto leading-tight">
+                    <span className="text-sm sm:text-base font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums ml-auto leading-tight">
                       <span className="font-sans text-[10.5px] font-extrabold mr-1 align-baseline">
                         체감가
                       </span>
@@ -1426,11 +1443,11 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
           </div>
           <div className="ledger-row-value flex flex-wrap items-center justify-end gap-1.5">
             {totals.finalTermNetTotal < 0 && (
-              <span className="px-1.5 py-0.5 rounded-[3px] bg-[#1D4ED8] text-white text-[10.5px] font-bold font-mono tabular-nums whitespace-nowrap">
+              <span className="px-1.5 py-0.5 rounded-[3px] bg-[#E60012] text-white text-[10.5px] font-bold font-mono tabular-nums whitespace-nowrap">
                 +{Math.abs(totals.finalTermNetTotal).toLocaleString()}원 입금
               </span>
             )}
-            <span className="text-base sm:text-xl font-black font-mono tabular-nums whitespace-nowrap text-[#1D4ED8] dark:text-blue-300">
+            <span className="text-base sm:text-xl font-black font-mono tabular-nums whitespace-nowrap text-[#E60012] dark:text-[#FF4D5A]">
               {totals.finalTermNetTotal < 0
                 ? '0원'
                 : `${totals.displayFinalTermNetTotal.toLocaleString()}원`}

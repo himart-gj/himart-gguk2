@@ -280,7 +280,7 @@ padding: '1px 7px', borderRadius: '99px', background: priceColor, color: '#FFFFF
 )}
 </div>
 {isMeaningfulPopValue(val) && (
-<div style={{ fontSize: isWide ? '12.5px' : '13.5px', fontWeight: isWin ? 900 : 700, color: inkColor, lineHeight: 1.2 }}>
+<div style={{ fontSize: isWide ? '12.5px' : '13.5px', fontWeight: isWin ? 900 : 700, color: inkColor, lineHeight: 1.2, wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
 {val}
 </div>
 )}
@@ -320,7 +320,7 @@ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', flexWr
 <span
 data-pop-sector="finalPrice"
 data-pop-sized="1"
-style={secStyle('finalPrice', {
+style={secStyle('finalPrice', { whiteSpace: 'nowrap',
 fontFamily: numberFontFamily,
                             fontSize: `${Math.round((isWide ? 22 : 25) * priceScale)}px`,
 fontWeight: 900,
@@ -521,7 +521,7 @@ textAlign: 'center',
 <div
 data-pop-sector="finalPrice"
 data-pop-sized="1"
-style={secStyle('finalPrice', {
+style={secStyle('finalPrice', { whiteSpace: 'nowrap',
 fontFamily: numberFontFamily,
                             fontSize: `${Math.round((isWide ? 22 : 25) * priceScale)}px`,
 fontWeight: 900, color: neonCol,
@@ -688,7 +688,7 @@ fontSize: '13px', fontWeight: 700, color: subColor, textDecoration: 'line-throug
 <span
 data-pop-sector="finalPrice"
 data-pop-sized="1"
-style={secStyle('finalPrice', {
+style={secStyle('finalPrice', { whiteSpace: 'nowrap',
 fontFamily: numberFontFamily,
                       fontSize: `${Math.round((isWide ? 24 : 26) * priceScale)}px`,
 fontWeight: 900, color: priceColor,
@@ -1092,7 +1092,7 @@ textAlign: 'center',
 <div
 data-pop-sector="finalPrice"
 data-pop-sized="1"
-style={secStyle('finalPrice', {
+style={secStyle('finalPrice', { whiteSpace: 'nowrap',
 fontFamily: numberFontFamily,
                               fontSize: `${Math.round((isWide ? 24 : 27) * priceScale)}px`,
 fontWeight: 900,
@@ -1394,7 +1394,7 @@ textAlign: 'center',
 <div
 data-pop-sector="finalPrice"
 data-pop-sized="1"
-style={secStyle('finalPrice', {
+style={secStyle('finalPrice', { whiteSpace: 'nowrap',
 fontFamily: numberFontFamily,
                           fontSize: `${Math.round((colCnt === 4 ? 19 : 22) * priceScale)}px`,
 fontWeight: 900, color: priceColor,
@@ -1674,7 +1674,7 @@ display: 'flex', alignItems: 'baseline', justifyContent: 'center', flexWrap: 'wr
 <span
 data-pop-sector="finalPrice"
 data-pop-sized="1"
-style={secStyle('finalPrice', {
+style={secStyle('finalPrice', { whiteSpace: 'nowrap',
 fontFamily: numberFontFamily,
                           fontSize: `${Math.round((isWide ? 22 : 24) * priceScale)}px`,
 fontWeight: 900, color: priceColor,

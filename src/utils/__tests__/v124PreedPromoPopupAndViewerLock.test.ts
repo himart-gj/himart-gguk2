@@ -629,7 +629,7 @@ test('3) 입력기 프리드 0개 초기 셋팅 상태에서도 구독·혼합·
     React.createElement(CustomerShareQuoteView, { payload: lpPayload })
   );
   assert.ok(viewerLpHtml.includes('data-testid="open-preed-promo-woongjin"'));
-  assert.ok(viewerLpHtml.includes('Hi웅진플랜 프로모션'));
+  assert.ok(viewerLpHtml.includes('클릭하여 프로모션 직접체험'));
   assert.ok(!viewerLpHtml.includes('프로모션 혜택 보기'));
 
   const simWithWj = rebuildLottePlanSimState(lpState, {

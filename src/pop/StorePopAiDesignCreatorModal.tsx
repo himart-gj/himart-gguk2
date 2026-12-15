@@ -534,7 +534,7 @@ export const StorePopAiDesignCreatorModal: React.FC<StorePopAiDesignCreatorModal
               <div className="text-[11px] font-black text-[#92400E] dark:text-amber-200 mb-1">
                 자유 캔버스 위 설명 블록 카드 스타일
               </div>
-              <div className="grid grid-cols-5 gap-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {(
                   [
                     { id: 'pure_transparent', label: '무박스 순수타이포' },
@@ -548,7 +548,7 @@ export const StorePopAiDesignCreatorModal: React.FC<StorePopAiDesignCreatorModal
                     key={cs.id}
                     type="button"
                     onClick={() => setExplainCardStyle(cs.id)}
-                    className={`py-1.5 px-1.5 rounded-lg text-[10.5px] font-black border cursor-pointer ${
+                    className={`py-1.5 px-2 rounded-lg text-[10.5px] font-black border break-keep leading-tight cursor-pointer ${
                       explainCardStyle === cs.id
                         ? 'bg-[#1B64DA] text-white border-[#1B64DA]'
                         : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#CBD5E1]'

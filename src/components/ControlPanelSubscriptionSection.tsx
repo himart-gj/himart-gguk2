@@ -817,7 +817,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                     -{liveSubSummary.subPrepayDiscount.toLocaleString()}원
                   </strong>
                 </span>
-                <span className="font-extrabold text-[#1D4ED8] dark:text-blue-300 ml-auto">
+                <span className="font-extrabold text-[#E60012] dark:text-[#FF4D5A] ml-auto">
                   고객 실제 선납 결제금 {liveSubSummary.subActualPrepayPaid.toLocaleString()}원
                 </span>
               </div>
@@ -1087,9 +1087,9 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
 
               {/* STEP 2 프리드 선택 시 바로 아래 체감가 바 */}
               {activePreedMonthly > 0 && (
-                <div className="rounded-xl bg-[#EFF6FF]/75 dark:bg-blue-950/35 border border-[#BFDBFE] dark:border-blue-800 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="rounded-xl bg-[#FFF1F2]/80 dark:bg-rose-950/35 border border-[#FECDD3] dark:border-rose-800 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-extrabold text-[#1E40AF] dark:text-blue-300">
+                    <div className="text-xs font-extrabold text-[#B91C1C] dark:text-rose-300">
                       Hi구독플러스 적용 월 체감가
                     </div>
                     <div className="text-xs text-[#4B5563] dark:text-slate-300 mt-0.5 font-mono tabular-nums">
@@ -1101,7 +1101,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                     {liveSubSummary.isPreed36On60Sub &&
                     Array.isArray(liveSubSummary.phaseSegments) &&
                     liveSubSummary.phaseSegments.length >= 2 ? (
-                      <div className="text-sm sm:text-base font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+                      <div className="text-sm sm:text-base font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums">
                         1~36M 체감가{' '}
                         {liveSubSummary.phaseSegments[0].surplusAfterPreed > 0
                           ? `월 0원 (+${liveSubSummary.phaseSegments[0].surplusAfterPreed.toLocaleString()}원)`
@@ -1110,7 +1110,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                         {liveSubSummary.phaseSegments[1].effectiveAfterPreed.toLocaleString()}원
                       </div>
                     ) : (
-                      <span className="text-xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+                      <span className="text-xl font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums">
                         체감가{' '}
                         {afterPreedMeta.isSurplusZone
                           ? afterPreedMeta.monthlySurplus > 0
@@ -1536,9 +1536,9 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
 
           {/* STEP 3 제휴카드 선택 시 바로 아래 체감가 바 (프리드 미선택 시 카드 체감가만, 프리드 선택 시 포함 최종 체감가만) */}
           {isStep3CardActive && (
-            <div className="rounded-xl bg-[#EFF6FF]/85 dark:bg-blue-950/40 border-2 border-[#1D4ED8] dark:border-blue-500 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-xl bg-[#FFF1F2]/90 dark:bg-rose-950/40 border-2 border-[#E60012] dark:border-rose-500 px-3.5 py-3 flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-xs font-extrabold text-[#1E40AF] dark:text-blue-300">
+                <div className="text-xs font-extrabold text-[#B91C1C] dark:text-rose-300">
                   {activePreedMonthly > 0
                     ? '프리드 + 제휴카드 포함 최종 월 체감가'
                     : '제휴카드 적용 월 체감가'}
@@ -1564,7 +1564,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                   liveSubSummary.isMixedPeriod) &&
                 Array.isArray(liveSubSummary.phaseSegments) &&
                 liveSubSummary.phaseSegments.length >= 2 ? (
-                  <div className="text-sm sm:text-base font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+                  <div className="text-sm sm:text-base font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums">
                     {activePreedMonthly > 0 ? '최종 체감가 ' : '체감가 '}
                     {liveSubSummary.phaseSegments
                       .map((seg: SubscriptionPhaseSegment) => {
@@ -1576,7 +1576,7 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                       .join(' · ')}
                   </div>
                 ) : (
-                  <span className="text-xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+                  <span className="text-xl font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums">
                     {activePreedMonthly > 0 ? '최종 체감가 ' : '체감가 '}
                     {liveSurplus.isSurplusZone
                       ? liveSurplus.monthlySurplus > 0

@@ -348,7 +348,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                     <div className="text-[10px] font-semibold text-[#6B7280] dark:text-slate-400 break-keep leading-tight">
                       {seg.startMonth}~{seg.endMonth}개월 (원 월{(seg.rawBaseMonthly ?? seg.baseMonthly).toLocaleString()}원)
                     </div>
-                    <div className="text-xs sm:text-sm font-black font-mono tabular-nums break-keep text-[#1D4ED8] dark:text-blue-300">
+                    <div className="text-xs sm:text-sm font-black font-mono tabular-nums break-keep text-[#E60012] dark:text-[#FF4D5A]">
                       <span className="font-sans text-[10.5px] font-extrabold mr-1 align-baseline">
                         체감가
                       </span>
@@ -363,14 +363,14 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
               <div className="flex items-baseline justify-between gap-2 flex-wrap">
                 {finalSurplus.isSurplusZone ? (
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-lg sm:text-2xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap leading-tight">
+                    <span className="text-lg sm:text-2xl font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums whitespace-nowrap leading-tight">
                       <span className="font-sans text-xs sm:text-sm font-extrabold mr-1.5 align-baseline">
                         체감가
                       </span>
                       월{'\u00A0'}0원
                     </span>
                     {finalSurplus.monthlySurplus > 0 && (
-                      <span className="px-2 py-0.5 rounded-[3px] bg-[#1D4ED8] text-white text-[10.5px] font-bold font-mono tabular-nums whitespace-nowrap">
+                      <span className="px-2 py-0.5 rounded-[3px] bg-[#E60012] text-white text-[10.5px] font-bold font-mono tabular-nums whitespace-nowrap">
                         +월{'\u00A0'}{finalSurplus.monthlySurplus.toLocaleString()}원 입금
                       </span>
                     )}
@@ -381,7 +381,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                       finalMonthlyFee >= 100_000
                         ? 'text-lg sm:text-2xl tracking-tighter'
                         : 'text-xl sm:text-2xl tracking-tight'
-                    } font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap leading-tight`}
+                    } font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums whitespace-nowrap leading-tight`}
                   >
                     <span className="font-sans text-xs sm:text-sm font-extrabold mr-1.5 align-baseline">
                       체감가
@@ -414,7 +414,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                 : `일시불 ${generalSummary.rawNet.toLocaleString()}원 + 구독 총 혜택가 ${finalTotalFee.toLocaleString()}원`}
             </div>
           </div>
-          <div className="ledger-row-value text-xl sm:text-3xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+          <div className="ledger-row-value text-xl sm:text-3xl font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums">
             <SpringNumberFlow value={hybridCombinedNetTotal} suffix="원" />
           </div>
         </div>
@@ -579,12 +579,12 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                   일시불 최종 혜택가
                 </div>
                 {generalSummary.rawNet < 0 && (
-                  <div className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#1D4ED8] text-white text-[10.5px] font-bold font-mono tabular-nums">
+                  <div className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#E60012] text-white text-[10.5px] font-bold font-mono tabular-nums">
                     +{Math.abs(generalSummary.rawNet).toLocaleString()}원 초과 혜택
                   </div>
                 )}
               </div>
-              <span className="ledger-row-value text-lg sm:text-xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums">
+              <span className="ledger-row-value text-lg sm:text-xl font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums">
                 <SpringNumberFlow value={generalSummary.rawNet} suffix="원" />
               </span>
             </div>
@@ -592,7 +592,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
         </section>
 
         {/* [우측 표] ② 구독구매 상세 내역 */}
-        <section className="rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 border-t-2 border-t-[#111827] dark:border-t-blue-500 bg-white dark:bg-[#131C2E] overflow-hidden">
+        <section className="rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 border-t-2 border-t-[#111827] dark:border-t-rose-500 bg-white dark:bg-[#131C2E] overflow-hidden">
           <div className="px-3.5 sm:px-4 py-2.5 bg-[#F9FAFB] dark:bg-slate-800/80 border-b border-[#E5E7EB] dark:border-slate-700 flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 min-w-0">
               <Layers className="w-3.5 h-3.5 text-[#111827] dark:text-slate-200 shrink-0" />
@@ -709,7 +709,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
             </div>
 
             {/* 최종 월 체감 구독료 & 구간별·약정 총 혜택가 */}
-            <div className="px-3.5 sm:px-4 py-3 bg-[#F8FAFC] dark:bg-slate-900/80 border-t-2 border-[#111827] dark:border-blue-500 space-y-2.5">
+            <div className="px-3.5 sm:px-4 py-3 bg-[#F8FAFC] dark:bg-slate-900/80 border-t-2 border-[#111827] dark:border-rose-500 space-y-2.5">
               {hasMultiPhaseFeel ? (
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs sm:text-[13px] font-black text-[#111827] dark:text-white">
@@ -729,17 +729,17 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                   <div className="ledger-row-value">
                     {finalSurplus.isSurplusZone ? (
                       <div className="text-right space-y-0.5">
-                        <div className="text-lg sm:text-xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap">
+                        <div className="text-lg sm:text-xl font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums whitespace-nowrap">
                           월{'\u00A0'}0원
                         </div>
                         {finalSurplus.monthlySurplus > 0 && (
-                          <div className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#1D4ED8] text-white text-[10.5px] font-bold font-mono tabular-nums whitespace-nowrap">
+                          <div className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#E60012] text-white text-[10.5px] font-bold font-mono tabular-nums whitespace-nowrap">
                             +월{'\u00A0'}{finalSurplus.monthlySurplus.toLocaleString()}원 입금
                           </div>
                         )}
                       </div>
                     ) : (
-                      <span className="text-lg sm:text-xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums whitespace-nowrap">
+                      <span className="text-lg sm:text-xl font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums whitespace-nowrap">
                         <SpringNumberFlow
                           value={Math.max(0, finalMonthlyFee)}
                           prefix={'월\u00A0'}
@@ -774,7 +774,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
               <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300 shrink-0" />
               <span>↳ [위 선지원금 조건] {generalHiPreedSummary.comboLabel || 'Hi프리드'} · 1~150회 별도 납입 · 만기 100% 환급</span>
             </span>
-            <span className="text-[11.5px] font-extrabold text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums break-keep">
+            <span className="text-[11.5px] font-extrabold text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums break-keep">
               150회 만기 {(Number(generalHiPreedSummary.totalMaturityRefund) || 0).toLocaleString()}원 환급
             </span>
           </div>
