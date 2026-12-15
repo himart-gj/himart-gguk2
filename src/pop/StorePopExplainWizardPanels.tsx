@@ -238,7 +238,9 @@ export const StorePopExplainStep1Director: React.FC<{
     doesCustomTemplateMatchCategory(ct, 'explain')
   );
   const explainCustomVisible = explainCustomAll.filter(
-    (ct) => !workingDeletedDesignIds.includes(`custom::${ct.id}`)
+    (ct) =>
+      !workingDeletedDesignIds.includes(ct.id) &&
+      !workingDeletedDesignIds.includes(`custom::${ct.id}`)
   );
   const hiddenExplainCustomCount = explainCustomAll.length - explainCustomVisible.length;
   const activeCustomExplainTpl = isCustomExplainActive
@@ -355,16 +357,6 @@ export const StorePopExplainStep1Director: React.FC<{
           <Sparkles className="w-3.5 h-3.5 text-[#E60012]" />
           <span>② AI 황금비율 조립 & 자유 시안 창조</span>
         </span>
-        {onOpenAiDesignCreator && (
-          <button
-            type="button"
-            onClick={onOpenAiDesignCreator}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-[#E60012] to-[#7C3AED] text-white text-[10.5px] font-black shadow-2xs cursor-pointer hover:opacity-95"
-          >
-            <Plus className="w-3 h-3" />
-            <span>AI로 새 시안 창조</span>
-          </button>
-        )}
       </div>
 
       {/* 1-A. 무제약 전 범위 스타일 & 용지 즉시 선택 바 */}
@@ -383,7 +375,7 @@ export const StorePopExplainStep1Director: React.FC<{
               : '작동 모드: 황금비율 인포그래픽'}
           </span>
         </div>
-        <div className="grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-3 min-[430px]:grid-cols-5 gap-1">
           {(
             [
               { id: 'auto', label: '✨ 자율최적' },
@@ -410,32 +402,52 @@ export const StorePopExplainStep1Director: React.FC<{
 
         <div className="flex items-center justify-between gap-1.5 pt-1 border-t border-[#E5E8EB] dark:border-slate-700 flex-wrap">
           <span className="text-[10px] font-extrabold text-[#6B7684] dark:text-slate-400">
-            용지 맞춤:
+            화면 방향 (세부 규격은 3단계):
           </span>
-          <div className="flex items-center gap-1 flex-wrap">
-            {(
-              [
-                { id: 'A4', label: 'A4 세로' },
-                { id: 'A4_LANDSCAPE', label: 'A4 가로' },
-                { id: 'A3', label: 'A3 세로' },
-                { id: 'A3_LANDSCAPE', label: 'A3 가로' },
-                { id: 'A3_SPLIT_A4_2UP', label: 'A3→A4 2장' },
-                { id: 'A5_2UP', label: 'A5 2분할' },
-              ] as Array<{ id: StorePopFormat; label: string }>
-            ).map((fm) => (
-              <button
-                key={fm.id}
-                type="button"
-                onClick={() => setSpec((prev) => ({ ...prev, fmt: fm.id }))}
-                className={`px-1.5 py-0.5 rounded-md text-[9.5px] font-black border cursor-pointer ${
-                  spec.fmt === fm.id
-                    ? 'bg-[#E60012] text-white border-[#E60012]'
-                    : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#CBD5E1]'
-                }`}
-              >
-                {fm.label}
-              </button>
-            ))}
+          <div className="inline-flex items-center gap-1">
+            {(() => {
+              const isLandscapeNow =
+                spec.fmt === 'A4_LANDSCAPE' ||
+                spec.fmt === 'A3_LANDSCAPE' ||
+                spec.fmt === 'A3_SPLIT_A4_2UP' ||
+                spec.fmt === 'A5_2UP';
+              return (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSpec((prev) => ({
+                        ...prev,
+                        fmt: prev.fmt === 'A3_LANDSCAPE' ? 'A3' : 'A4',
+                      }))
+                    }
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-black border cursor-pointer ${
+                      !isLandscapeNow
+                        ? 'bg-[#E60012] text-white border-[#E60012]'
+                        : 'bg-white dark:bg-slate-900 text-[#4E5968] dark:text-slate-300 border-[#CBD5E1] dark:border-slate-700'
+                    }`}
+                  >
+                    세로형 (A4·A3)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSpec((prev) => ({
+                        ...prev,
+                        fmt: prev.fmt === 'A3' ? 'A3_LANDSCAPE' : 'A4_LANDSCAPE',
+                      }))
+                    }
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-black border cursor-pointer ${
+                      isLandscapeNow
+                        ? 'bg-[#E60012] text-white border-[#E60012]'
+                        : 'bg-white dark:bg-slate-900 text-[#4E5968] dark:text-slate-300 border-[#CBD5E1] dark:border-slate-700'
+                    }`}
+                  >
+                    가로 와이드형
+                  </button>
+                </>
+              );
+            })()}
           </div>
         </div>
 
@@ -846,7 +858,7 @@ export const StorePopExplainStep1Director: React.FC<{
                 <span className="block text-[10px] font-extrabold text-[#92400E] dark:text-amber-200">
                   💬 말풍선 포인터 꼬리 방향 (제품 위치에 맞춰 선택)
                 </span>
-                <div className="grid grid-cols-4 gap-1">
+                <div className="grid grid-cols-2 min-[420px]:grid-cols-4 gap-1">
                   {(
                     [
                       { id: 'bottom_left', label: '↙ 좌하단' },
@@ -1004,7 +1016,7 @@ export const StorePopExplainStep1Director: React.FC<{
                       aria-label={`${ct.title} 시안 삭제`}
                       onClick={(e) => {
                         e.stopPropagation();
-                        onDeleteDesignOption(`custom::${ct.id}`);
+                        onDeleteDesignOption(ct.id);
                       }}
                       className={`absolute top-1.5 right-1.5 w-5 h-5 rounded-md flex items-center justify-center text-[11px] font-black transition cursor-pointer ${
                         selected
