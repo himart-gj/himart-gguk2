@@ -8,6 +8,7 @@ import {
 import { SpringNumberFlow } from './SpringNumberFlow';
 import {
   getLottePlanQuoteMeta,
+  getPlanVisualTheme,
   getSubCardBenefitLabel,
   getSubscriptionSurplusMeta,
   HiPlusCounts,
@@ -253,7 +254,10 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
                 : '일반 + 구독 통합 견적 제안서'}
             </span>
             {hasBothPlans && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#111827] dark:bg-slate-700 text-white text-[10.5px] font-bold whitespace-nowrap">
+              <span
+                style={{ backgroundColor: getPlanVisualTheme(activePlan).accentHex }}
+                className="inline-flex items-center px-2.5 py-0.5 rounded-[4px] text-white text-[11px] font-black tracking-tight shadow-2xs whitespace-nowrap"
+              >
                 제안 {activePlan}안
               </span>
             )}

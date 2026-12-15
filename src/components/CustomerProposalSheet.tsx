@@ -17,6 +17,7 @@ import {
   AffiliateCardId,
   getHiPlusUnitMonthlySupport,
   getLottePlanQuoteMeta,
+  getPlanVisualTheme,
   getSubCardBenefitLabel,
   getSubLotteBilling5pMeta,
   getSubscriptionSurplusMeta,
@@ -1132,8 +1133,19 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
     );
   };
 
+  const activePlanTheme = getPlanVisualTheme(activePlan);
+
   return (
     <section
+      style={
+        hasBothPlans
+          ? {
+              borderTopWidth: '4px',
+              borderTopStyle: 'solid',
+              borderTopColor: activePlanTheme.accentHex,
+            }
+          : undefined
+      }
       className={`@container bg-white dark:bg-[#131C2E] text-[#111827] dark:text-slate-100 overflow-hidden ${
         embeddedInViewer
           ? 'p-4 sm:p-6 lg:p-8 space-y-5'
@@ -1159,7 +1171,10 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                     : '공식 맞춤 견적 제안서'}
                 </span>
                 {hasBothPlans && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#111827] dark:bg-slate-700 text-white text-[10.5px] font-bold whitespace-nowrap">
+                  <span
+                    style={{ backgroundColor: activePlanTheme.accentHex }}
+                    className="inline-flex items-center px-2.5 py-0.5 rounded-[4px] text-white text-[11px] font-black tracking-tight shadow-2xs whitespace-nowrap"
+                  >
                     제안 {activePlan}안
                   </span>
                 )}
@@ -1389,7 +1404,10 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                     : '공식 가전 구독 견적 제안서'}
                 </span>
                 {hasBothPlans && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#111827] dark:bg-slate-700 text-white text-[10.5px] font-bold whitespace-nowrap">
+                  <span
+                    style={{ backgroundColor: activePlanTheme.accentHex }}
+                    className="inline-flex items-center px-2.5 py-0.5 rounded-[4px] text-white text-[11px] font-black tracking-tight shadow-2xs whitespace-nowrap"
+                  >
                     제안 {activePlan}안
                   </span>
                 )}
