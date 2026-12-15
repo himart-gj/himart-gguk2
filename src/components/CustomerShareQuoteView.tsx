@@ -1693,7 +1693,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                             <div className="flex items-start justify-between gap-2">
                               <div>
                                 <div className="text-xs font-extrabold text-[#111827] dark:text-white flex items-center gap-1.5">
-                                    <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300" />
+                                  <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300" />
                                   <span>Hi프리드 구좌 조절</span>
                                 </div>
                                 <p className="text-[11px] font-medium text-[#6B7280] dark:text-slate-400 mt-0.5">
