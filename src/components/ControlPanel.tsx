@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { addEmptyGeneralPlanInState, AFFILIATE_CARDS, AffiliateCardId, AFFILIATE_GENERAL_CARD_OPTIONS, calculateGeneralHiPreedSummary, calculateGeneralPurchaseSummary, calculateSubscriptionSummary, confirmActiveGeneralPlanInState, deleteGeneralPlanInState, duplicateActiveGeneralPlanInState, GENERAL_HIPREED_PLANS, GeneralExtraBenefitItem, GeneralExtraBenefitType, GeneralHiPreedKey, GeneralPurchaseItem, getGeneralPlan1And2Summaries, getSubscriptionPeriodSummary, getSubscriptionSurplusMeta, HiPlusKey, isAffiliateGeneralCardType, MAX_FREED_ACCOUNTS, MAX_QUOTE_PLANS, normalizeAffiliateCardId, normalizeSubscriptionPeriod, ProposalState, QuoteMode, SUB_CARE_OPTIONS, SubscriptionItem, SubscriptionPeriod, switchGeneralPlanInState, syncActivePlanIntoGeneralPlans } from '../types/proposal';
+import { addEmptyGeneralPlanInState, AFFILIATE_CARDS, AffiliateCardId, AFFILIATE_GENERAL_CARD_OPTIONS, calculateGeneralHiPreedSummary, calculateGeneralPurchaseSummary, calculateSubscriptionSummary, confirmActiveGeneralPlanInState, deleteGeneralPlanInState, duplicateActiveGeneralPlanInState, GENERAL_HIPREED_PLANS, GeneralExtraBenefitItem, GeneralExtraBenefitType, GeneralHiPreedKey, GeneralPurchaseItem, getGeneralPlan1And2Summaries, getPlanVisualTheme, getSubscriptionPeriodSummary, getSubscriptionSurplusMeta, HiPlusKey, isAffiliateGeneralCardType, MAX_FREED_ACCOUNTS, MAX_QUOTE_PLANS, normalizeAffiliateCardId, normalizeSubscriptionPeriod, ProposalState, QuoteMode, SUB_CARE_OPTIONS, SubscriptionItem, SubscriptionPeriod, switchGeneralPlanInState, syncActivePlanIntoGeneralPlans } from '../types/proposal';
 import { SpringNumberFlow } from './SpringNumberFlow';
 import {
   getStoredGeminiApiKey,
@@ -679,13 +679,14 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                 const isAct = (state.activeGeneralPlan || 1) === pNum;
                 const pGen = pEntry.genSummary;
                 const pSub = pEntry.subSummary;
+                const pTheme = getPlanVisualTheme(pNum);
                 return (
                   <div
                     key={pNum}
-                    className={`inline-flex items-center rounded-lg transition max-w-full ${
+                    className={`inline-flex items-center rounded-lg transition max-w-full border ${
                       isAct
-                        ? 'bg-white dark:bg-[#131C2E] text-[#191F28] dark:text-slate-50 shadow-xs border border-[#E5E8EB] dark:border-slate-700'
-                        : 'text-[#8B95A1] dark:text-slate-400 hover:text-[#191F28] dark:hover:text-slate-100'
+                        ? pTheme.staffTabActiveCls
+                        : 'border-transparent text-[#4E5968] dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800/70'
                     }`}
                   >
                     <button
@@ -694,7 +695,12 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                       onClick={() => handleSelectGeneralPlan(pNum)}
                       className="px-2.5 py-1.5 text-xs font-extrabold cursor-pointer whitespace-nowrap flex items-center gap-1.5 min-w-0"
                     >
-                      <span>{pNum}안</span>
+                      <span
+                        style={{ backgroundColor: pTheme.accentHex }}
+                        className="inline-flex items-center justify-center px-1.5 py-0.2 rounded text-[11px] font-black text-white shadow-2xs"
+                      >
+                        {pNum}안
+                      </span>
                       {state.quoteMode === 'general' && pGen.sum > 0 && (
                         <span className="font-mono text-[11px] text-[#E60012] dark:text-[#FF3B47] tabular-nums">
                           {Math.round(pGen.rawNet / 10000).toLocaleString()}만

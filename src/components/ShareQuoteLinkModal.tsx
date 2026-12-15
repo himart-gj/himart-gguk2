@@ -8,17 +8,22 @@ import {
   calculateHiPlusSummary,
   calculateSubscriptionSummary,
   confirmActiveGeneralPlanInState,
+  createEmptyGeneralPlanData,
   GeneralPlanData,
   getActiveCompareModes,
   getAllGeneralPlanSummaries,
   getLottePlanQuoteMeta,
+  getModePlanSummaries,
+  getPlanVisualTheme,
   getSubscriptionSurplusMeta,
   hasMeaningfulGeneralItems,
   hasMeaningfulSubItems,
+  hasPlanMeaningfulContentForMode,
   isAffiliateGeneralCardType,
   ProposalState,
   QuoteMode,
   resolveComparisonModePlanData,
+  resolveShareableModePlansFromState,
   switchGeneralPlanInState,
   switchQuoteModeInState,
 } from '../types/proposal';
@@ -277,10 +282,6 @@ export interface SharedQuotePreedMeta {
 }
 
 function resolveInitialShareModes(st: ProposalState): QuoteMode[] {
-  const validPlans = getAllGeneralPlanSummaries(st).filter((p) => p.hasData);
-  if (validPlans.length >= 2) {
-    return [st.quoteMode];
-  }
   return getActiveCompareModes(st);
 }
 
@@ -363,8 +364,8 @@ export function detectSharedQuotePreedMeta(
 
   if (modes.length >= 2) {
     modes.forEach((m) => {
-      const pData = resolveComparisonModePlanData(state, m);
-      inspectPlan(pData, m);
+      const mPlans = resolveShareableModePlansFromState(state, m);
+      mPlans.forEach((pData) => inspectPlan(pData, m));
     });
   } else {
     const m = modes[0] || state.quoteMode;
@@ -480,51 +481,102 @@ export function composeCustomerShareMessages(params: {
     .trim();
 
   const isMultiModeShare = activeCompareList.length >= 2;
+  const anyModeHasMultiPlans = activeCompareList.some(
+    (m) => getModePlanSummaries(effectiveShareState, m).filter((p) => p.hasData).length >= 2
+  );
   const multiModeTabLabels = activeCompareList
-    .map((_, idx) => `${idx + 1}안`)
+    .map((m) => {
+      const mLabel = m === 'general' ? '일반구매' : m === 'subscription' ? '구독구매' : '혼합구매';
+      const cnt = Math.max(
+        1,
+        getModePlanSummaries(effectiveShareState, m).filter((p) => p.hasData).length
+      );
+      return cnt >= 2 ? `${mLabel}(1~${cnt}안)` : mLabel;
+    })
     .join(' · ');
 
-  const multiModeSummaries = activeCompareList.map((m, idx) => {
-    const pData = resolveComparisonModePlanData(effectiveShareState, m);
-    const gSum = calculateGeneralPurchaseSummary(pData);
-    const sSum = calculateSubscriptionSummary(pData);
-    if (m === 'general') {
+  const multiModeSummaries = activeCompareList.flatMap((m, idx) => {
+    const rawSummaries = getModePlanSummaries(effectiveShareState, m);
+    const validEntries = rawSummaries.filter((p) => p.hasData);
+    const entries = validEntries.length > 0 ? validEntries : rawSummaries.slice(0, 1);
+    const hasSubPlansInMode = entries.length >= 2;
+    const modeTitle =
+      m === 'general' ? '일반구매' : m === 'subscription' ? '구독구매' : '혼합구매';
+
+    return entries.map((entry) => {
+      const gSum = entry.genSummary;
+      const sSum = entry.subSummary;
+      const prefix = hasSubPlansInMode
+        ? `[${modeTitle} ${entry.planNum}안]`
+        : anyModeHasMultiPlans
+        ? `[${modeTitle}]`
+        : `[${idx + 1}안 ${modeTitle}]`;
+
+      if (m === 'general') {
+        return {
+          mode: m,
+          planLabel: `${entry.planNum}안`,
+          modeTitle,
+          line: `${prefix} 최종 체감가 ${gSum.rawNet.toLocaleString()}원`,
+          itemNames: gSum.displayItems
+            .map((it) => `${it.category}${it.modelName ? `(${it.modelName})` : ''}`)
+            .filter(Boolean),
+        };
+      }
+      if (m === 'subscription') {
+        return {
+          mode: m,
+          planLabel: `${entry.planNum}안`,
+          modeTitle,
+          line: `${prefix} ${formatSubMonthlyShort(sSum)} (${sSum.periodLabel} 총 체감 ${formatSubTotalShort(sSum)})`,
+          itemNames: sSum.validSubNames,
+        };
+      }
       return {
         mode: m,
-        planLabel: `${idx + 1}안`,
-        modeTitle: '일반구매',
-        line: `[${idx + 1}안 일반구매] 최종 체감가 ${gSum.rawNet.toLocaleString()}원`,
-        itemNames: gSum.displayItems
-          .map((it) => `${it.category}${it.modelName ? `(${it.modelName})` : ''}`)
-          .filter(Boolean),
+        planLabel: `${entry.planNum}안`,
+        modeTitle,
+        line: `${prefix} 일시불 체감 ${gSum.rawNet.toLocaleString()}원 + 구독 ${formatSubMonthlyShort(sSum)}`,
+        itemNames: [
+          ...gSum.displayItems
+            .map((it) => `${it.category}${it.modelName ? `(${it.modelName})` : ''}`)
+            .filter(Boolean),
+          ...sSum.validSubNames,
+        ],
       };
-    }
-    if (m === 'subscription') {
-      return {
-        mode: m,
-        planLabel: `${idx + 1}안`,
-        modeTitle: '구독구매',
-        line: `[${idx + 1}안 구독구매] ${formatSubMonthlyShort(sSum)} (${sSum.periodLabel} 총 체감 ${formatSubTotalShort(sSum)})`,
-        itemNames: sSum.validSubNames,
-      };
-    }
-    return {
-      mode: m,
-      planLabel: `${idx + 1}안`,
-      modeTitle: '혼합구매',
-      line: `[${idx + 1}안 혼합구매] 일시불 체감 ${gSum.rawNet.toLocaleString()}원 + 구독 ${formatSubMonthlyShort(sSum)}`,
-      itemNames: [
-        ...gSum.displayItems
-          .map((it) => `${it.category}${it.modelName ? `(${it.modelName})` : ''}`)
-          .filter(Boolean),
-        ...sSum.validSubNames,
-      ],
-    };
+    });
   });
+
+  const singleModeAllSummaries = getAllGeneralPlanSummaries(effectiveShareState).filter(
+    (p) => p.hasData
+  );
+  const singleModeItems =
+    singleModeAllSummaries.length >= 2
+      ? Array.from(
+          new Set(
+            singleModeAllSummaries.flatMap((p) =>
+              effectiveShareState.quoteMode === 'subscription'
+                ? p.subSummary.validSubNames
+                : effectiveShareState.quoteMode === 'hybrid'
+                ? [
+                    ...p.genSummary.displayItems
+                      .map((it) => `${it.category}${it.modelName ? `(${it.modelName})` : ''}`)
+                      .filter(Boolean),
+                    ...p.subSummary.validSubNames,
+                  ]
+                : p.genSummary.displayItems
+                    .map((it) => `${it.category}${it.modelName ? `(${it.modelName})` : ''}`)
+                    .filter(Boolean)
+            )
+          )
+        ).join(', ')
+      : '';
 
   const itemLine = isMultiModeShare
     ? Array.from(new Set(multiModeSummaries.flatMap((s) => s.itemNames))).join(', ') ||
       '맞춤 가전 비교 패키지'
+    : singleModeItems
+    ? singleModeItems
     : effectiveShareState.quoteMode === 'subscription'
     ? subSummary.validSubNames.join(', ') || '맞춤 가전 구독 패키지'
     : effectiveShareState.generalItems
@@ -793,6 +845,13 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
   const isMultiPlanQuote = validMultiPlans.length >= 2;
 
   const isModeDataValid = (targetState: ProposalState, m: QuoteMode): boolean => {
+    const summaries = getModePlanSummaries(targetState, m);
+    if (summaries.some((s) => s.hasData)) {
+      if (m === 'hybrid') {
+        return summaries.some((s) => s.hasGen && s.hasSub);
+      }
+      return true;
+    }
     const planData = resolveComparisonModePlanData(targetState, m);
     if (m === 'general') return hasMeaningfulGeneralItems(planData);
     if (m === 'subscription') return hasMeaningfulSubItems(planData);
@@ -800,7 +859,7 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
   };
 
   const handleToggleShareMode = (modeId: QuoteMode) => {
-    if (isMultiPlanQuote) return;
+    if (lockModification) return;
     setCopiedType(null);
     setSelectedCompareModes((prev) => {
       const exists = prev.includes(modeId);
@@ -825,36 +884,82 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
   };
 
   const activeCompareList = useMemo<QuoteMode[]>(() => {
-    if (lockModification || isMultiPlanQuote) {
+    if (lockModification) {
       return [state.quoteMode];
     }
     const ordered = MODE_ORDER.filter((m) => selectedCompareModes.includes(m));
     return ordered.length > 0 ? ordered : [state.quoteMode];
-  }, [lockModification, isMultiPlanQuote, selectedCompareModes, state.quoteMode]);
+  }, [lockModification, selectedCompareModes, state.quoteMode]);
+
+  const modePlanSummaryMap = useMemo(() => {
+    const buildFor = (m: QuoteMode) => {
+      const all = getModePlanSummaries(state, m);
+      const valid = all.filter((s) => s.hasData);
+      const rawAuthored = Array.isArray(state.modePlans?.[m])
+        ? state.modePlans![m]!.filter((p) => hasPlanMeaningfulContentForMode(p, m))
+        : [];
+      return {
+        all,
+        valid,
+        authoredCount:
+          m === state.quoteMode ? valid.length : rawAuthored.length,
+      };
+    };
+    return {
+      general: buildFor('general'),
+      subscription: buildFor('subscription'),
+      hybrid: buildFor('hybrid'),
+    };
+  }, [state]);
+
+  const unselectedAuthoredModes = useMemo<QuoteMode[]>(() => {
+    if (lockModification) return [];
+    return MODE_ORDER.filter(
+      (m) =>
+        !activeCompareList.includes(m) &&
+        modePlanSummaryMap[m].authoredCount > 0 &&
+        isModeDataValid(state, m)
+    );
+  }, [lockModification, activeCompareList, modePlanSummaryMap, state]);
+
+  const handleIncludeAllAuthoredModes = () => {
+    if (lockModification || unselectedAuthoredModes.length === 0) return;
+    setCopiedType(null);
+    const merged = MODE_ORDER.filter(
+      (m) => activeCompareList.includes(m) || unselectedAuthoredModes.includes(m)
+    );
+    setSelectedCompareModes(merged);
+    if (onUpdateState) {
+      onUpdateState((prevState) => ({
+        ...prevState,
+        compareModes: merged.length >= 2 ? merged : undefined,
+      }));
+    }
+  };
 
   const emptyModeWarnings = useMemo<string[]>(() => {
     const warnings: string[] = [];
     activeCompareList.forEach((m) => {
-      const planData = resolveComparisonModePlanData(state, m);
-      if (m === 'general' && !hasMeaningfulGeneralItems(planData)) {
+      const validEntries = modePlanSummaryMap[m].valid;
+      if (m === 'general' && validEntries.length === 0) {
         warnings.push(
           '일반견적에 입력된 품목이 없습니다. 먼저 일반구매 탭에서 품목을 확인해 주세요.'
         );
-      } else if (m === 'subscription' && !hasMeaningfulSubItems(planData)) {
+      } else if (m === 'subscription' && validEntries.length === 0) {
         warnings.push(
           '구독견적에 입력된 품목이 없습니다. 먼저 구독구매 탭에서 품목을 확인해 주세요.'
         );
       } else if (
         m === 'hybrid' &&
-        (!hasMeaningfulGeneralItems(planData) || !hasMeaningfulSubItems(planData))
+        !validEntries.some((e) => e.hasGen && e.hasSub)
       ) {
         warnings.push(
-          '혼합견적에 입력된 품목이 없습니다. 먼저 혼합구매 탭에서 품목을 확인해 주세요.'
+          '혼합견적에 일반+구독 품목이 모두 입력되지 않았습니다. 혼합구매 탭을 확인해 주세요.'
         );
       }
     });
     return warnings;
-  }, [activeCompareList, state]);
+  }, [activeCompareList, modePlanSummaryMap]);
 
   const hasEmptyModeWarning = emptyModeWarnings.length > 0;
 
@@ -865,9 +970,15 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
         ? switchQuoteModeInState(state, firstMode)
         : { ...state };
     if (activeCompareList.length < 2) {
-      const validPlans = getAllGeneralPlanSummaries(switched).filter(
-        (p) => p.hasData
-      );
+      const sharePlans = resolveShareableModePlansFromState(switched, firstMode);
+      const validPlans = getAllGeneralPlanSummaries({
+        ...switched,
+        generalPlans: sharePlans,
+        generalPlan1: sharePlans[0],
+        activeGeneralPlan: 1,
+        ...sharePlans[0],
+      }).filter((p) => p.hasData);
+
       if (lockModification && validPlans.length >= 2) {
         const chosenPlan = validPlans.some(
           (p) => p.planNum === lockedTargetPlanNum
@@ -883,32 +994,62 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
           compareModes: undefined,
         };
       }
-      const normalized =
-        validPlans.length >= 2 &&
-        switched.activeGeneralPlan !== validPlans[0].planNum
-          ? switchGeneralPlanInState(switched, validPlans[0].planNum)
-          : switched;
+      const primaryFirst = sharePlans[0];
       return {
-        ...normalized,
+        ...switched,
+        ...primaryFirst,
+        quoteMode: firstMode,
         compareModes: undefined,
+        activeGeneralPlan: 1,
+        generalPlans: sharePlans,
+        generalPlan1: primaryFirst,
+        generalPlan2: sharePlans[1] ?? createEmptyGeneralPlanData(firstMode, 2),
+        modeConfigs: {
+          ...(switched.modeConfigs || {}),
+          [firstMode]: primaryFirst,
+        },
+        modePlans: {
+          ...(switched.modePlans || {}),
+          [firstMode]: sharePlans,
+        },
       };
     }
-    const nextModeConfigs = {
-      ...(switched.modeConfigs || {}),
-      ...(activeCompareList.includes('general')
-        ? { general: resolveComparisonModePlanData(switched, 'general') }
-        : {}),
-      ...(activeCompareList.includes('subscription')
-        ? { subscription: resolveComparisonModePlanData(switched, 'subscription') }
-        : {}),
-      ...(activeCompareList.includes('hybrid')
-        ? { hybrid: resolveComparisonModePlanData(switched, 'hybrid') }
-        : {}),
+
+    const genSharePlans = activeCompareList.includes('general')
+      ? resolveShareableModePlansFromState(state, 'general')
+      : undefined;
+    const subSharePlans = activeCompareList.includes('subscription')
+      ? resolveShareableModePlansFromState(state, 'subscription')
+      : undefined;
+    const hybSharePlans = activeCompareList.includes('hybrid')
+      ? resolveShareableModePlansFromState(state, 'hybrid')
+      : undefined;
+
+    const nextModePlans = {
+      ...(genSharePlans ? { general: genSharePlans } : {}),
+      ...(subSharePlans ? { subscription: subSharePlans } : {}),
+      ...(hybSharePlans ? { hybrid: hybSharePlans } : {}),
     };
+    const nextModeConfigs = {
+      ...(genSharePlans ? { general: genSharePlans[0] } : {}),
+      ...(subSharePlans ? { subscription: subSharePlans[0] } : {}),
+      ...(hybSharePlans ? { hybrid: hybSharePlans[0] } : {}),
+    };
+    const firstModePlans =
+      nextModePlans[firstMode] || resolveShareableModePlansFromState(state, firstMode);
+    const firstPrimary = firstModePlans[0];
+
     return {
       ...switched,
+      ...firstPrimary,
+      quoteMode: firstMode,
       compareModes: activeCompareList,
+      activeGeneralPlan: 1,
+      generalPlans: firstModePlans,
+      generalPlan1: firstPrimary,
+      generalPlan2: firstModePlans[1] ?? createEmptyGeneralPlanData(firstMode, 2),
       modeConfigs: nextModeConfigs,
+      modePlans: nextModePlans,
     };
   }, [activeCompareList, state, lockModification, lockedTargetPlanNum]);
 
@@ -1325,42 +1466,29 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
               isDark ? 'bg-[#0B1120] border-white/10' : 'bg-[#F8FAFC] border-[#E5E8EB]'
             }`}
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-xs font-black flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-[#1B64DA]" />
                 <span>
-                  {isMultiPlanQuote
-                    ? `STEP 2 · 다중 설계안 자동 동봉 (${validMultiPlans
-                        .map((p) => `${p.planNum}안`)
-                        .join(' · ')})`
-                    : 'STEP 2 · 함께 보낼 견적탭 구성 (복수 선택 시 고객 비교탭 생성)'}
+                  STEP 2 · 함께 보낼 구매방식 및 다중 설계안(1~6안) 구성
                 </span>
               </span>
+              {unselectedAuthoredModes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleIncludeAllAuthoredModes}
+                  className="px-2 py-0.5 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-[11px] font-extrabold transition cursor-pointer whitespace-nowrap"
+                >
+                  + 작성된 타 방식({unselectedAuthoredModes
+                    .map((m) =>
+                      m === 'general' ? '일반' : m === 'subscription' ? '구독' : '혼합'
+                    )
+                    .join('·')}) 함께 동봉
+                </button>
+              )}
             </div>
 
-            {isMultiPlanQuote ? (
-              <div className="rounded-lg bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#BFDBFE] dark:border-blue-800 px-3 py-2.5 text-xs font-bold text-[#1E3A8A] dark:text-blue-200 space-y-1.5">
-                <div className="flex items-center gap-1.5 font-extrabold text-[#1B64DA] dark:text-blue-300 break-keep">
-                  <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />
-                  <span>
-                    설계하신 {validMultiPlans.map((p) => `${p.planNum}안`).join(' · ')}이 하나의 링크에 독립 탭으로 모두 동봉됩니다 (1안부터 시작)
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {validMultiPlans.map((p) => {
-                    const desc = describePlanBenefitShort(p.data, state.quoteMode);
-                    return (
-                      <span
-                        key={p.planNum}
-                        className="px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-[#BFDBFE] dark:border-blue-700 text-[11px] font-extrabold text-[#191F28] dark:text-slate-100"
-                      >
-                        {p.planNum}안{desc ? ` · ${desc}` : ''}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
+            {!lockModification && (
               <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                 {(
                   [
@@ -1370,29 +1498,45 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
                   ]
                 ).map((m) => {
                   const checked = activeCompareList.includes(m.id);
-                  const orderIdx = activeCompareList.indexOf(m.id);
+                  const planCnt = Math.max(
+                    checked ? 1 : 0,
+                    modePlanSummaryMap[m.id].valid.length
+                  );
+                  const hasAuthored = modePlanSummaryMap[m.id].authoredCount > 0;
                   return (
                     <button
                       key={m.id}
                       type="button"
                       onClick={() => handleToggleShareMode(m.id)}
-                      className={`min-h-[42px] px-2.5 py-2 rounded-lg border text-xs font-extrabold flex items-center justify-between gap-1 transition cursor-pointer ${
+                      className={`min-h-[44px] px-2.5 py-2 rounded-lg border text-xs font-extrabold flex items-center justify-between gap-1 transition cursor-pointer ${
                         checked
                           ? isDark
                             ? 'bg-[#60A5FA] text-[#0B1120] border-[#60A5FA]'
                             : 'bg-[#191F28] text-white border-[#191F28]'
+                          : hasAuthored
+                          ? isDark
+                            ? 'bg-blue-950/35 text-blue-200 border-blue-500/50 hover:border-blue-400'
+                            : 'bg-[#EFF6FF]/70 text-[#1E40AF] border-[#93C5FD] hover:border-[#1D4ED8]'
                           : isDark
                           ? 'bg-[#131C2E] text-slate-400 border-white/10 hover:text-white'
                           : 'bg-white text-[#4E5968] border-[#D1D6DB] hover:text-[#191F28]'
                       }`}
                     >
                       <span className="whitespace-nowrap">
-                        {checked ? '✓ ' : ''}
+                        {checked ? '✓ ' : '+ '}
                         {m.label}
                       </span>
-                      {checked && isMultiModeShare && orderIdx >= 0 && (
-                        <span className="px-1.5 py-0.5 rounded bg-[#E60012] text-white text-[11.5px] font-black whitespace-nowrap">
-                          {orderIdx + 1}안
+                      {planCnt >= 1 && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10.5px] font-black whitespace-nowrap ${
+                            checked
+                              ? planCnt >= 2
+                                ? 'bg-[#E60012] text-white'
+                                : 'bg-white/20 text-current'
+                              : 'bg-[#DBEAFE] dark:bg-blue-500/25 text-[#1D4ED8] dark:text-blue-200'
+                          }`}
+                        >
+                          {planCnt}안
                         </span>
                       )}
                     </button>
@@ -1400,6 +1544,63 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
                 })}
               </div>
             )}
+
+            <div className="rounded-lg bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#BFDBFE] dark:border-blue-800 px-3 py-2.5 text-xs font-bold text-[#1E3A8A] dark:text-blue-200 space-y-2">
+              <div className="flex items-center gap-1.5 font-extrabold text-[#1B64DA] dark:text-blue-300 break-keep">
+                <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />
+                <span>
+                  {lockModification
+                    ? '확정 선택하신 단일 설계안이 조건 변경 잠금 상태로 발송됩니다'
+                    : '선택된 구매방식의 모든 설계안(1~6안)이 하나의 링크에 컬러 비교 탭으로 동봉됩니다'}
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {activeCompareList.map((m) => {
+                  const mTitle =
+                    m === 'general'
+                      ? '일반구매'
+                      : m === 'subscription'
+                      ? '구독구매'
+                      : '혼합구매';
+                  const mPlans = getModePlanSummaries(composedShareBaseState, m);
+                  const validList = mPlans.filter((p) => p.hasData);
+                  const showList = validList.length > 0 ? validList : mPlans.slice(0, 1);
+                  return (
+                    <div
+                      key={`share-bundle-${m}`}
+                      className="flex flex-wrap items-center gap-1.5"
+                    >
+                      <span className="px-2 py-0.5 rounded bg-[#191F28] dark:bg-slate-800 text-white text-[11px] font-black whitespace-nowrap">
+                        {mTitle} ({showList.length}개 안)
+                      </span>
+                      {showList.map((p) => {
+                        const desc = describePlanBenefitShort(p.data, m);
+                        const pTheme = getPlanVisualTheme(p.planNum);
+                        return (
+                          <span
+                            key={`${m}-p-${p.planNum}`}
+                            style={{
+                              backgroundColor: pTheme.softBgHex,
+                              borderColor: pTheme.softBorderHex,
+                              color: pTheme.textHex,
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-extrabold"
+                          >
+                            <span
+                              style={{ backgroundColor: pTheme.accentHex }}
+                              className="px-1.2 py-0.1 rounded text-[10px] font-black text-white"
+                            >
+                              {p.planNum}안
+                            </span>
+                            {desc && <span>{desc}</span>}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
 
             {emptyModeWarnings.length > 0 && (
               <div className="space-y-1.5 pt-1">

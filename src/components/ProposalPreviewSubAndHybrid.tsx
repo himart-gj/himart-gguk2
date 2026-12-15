@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   AffiliateCardId,
   calculateSubscriptionSummary,
+  getPlanVisualTheme,
   getSubCardBenefitLabel,
   getSubscriptionSurplusMeta,
   HiPlusCounts,
@@ -295,7 +296,10 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                   {previewFullStoreName} · 가전 구독 견적 제안서
                 </span>
                 {hasBothPlans && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#111827] text-white text-[10.5px] font-bold whitespace-nowrap">
+                  <span
+                    style={{ backgroundColor: getPlanVisualTheme(activePlan).accentHex }}
+                    className="inline-flex items-center px-2.5 py-0.5 rounded-[4px] text-white text-[11px] font-black tracking-tight shadow-2xs whitespace-nowrap"
+                  >
                     제안 {activePlan}안
                   </span>
                 )}

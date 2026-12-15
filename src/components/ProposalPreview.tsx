@@ -8,6 +8,7 @@ import {
   getActiveCompareModes,
   getGeneralPlan1And2Summaries,
   getLottePlanQuoteMeta,
+  getPlanVisualTheme,
   getSubCardBenefitLabel,
   getValidDisplayModelName,
   HiPlusCounts,
@@ -791,22 +792,37 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                         : 'bg-[#F2F4F6] border-[#E5E8EB]'
                     }`}
                   >
-                    {allPlans.map((pEntry) => (
-                      <button
-                        key={pEntry.planNum}
-                        type="button"
-                        onClick={() => handleSwitchGeneralPlan(pEntry.planNum)}
-                        className={`px-2.5 py-1 rounded-md font-extrabold text-xs tabular-nums transition cursor-pointer whitespace-nowrap ${
-                          activePlan === pEntry.planNum
-                            ? 'bg-[#1B64DA] text-white shadow-xs'
-                            : isDark
-                            ? 'text-slate-400 hover:text-white'
-                            : 'text-[#4E5968] hover:text-[#191F28]'
-                        }`}
-                      >
-                        {formatPlanBadgePrice(pEntry.planNum)}
-                      </button>
-                    ))}
+                    {allPlans.map((pEntry) => {
+                      const pTheme = getPlanVisualTheme(pEntry.planNum);
+                      const isSel = activePlan === pEntry.planNum;
+                      return (
+                        <button
+                          key={pEntry.planNum}
+                          type="button"
+                          onClick={() => handleSwitchGeneralPlan(pEntry.planNum)}
+                          style={
+                            isSel
+                              ? { backgroundColor: pTheme.accentHex, color: '#FFFFFF' }
+                              : undefined
+                          }
+                          className={`px-2.5 py-1 rounded-md font-extrabold text-xs tabular-nums transition cursor-pointer whitespace-nowrap inline-flex items-center gap-1.5 ${
+                            isSel
+                              ? 'shadow-xs'
+                              : isDark
+                              ? 'text-slate-300 hover:text-white'
+                              : 'text-[#4E5968] hover:text-[#191F28]'
+                          }`}
+                        >
+                          {!isSel && (
+                            <span
+                              style={{ backgroundColor: pTheme.accentHex }}
+                              className="w-2 h-2 rounded-full shrink-0"
+                            />
+                          )}
+                          <span>{formatPlanBadgePrice(pEntry.planNum)}</span>
+                        </button>
+                      );
+                    })}
                   </div>
 
                   <button
@@ -1287,8 +1303,8 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
         </div>
       </header>
 
-      {/* ==================== 복수 구매방식 비교 탭 전환 바 (단독 1안일 때만 노출) ==================== */}
-      {!hasBothPlans && activeCompareModes.length >= 2 && activeTab === 'proposal' && (
+      {/* ==================== 복수 구매방식 × 다중 설계안 비교 탭 전환 바 ==================== */}
+      {activeCompareModes.length >= 2 && activeTab === 'proposal' && (
         <div className="no-print w-full max-w-[920px] mx-auto px-2.5 sm:px-4 pt-3">
           <MultiModeTabSwitcherBanner
             state={state}
@@ -1297,6 +1313,20 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                 onSwitchMode(m);
               } else {
                 onChange((prev) => switchQuoteModeInState(prev, m));
+              }
+            }}
+            onSelectModeAndPlan={(m, pNum) => {
+              if (state.quoteMode === m) {
+                handleSwitchGeneralPlan(pNum);
+              } else if (onSwitchMode) {
+                onSwitchMode(m);
+                setTimeout(() => {
+                  onChange((prev) => switchGeneralPlanInState(prev, pNum));
+                }, 0);
+              } else {
+                onChange((prev) =>
+                  switchGeneralPlanInState(switchQuoteModeInState(prev, m), pNum)
+                );
               }
             }}
             compact
@@ -1364,7 +1394,10 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                             : '공식 맞춤 견적 제안서'}
                         </span>
                         {hasBothPlans && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-[3px] bg-[#111827] text-white text-[10.5px] font-bold whitespace-nowrap">
+                          <span
+                            style={{ backgroundColor: getPlanVisualTheme(activePlan).accentHex }}
+                            className="inline-flex items-center px-2.5 py-0.5 rounded-[4px] text-white text-[11px] font-black tracking-tight shadow-2xs whitespace-nowrap"
+                          >
                             제안 {activePlan}안
                           </span>
                         )}
