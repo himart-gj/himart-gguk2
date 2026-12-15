@@ -169,6 +169,7 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
   const tpl = spec.tpl;
   const isPkg = tpl === 'package';
   const isDisp = tpl === 'display';
+  const isDock = tpl === 'dock_hand';
   const isSubSingle = !isPkg && !isDisp && spec.singleSaleKind === 'sub';
   const isSubPkg = isPkg && spec.pkg.saleMode === 'sub';
   const isSub = isSubSingle || isSubPkg;
@@ -177,40 +178,60 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
     ? spec.pkg.subKicker
     : isDisp
     ? spec.display.badgeText
+    : isDock
+    ? spec.dockHand.topTargetKicker || spec.single.kicker
     : spec.single.kicker;
-  const kickerSection = isPkg ? 'pkg' : isDisp ? 'display' : 'single';
-  const kickerField = isPkg ? 'subKicker' : isDisp ? 'badgeText' : 'kicker';
+  const kickerSection = isPkg ? 'pkg' : isDisp ? 'display' : isDock ? 'dockHand' : 'single';
+  const kickerField = isPkg ? 'subKicker' : isDisp ? 'badgeText' : isDock ? 'topTargetKicker' : 'kicker';
 
+  const dockHasFeature = isMeaningfulPopValue(spec.dockHand.featureOneLine);
   const headlineVal = isPkg
     ? spec.pkg.title
     : isDisp
     ? spec.display.headline
+    : isDock
+    ? (dockHasFeature ? spec.dockHand.featureOneLine : spec.dockHand.tileKeyword) || spec.single.headline
     : spec.single.headline;
-  const headlineSection = isPkg ? 'pkg' : isDisp ? 'display' : 'single';
-  const headlineField = isPkg ? 'title' : 'headline';
+  const headlineSection = isPkg ? 'pkg' : isDisp ? 'display' : isDock ? 'dockHand' : 'single';
+  const headlineField = isPkg
+    ? 'title'
+    : isDock
+    ? dockHasFeature
+      ? 'featureOneLine'
+      : 'tileKeyword'
+    : 'headline';
 
   const rawBase = isPkg
     ? spec.pkg.baseTotal
     : isDisp
     ? spec.display.listPrice
+    : isDock
+    ? spec.dockHand.listPrice || spec.single.basePrice
     : spec.single.basePrice;
-  const baseSection = isPkg ? 'pkg' : isDisp ? 'display' : 'single';
-  const baseField = isPkg ? 'baseTotal' : isDisp ? 'listPrice' : 'basePrice';
+  const baseSection = isPkg ? 'pkg' : isDisp ? 'display' : isDock ? 'dockHand' : 'single';
+  const baseField = isPkg ? 'baseTotal' : isDisp || isDock ? 'listPrice' : 'basePrice';
 
+  const dockUseSubField = isDock && isSubSingle && isMeaningfulPopValue(spec.dockHand.subMonthlyText);
   const rawFinal = isPkg
     ? spec.pkg.finalTotal
     : isDisp
     ? spec.display.showExtraCard && spec.display.extraCardPrice
       ? spec.display.extraCardPrice
       : spec.display.displayPrice
+    : isDock
+    ? (dockUseSubField ? spec.dockHand.subMonthlyText : spec.dockHand.salePrice) || spec.single.finalPrice
     : spec.single.finalPrice;
-  const finalSection = isPkg ? 'pkg' : isDisp ? 'display' : 'single';
+  const finalSection = isPkg ? 'pkg' : isDisp ? 'display' : isDock ? 'dockHand' : 'single';
   const finalField = isPkg
     ? 'finalTotal'
     : isDisp
     ? spec.display.showExtraCard
       ? 'extraCardPrice'
       : 'displayPrice'
+    : isDock
+    ? dockUseSubField
+      ? 'subMonthlyText'
+      : 'salePrice'
     : 'finalPrice';
 
   const benefitVal = isPkg
@@ -226,9 +247,11 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
         .join(' · ') || spec.pkg.condNote
     : isDisp
     ? spec.display.benefit
+    : isDock
+    ? spec.dockHand.cardBenefitNote || spec.single.benefit
     : spec.single.benefit;
-  const benefitSection = isPkg ? 'pkg' : isDisp ? 'display' : 'single';
-  const benefitField = isPkg ? 'condNote' : 'benefit';
+  const benefitSection = isPkg ? 'pkg' : isDisp ? 'display' : isDock ? 'dockHand' : 'single';
+  const benefitField = isPkg ? 'condNote' : isDock ? 'cardBenefitNote' : 'benefit';
 
   // 일반(만원) vs 구독 단품·세트(원 또는 만원) 가격 포맷 완벽 호환
   const formatCustomHeroPrice = (
@@ -342,8 +365,17 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
     Math.round(calcHeadlineFontPx(headlineVal || 'TITLE', baseHeadPx, 28) * headSectorScale)
   );
 
-  const brandCatVal = isDisp ? spec.display.brandCat : spec.single.brandCat;
-  const modelCodeVal = isDisp ? spec.display.modelCode : spec.single.modelCode;
+  const brandCatVal = isDisp
+    ? spec.display.brandCat
+    : isDock
+    ? spec.dockHand.brandCat || spec.single.brandCat
+    : spec.single.brandCat;
+  const modelCodeVal = isDisp
+    ? spec.display.modelCode
+    : isDock
+    ? spec.dockHand.modelCode || spec.single.modelCode
+    : spec.single.modelCode;
+  const modelEditSection = isDisp ? 'display' : isDock ? 'dockHand' : 'single';
   const hasModelZoneContent = isPkg
     ? spec.pkg.items.length > 0 || thumbnailMode
     : isMeaningfulPopValue(brandCatVal) || isMeaningfulPopValue(modelCodeVal) || thumbnailMode;
@@ -506,7 +538,7 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
             >
               {isMeaningfulPopValue(brandCatVal) && (
                 <span
-                  {...makeEdProps(isDisp ? 'display' : 'single', 'brandCat')}
+                  {...makeEdProps(modelEditSection, 'brandCat')}
                   style={{
                     fontSize: '16px',
                     fontWeight: 800,
@@ -518,7 +550,7 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
               )}
               {isMeaningfulPopValue(modelCodeVal) && (
                 <code
-                  {...makeEdProps(isDisp ? 'display' : 'single', 'modelCode')}
+                  {...makeEdProps(modelEditSection, 'modelCode')}
                   style={{
                     fontFamily: 'Inter, sans-serif',
                     fontSize: '17.5px',
@@ -650,10 +682,22 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
               accentColor={theme.accent}
             />
           )
-        ) : (isDisp ? spec.display.customImg : spec.single.customImg) ? (
+        ) : (
+            isDisp
+              ? spec.display.customImg
+              : isDock
+              ? spec.dockHand.customImg || spec.single.customImg
+              : spec.single.customImg
+          ) ? (
           <img
             data-pop-role="product-img"
-            src={isDisp ? spec.display.customImg : spec.single.customImg}
+            src={
+              isDisp
+                ? spec.display.customImg
+                : isDock
+                ? spec.dockHand.customImg || spec.single.customImg
+                : spec.single.customImg
+            }
             alt="제품 실사"
             style={{
               maxWidth: '94%',
