@@ -708,7 +708,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                       )}
                       {state.quoteMode === 'subscription' &&
                         (pSub.rawTotalBaseMonthly > 0 || pSub.totalBaseMonthly > 0) && (
-                          <span className="font-mono text-[11px] text-[#1D4ED8] dark:text-blue-300 tabular-nums">
+                          <span className="font-mono text-[11px] text-[#E60012] dark:text-[#FF3B47] tabular-nums">
                             {pSub.isPreed36On60Sub && pSub.phaseSegments?.length >= 2
                               ? `1~36M 월 ${pSub.phaseSegments[0].effectiveFinalMonthly.toLocaleString()}원`
                               : `월 ${Math.max(0, pSub.finalMonthlyFee).toLocaleString()}원`}
@@ -1413,11 +1413,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                     {generalSummary.payPrice.toLocaleString()}원
                   </span>
                 </div>
-                <div className="bg-white dark:bg-blue-950/30 rounded-xl p-3 border-2 border-[#111827] dark:border-blue-500 ledger-row items-center">
+                <div className="bg-[#FFF1F2]/70 dark:bg-rose-950/30 rounded-xl p-3 border-2 border-[#E60012] dark:border-rose-500 ledger-row items-center">
                   <span className="ledger-row-label text-xs font-black text-[#111827] dark:text-white">
                     ② 최종 혜택가
                   </span>
-                  <span className="ledger-row-value text-base font-black text-[#1D4ED8] dark:text-blue-300 font-mono">
+                  <span className="ledger-row-value text-base font-black text-[#E60012] dark:text-[#FF4D5A] font-mono">
                     {generalSummary.rawNet.toLocaleString()}원
                   </span>
                 </div>
@@ -1433,7 +1433,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                       )
                       .join(' vs ')}
                   </span>
-                  <span className="font-mono font-extrabold text-[#1B64DA] dark:text-blue-400 whitespace-nowrap ml-auto">
+                  <span className="font-mono font-extrabold text-[#E60012] dark:text-[#FF4D5A] whitespace-nowrap ml-auto">
                     {validGenPlans.length === 2 ? '차액 ' : '최대차액 '}
                     {(() => {
                       const nets = validGenPlans.map((p) => p.genSummary.rawNet);
@@ -1504,12 +1504,12 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       {/* Hybrid Mode Combined Full-Term Total & CTA */}
       {!embeddedSplitMode && state.quoteMode === 'hybrid' && (
         <div className={`w-full ${maxContainerCls} mt-4 space-y-3`}>
-          <div className="rounded-2xl bg-white dark:bg-[#131C2E] border-2 border-[#1D4ED8] dark:border-blue-500 p-4 space-y-2 shadow-xs">
+          <div className="rounded-2xl bg-[#FFF1F2]/75 dark:bg-[#131C2E] border-2 border-[#E60012] dark:border-rose-500 p-4 space-y-2 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-black text-[#1E40AF] dark:text-blue-300">
+              <span className="font-black text-[#B91C1C] dark:text-rose-300">
                 일반구매 + 구독({liveSubSummary.periodLabel}) 통합 전체 기간 총 체감금액
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-blue-950/60 border border-[#BFDBFE] dark:border-blue-800 text-[#1D4ED8] dark:text-blue-300 text-[11px] font-extrabold font-mono tabular-nums">
+              <span className="px-2 py-0.5 rounded-full bg-white dark:bg-rose-950/60 border border-[#FECDD3] dark:border-rose-800 text-[#E60012] dark:text-rose-300 text-[11px] font-extrabold font-mono tabular-nums">
                 총 혜택 -{(liveGenSummary.totalDiscountAndBenefit + liveSubSummary.totalSubBenefit).toLocaleString()}원
               </span>
             </div>
@@ -1517,7 +1517,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               <span className="text-[11.5px] font-semibold text-[#4E5968] dark:text-slate-300 font-mono tabular-nums break-keep">
                 ① 일반구매 체감 {liveGenSummary.rawNet.toLocaleString()}원 + ② 구독 전체 기간 총 체감 {liveSubSummary.finalTotalFee.toLocaleString()}원
               </span>
-              <span className="text-xl sm:text-2xl font-black text-[#1D4ED8] dark:text-blue-300 font-mono tabular-nums ml-auto">
+              <span className="text-xl sm:text-2xl font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums ml-auto">
                 총 {(liveGenSummary.rawNet + liveSubSummary.finalTotalFee).toLocaleString()}원
               </span>
             </div>
@@ -1609,7 +1609,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                   ? `일반 체감 + 월 구독료 (통합 체감 ${(liveGenSummary.rawNet + liveSubSummary.finalTotalFee).toLocaleString()}원)`
                   : `최종 혜택 체감가 (총 -${liveGenSummary.totalDiscountAndBenefit.toLocaleString()}원)`}
               </div>
-              <div className={`text-lg sm:text-xl font-black font-mono tabular-nums whitespace-nowrap flex items-center gap-1.5 flex-wrap text-[#1D4ED8] dark:text-blue-300`}>
+              <div className={`text-lg sm:text-xl font-black font-mono tabular-nums whitespace-nowrap flex items-center gap-1.5 flex-wrap text-[#E60012] dark:text-[#FF4D5A]`}>
                 {state.quoteMode === 'subscription' ? (() => {
                   if (
                     liveSubSummary.isPreed36On60Sub &&
