@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -29,16 +29,30 @@ import {
 } from './storePopExplainComposer';
 import { StorePopExplainStep2BlockEditor } from './StorePopExplainWizardPanels';
 import {
+  CUTTING_APPLIANCE_ICON_OPTIONS,
+  CuttingApplianceIconKind,
+} from './StorePopCuttingApplianceIcons';
+import {
+  applyCuttingBadgePatchWithScope,
   buildCompanionCuttingFromCompare,
   buildCuttingSequentialPages,
   CompareToCuttingLinkMode,
   createEmptyCuttingBadge,
+  CUTTING_LAYER_LABELS,
+  CuttingBadgeItem,
+  CuttingLayerKey,
+  CuttingLayerZAction,
   CuttingPopStyleCode,
   CuttingSheetGridKind,
   estimateCuttingBadgePhysicalCm,
   isCuttingBadgeMeaningful,
+  resetCuttingBadgeTransform,
+  resolveCuttingBadgeMetrics,
   resolveCuttingSlotCount,
+  SelectedCuttingLayerTarget,
+  shiftCuttingLayerOrder,
   SOLUTION_EXP_PRESETS,
+  syncCuttingBadgeStyleToAll,
 } from './storePopIspConfig';
 import {
   createDefaultFreeTextBox,
@@ -783,6 +797,10 @@ export interface StorePopWizardStep4Props {
   customTemplates?: CustomPopTemplateDef[];
   selectedFreeTextId: string | null;
   setSelectedFreeTextId: React.Dispatch<React.SetStateAction<string | null>>;
+  selectedCuttingTarget?: SelectedCuttingLayerTarget | null;
+  setSelectedCuttingTarget?: React.Dispatch<
+    React.SetStateAction<SelectedCuttingLayerTarget | null>
+  >;
   notify: (msg: string) => void;
 }
 
@@ -792,14 +810,27 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
   customTemplates = [],
   selectedFreeTextId,
   setSelectedFreeTextId,
+  selectedCuttingTarget,
+  setSelectedCuttingTarget,
   notify,
 }) => {
   const activeCat = resolvePrimaryCategoryForSpec(spec);
   const [aiCopyBusy, setAiCopyBusy] = useState<boolean>(false);
   const [openSectorMap, setOpenSectorMap] = useState<Record<string, boolean>>({});
   const [openFreeBoxMap, setOpenFreeBoxMap] = useState<Record<string, boolean>>({});
-  const [activeCutCellIdx, setActiveCutCellIdx] = useState<number>(0);
+  const [activeCutCellIdx, setActiveCutCellIdx] = useState<number>(
+    selectedCuttingTarget?.badgeIndex ?? 0
+  );
+  const [activeCutLayer, setActiveCutLayer] = useState<CuttingLayerKey>(
+    selectedCuttingTarget?.layer ?? 'main'
+  );
   const [cutAiBusy, setCutAiBusy] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!selectedCuttingTarget) return;
+    setActiveCutCellIdx(selectedCuttingTarget.badgeIndex);
+    setActiveCutLayer(selectedCuttingTarget.layer);
+  }, [selectedCuttingTarget?.badgeIndex, selectedCuttingTarget?.layer]);
 
   const orderedFields = getOrderedTextFieldsForSpec(spec);
   const freeBoxes = spec.freeTextBoxes || [];
@@ -1001,20 +1032,27 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
       ) : activeCat === 'cutting' ? (
         <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 space-y-2.5">
           {(() => {
-            const curScalePct = spec.cutting.badgeScalePct ?? 100;
+            const curMasterPct = spec.cutting.badgeScalePct ?? 100;
+            const editScope = spec.cutting.editScope || 'slot';
             const slotCount = resolveCuttingSlotCount(spec.fmt, spec.cutting.sheetGrid);
             const curGrid: CuttingSheetGridKind =
               slotCount === 1 ? '1up' : slotCount === 2 ? '2up' : slotCount === 4 ? '4up' : '6up';
             const totalBadges = Math.max(1, spec.cutting.badges.length);
             const safeBadgeIdx = Math.min(activeCutCellIdx, totalBadges - 1);
-            const activeItemScale = spec.cutting.badges[safeBadgeIdx]?.scalePct ?? 100;
+            const targetIdx =
+              (spec.cutting.fillMode || 'individual') === 'duplicate_first' ? 0 : safeBadgeIdx;
+            const b = spec.cutting.badges[targetIdx] || spec.cutting.badges[0];
+            const bMetrics = resolveCuttingBadgeMetrics(b, spec.cutting);
             const phys = estimateCuttingBadgePhysicalCm(
               spec.fmt,
               curGrid,
-              curScalePct,
-              activeItemScale
+              curMasterPct,
+              bMetrics.scalePct
             );
             const seqPages = buildCuttingSequentialPages(spec.cutting, spec.fmt);
+            const activeMeaningfulCount = spec.cutting.badges.filter(isCuttingBadgeMeaningful).length;
+            const effStyle =
+              b?.styleOverride || (spec.cuttingVariant as CuttingPopStyleCode) || 'A';
 
             const syncPreviewPageForBadge = (
               badgeIdx: number,
@@ -1044,8 +1082,10 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
               });
             };
 
-            const selectBadgeSlot = (idx: number) => {
+            const selectBadgeSlot = (idx: number, layer: CuttingLayerKey = activeCutLayer) => {
               setActiveCutCellIdx(idx);
+              setActiveCutLayer(layer);
+              setSelectedCuttingTarget?.({ badgeIndex: idx, layer });
               setSpec((prev) => ({
                 ...prev,
                 cutting: {
@@ -1053,6 +1093,57 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                   previewPageIndex: syncPreviewPageForBadge(idx, prev.fmt, prev.cutting),
                 },
               }));
+            };
+
+            const selectLayerKey = (lk: CuttingLayerKey) => {
+              setActiveCutLayer(lk);
+              setSelectedCuttingTarget?.({ badgeIndex: targetIdx, layer: lk });
+            };
+
+            const patchBadge = (
+              patch: Partial<CuttingBadgeItem>,
+              scopeOverride?: 'slot' | 'all'
+            ) => {
+              setSpec((prev) => {
+                const updatedCutting = applyCuttingBadgePatchWithScope(
+                  prev.cutting,
+                  targetIdx,
+                  patch,
+                  scopeOverride
+                );
+                return {
+                  ...prev,
+                  cutting: {
+                    ...updatedCutting,
+                    previewPageIndex: syncPreviewPageForBadge(targetIdx, prev.fmt, updatedCutting),
+                  },
+                };
+              });
+            };
+
+            const handleLayerZAction = (action: CuttingLayerZAction) => {
+              const nextOrder = shiftCuttingLayerOrder(
+                bMetrics.layerOrder,
+                activeCutLayer,
+                action
+              );
+              patchBadge({ layerOrder: nextOrder });
+            };
+
+            const handleNudgeLayerOffset = (dx: number, dy: number, resetToZero = false) => {
+              const curOff = bMetrics.offsets[activeCutLayer];
+              const nextOff = resetToZero
+                ? { x: 0, y: 0 }
+                : {
+                    x: Math.max(-180, Math.min(180, curOff.x + dx)),
+                    y: Math.max(-140, Math.min(140, curOff.y + dy)),
+                  };
+              patchBadge({
+                layerOffsets: {
+                  ...(b.layerOffsets || {}),
+                  [activeCutLayer]: nextOff,
+                },
+              });
             };
 
             const handleAddBadgeSlot = () => {
@@ -1077,6 +1168,7 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                 };
               });
               setActiveCutCellIdx(nextIdx);
+              setSelectedCuttingTarget?.({ badgeIndex: nextIdx, layer: 'main' });
               notify(`${nextIdx + 1}번 커팅 배지를 추가했습니다.`);
             };
 
@@ -1087,6 +1179,7 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                   const nextCutting = { ...prev.cutting, badges: filtered };
                   const nextFocus = Math.max(0, Math.min(idx, filtered.length - 1));
                   setActiveCutCellIdx(nextFocus);
+                  setSelectedCuttingTarget?.({ badgeIndex: nextFocus, layer: activeCutLayer });
                   return {
                     ...prev,
                     cutting: {
@@ -1123,159 +1216,130 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
               );
             };
 
-            const targetIdx =
-              (spec.cutting.fillMode || 'individual') === 'duplicate_first'
-                ? 0
-                : safeBadgeIdx;
-            const b = spec.cutting.badges[targetIdx] || spec.cutting.badges[0];
-            const effStyle =
-              b?.styleOverride || (spec.cuttingVariant as CuttingPopStyleCode) || 'A';
+            const renderBadgeIsolatedTextStyleDrawer = (
+              drawerKey: string,
+              part: 'topSub' | 'main' | 'bottomSub'
+            ) => {
+              if (!openSectorMap[drawerKey]) return null;
+              const fontId =
+                part === 'main'
+                  ? b.mainFontId || ''
+                  : part === 'topSub'
+                  ? b.topSubFontId || ''
+                  : b.bottomSubFontId || '';
+              const scaleVal =
+                part === 'main'
+                  ? Math.round(bMetrics.mainFontScale * 100)
+                  : part === 'topSub'
+                  ? Math.round(bMetrics.topSubFontScale * 100)
+                  : Math.round(bMetrics.bottomSubFontScale * 100);
+              const colorVal =
+                part === 'main'
+                  ? b.mainColor || ''
+                  : part === 'topSub'
+                  ? b.topSubColor || ''
+                  : b.bottomSubColor || '';
 
-            const patchBadge = (patch: Partial<typeof b>) => {
-              setSpec((prev) => {
-                const nextBadges = [...prev.cutting.badges];
-                nextBadges[targetIdx] = { ...nextBadges[targetIdx], ...patch };
-                const nextCutting = { ...prev.cutting, badges: nextBadges };
-                return {
-                  ...prev,
-                  cutting: {
-                    ...nextCutting,
-                    previewPageIndex: syncPreviewPageForBadge(targetIdx, prev.fmt, nextCutting),
-                  },
-                };
-              });
-            };
-
-            const activeMeaningfulCount = spec.cutting.badges.filter(isCuttingBadgeMeaningful).length;
-
-            return (
-              <>
-                <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#CBD5E1] dark:border-slate-700 space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11.5px] font-black text-[#191F28] dark:text-white">
-                      📐 커팅 출력 크기 · 배지 확대/축소
+              return (
+                <div className="mt-2 p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/90 border border-[#CBD5E1] dark:border-slate-700 space-y-2">
+                  <div className="text-[10px] font-black text-[#1B64DA] flex items-center justify-between">
+                    <span>
+                      {editScope === 'all'
+                        ? '🔗 전체 배지 동시 적용 중'
+                        : `🎯 ${targetIdx + 1}번 배지에만 단독 적용 (다른 배지는 변경 안 됨)`}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-[#191F28] text-[#FACC15] text-[10px] font-black">
-                      약 {phys.widthCm} × {phys.heightCm}cm ({phys.paperSummary})
-                    </span>
-                  </div>
-
-                  {/* 원클릭 크기 규격 프리셋 (초대형 1개 선택 시에도 모든 배지 연속 출력!) */}
-                  <div className="grid grid-cols-3 gap-1">
-                    {[
-                      {
-                        label: '초대형 1개씩(A3)',
-                        sub: '약 38×27cm 연속',
-                        fmt: 'CUTTING_A3_1UP' as StorePopFormat,
-                        grid: '1up' as CuttingSheetGridKind,
-                      },
-                      {
-                        label: '초대형(A4×2장씩)',
-                        sub: 'A4합침 연속출력',
-                        fmt: 'CUTTING_A3_SPLIT_A4_2UP' as StorePopFormat,
-                        grid: '1up' as CuttingSheetGridKind,
-                      },
-                      {
-                        label: '특대형 1개씩(A4)',
-                        sub: '약 27×19cm 연속',
-                        fmt: 'CUTTING_A4_1UP' as StorePopFormat,
-                        grid: '1up' as CuttingSheetGridKind,
-                      },
-                      {
-                        label: '특대 2개씩 (A3)',
-                        sub: '약 27×19cm 연속',
-                        fmt: 'CUTTING_A3_2UP' as StorePopFormat,
-                        grid: '2up' as CuttingSheetGridKind,
-                      },
-                      {
-                        label: '대형 2개씩 (A4)',
-                        sub: '약 19×13cm 연속',
-                        fmt: 'CUTTING_A4_2UP' as StorePopFormat,
-                        grid: '2up' as CuttingSheetGridKind,
-                      },
-                      {
-                        label: '대형 4개씩 (A3)',
-                        sub: '약 14×16cm 연속',
-                        fmt: 'CUTTING_A3_4UP' as StorePopFormat,
-                        grid: '4up' as CuttingSheetGridKind,
-                      },
-                      {
-                        label: '중형 4개씩 (A4)',
-                        sub: '약 10×11cm 연속',
-                        fmt: 'CUTTING_A4_4UP' as StorePopFormat,
-                        grid: '4up' as CuttingSheetGridKind,
-                      },
-                      {
-                        label: '표준 6개씩 (A3)',
-                        sub: '본사 13cm급',
-                        fmt: 'CUTTING_A3_6UP' as StorePopFormat,
-                        grid: '6up' as CuttingSheetGridKind,
-                      },
-                      {
-                        label: '소형 6개씩 (A4)',
-                        sub: '약 9×8cm',
-                        fmt: 'CUTTING_A4_6UP' as StorePopFormat,
-                        grid: '6up' as CuttingSheetGridKind,
-                      },
-                    ].map((opt) => {
-                      const active = spec.fmt === opt.fmt;
-                      return (
-                        <button
-                          key={opt.fmt}
-                          type="button"
-                          onClick={() => applyQuickCuttingSize(opt.fmt, opt.grid)}
-                          className={`p-1.5 rounded-lg border text-left transition cursor-pointer ${
-                            active
-                              ? 'bg-[#E60012] text-white border-[#E60012]'
-                              : 'bg-white dark:bg-slate-900 text-[#191F28] dark:text-slate-100 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
-                          }`}
-                        >
-                          <div className="text-[10.5px] font-black leading-tight truncate">
-                            {opt.label}
-                          </div>
-                          <div
-                            className={`text-[9.5px] font-bold truncate ${
-                              active ? 'text-amber-200' : 'text-[#6B7684] dark:text-slate-400'
-                            }`}
-                          >
-                            {opt.sub}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* 연속 페이지 자동 구성 상태 안내 배너 */}
-                  {(spec.cutting.fillMode || 'individual') === 'individual' &&
-                    seqPages.length > 1 && (
-                      <div className="px-2.5 py-1.5 rounded-lg bg-[#EFF6FF] dark:bg-blue-950/40 border border-[#93C5FD] text-[10.5px] font-extrabold text-[#1E3A8A] dark:text-blue-200 leading-snug">
-                        ✂ 활성 배지 <b>{activeMeaningfulCount}개</b>가 사라지지 않고{' '}
-                        <b>
-                          총 {seqPages.length}장(1장당 {slotCount}개) 연속 페이지
-                        </b>
-                        로 자동 구성되었습니다! 인쇄·PDF 시 {seqPages.length}장이 한 번에 출력됩니다.
-                      </div>
+                    {(fontId || scaleVal !== 100 || colorVal) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (part === 'main') {
+                            patchBadge({
+                              mainFontScale: 1,
+                              mainFontId: undefined,
+                              mainWeight: undefined,
+                              mainColor: undefined,
+                            });
+                          } else if (part === 'topSub') {
+                            patchBadge({
+                              topSubFontScale: 1,
+                              topSubFontId: undefined,
+                              topSubColor: undefined,
+                            });
+                          } else {
+                            patchBadge({
+                              bottomSubFontScale: 1,
+                              bottomSubFontId: undefined,
+                              bottomSubColor: undefined,
+                            });
+                          }
+                        }}
+                        className="text-[#E60012] underline cursor-pointer"
+                      >
+                        기본 복원
+                      </button>
                     )}
+                  </div>
 
-                  {/* 전체 배지 크기 자유 배율 슬라이더 (50% ~ 160%) */}
-                  <div className="pt-0.5 space-y-1">
-                    <div className="flex items-center justify-between text-[10.5px] font-extrabold">
-                      <span>전체 커팅 크기 미세 조절 ({curScalePct}%)</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-0.5">
+                        개별 서체 선택
+                      </label>
+                      <select
+                        value={fontId}
+                        onChange={(e) => {
+                          const v = (e.target.value || undefined) as PopFontFamilyId | undefined;
+                          if (part === 'main') patchBadge({ mainFontId: v });
+                          else if (part === 'topSub') patchBadge({ topSubFontId: v });
+                          else patchBadge({ bottomSubFontId: v });
+                        }}
+                        className="w-full h-8 px-2 rounded-lg border border-[#D1D6DB] bg-white dark:bg-slate-900 text-[11px] font-bold"
+                      >
+                        <option value="">시안 기본 서체</option>
+                        {POP_FONT_CATALOG.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex flex-col justify-end">
+                      <label className="inline-flex items-center gap-1.5 h-8 px-2 rounded-lg border border-[#D1D6DB] bg-white dark:bg-slate-900 text-[11px] font-extrabold cursor-pointer">
+                        <input
+                          type="color"
+                          value={colorVal && colorVal.startsWith('#') ? colorVal : '#E60012'}
+                          onChange={(e) => {
+                            const c = e.target.value;
+                            if (part === 'main') patchBadge({ mainColor: c });
+                            else if (part === 'topSub') patchBadge({ topSubColor: c });
+                            else patchBadge({ bottomSubColor: c });
+                          }}
+                          className="w-4 h-4 rounded border-0 p-0 cursor-pointer"
+                        />
+                        <span className="truncate">개별 글자색</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between text-[10.5px] font-extrabold mb-1">
+                      <span>이 글자 크기 배율 ({scaleVal}%)</span>
                       <div className="flex items-center gap-1">
-                        {[75, 100, 115, 130, 145].map((pct) => (
+                        {[80, 100, 120, 145].map((pct) => (
                           <button
                             key={pct}
                             type="button"
-                            onClick={() =>
-                              setSpec((prev) => ({
-                                ...prev,
-                                cutting: { ...prev.cutting, badgeScalePct: pct },
-                              }))
-                            }
+                            onClick={() => {
+                              const sc = Number((pct / 100).toFixed(2));
+                              if (part === 'main') patchBadge({ mainFontScale: sc });
+                              else if (part === 'topSub') patchBadge({ topSubFontScale: sc });
+                              else patchBadge({ bottomSubFontScale: sc });
+                            }}
                             className={`px-1.5 py-0.5 rounded text-[9.5px] font-black border cursor-pointer ${
-                              curScalePct === pct
+                              scaleVal === pct
                                 ? 'bg-[#191F28] text-white border-[#191F28]'
-                                : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#D1D6DB]'
+                                : 'bg-white text-[#4E5968] border-[#D1D6DB]'
                             }`}
                           >
                             {pct}%
@@ -1286,71 +1350,34 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                     <input
                       type="range"
                       min={50}
-                      max={160}
-                      step={2}
-                      value={curScalePct}
-                      onChange={(e) =>
-                        setSpec((prev) => ({
-                          ...prev,
-                          cutting: { ...prev.cutting, badgeScalePct: Number(e.target.value) },
-                        }))
-                      }
+                      max={part === 'main' ? 220 : 200}
+                      step={5}
+                      value={scaleVal}
+                      onChange={(e) => {
+                        const sc = Number((Number(e.target.value) / 100).toFixed(2));
+                        if (part === 'main') patchBadge({ mainFontScale: sc });
+                        else if (part === 'topSub') patchBadge({ topSubFontScale: sc });
+                        else patchBadge({ bottomSubFontScale: sc });
+                      }}
                       className="w-full accent-[#E60012] cursor-pointer"
                     />
                   </div>
                 </div>
+              );
+            };
 
-                {/* 구성 방식 선택: 큰 사이즈(1UP)에서도 모든 배지 연속 출력 vs 1번 배지 단독/복사 */}
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(
-                    [
-                      {
-                        id: 'individual',
-                        label:
-                          slotCount === 1
-                            ? `입력 배지 전체 연속 출력 (${seqPages.length}장)`
-                            : '배지별 각각 구성 (연속 출력)',
-                      },
-                      {
-                        id: 'duplicate_first',
-                        label:
-                          slotCount === 1
-                            ? '1번 배지 1개만 단독 출력'
-                            : '1번 배지로 한 장 동일 복사',
-                      },
-                    ] as const
-                  ).map((fm) => (
-                    <button
-                      key={fm.id}
-                      type="button"
-                      onClick={() =>
-                        setSpec((prev) => ({
-                          ...prev,
-                          cutting: {
-                            ...prev.cutting,
-                            fillMode: fm.id,
-                            previewPageIndex: 0,
-                          },
-                        }))
-                      }
-                      className={`py-2 px-2 rounded-xl text-[10.5px] font-black border cursor-pointer ${
-                        (spec.cutting.fillMode || 'individual') === fm.id
-                          ? 'bg-[#E60012] text-white border-[#E60012]'
-                          : 'bg-[#F8FAFC] dark:bg-slate-800 text-[#4E5968] border-[#D1D6DB]'
-                      }`}
-                    >
-                      {fm.label}
-                    </button>
-                  ))}
-                </div>
+            const curLayerOrderIdx = bMetrics.layerOrder.indexOf(activeCutLayer);
+            const curLayerOff = bMetrics.offsets[activeCutLayer];
 
-                {/* 모든 배지 슬롯 선택 탭 (1UP/2UP/4UP에서도 2위·3위·4위·나머지 배지 전체 선택·추가·삭제 가능!) */}
-                {(spec.cutting.fillMode || 'individual') === 'individual' && (
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[10.5px] font-black text-[#4E5968] dark:text-slate-300">
-                        편집할 배지 선택 (클릭 시 우측 미리보기도 해당 페이지로 즉시 이동)
-                      </span>
+            return (
+              <>
+                {/* 1. 최상단: 편집할 배지 번호 선택 탭 (우측 아트보드 클릭과도 1:1 실시간 연동!) */}
+                <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#CBD5E1] dark:border-slate-700 space-y-2">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-black text-[#191F28] dark:text-white">
+                      ① 편집할 배지 선택 (우측 미리보기 클릭 가능)
+                    </span>
+                    {(spec.cutting.fillMode || 'individual') === 'individual' && (
                       <button
                         type="button"
                         onClick={handleAddBadgeSlot}
@@ -1359,79 +1386,462 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                         <Plus className="w-3 h-3" />
                         <span>배지 추가</span>
                       </button>
-                    </div>
+                    )}
+                  </div>
 
-                    <div className="grid grid-cols-3 gap-1">
-                      {spec.cutting.badges.map((item, idx) => {
-                        const isSelected = safeBadgeIdx === idx;
-                        const hasData = isCuttingBadgeMeaningful(item);
-                        const shortTag =
-                          item.mainTitle?.trim() ||
-                          item.categoryLabel?.trim() ||
-                          '비어있음(출력제외)';
-                        return (
-                          <button
-                            key={item.id || idx}
-                            type="button"
-                            onClick={() => selectBadgeSlot(idx)}
-                            className={`p-1.5 rounded-lg text-left border transition cursor-pointer ${
-                              isSelected
-                                ? 'bg-[#191F28] dark:bg-blue-600 text-white border-[#191F28]'
-                                : hasData
-                                ? 'bg-[#F8FAFC] dark:bg-slate-800 text-[#191F28] dark:text-slate-200 border-[#CBD5E1]'
-                                : 'bg-white/60 dark:bg-slate-900/40 text-slate-400 border-dashed border-[#CBD5E1]'
-                            }`}
-                          >
-                            <div className="text-[10px] font-black flex items-center justify-between">
-                              <span>{idx + 1}번 배지</span>
-                              {item.rankNum > 0 && hasData && (
+                  {/* 구성 방식: 개별 연속 출력 vs 1번 동일 복사 */}
+                  <div className="grid grid-cols-2 gap-1">
+                    {(
+                      [
+                        {
+                          id: 'individual',
+                          label:
+                            slotCount === 1
+                              ? `배지별 각각 연속 출력 (${seqPages.length}장)`
+                              : '6개 각각 다른 내용·크기',
+                        },
+                        {
+                          id: 'duplicate_first',
+                          label:
+                            slotCount === 1
+                              ? '1번 배지 1개만 단독 출력'
+                              : '1번 배지로 한 장 동일 복사',
+                        },
+                      ] as const
+                    ).map((fm) => (
+                      <button
+                        key={fm.id}
+                        type="button"
+                        onClick={() =>
+                          setSpec((prev) => ({
+                            ...prev,
+                            cutting: {
+                              ...prev.cutting,
+                              fillMode: fm.id,
+                              previewPageIndex: 0,
+                            },
+                          }))
+                        }
+                        className={`py-1.5 px-2 rounded-lg text-[10px] font-black border cursor-pointer ${
+                          (spec.cutting.fillMode || 'individual') === fm.id
+                            ? 'bg-[#191F28] text-white border-[#191F28]'
+                            : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#D1D6DB]'
+                        }`}
+                      >
+                        {fm.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {(spec.cutting.fillMode || 'individual') === 'individual' && (
+                    <>
+                      <div className="grid grid-cols-3 gap-1">
+                        {spec.cutting.badges.map((item, idx) => {
+                          const isSelected = safeBadgeIdx === idx;
+                          const hasData = isCuttingBadgeMeaningful(item);
+                          const itemM = resolveCuttingBadgeMetrics(item, spec.cutting);
+                          const shortTag =
+                            item.mainTitle?.replace(/\n+/g, ' ').trim() ||
+                            item.categoryLabel?.trim() ||
+                            '비어있음(출력제외)';
+                          return (
+                            <button
+                              key={item.id || idx}
+                              type="button"
+                              onClick={() => selectBadgeSlot(idx)}
+                              className={`p-1.5 rounded-lg text-left border transition cursor-pointer ${
+                                isSelected
+                                  ? 'bg-[#E60012] text-white border-[#E60012] shadow-2xs'
+                                  : hasData
+                                  ? 'bg-white dark:bg-slate-900 text-[#191F28] dark:text-slate-200 border-[#CBD5E1] hover:border-[#191F28]'
+                                  : 'bg-white/60 dark:bg-slate-900/40 text-slate-400 border-dashed border-[#CBD5E1]'
+                              }`}
+                            >
+                              <div className="text-[10px] font-black flex items-center justify-between gap-0.5">
+                                <span>#{idx + 1}번</span>
                                 <span
                                   className={`text-[9px] px-1 rounded ${
                                     isSelected
                                       ? 'bg-[#FACC15] text-[#111827]'
-                                      : 'bg-[#FFF1F2] text-[#E60012]'
+                                      : itemM.scalePct !== 100
+                                      ? 'bg-[#DBEAFE] text-[#1D4ED8]'
+                                      : 'bg-[#F1F5F9] text-[#475569]'
                                   }`}
                                 >
-                                  {item.rankNum}위
+                                  {itemM.scalePct}%
                                 </span>
-                              )}
-                            </div>
-                            <div className="text-[9.5px] font-bold truncate mt-0.5">
-                              {shortTag}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
+                              </div>
+                              <div className="text-[9.5px] font-bold truncate mt-0.5">
+                                {shortTag}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
 
-                    <div className="flex items-center justify-end gap-1.5">
-                      {isCuttingBadgeMeaningful(b) && (
-                        <button
-                          type="button"
-                          onClick={() => handleClearOrDeleteBadge(targetIdx, false)}
-                          className="px-2 py-0.5 rounded-md bg-[#FFF1F2] border border-[#FECDD3] text-[#E60012] text-[10px] font-black cursor-pointer"
-                        >
-                          {targetIdx + 1}번 배지 비우기 (출력 제외)
-                        </button>
-                      )}
-                      {spec.cutting.badges.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleClearOrDeleteBadge(targetIdx, true)}
-                          className="px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#CBD5E1] text-[#6B7684] hover:text-[#E60012] text-[10px] font-black cursor-pointer"
-                        >
-                          슬롯 삭제
-                        </button>
-                      )}
+                      <div className="flex items-center justify-between gap-1 pt-0.5">
+                        <span className="text-[10px] font-extrabold text-[#1B64DA]">
+                          🎯 현재 #{targetIdx + 1}번 배지 편집 중 (약 {phys.widthCm}×{phys.heightCm}cm)
+                        </span>
+                        <div className="flex items-center gap-1">
+                          {isCuttingBadgeMeaningful(b) && (
+                            <button
+                              type="button"
+                              onClick={() => handleClearOrDeleteBadge(targetIdx, false)}
+                              className="px-1.5 py-0.5 rounded bg-[#FFF1F2] border border-[#FECDD3] text-[#E60012] text-[9.5px] font-black cursor-pointer"
+                            >
+                              비우기
+                            </button>
+                          )}
+                          {spec.cutting.badges.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleClearOrDeleteBadge(targetIdx, true)}
+                              className="px-1.5 py-0.5 rounded bg-white border border-[#CBD5E1] text-[#6B7684] hover:text-[#E60012] text-[9.5px] font-black cursor-pointer"
+                            >
+                              삭제
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* 2. 배지별 완전 독립 크기 조절 vs 전체 일괄 조절 & 동기화 카드 */}
+                <div className="p-2.5 rounded-xl bg-[#EFF6FF]/65 dark:bg-blue-950/30 border border-[#93C5FD] dark:border-blue-800 space-y-2">
+                  <div className="flex items-center justify-between gap-1 flex-wrap">
+                    <span className="text-[11px] font-black text-[#1E3A8A] dark:text-blue-200">
+                      ② 배지 크기 조절 (1개씩 각각 또는 전체)
+                    </span>
+                    <div className="inline-flex rounded-lg border border-[#93C5FD] overflow-hidden text-[10px] font-black">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSpec((p) => ({
+                            ...p,
+                            cutting: { ...p.cutting, editScope: 'slot' },
+                          }))
+                        }
+                        className={`px-2 py-0.5 cursor-pointer ${
+                          editScope === 'slot'
+                            ? 'bg-[#1B64DA] text-white'
+                            : 'bg-white text-[#475569]'
+                        }`}
+                      >
+                        🎯 #{targetIdx + 1}번만 개별
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSpec((p) => ({
+                            ...p,
+                            cutting: { ...p.cutting, editScope: 'all' },
+                          }))
+                        }
+                        className={`px-2 py-0.5 cursor-pointer ${
+                          editScope === 'all'
+                            ? 'bg-[#E60012] text-white'
+                            : 'bg-white text-[#475569]'
+                        }`}
+                      >
+                        🔗 전체 동시
+                      </button>
                     </div>
                   </div>
-                )}
 
-                <div className="space-y-2.5 pt-1">
+                  <div>
+                    <div className="flex items-center justify-between text-[10.5px] font-extrabold mb-1">
+                      <span>
+                        {editScope === 'all'
+                          ? `전체 배지 크기 (${bMetrics.scalePct}%)`
+                          : `#${targetIdx + 1}번 배지 단독 크기 (${bMetrics.scalePct}%)`}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {[75, 90, 100, 115, 130].map((pct) => (
+                          <button
+                            key={pct}
+                            type="button"
+                            onClick={() => patchBadge({ scalePct: pct })}
+                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-black border cursor-pointer ${
+                              bMetrics.scalePct === pct
+                                ? 'bg-[#191F28] text-white border-[#191F28]'
+                                : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#CBD5E1]'
+                            }`}
+                          >
+                            {pct}%
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input
+                      type="range"
+                      min={55}
+                      max={155}
+                      step={2}
+                      value={bMetrics.scalePct}
+                      onChange={(e) => patchBadge({ scalePct: Number(e.target.value) })}
+                      className="w-full accent-[#1B64DA] cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-1.5 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSpec((prev) => ({
+                          ...prev,
+                          cutting: syncCuttingBadgeStyleToAll(prev.cutting, targetIdx),
+                        }));
+                        notify(
+                          `#${targetIdx + 1}번 배지의 크기·글자비율·위치·순서를 모든 배지에 동일하게 맞췄습니다!`
+                        );
+                      }}
+                      className="flex-1 py-1 px-2 rounded-lg bg-white dark:bg-slate-900 border border-[#93C5FD] text-[#1D4ED8] dark:text-blue-300 text-[10px] font-black cursor-pointer hover:bg-[#DBEAFE]"
+                    >
+                      현재 크기·배치를 전체 배지에 동기화
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSpec((prev) => ({
+                          ...prev,
+                          cutting: {
+                            ...prev.cutting,
+                            badges: prev.cutting.badges.map((it, i) =>
+                              i === targetIdx ? resetCuttingBadgeTransform(it) : it
+                            ),
+                          },
+                        }));
+                        notify(`#${targetIdx + 1}번 배지의 크기·위치·순서를 기본(100%)으로 복원했습니다.`);
+                      }}
+                      className="py-1 px-2 rounded-lg bg-white dark:bg-slate-900 border border-[#CBD5E1] text-[#4E5968] text-[10px] font-black cursor-pointer hover:text-[#E60012]"
+                    >
+                      이 배지 초기화
+                    </button>
+                  </div>
+                </div>
+
+                {/* 3. 메인·서브 글자 및 아이콘 위치 이동 + 맨앞/앞으로/뒤로/맨뒤 레이어 순서 제어 카드 */}
+                <div className="p-2.5 rounded-xl bg-[#FFFBEB]/85 dark:bg-amber-950/25 border border-[#FCD34D] dark:border-amber-700/60 space-y-2">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-black text-[#92400E] dark:text-amber-200">
+                      ③ 메인·서브 글자 위치 & 맨앞·맨뒤 순서
+                    </span>
+                    <span className="text-[9.5px] font-extrabold text-[#B45309] dark:text-amber-300">
+                      미리보기에서 직접 드래그도 가능!
+                    </span>
+                  </div>
+
+                  {/* 4대 레이어 선택 탭 + 실시간 층수 표시 */}
+                  <div className="grid grid-cols-2 gap-1">
+                    {(['main', 'topSub', 'bottomSub', 'decor'] as CuttingLayerKey[]).map((lk) => {
+                      const zRank = bMetrics.layerOrder.indexOf(lk) + 1;
+                      const isSelLayer = activeCutLayer === lk;
+                      const zTag =
+                        zRank === 4
+                          ? '맨앞(4층)'
+                          : zRank === 1
+                          ? '맨뒤(1층)'
+                          : `${zRank}층`;
+                      return (
+                        <button
+                          key={lk}
+                          type="button"
+                          onClick={() => selectLayerKey(lk)}
+                          className={`py-1.5 px-2 rounded-lg border text-left flex items-center justify-between gap-1 cursor-pointer ${
+                            isSelLayer
+                              ? 'bg-[#191F28] text-white border-[#191F28]'
+                              : 'bg-white dark:bg-slate-900 text-[#191F28] dark:text-slate-200 border-[#D1D6DB]'
+                          }`}
+                        >
+                          <span className="text-[10.5px] font-black truncate">
+                            {CUTTING_LAYER_LABELS[lk]}
+                          </span>
+                          <span
+                            className={`text-[9px] font-black px-1 rounded shrink-0 ${
+                              isSelLayer
+                                ? 'bg-[#FACC15] text-[#111827]'
+                                : 'bg-[#FEF3C7] text-[#92400E]'
+                            }`}
+                          >
+                            {zTag}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* 맨앞 / 앞으로 / 뒤로 / 맨뒤 4단 Z-Order 버튼 */}
+                  <div className="grid grid-cols-4 gap-1">
+                    {(
+                      [
+                        { act: 'front' as const, label: '⇈ 맨앞', dis: curLayerOrderIdx >= 3 },
+                        { act: 'forward' as const, label: '↑ 앞으로', dis: curLayerOrderIdx >= 3 },
+                        { act: 'backward' as const, label: '↓ 뒤로', dis: curLayerOrderIdx <= 0 },
+                        { act: 'back' as const, label: '⇊ 맨뒤', dis: curLayerOrderIdx <= 0 },
+                      ]
+                    ).map((zb) => (
+                      <button
+                        key={zb.act}
+                        type="button"
+                        disabled={zb.dis}
+                        onClick={() => handleLayerZAction(zb.act)}
+                        className="py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-[#D97706]/50 text-[#92400E] dark:text-amber-200 text-[10.5px] font-black cursor-pointer hover:bg-[#FEF3C7] disabled:opacity-35 disabled:cursor-not-allowed"
+                      >
+                        {zb.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* 선택 레이어 X/Y 슬라이더 + 방향키 미세 이동 */}
+                  <div className="grid grid-cols-2 gap-2 pt-0.5">
+                    <div>
+                      <div className="flex items-center justify-between text-[10px] font-extrabold">
+                        <span>좌우 위치 X ({curLayerOff.x}px)</span>
+                        {curLayerOff.x !== 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              patchBadge({
+                                layerOffsets: {
+                                  ...(b.layerOffsets || {}),
+                                  [activeCutLayer]: { x: 0, y: curLayerOff.y },
+                                },
+                              })
+                            }
+                            className="text-[#1B64DA] underline cursor-pointer"
+                          >
+                            0
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="range"
+                        min={-180}
+                        max={180}
+                        step={2}
+                        value={curLayerOff.x}
+                        onChange={(e) =>
+                          patchBadge({
+                            layerOffsets: {
+                              ...(b.layerOffsets || {}),
+                              [activeCutLayer]: { x: Number(e.target.value), y: curLayerOff.y },
+                            },
+                          })
+                        }
+                        className="w-full accent-[#D97706] cursor-pointer"
+                      />
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between text-[10px] font-extrabold">
+                        <span>상하 위치 Y ({curLayerOff.y}px)</span>
+                        {curLayerOff.y !== 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              patchBadge({
+                                layerOffsets: {
+                                  ...(b.layerOffsets || {}),
+                                  [activeCutLayer]: { x: curLayerOff.x, y: 0 },
+                                },
+                              })
+                            }
+                            className="text-[#1B64DA] underline cursor-pointer"
+                          >
+                            0
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="range"
+                        min={-140}
+                        max={140}
+                        step={2}
+                        value={curLayerOff.y}
+                        onChange={(e) =>
+                          patchBadge({
+                            layerOffsets: {
+                              ...(b.layerOffsets || {}),
+                              [activeCutLayer]: { x: curLayerOff.x, y: Number(e.target.value) },
+                            },
+                          })
+                        }
+                        className="w-full accent-[#D97706] cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-1">
+                    <div className="inline-flex items-center gap-1">
+                      {(
+                        [
+                          { lbl: '◀ 좌', dx: -6, dy: 0 },
+                          { lbl: '▲ 상', dx: 0, dy: -6 },
+                          { lbl: '▼ 하', dx: 0, dy: 6 },
+                          { lbl: '▶ 우', dx: 6, dy: 0 },
+                        ] as const
+                      ).map((nb) => (
+                        <button
+                          key={nb.lbl}
+                          type="button"
+                          onClick={(e) =>
+                            handleNudgeLayerOffset(
+                              nb.dx * (e.shiftKey ? 2.5 : 1),
+                              nb.dy * (e.shiftKey ? 2.5 : 1)
+                            )
+                          }
+                          className="px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-[#CBD5E1] text-[10px] font-black cursor-pointer hover:border-[#191F28]"
+                        >
+                          {nb.lbl}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleNudgeLayerOffset(0, 0, true)}
+                      className="px-2 py-1 rounded-md bg-white dark:bg-slate-900 border border-[#CBD5E1] text-[10px] font-extrabold text-[#4E5968] hover:text-[#E60012] cursor-pointer"
+                    >
+                      중앙 원점(0,0)
+                    </button>
+                  </div>
+
+                  {activeCutLayer === 'decor' && (
+                    <div className="pt-1 border-t border-[#FDE68A]">
+                      <div className="flex items-center justify-between text-[10px] font-extrabold">
+                        <span>왕관 · 가전 아이콘 크기 ({Math.round(bMetrics.decorScale * 100)}%)</span>
+                        {bMetrics.decorScale !== 1 && (
+                          <button
+                            type="button"
+                            onClick={() => patchBadge({ decorScale: 1 })}
+                            className="text-[#1B64DA] underline cursor-pointer"
+                          >
+                            100%
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="range"
+                        min={55}
+                        max={185}
+                        step={5}
+                        value={Math.round(bMetrics.decorScale * 100)}
+                        onChange={(e) =>
+                          patchBadge({ decorScale: Number((Number(e.target.value) / 100).toFixed(2)) })
+                        }
+                        className="w-full accent-[#D97706] cursor-pointer"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. 배지별 시안 스타일 · 순위 · 기울기 · 품목 가전 일러스트 선택 */}
+                <div className="space-y-2.5 pt-0.5">
                   <div className="grid grid-cols-2 gap-1.5">
                     <div>
                       <label className="block text-[10.5px] font-extrabold text-[#4E5968] mb-1">
-                        이 배지의 팝아트 조형 스타일
+                        이 배지의 실물 다이컷 스타일
                       </label>
                       <select
                         value={b.styleOverride || ''}
@@ -1445,16 +1855,16 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                         className="w-full h-8 px-2 rounded-lg border border-[#D1D6DB] bg-white dark:bg-slate-900 text-[11px] font-bold"
                       >
                         <option value="">시트 대표 스타일 따라가기</option>
-                        <option value="A">스타일 1 · 크라운 3D 순위</option>
-                        <option value="B">스타일 2 · 선버스트 폭발</option>
-                        <option value="C">스타일 3 · 로얄 월계수 기품</option>
-                        <option value="D">스타일 4 · 샤우팅 말풍선</option>
-                        <option value="E">스타일 5 · 네온 테크 스펙</option>
-                        <option value="F">스타일 6 · 실사 제품+타이포</option>
-                        <option value="G">스타일 7 · 브로드웨이 전구 마키</option>
-                        <option value="H">스타일 8 · 스트리트 테이프 & 썬더윙</option>
-                        <option value="I">스타일 9 · 로얄 골드윙 & 왁스실링</option>
-                        <option value="J">스타일 10 · 3D 무지개 아치 웨이브</option>
+                        <option value="A">스타일 1 · 화려 왕관 1·2·3위</option>
+                        <option value="B">스타일 2 · 초록·다크 순위형</option>
+                        <option value="C">스타일 3 · 품목+판매1위 스피드</option>
+                        <option value="D">스타일 4 · 숨은추천 3단 캡슐태그</option>
+                        <option value="E">스타일 5 · BEST+가전일러스트 아치</option>
+                        <option value="F">스타일 6 · 가전쇼케이스+말풍선</option>
+                        <option value="G">스타일 7 · 캐릭터TV+2단 빅레터링</option>
+                        <option value="H">스타일 8 · 썬더폭발 단독특가</option>
+                        <option value="I">스타일 9 · 골드월계수 점장추천</option>
+                        <option value="J">스타일 10 · 3D 아치웨이브 확성기</option>
                         {customTemplates.filter((ct) =>
                           doesCustomTemplateMatchCategory(ct, 'cutting')
                         ).length > 0 && (
@@ -1470,9 +1880,33 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                         )}
                       </select>
                     </div>
+
                     <div>
                       <label className="block text-[10.5px] font-extrabold text-[#4E5968] mb-1">
-                        순위 메탈 · 기울기 ({b.tiltDeg ?? -5}°)
+                        품목 가전 일러스트 아이콘
+                      </label>
+                      <select
+                        value={b.applianceIcon || 'auto'}
+                        onChange={(e) =>
+                          patchBadge({
+                            applianceIcon: e.target.value as CuttingApplianceIconKind,
+                          })
+                        }
+                        className="w-full h-8 px-2 rounded-lg border border-[#D1D6DB] bg-white dark:bg-slate-900 text-[11px] font-bold"
+                      >
+                        {CUTTING_APPLIANCE_ICON_OPTIONS.map((ic) => (
+                          <option key={ic.id} value={ic.id}>
+                            {ic.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 px-2 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E5E8EB] dark:border-slate-700">
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-[#4E5968] mb-1">
+                        순위 컬러 등급
                       </label>
                       <div className="flex items-center gap-1">
                         {([1, 2, 3, 0] as const).map((rk) => (
@@ -1480,10 +1914,10 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                             key={rk}
                             type="button"
                             onClick={() => patchBadge({ rankNum: rk })}
-                            className={`flex-1 h-8 rounded-lg text-[10.5px] font-black border cursor-pointer ${
+                            className={`flex-1 h-7 rounded-lg text-[10px] font-black border cursor-pointer ${
                               b.rankNum === rk
                                 ? 'bg-[#191F28] text-white border-[#191F28]'
-                                : 'bg-[#F8FAFC] text-[#4E5968] border-[#D1D6DB]'
+                                : 'bg-white text-[#4E5968] border-[#D1D6DB]'
                             }`}
                           >
                             {rk === 0 ? '특가' : `${rk}위`}
@@ -1491,40 +1925,13 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                         ))}
                       </div>
                     </div>
-                  </div>
-
-                  {/* 이 칸 개별 배지 크기 & 기울기 미세 조절 */}
-                  <div className="grid grid-cols-2 gap-2 px-2 py-1.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E5E8EB] dark:border-slate-700">
                     <div>
                       <div className="flex items-center justify-between text-[10px] font-extrabold">
-                        <span>이 배지 개별 크기 ({b.scalePct ?? 100}%)</span>
-                        {(b.scalePct ?? 100) !== 100 && (
+                        <span>기울기 각도 ({b.tiltDeg ?? -6}°)</span>
+                        {(b.tiltDeg ?? -6) !== -6 && (
                           <button
                             type="button"
-                            onClick={() => patchBadge({ scalePct: 100 })}
-                            className="text-[#1B64DA] underline cursor-pointer"
-                          >
-                            100%
-                          </button>
-                        )}
-                      </div>
-                      <input
-                        type="range"
-                        min={55}
-                        max={155}
-                        step={5}
-                        value={b.scalePct ?? 100}
-                        onChange={(e) => patchBadge({ scalePct: Number(e.target.value) })}
-                        className="w-full accent-[#1B64DA] cursor-pointer"
-                      />
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between text-[10px] font-extrabold">
-                        <span>기울기 각도 ({b.tiltDeg ?? -5}°)</span>
-                        {(b.tiltDeg ?? -5) !== -5 && (
-                          <button
-                            type="button"
-                            onClick={() => patchBadge({ tiltDeg: -5 })}
+                            onClick={() => patchBadge({ tiltDeg: -6 })}
                             className="text-[#1B64DA] underline cursor-pointer"
                           >
                             기본
@@ -1536,17 +1943,19 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                         min={-16}
                         max={16}
                         step={1}
-                        value={b.tiltDeg ?? -5}
+                        value={b.tiltDeg ?? -6}
                         onChange={(e) => patchBadge({ tiltDeg: Number(e.target.value) })}
-                        className="w-full accent-[#1B64DA] cursor-pointer"
+                        className="w-full accent-[#1B64DA] cursor-pointer mt-1"
                       />
                     </div>
                   </div>
 
-                  {/* ① 상단 품목 리본 */}
+                  {/* ① 상단 품목·서브 리본 */}
                   <div className="p-2 rounded-xl border border-[#E5E8EB] dark:border-slate-700 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black">① 상단 품목·배지 리본 (비우면 숨김)</span>
+                      <span className="text-[11px] font-black">
+                        ① 상단 서브글자 · 품목명 (비우면 숨김)
+                      </span>
                       <button
                         type="button"
                         onClick={() =>
@@ -1554,7 +1963,7 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                         }
                         className="text-[10.5px] font-extrabold text-[#1B64DA] inline-flex items-center gap-0.5 cursor-pointer"
                       >
-                        <span>글꼴·크기</span>
+                        <span>이 배지 글꼴·크기({Math.round(bMetrics.topSubFontScale * 100)}%)</span>
                         {openSectorMap.cut_kicker ? (
                           <ChevronUp className="w-3 h-3" />
                         ) : (
@@ -1562,21 +1971,32 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                         )}
                       </button>
                     </div>
-                    <input
-                      type="text"
-                      value={b.categoryLabel}
-                      onChange={(e) => patchBadge({ categoryLabel: e.target.value })}
-                      placeholder="예: 올인원 세탁건조기"
-                      className={inputCls}
-                    />
-                    {renderCollapsedStyleDrawer('cut_kicker', 'kicker')}
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="text"
+                        value={b.categoryLabel}
+                        onChange={(e) => patchBadge({ categoryLabel: e.target.value })}
+                        onFocus={() => selectLayerKey('topSub')}
+                        placeholder="품목명 (예: 전기밥솥 / 에어컨)"
+                        className={inputCls}
+                      />
+                      <input
+                        type="text"
+                        value={b.topKicker}
+                        onChange={(e) => patchBadge({ topKicker: e.target.value })}
+                        onFocus={() => selectLayerKey('topSub')}
+                        placeholder="보조태그 (예: 놓치기 아쉬운 / BEST 1)"
+                        className={inputCls}
+                      />
+                    </div>
+                    {renderBadgeIsolatedTextStyleDrawer('cut_kicker', 'topSub')}
                   </div>
 
                   {/* ② 메인 입체 타이포 */}
                   <div className="p-2 rounded-xl border border-[#E5E8EB] dark:border-slate-700 space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-black text-[#E60012]">
-                        ② 메인 입체 빅타이포 (글자 모양대로 칼선 변형)
+                        ② 메인글자 (판매 1위 · 숨은 추천 상품 · Mini LED)
                       </span>
                       <button
                         type="button"
@@ -1585,7 +2005,7 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                         }
                         className="text-[10.5px] font-extrabold text-[#1B64DA] inline-flex items-center gap-0.5 cursor-pointer"
                       >
-                        <span>글꼴·크기</span>
+                        <span>이 배지 글꼴·크기({Math.round(bMetrics.mainFontScale * 100)}%)</span>
                         {openSectorMap.cut_head ? (
                           <ChevronUp className="w-3 h-3" />
                         ) : (
@@ -1597,16 +2017,19 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                       type="text"
                       value={b.mainTitle}
                       onChange={(e) => patchBadge({ mainTitle: e.target.value })}
-                      placeholder="예: 판매 1위 / 단독특가! / 전기세 걱정끝"
+                      onFocus={() => selectLayerKey('main')}
+                      placeholder="예: 판매 1위 / 숨은 추천 상품 / 냉장고"
                       className={inputCls}
                     />
-                    {renderCollapsedStyleDrawer('cut_head', 'headline')}
+                    {renderBadgeIsolatedTextStyleDrawer('cut_head', 'main')}
                   </div>
 
                   {/* ③ 하단 리본 배너 */}
                   <div className="p-2 rounded-xl border border-[#E5E8EB] dark:border-slate-700 space-y-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black">③ 하단 별 리본 문구 (비우면 숨김)</span>
+                      <span className="text-[11px] font-black">
+                        ③ 하단 서브글자 · 곡선 리본 (비우면 숨김)
+                      </span>
                       <button
                         type="button"
                         onClick={() =>
@@ -1614,7 +2037,7 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                         }
                         className="text-[10.5px] font-extrabold text-[#1B64DA] inline-flex items-center gap-0.5 cursor-pointer"
                       >
-                        <span>글꼴·크기</span>
+                        <span>이 배지 글꼴·크기({Math.round(bMetrics.bottomSubFontScale * 100)}%)</span>
                         {openSectorMap.cut_sub ? (
                           <ChevronUp className="w-3 h-3" />
                         ) : (
@@ -1626,17 +2049,29 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                       type="text"
                       value={b.subCopy}
                       onChange={(e) => patchBadge({ subCopy: e.target.value })}
-                      placeholder="예: 후회 없는 최다 선택!"
+                      onFocus={() => selectLayerKey('bottomSub')}
+                      placeholder="예: 알아보면 더 좋은 가성비·기능·혜택"
                       className={inputCls}
                     />
-                    {renderCollapsedStyleDrawer('cut_sub', 'subhead')}
+                    {renderBadgeIsolatedTextStyleDrawer('cut_sub', 'bottomSub')}
                   </div>
 
-                  {/* 스타일 F일 때 실사 제품 미니 누끼 검색/업로드 */}
-                  {effStyle === 'F' && (
+                  {/* 실사 제품 미니 누끼 검색/업로드 (스타일 E·F 및 커스텀에서 즉시 활용) */}
+                  {(effStyle === 'E' || effStyle === 'F' || String(effStyle).startsWith('custom_')) && (
                     <div className="p-2.5 rounded-xl bg-[#EFF6FF]/60 dark:bg-blue-950/30 border border-[#93C5FD] space-y-1.5">
-                      <div className="text-[11px] font-black text-[#1B64DA]">
-                        스타일 6 전용 · 타이포 위 제품 미니 누끼 결합
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-black text-[#1B64DA]">
+                          실사 제품 투명 누끼 결합 (미등록 시 입체 가전 일러스트 표시)
+                        </span>
+                        {b.customImg && (
+                          <button
+                            type="button"
+                            onClick={() => patchBadge({ customImg: '' })}
+                            className="text-[10px] font-black text-[#E60012] underline cursor-pointer"
+                          >
+                            일러스트로 되돌리기
+                          </button>
+                        )}
                       </div>
                       <div className="flex items-center gap-1.5">
                         <input
@@ -1687,6 +2122,41 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
                       </div>
                     </div>
                   )}
+
+                  {/* 하단 출력 용지 분할 빠른 전환 */}
+                  <div className="p-2 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E5E8EB] dark:border-slate-700 space-y-1.5">
+                    <div className="flex items-center justify-between text-[10.5px] font-black">
+                      <span>📐 시트 용지 분할 빠른 전환</span>
+                      {seqPages.length > 1 && (
+                        <span className="text-[#1B64DA]">
+                          활성 {activeMeaningfulCount}개 → {seqPages.length}장 연속 출력
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[
+                        { label: '표준 6개(A3)', fmt: 'CUTTING_A3_6UP' as StorePopFormat, grid: '6up' as CuttingSheetGridKind },
+                        { label: '소형 6개(A4)', fmt: 'CUTTING_A4_6UP' as StorePopFormat, grid: '6up' as CuttingSheetGridKind },
+                        { label: '중형 4개(A4)', fmt: 'CUTTING_A4_4UP' as StorePopFormat, grid: '4up' as CuttingSheetGridKind },
+                        { label: '대형 2개(A4)', fmt: 'CUTTING_A4_2UP' as StorePopFormat, grid: '2up' as CuttingSheetGridKind },
+                        { label: '특대 1개(A4)', fmt: 'CUTTING_A4_1UP' as StorePopFormat, grid: '1up' as CuttingSheetGridKind },
+                        { label: '초대형 1개(A3)', fmt: 'CUTTING_A3_1UP' as StorePopFormat, grid: '1up' as CuttingSheetGridKind },
+                      ].map((opt) => (
+                        <button
+                          key={opt.fmt}
+                          type="button"
+                          onClick={() => applyQuickCuttingSize(opt.fmt, opt.grid)}
+                          className={`py-1 px-1.5 rounded-lg border text-[10px] font-black truncate cursor-pointer ${
+                            spec.fmt === opt.fmt
+                              ? 'bg-[#191F28] text-white border-[#191F28]'
+                              : 'bg-white dark:bg-slate-900 text-[#4E5968] border-[#D1D6DB]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </>
             );
@@ -1991,6 +2461,7 @@ export const StorePopWizardStep4: React.FC<StorePopWizardStep4Props> = ({
 export interface StorePopWizardStep5Props {
   spec: StorePopSpec;
   customTemplates?: CustomPopTemplateDef[];
+  selectedCuttingTarget?: SelectedCuttingLayerTarget | null;
   setSpec: React.Dispatch<React.SetStateAction<StorePopSpec>>;
   queueCount: number;
   isExporting: boolean;
@@ -2007,6 +2478,7 @@ export interface StorePopWizardStep5Props {
 export const StorePopWizardStep5: React.FC<StorePopWizardStep5Props> = ({
   spec,
   customTemplates = [],
+  selectedCuttingTarget,
   setSpec,
   queueCount,
   isExporting,
@@ -2284,35 +2756,82 @@ export const StorePopWizardStep5: React.FC<StorePopWizardStep5Props> = ({
         {activeCat === 'cutting' && (
           <div className="pt-1 space-y-2">
             {(() => {
-              const curScalePct = spec.cutting.badgeScalePct ?? 100;
+              const curMasterPct = spec.cutting.badgeScalePct ?? 100;
+              const selIdx = Math.max(
+                0,
+                Math.min(
+                  selectedCuttingTarget?.badgeIndex ?? 0,
+                  Math.max(0, spec.cutting.badges.length - 1)
+                )
+              );
+              const selBadge = spec.cutting.badges[selIdx] || spec.cutting.badges[0];
+              const selMetrics = resolveCuttingBadgeMetrics(selBadge, spec.cutting);
               const phys = estimateCuttingBadgePhysicalCm(
                 spec.fmt,
                 spec.cutting.sheetGrid || '6up',
-                curScalePct,
-                spec.cutting.badges[0]?.scalePct ?? 100
+                curMasterPct,
+                selMetrics.scalePct
               );
               return (
-                <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#CBD5E1] dark:border-slate-700 space-y-1.5">
+                <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#CBD5E1] dark:border-slate-700 space-y-2">
                   <div className="flex items-center justify-between text-[11px] font-black">
-                    <span>📐 커팅 배지 출력 배율 ({curScalePct}%)</span>
+                    <span>🎯 #{selIdx + 1}번 배지 개별 크기 ({selMetrics.scalePct}%)</span>
                     <span className="text-[#E60012]">
                       실물 약 {phys.widthCm} × {phys.heightCm}cm
                     </span>
                   </div>
                   <input
                     type="range"
-                    min={50}
-                    max={160}
+                    min={55}
+                    max={155}
                     step={2}
-                    value={curScalePct}
+                    value={selMetrics.scalePct}
                     onChange={(e) =>
                       setSpec((p) => ({
                         ...p,
-                        cutting: { ...p.cutting, badgeScalePct: Number(e.target.value) },
+                        cutting: applyCuttingBadgePatchWithScope(
+                          p.cutting,
+                          selIdx,
+                          { scalePct: Number(e.target.value) },
+                          'slot'
+                        ),
                       }))
                     }
-                    className="w-full accent-[#E60012] cursor-pointer"
+                    className="w-full accent-[#1B64DA] cursor-pointer"
                   />
+                  <div className="pt-1 border-t border-[#E5E8EB] dark:border-slate-700">
+                    <div className="flex items-center justify-between text-[10px] font-extrabold text-[#6B7684]">
+                      <span>시트 전체 마스터 출력 배율 ({curMasterPct}%)</span>
+                      {curMasterPct !== 100 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSpec((p) => ({
+                              ...p,
+                              cutting: { ...p.cutting, badgeScalePct: 100 },
+                            }))
+                          }
+                          className="text-[#1B64DA] underline cursor-pointer"
+                        >
+                          100% 복원
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="range"
+                      min={60}
+                      max={145}
+                      step={5}
+                      value={curMasterPct}
+                      onChange={(e) =>
+                        setSpec((p) => ({
+                          ...p,
+                          cutting: { ...p.cutting, badgeScalePct: Number(e.target.value) },
+                        }))
+                      }
+                      className="w-full accent-[#E60012] cursor-pointer"
+                    />
+                  </div>
                 </div>
               );
             })()}
