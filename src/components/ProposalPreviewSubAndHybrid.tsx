@@ -508,11 +508,45 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
             />
           )}
 
-          {/* 3. [섹션 2] 월 할인 산출 및 웅진프리드 상조결합 조건 */}
+          {/* 2-B. 프로모션 버튼 직하단: 구독 구성 모델 및 개별 원 구독료 즉시 확인 (일반 견적서 STEP 1 대칭) */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#111827] break-keep">
+                2. 구독 가전 구성 및 무상 케어
+              </h2>
+              {onOpenSubGuide && hasPreedBenefit && (
+                <button
+                  type="button"
+                  onClick={onOpenSubGuide}
+                  className="no-print text-xs font-bold text-[#111827] underline cursor-pointer"
+                >
+                  Hi구독플러스 →
+                </button>
+              )}
+            </div>
+
+            <ProposalSubscriptionItemsPopupCard
+              items={subSummary.displayItems}
+              fallbackPeriod={normalizeSubscriptionPeriod(
+                state.subscriptionPeriod,
+                60
+              )}
+              periodLabel={periodLabel}
+              totalPrincipal={Math.max(0, Number(subSummary.totalPrincipal) || 0)}
+              rawTotalBaseMonthly={rawTotalBaseMonthly}
+              isMixedPeriod={isMixed}
+              fallbackCare={state.careService}
+              fmtCat={fmtCat}
+              fmtModel={fmtModel}
+              stepBadge="STEP 1"
+            />
+          </div>
+
+          {/* 3. [섹션 3] 월 할인 산출 및 웅진프리드 상조결합 조건 */}
           {(hasPreedBenefit || viewHasSubCardActive) && (
             <div className="space-y-2">
               <h2 className="text-sm sm:text-base font-extrabold text-[#111827] break-keep">
-                2.{' '}
+                3.{' '}
                 {hasPreedBenefit
                   ? '월 할인 산출 내역 및 Hi구독플러스 납입 · 환급 조건'
                   : `월 구독 할인 및 제휴카드(${resolvedSubCardBenefitLabel}) 실적 안내`}
@@ -797,40 +831,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
             </div>
           )}
 
-          {/* 4. [섹션 3] 구독 품목 구성 */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h2 className="text-sm sm:text-base font-extrabold text-[#111827] break-keep">
-                {hasPreedBenefit || viewHasSubCardActive ? '3.' : '2.'} 구독 가전 구성 및 무상 케어
-              </h2>
-              {onOpenSubGuide && hasPreedBenefit && (
-                <button
-                  type="button"
-                  onClick={onOpenSubGuide}
-                  className="no-print text-xs font-bold text-[#111827] underline cursor-pointer"
-                >
-                  Hi구독플러스 →
-                </button>
-              )}
-            </div>
-
-            <ProposalSubscriptionItemsPopupCard
-              items={subSummary.displayItems}
-              fallbackPeriod={normalizeSubscriptionPeriod(
-                state.subscriptionPeriod,
-                60
-              )}
-              periodLabel={periodLabel}
-              totalPrincipal={Math.max(0, Number(subSummary.totalPrincipal) || 0)}
-              rawTotalBaseMonthly={rawTotalBaseMonthly}
-              isMixedPeriod={isMixed}
-              fallbackCare={state.careService}
-              fmtCat={fmtCat}
-              fmtModel={fmtModel}
-            />
-          </div>
-
-          {/* 5. [섹션 4] 필수 확인 사항 */}
+          {/* 4. 필수 확인 사항 */}
           {hasPreedBenefit ? (
             <div className="rounded-[4px] bg-[#F9FAFB] border border-[#D1D5DB] p-3.5 sm:p-4 space-y-2 text-xs text-[#374151]">
               <div className="flex items-center justify-between flex-wrap gap-2 border-b border-[#E5E7EB] pb-1.5">

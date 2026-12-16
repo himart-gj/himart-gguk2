@@ -462,6 +462,39 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
           />
         )}
 
+      {/* 2-B. 프로모션 버튼 직하단: ① 일반 가전 · ② 구독 가전 구성 모델 및 개별 금액 상단 즉시 확인 */}
+      <div
+        className={`grid ${
+          effectiveFluid ? 'grid-cols-1 @min-[580px]:grid-cols-2' : 'grid-cols-2'
+        } gap-2.5 sm:gap-3.5`}
+      >
+        <div className="rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 bg-white dark:bg-[#131C2E] overflow-hidden">
+          <ProposalGeneralItemsPopupCard
+            items={generalSummary.displayItems}
+            totalSum={generalSummary.sum}
+            fmtCat={formatCat}
+            fmtModel={formatMod}
+            stepBadge="① 일반 구성"
+            compact
+          />
+        </div>
+        <div className="rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 bg-white dark:bg-[#131C2E] overflow-hidden">
+          <ProposalSubscriptionItemsPopupCard
+            items={subItemsList}
+            fallbackPeriod={representativePeriod}
+            periodLabel={periodLabel}
+            totalPrincipal={totalPrincipal}
+            rawTotalBaseMonthly={rawBaseMonthly}
+            isMixedPeriod={isMixed}
+            fallbackCare={planState.careService}
+            fmtCat={formatCat}
+            fmtModel={formatMod}
+            stepBadge="② 구독 구성"
+            compact
+          />
+        </div>
+      </div>
+
       {/* 3. ① 일반구매 / ② 구독구매 상세 산출 내역 (A4 문서 2단 명세표) */}
       <div
         className={`grid ${
@@ -483,13 +516,6 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
           </div>
 
           <div className="divide-y divide-[#E5E7EB] dark:divide-slate-700/80">
-            <ProposalGeneralItemsPopupCard
-              items={generalSummary.displayItems}
-              totalSum={generalSummary.sum}
-              fmtCat={formatCat}
-              fmtModel={formatMod}
-              compact
-            />
 
             {/* 제품 합계 금액 (검정색 명확 표기) */}
             <div className="ledger-row px-3.5 sm:px-4 py-2.5 bg-white dark:bg-[#131C2E] text-xs">
@@ -606,18 +632,6 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
           </div>
 
           <div className="divide-y divide-[#E5E7EB] dark:divide-slate-700/80">
-            <ProposalSubscriptionItemsPopupCard
-              items={subItemsList}
-              fallbackPeriod={representativePeriod}
-              periodLabel={periodLabel}
-              totalPrincipal={totalPrincipal}
-              rawTotalBaseMonthly={rawBaseMonthly}
-              isMixedPeriod={isMixed}
-              fallbackCare={planState.careService}
-              fmtCat={formatCat}
-              fmtModel={formatMod}
-              compact
-            />
 
             {/* 원래의 월 구독료 상시 표시 (단일 약정 및 36·60개월 혼합 약정 모두 누락 없이 검정 잉크로 표시!) */}
             {isMixed ? (

@@ -612,6 +612,18 @@ export const SubscriptionMobileViewerBody: React.FC<
         </div>
       </div>
 
+      {/* 1-B. 구독 가전 구성 및 모델·원요금 상단 즉시 확인 */}
+      <ProposalSubscriptionItemsPopupCard
+        items={subSummary.displayItems}
+        fallbackPeriod={subSummary.representativePeriod}
+        periodLabel={subSummary.periodLabel}
+        totalPrincipal={totalPrincipalVal}
+        rawTotalBaseMonthly={rawBaseMonthly}
+        isMixedPeriod={isMixed}
+        fallbackCare={simState.careService}
+        stepBadge="STEP 1"
+      />
+
       {/* 2. 웅진프리드 상조결합 별도 납입 · 만기 100% 환급 조건 */}
       {planHasPreed && curAccounts > 0 && (
         <div className="bg-white dark:bg-[#131C2E] rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 p-3.5 sm:p-4 space-y-2.5">
@@ -898,18 +910,7 @@ export const SubscriptionMobileViewerBody: React.FC<
         </div>
       )}
 
-      {/* 4. 구독 가전 구성 */}
-      <ProposalSubscriptionItemsPopupCard
-        items={subSummary.displayItems}
-        fallbackPeriod={subSummary.representativePeriod}
-        periodLabel={subSummary.periodLabel}
-        totalPrincipal={totalPrincipalVal}
-        rawTotalBaseMonthly={rawBaseMonthly}
-        isMixedPeriod={isMixed}
-        fallbackCare={simState.careService}
-      />
-
-      {/* 5. 필수 확인 사항 */}
+      {/* 4. 필수 확인 사항 */}
       {planHasPreed ? (
         <div className="bg-[#F9FAFB] dark:bg-slate-800/70 rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 p-3.5 space-y-1.5 text-[11px] text-[#374151] dark:text-slate-300 leading-relaxed break-keep">
           <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] dark:border-slate-700 pb-1.5 flex-wrap">
@@ -1621,11 +1622,40 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
               />
             )}
 
-          {/* 3. [섹션 2] 월 할인 산출 및 웅진프리드 상조결합 조건 */}
+          {/* 2-B. 프로모션 버튼 직하단: 구독 구성 모델 및 개별 원 구독료 즉시 확인 (일반 견적서 STEP 1 대칭) */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h3 className="text-sm sm:text-base font-extrabold text-[#111827] dark:text-white break-keep">
+                2. 구독 가전 구성 및 무상 케어
+              </h3>
+              {onOpenSubGuide && hasPreedBenefit && (
+                <button
+                  type="button"
+                  onClick={onOpenSubGuide}
+                  className="no-print text-xs font-bold text-[#111827] dark:text-blue-300 underline cursor-pointer break-keep"
+                >
+                  Hi구독플러스 →
+                </button>
+              )}
+            </div>
+
+            <ProposalSubscriptionItemsPopupCard
+              items={subSummary.displayItems}
+              fallbackPeriod={representativePeriod as any}
+              periodLabel={subSummary.periodLabel}
+              totalPrincipal={Math.max(0, Number(subSummary.totalPrincipal) || 0)}
+              rawTotalBaseMonthly={rawTotalBaseMonthly}
+              isMixedPeriod={isMixed}
+              fallbackCare={simState.careService}
+              stepBadge="STEP 1"
+            />
+          </div>
+
+          {/* 3. [섹션 3] 월 할인 산출 및 웅진프리드 상조결합 조건 */}
           {(hasPreedBenefit || hasSubCardActive) && (
             <div className="space-y-2">
               <h3 className="text-sm sm:text-base font-extrabold text-[#111827] dark:text-white break-keep">
-                2.{' '}
+                3.{' '}
                 {hasPreedBenefit
                   ? '월 할인 산출 내역 및 Hi구독플러스 납입 · 환급 조건'
                   : `월 구독 할인 및 제휴카드(${resolvedSubCardBenefitLabel}) 실적 안내`}
@@ -1910,35 +1940,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
             </div>
           )}
 
-          {/* 4. [섹션 3] 구독 품목 구성 */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h3 className="text-sm sm:text-base font-extrabold text-[#111827] dark:text-white break-keep">
-                {hasPreedBenefit || hasSubCardActive ? '3.' : '2.'} 구독 가전 구성 및 무상 케어
-              </h3>
-              {onOpenSubGuide && hasPreedBenefit && (
-                <button
-                  type="button"
-                  onClick={onOpenSubGuide}
-                  className="no-print text-xs font-bold text-[#111827] dark:text-blue-300 underline cursor-pointer break-keep"
-                >
-                  Hi구독플러스 →
-                </button>
-              )}
-            </div>
-
-            <ProposalSubscriptionItemsPopupCard
-              items={subSummary.displayItems}
-              fallbackPeriod={representativePeriod as any}
-              periodLabel={subSummary.periodLabel}
-              totalPrincipal={Math.max(0, Number(subSummary.totalPrincipal) || 0)}
-              rawTotalBaseMonthly={rawTotalBaseMonthly}
-              isMixedPeriod={isMixed}
-              fallbackCare={simState.careService}
-            />
-          </div>
-
-          {/* 5. [섹션 4] 필수 확인 사항 */}
+          {/* 4. 필수 확인 사항 */}
           {!hideInlineSafetyBox &&
             (hasPreedBenefit ? (
               <div className="rounded-[4px] bg-[#F9FAFB] dark:bg-slate-800/70 border border-[#D1D5DB] dark:border-slate-700 p-3.5 sm:p-4 space-y-2 text-xs text-[#374151] dark:text-slate-300">
