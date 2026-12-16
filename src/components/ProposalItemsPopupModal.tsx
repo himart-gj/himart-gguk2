@@ -211,12 +211,19 @@ export const ProposalGeneralItemsPopupCard: React.FC<
     return (
       <>
         <div className="px-3.5 sm:px-4 py-2.5 bg-white dark:bg-[#131C2E] flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-extrabold text-[#111827] dark:text-white break-keep">
-              {previewText}
-            </div>
-            <div className="text-[10.5px] font-medium text-[#6B7280] dark:text-slate-400">
-              총 {safeItems.length}품목 · 상세 모델·단가 보기
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            {stepBadge && (
+              <span className="px-1.5 py-0.5 rounded-[3px] bg-[#111827] dark:bg-slate-700 text-white text-[10px] font-bold whitespace-nowrap shrink-0">
+                {stepBadge}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-extrabold text-[#111827] dark:text-white break-keep">
+                {previewText} ({safeItems.length}품목)
+              </div>
+              <div className="text-[10.5px] font-medium text-[#6B7280] dark:text-slate-400 font-mono tabular-nums">
+                기준 행사가 합계 {totalSum.toLocaleString()}원
+              </div>
             </div>
           </div>
           <button
@@ -289,6 +296,7 @@ export interface ProposalSubscriptionItemsPopupCardProps {
   fallbackCare?: string;
   fmtCat?: (raw?: string | null) => string;
   fmtModel?: (raw?: string | null) => string;
+  stepBadge?: string;
   compact?: boolean;
 }
 
@@ -304,6 +312,7 @@ export const ProposalSubscriptionItemsPopupCard: React.FC<
   fallbackCare,
   fmtCat = (v) => (v || '').trim(),
   fmtModel = (v) => (v || '').trim(),
+  stepBadge,
   compact = false,
 }) => {
   const [open, setOpen] = useState(false);
@@ -482,12 +491,19 @@ export const ProposalSubscriptionItemsPopupCard: React.FC<
     return (
       <>
         <div className="px-3.5 sm:px-4 py-2.5 bg-white dark:bg-[#131C2E] flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="text-xs font-extrabold text-[#111827] dark:text-white break-keep">
-              {previewText}
-            </div>
-            <div className="text-[10.5px] font-medium text-[#6B7280] dark:text-slate-400 break-keep">
-              총 {safeItems.length}품목 · 5년 무상 A/S · 모델·원요금 보기
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            {stepBadge && (
+              <span className="px-1.5 py-0.5 rounded-[3px] bg-[#111827] dark:bg-slate-700 text-white text-[10px] font-bold whitespace-nowrap shrink-0">
+                {stepBadge}
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-extrabold text-[#111827] dark:text-white break-keep">
+                {previewText} ({safeItems.length}품목)
+              </div>
+              <div className="text-[10.5px] font-medium text-[#6B7280] dark:text-slate-400 break-keep font-mono tabular-nums">
+                원 구독료 월{' '}{rawTotalBaseMonthly.toLocaleString()}원 · {periodLabel}
+              </div>
             </div>
           </div>
           <button
@@ -496,7 +512,7 @@ export const ProposalSubscriptionItemsPopupCard: React.FC<
             className="no-print inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[4px] bg-white dark:bg-slate-800 hover:bg-[#F3F4F6] border border-[#CBD5E1] dark:border-slate-600 text-[#111827] dark:text-slate-100 text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
           >
             <Eye className="w-3 h-3 shrink-0" />
-            <span>구독모델 보기</span>
+            <span>구독 모델·요금 보기</span>
           </button>
         </div>
         {modalNode}
@@ -506,13 +522,20 @@ export const ProposalSubscriptionItemsPopupCard: React.FC<
 
   return (
     <>
-      <div className="rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 bg-white dark:bg-[#131C2E] px-3.5 sm:px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
-        <div className="min-w-0 flex-1">
-          <div className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-white break-keep">
-            {previewText} ({safeItems.length}품목)
-          </div>
-          <div className="text-[11px] font-medium text-[#4B5563] dark:text-slate-400 break-keep">
-            {periodLabel} · 5년 무상 A/S 기본 포함 · 상세 모델 및 원 구독료 팝업 확인
+      <section className="rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 bg-white dark:bg-[#131C2E] px-3.5 sm:px-5 py-3 flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {stepBadge && (
+            <span className="px-2 py-0.5 rounded-[3px] bg-[#111827] dark:bg-slate-700 text-white text-[10.5px] font-bold whitespace-nowrap shrink-0">
+              {stepBadge}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="text-xs sm:text-sm font-extrabold text-[#111827] dark:text-white break-keep">
+              선택 구독 가전 ({safeItems.length}품목) · {previewText}
+            </div>
+            <div className="text-[11px] font-medium text-[#4B5563] dark:text-slate-400 break-keep font-mono tabular-nums">
+              원 구독료 합계 월{' '}{rawTotalBaseMonthly.toLocaleString()}원 · {periodLabel} · 5년 무상 A/S 포함
+            </div>
           </div>
         </div>
         <button
@@ -523,7 +546,7 @@ export const ProposalSubscriptionItemsPopupCard: React.FC<
           <Eye className="w-3.5 h-3.5 shrink-0" />
           <span>구독 모델·요금 보기</span>
         </button>
-      </div>
+      </section>
       {modalNode}
     </>
   );

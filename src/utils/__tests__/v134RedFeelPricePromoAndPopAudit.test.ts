@@ -255,15 +255,17 @@ async function runTests() {
     '커팅 2단계 하단의 3단계 중복 용지 분할 박스 제거 확인'
   );
 
-  // 4. PWA v134 3자 동기화 검증
+  // 4. PWA v134+ 3자 동기화 검증
   const mainTsx = fs.readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf-8');
   const swJs = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf-8');
   const modMap = fs.readFileSync(path.join(ROOT, 'MODIFICATION_MAP.md'), 'utf-8');
-  assert.ok(mainTsx.includes("APP_BUILD_VERSION = 'v134'"), 'src/main.tsx v134 필수');
-  assert.ok(mainTsx.includes('./sw.js?v=134'), 'src/main.tsx sw.js?v=134 필수');
+  const verMatch = mainTsx.match(/APP_BUILD_VERSION\s*=\s*'v(\d+)'/);
+  assert.ok(verMatch && Number(verMatch[1]) >= 134, 'src/main.tsx >= v134 필수');
+  const verNum = verMatch![1];
+  assert.ok(mainTsx.includes(`./sw.js?v=${verNum}`), `src/main.tsx sw.js?v=${verNum} 필수`);
   assert.ok(
-    swJs.includes("'himart-shell-v134'") && swJs.includes("'himart-data-v134'"),
-    'public/sw.js v134 필수'
+    swJs.includes(`'himart-shell-v${verNum}'`) && swJs.includes(`'himart-data-v${verNum}'`),
+    `public/sw.js v${verNum} 필수`
   );
   assert.ok(modMap.includes('**v134 + quote-view v70**'), 'MODIFICATION_MAP.md v134 기록 필수');
 
