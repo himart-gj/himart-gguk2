@@ -854,6 +854,13 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
           font-family: ${typoMeta.headlineFamily};
           font-weight: ${typoMeta.headlineWeight};
         }
+        [data-pop-typo-scope="${typoMeta.fontId}"] [data-pop-sector="priceLabel"],
+        [data-pop-typo-scope="${typoMeta.fontId}"] [data-pop-sector="benefit"],
+        [data-pop-typo-scope="${typoMeta.fontId}"] [data-pop-sector="kicker"],
+        [data-pop-typo-scope="${typoMeta.fontId}"] [data-pop-sector="subhead"] {
+          word-break: keep-all;
+          overflow-wrap: break-word;
+        }
         ${(normalizedTpl === 'edge_cutting' ? [] : ['kicker','headline','subhead','model','body','priceLabel','finalPrice','benefit','footer'] as PopSectorKey[])
           .map((sk) => {
             const ov = spec.sectorStyles?.[sk];
