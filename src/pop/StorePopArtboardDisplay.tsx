@@ -811,7 +811,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
           style={{
             flex: 1,
             minHeight: 0,
-            padding: isWide ? '14px 46px 12px' : '20px 44px 16px',
+            padding: isWide ? '14px 46px 12px' : '18px 44px 20px',
             display: isWide ? 'grid' : 'flex',
             flexDirection: 'column',
             gridTemplateColumns: isWide ? '54% 46%' : undefined,
@@ -923,7 +923,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
                 src={dp.customImg}
                 alt={dp.modelCode || '전시 제품'}
                 style={{
-                  maxHeight: isWide ? '395px' : '380px',
+                  maxHeight: isWide ? '370px' : '345px',
                   maxWidth: '92%',
                   objectFit: 'contain',
                   filter: 'drop-shadow(0 20px 28px rgba(15,23,42,0.20))',
@@ -1012,7 +1012,7 @@ export const StorePopArtboardDisplay: React.FC<{ ctx: ArtboardSharedCtx }> = ({ 
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                   {isMeaningfulPopValue(resolvedPriceLabel) && (
-                    <span {...makeEdProps('display', 'priceLabel')} style={{ fontSize: '21px', fontWeight: 900, color: inkColor }}>
+                    <span {...makeEdProps('display', 'priceLabel')} style={{ fontSize: '20.5px', fontWeight: 900, color: inkColor, wordBreak: 'keep-all', lineHeight: 1.2 }}>
                       {resolvedPriceLabel}
                     </span>
                   )}

@@ -1700,395 +1700,559 @@ const { boardW: natW, boardH: natH } = getArtboardNaturalDimensions(spec);
 const activeFmtShort =
 STORE_POP_FORMAT_OPTIONS.find((f) => f.id === spec.fmt)?.shortLabel || spec.fmt;
 const hasSavedQueue = queue.length > 0;
-const renderPrintSheetsForFormat = (
-targets: StorePopSpec[],
-fmt: StorePopFormat,
-keyPrefix = 'sh'
-): React.ReactNode[] => {
-if (targets.length === 0) return [];
-if (fmt === 'ESL_DOCK_4UP') {
-const padded = [...targets];
-while (padded.length % 4 !== 0) {
-padded.push(padded[padded.length - 1]);
-}
-const quads: StorePopSpec[][] = [];
-for (let i = 0; i < padded.length; i += 4) {
-quads.push(padded.slice(i, i + 4));
-}
-const cellScale = 396.85 / 840;
-return quads.map((qGroup, idx) => (
-<div
-key={`${keyPrefix}_esl_${idx}`}
-className="studio-print-sheet"
-data-sheet-w-mm="210"
-data-sheet-h-mm="297"
-style={{
-width: '210mm', height: '297mm', display: 'grid', gridTemplateColumns: '1fr 1fr', gridTemplateRows: '1fr 1fr', background: '#FFFFFF', overflow: 'hidden', breakInside: 'avoid',
-pageBreakInside: 'avoid',
-breakAfter: idx < quads.length - 1 ? 'page' : 'auto',
-pageBreakAfter: idx < quads.length - 1 ? 'always' : 'auto',
-}}
->
-{qGroup.map((cellSpec, cIdx) => (
-<div
-key={cIdx}
-style={{
-overflow: 'hidden', position: 'relative',
-borderRight: cIdx % 2 === 0 ? '0.3mm dashed #94A3B8' : 'none',
-borderBottom: cIdx < 2 ? '0.3mm dashed #94A3B8' : 'none',
-}}
->
-<div
-className="studio-print-scale-box"
-style={{
-['--print-scale' as any]: cellScale.toFixed(5),
-                  transform: `scale(${cellScale.toFixed(5)})`,
-transformOrigin: 'top left',
-}}
->
-<StorePopArtboard
-spec={cellSpec}
-customTemplates={customTemplates}
-forceWide={false}
-/>
-</div>
-</div>
-))}
-</div>
-));
-}
-if (fmt === 'A4_LANDSCAPE' || fmt === 'CUTTING_A4_1UP') {
-const a4LandScale = 1122.5 / 1188;
-return targets.map((sp, idx) => {
-const landSpec: StorePopSpec = {
-...sp,
-fmt: fmt === 'CUTTING_A4_1UP' ? 'CUTTING_A4_1UP' : 'A4_LANDSCAPE',
-};
-return (
-<div
-key={`${keyPrefix}_a4l_${idx}`}
-className="studio-print-sheet"
-data-sheet-w-mm="297"
-data-sheet-h-mm="210"
-style={{
-width: '297mm', height: '210mm', background: '#FFFFFF', overflow: 'hidden', breakInside: 'avoid', pageBreakInside: 'avoid',
-breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
-pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
-}}
->
-<div
-className="studio-print-scale-box"
-style={{
-['--print-scale' as any]: a4LandScale.toFixed(5),
-                transform: `scale(${a4LandScale.toFixed(5)})`,
-transformOrigin: 'top left',
-}}
->
-<StorePopArtboard spec={landSpec} customTemplates={customTemplates} />
-</div>
-</div>
-);
-});
-}
-if (fmt === 'A3_LANDSCAPE' || fmt === 'CUTTING_A3_1UP') {
-const a3LandScale = 1587.4 / 1188;
-return targets.map((sp, idx) => {
-const landSpec: StorePopSpec = {
-...sp,
-fmt: fmt === 'CUTTING_A3_1UP' ? 'CUTTING_A3_1UP' : 'A3_LANDSCAPE',
-};
-return (
-<div
-key={`${keyPrefix}_a3l_${idx}`}
-className="studio-print-sheet"
-data-sheet-w-mm="420"
-data-sheet-h-mm="297"
-style={{
-width: '420mm', height: '297mm', background: '#FFFFFF', overflow: 'hidden', breakInside: 'avoid', pageBreakInside: 'avoid',
-breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
-pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
-}}
->
-<div
-className="studio-print-scale-box"
-style={{
-['--print-scale' as any]: a3LandScale.toFixed(5),
-                transform: `scale(${a3LandScale.toFixed(5)})`,
-transformOrigin: 'top left',
-}}
->
-<StorePopArtboard
-spec={landSpec}
-customTemplates={customTemplates}
-/>
-</div>
-</div>
-);
-});
-}
-if (fmt === 'A3_SPLIT_A4_2UP' || fmt === 'CUTTING_A3_SPLIT_A4_2UP') {
-const halfScale = 793.7 / 594;
-const innerFmt: StorePopFormat =
-fmt === 'CUTTING_A3_SPLIT_A4_2UP' ? 'CUTTING_A3_1UP' : 'A3_LANDSCAPE';
-const splitPages: Array<{ sp: StorePopSpec; half: 'left' | 'right' }> = [];
-for (const sp of targets) {
-splitPages.push({ sp: { ...sp, fmt: innerFmt }, half: 'left' });
-splitPages.push({ sp: { ...sp, fmt: innerFmt }, half: 'right' });
-}
-return splitPages.map((pg, idx) => (
-<div
-key={`${keyPrefix}_a3sp_${idx}`}
-className="studio-print-sheet"
-data-sheet-w-mm="210"
-data-sheet-h-mm="297"
-style={{
-width: '210mm', height: '297mm', background: '#FFFFFF', overflow: 'hidden', position: 'relative', breakInside: 'avoid', pageBreakInside: 'avoid',
-breakAfter: idx < splitPages.length - 1 ? 'page' : 'auto',
-pageBreakAfter: idx < splitPages.length - 1 ? 'always' : 'auto',
-}}
->
-<div
-style={{
-position: 'absolute', top: 0,
-left: pg.half === 'right' ? '-210mm' : '0',
-width: '420mm', height: '297mm',
-}}
->
-<div
-className="studio-print-scale-box"
-style={{
-['--print-scale' as any]: halfScale.toFixed(5),
-                transform: `scale(${halfScale.toFixed(5)})`,
-transformOrigin: 'top left',
-}}
->
-<StorePopArtboard
-spec={pg.sp}
-customTemplates={customTemplates}
-/>
-</div>
-</div>
-</div>
-));
-}
-if (fmt === 'A5_2UP') {
-const padded = targets.length >= 2 ? targets : [targets[0], targets[0]];
-const pairs: Array<[StorePopSpec, StorePopSpec]> = [];
-for (let i = 0; i < padded.length; i += 2) {
-pairs.push([padded[i], padded[i + 1] || padded[0]]);
-}
-const cellScale = 560.7 / 840;
-return pairs.map(([leftSp, rightSp], idx) => (
-<div
-key={`${keyPrefix}_a5_${idx}`}
-className="studio-print-sheet"
-data-sheet-w-mm="297"
-data-sheet-h-mm="210"
-style={{
-width: '297mm', height: '210mm', display: 'grid', gridTemplateColumns: '1fr 1fr', background: '#FFFFFF', overflow: 'hidden', breakInside: 'avoid', pageBreakInside: 'avoid',
-breakAfter: idx < pairs.length - 1 ? 'page' : 'auto',
-pageBreakAfter: idx < pairs.length - 1 ? 'always' : 'auto',
-}}
->
-<div style={{ overflow: 'hidden', position: 'relative' }}>
-<div
-className="studio-print-scale-box"
-style={{
-['--print-scale' as any]: cellScale.toFixed(5),
-                transform: `scale(${cellScale.toFixed(5)})`,
-transformOrigin: 'top left',
-}}
->
-<StorePopArtboard
-spec={leftSp}
-customTemplates={customTemplates}
-forceWide={false}
-/>
-</div>
-</div>
-<div style={{ overflow: 'hidden', position: 'relative', borderLeft: '0.3mm dashed #9A9A9A' }}>
-<div
-className="studio-print-scale-box"
-style={{
-['--print-scale' as any]: cellScale.toFixed(5),
-                transform: `scale(${cellScale.toFixed(5)})`,
-transformOrigin: 'top left',
-}}
->
-<StorePopArtboard
-spec={rightSp}
-customTemplates={customTemplates}
-forceWide={false}
-/>
-</div>
-</div>
-</div>
-));
-}
-if (fmt === 'A3' || fmt === 'CUTTING_A3_2UP' || fmt === 'CUTTING_A3_4UP' || fmt === 'CUTTING_A3_6UP') {
-const a3Scale = 1122.5 / 840;
-return targets.map((sp, idx) => (
-<div
-key={`${keyPrefix}_a3p_${idx}`}
-className="studio-print-sheet"
-data-sheet-w-mm="297"
-data-sheet-h-mm="420"
-style={{
-width: '297mm', height: '420mm', background: '#FFFFFF', overflow: 'hidden', breakInside: 'avoid', pageBreakInside: 'avoid',
-breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
-pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
-}}
->
-<div
-className="studio-print-scale-box"
-style={{
-['--print-scale' as any]: a3Scale.toFixed(5),
-              transform: `scale(${a3Scale.toFixed(5)})`,
-transformOrigin: 'top left',
-}}
->
-<StorePopArtboard
-spec={sp}
-customTemplates={customTemplates}
-forceWide={false}
-/>
-</div>
-</div>
-));
-}
-if (fmt === 'TV_16_9') {
-const tvScale = 1122.5 / 1280;
-return targets.map((sp, idx) => (
-<div
-key={`${keyPrefix}_tv_${idx}`}
-className="studio-print-sheet"
-data-sheet-w-mm="297"
-data-sheet-h-mm="210"
-style={{
-width: '297mm', height: '210mm', background: '#0F172A', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', breakInside: 'avoid', pageBreakInside: 'avoid',
-breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
-pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
-}}
->
-<div
-style={{
-              width: `${Math.round(1280 * tvScale)}px`,
-              height: `${Math.round(720 * tvScale)}px`,
-overflow: 'hidden',
-}}
->
-<div
-className="studio-print-scale-box"
-style={{
-['--print-scale' as any]: tvScale.toFixed(5),
-                transform: `scale(${tvScale.toFixed(5)})`,
-transformOrigin: 'top left',
-}}
->
-<StorePopArtboard spec={sp} customTemplates={customTemplates} forceWide />
-</div>
-</div>
-</div>
-));
-}
-const a4Scale = 793.7 / 840;
-return targets.map((sp, idx) => (
-<div
-key={`${keyPrefix}_a4p_${idx}`}
-className="studio-print-sheet"
-data-sheet-w-mm="210"
-data-sheet-h-mm="297"
-style={{
-width: '210mm', height: '297mm', background: '#FFFFFF', overflow: 'hidden', breakInside: 'avoid', pageBreakInside: 'avoid',
-breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
-pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
-}}
->
-<div
-className="studio-print-scale-box"
-style={{
-['--print-scale' as any]: a4Scale.toFixed(5),
-            transform: `scale(${a4Scale.toFixed(5)})`,
-transformOrigin: 'top left',
-}}
->
-<StorePopArtboard spec={sp} customTemplates={customTemplates} forceWide={false} />
-</div>
-</div>
-));
-};
-const renderPrintSheets = (targets: StorePopSpec[]) => {
-if (targets.length === 0) return null;
-if (spec.fmt === 'A5_2UP' || spec.fmt === 'ESL_DOCK_4UP') {
-return renderPrintSheetsForFormat(targets, spec.fmt, 'batch');
-}
-const groups: Array<{ fmt: StorePopFormat; items: StorePopSpec[] }> = [];
-for (const sp of targets) {
-const itemFmt: StorePopFormat = sp.fmt || spec.fmt || 'A4';
-const prev = groups[groups.length - 1];
-if (prev && prev.fmt === itemFmt) {
-prev.items.push(sp);
-} else {
-groups.push({ fmt: itemFmt, items: [sp] });
-}
-}
-return groups.flatMap((grp, gIdx) =>
-renderPrintSheetsForFormat(grp.items, grp.fmt, `g${gIdx}`)
-);
-};
-  const pageCssRule = `@media print {
-    @page { size: ${
-      spec.fmt === 'A3' ||
-      spec.fmt === 'CUTTING_A3_2UP' ||
-      spec.fmt === 'CUTTING_A3_4UP' ||
-      spec.fmt === 'CUTTING_A3_6UP'
-        ? 'A3 portrait'
-        : spec.fmt === 'A3_LANDSCAPE' || spec.fmt === 'CUTTING_A3_1UP'
-        ? 'A3 landscape'
-        : spec.fmt === 'A5_2UP' ||
-          spec.fmt === 'A4_LANDSCAPE' ||
-          spec.fmt === 'CUTTING_A4_1UP' ||
-          spec.fmt === 'TV_16_9'
-        ? 'A4 landscape'
-        : 'A4 portrait'
-    }; margin: 0; }
-    .no-print { display: none !important; }
-    #store-pop-print-mount {
-      display: block !important;
-      position: static !important;
-      width: 100% !important;
-      height: auto !important;
-      overflow: visible !important;
-      margin: 0 !important;
-      padding: 0 !important;
+const MM_TO_CSS_PX = 96 / 25.4;
+
+  const renderScaledArtboardInSafeBox = (
+    boardW: number,
+    boardH: number,
+    innerWMm: number,
+    innerHMm: number,
+    artboardNode: React.ReactNode
+  ) => {
+    const innerWPx = innerWMm * MM_TO_CSS_PX;
+    const innerHPx = innerHMm * MM_TO_CSS_PX;
+    const fitScale = Math.min(innerWPx / boardW, innerHPx / boardH);
+    const scaledWPx = boardW * fitScale;
+    const scaledHPx = boardH * fitScale;
+    return (
+      <div
+        className="studio-print-safe-frame"
+        style={{
+          width: `${scaledWPx.toFixed(2)}px`,
+          height: `${scaledHPx.toFixed(2)}px`,
+          position: 'relative',
+          overflow: 'hidden',
+          flexShrink: 0,
+        }}
+      >
+        <div
+          className="studio-print-scale-box"
+          style={{
+            width: `${boardW}px`,
+            height: `${boardH}px`,
+            transform: `scale(${fitScale.toFixed(5)})`,
+            transformOrigin: 'top left',
+          }}
+        >
+          {artboardNode}
+        </div>
+      </div>
+    );
+  };
+
+  const renderPrintSheetsForFormat = (
+    targets: StorePopSpec[],
+    fmt: StorePopFormat,
+    keyPrefix = 'sh'
+  ): React.ReactNode[] => {
+    if (targets.length === 0) return [];
+
+    // 1. ESL 도킹·손글씨 4-UP (A4 세로 210×297mm 내 외곽 5mm 프린터 하드웨어 안전여백 적용)
+    if (fmt === 'ESL_DOCK_4UP') {
+      const padded = [...targets];
+      while (padded.length % 4 !== 0) {
+        padded.push(padded[padded.length - 1]);
+      }
+      const quads: StorePopSpec[][] = [];
+      for (let i = 0; i < padded.length; i += 4) {
+        quads.push(padded.slice(i, i + 4));
+      }
+      const safePadMm = 5;
+      const cellWMm = (210 - safePadMm * 2) / 2; // 100mm
+      const cellHMm = (297 - safePadMm * 2) / 2; // 143.5mm
+      return quads.map((qGroup, idx) => (
+        <div
+          key={`${keyPrefix}_esl_${idx}`}
+          className="studio-print-sheet"
+          data-sheet-w-mm="210"
+          data-sheet-h-mm="297"
+          style={{
+            width: '210mm',
+            height: '296.6mm',
+            padding: `${safePadMm}mm`,
+            boxSizing: 'border-box',
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            gridTemplateRows: '1fr 1fr',
+            background: '#FFFFFF',
+            overflow: 'hidden',
+            breakInside: 'avoid',
+            pageBreakInside: 'avoid',
+            breakAfter: idx < quads.length - 1 ? 'page' : 'auto',
+            pageBreakAfter: idx < quads.length - 1 ? 'always' : 'auto',
+          }}
+        >
+          {qGroup.map((cellSpec, cIdx) => (
+            <div
+              key={cIdx}
+              style={{
+                overflow: 'hidden',
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRight: cIdx % 2 === 0 ? '0.3mm dashed #94A3B8' : 'none',
+                borderBottom: cIdx < 2 ? '0.3mm dashed #94A3B8' : 'none',
+              }}
+            >
+              {renderScaledArtboardInSafeBox(
+                840,
+                1188,
+                cellWMm - 1.2,
+                cellHMm - 1.2,
+                <StorePopArtboard
+                  spec={cellSpec}
+                  customTemplates={customTemplates}
+                  forceWide={false}
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      ));
     }
-    .studio-print-sheet {
-      break-inside: avoid !important;
-      page-break-inside: avoid !important;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
+
+    // 2. A4 가로형 / 커팅 A4 1-UP (297×210mm 내 상하좌우 5.5mm 프린터 하드웨어 안전여백 적용)
+    if (fmt === 'A4_LANDSCAPE' || fmt === 'CUTTING_A4_1UP') {
+      const safePadMm = 5.5;
+      return targets.map((sp, idx) => {
+        const landSpec: StorePopSpec = {
+          ...sp,
+          fmt: fmt === 'CUTTING_A4_1UP' ? 'CUTTING_A4_1UP' : 'A4_LANDSCAPE',
+        };
+        return (
+          <div
+            key={`${keyPrefix}_a4l_${idx}`}
+            className="studio-print-sheet"
+            data-sheet-w-mm="297"
+            data-sheet-h-mm="210"
+            style={{
+              width: '297mm',
+              height: '209.6mm',
+              background: '#FFFFFF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxSizing: 'border-box',
+              overflow: 'hidden',
+              breakInside: 'avoid',
+              pageBreakInside: 'avoid',
+              breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
+              pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
+            }}
+          >
+            {renderScaledArtboardInSafeBox(
+              1188,
+              840,
+              297 - safePadMm * 2,
+              210 - safePadMm * 2,
+              <StorePopArtboard spec={landSpec} customTemplates={customTemplates} />
+            )}
+          </div>
+        );
+      });
     }
-    .studio-print-scale-box {
-      transform: none !important;
-      zoom: var(--print-scale, 1) !important;
+
+    // 3. A3 가로형 / 커팅 A3 1-UP (420×297mm 내 상하좌우 6.5mm 프린터 하드웨어 안전여백 적용)
+    if (fmt === 'A3_LANDSCAPE' || fmt === 'CUTTING_A3_1UP') {
+      const safePadMm = 6.5;
+      return targets.map((sp, idx) => {
+        const landSpec: StorePopSpec = {
+          ...sp,
+          fmt: fmt === 'CUTTING_A3_1UP' ? 'CUTTING_A3_1UP' : 'A3_LANDSCAPE',
+        };
+        return (
+          <div
+            key={`${keyPrefix}_a3l_${idx}`}
+            className="studio-print-sheet"
+            data-sheet-w-mm="420"
+            data-sheet-h-mm="297"
+            style={{
+              width: '420mm',
+              height: '296.6mm',
+              background: '#FFFFFF',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxSizing: 'border-box',
+              overflow: 'hidden',
+              breakInside: 'avoid',
+              pageBreakInside: 'avoid',
+              breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
+              pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
+            }}
+          >
+            {renderScaledArtboardInSafeBox(
+              1188,
+              840,
+              420 - safePadMm * 2,
+              297 - safePadMm * 2,
+              <StorePopArtboard spec={landSpec} customTemplates={customTemplates} />
+            )}
+          </div>
+        );
+      });
     }
-    .store-pop-artboard img {
-      filter: none !important;
-      image-rendering: -webkit-optimize-contrast;
+
+    // 4. A3 가로 포스터 → A4 세로 2장 이어붙이기 분할 출력 (상하·외곽 5.5mm 안전여백 적용)
+    if (fmt === 'A3_SPLIT_A4_2UP' || fmt === 'CUTTING_A3_SPLIT_A4_2UP') {
+      const safePadMm = 5.5;
+      const safeHalfWMm = 210 - safePadMm; // 외곽 5.5mm 확보, 중앙 접합부 정밀 맞물림
+      const safeFullWMm = safeHalfWMm * 2;
+      const safeFullHMm = 297 - safePadMm * 2;
+      const fitScale = Math.min(
+        (safeFullWMm * MM_TO_CSS_PX) / 1188,
+        (safeFullHMm * MM_TO_CSS_PX) / 840
+      );
+      const scaledFullW = 1188 * fitScale;
+      const scaledFullH = 840 * fitScale;
+      const halfViewportW = scaledFullW / 2;
+
+      const innerFmt: StorePopFormat =
+        fmt === 'CUTTING_A3_SPLIT_A4_2UP' ? 'CUTTING_A3_1UP' : 'A3_LANDSCAPE';
+      const splitPages: Array<{ sp: StorePopSpec; half: 'left' | 'right' }> = [];
+      for (const sp of targets) {
+        splitPages.push({ sp: { ...sp, fmt: innerFmt }, half: 'left' });
+        splitPages.push({ sp: { ...sp, fmt: innerFmt }, half: 'right' });
+      }
+      return splitPages.map((pg, idx) => (
+        <div
+          key={`${keyPrefix}_a3sp_${idx}`}
+          className="studio-print-sheet"
+          data-sheet-w-mm="210"
+          data-sheet-h-mm="297"
+          style={{
+            width: '210mm',
+            height: '296.6mm',
+            background: '#FFFFFF',
+            overflow: 'hidden',
+            position: 'relative',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: pg.half === 'left' ? 'flex-end' : 'flex-start',
+            paddingLeft: pg.half === 'left' ? `${safePadMm}mm` : '0mm',
+            paddingRight: pg.half === 'right' ? `${safePadMm}mm` : '0mm',
+            boxSizing: 'border-box',
+            breakInside: 'avoid',
+            pageBreakInside: 'avoid',
+            breakAfter: idx < splitPages.length - 1 ? 'page' : 'auto',
+            pageBreakAfter: idx < splitPages.length - 1 ? 'always' : 'auto',
+          }}
+        >
+          <div
+            style={{
+              width: `${halfViewportW.toFixed(2)}px`,
+              height: `${scaledFullH.toFixed(2)}px`,
+              overflow: 'hidden',
+              position: 'relative',
+              flexShrink: 0,
+            }}
+          >
+            <div
+              className="studio-print-scale-box"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: pg.half === 'right' ? `-${halfViewportW.toFixed(2)}px` : '0px',
+                width: '1188px',
+                height: '840px',
+                transform: `scale(${fitScale.toFixed(5)})`,
+                transformOrigin: 'top left',
+              }}
+            >
+              <StorePopArtboard spec={pg.sp} customTemplates={customTemplates} />
+            </div>
+          </div>
+        </div>
+      ));
     }
-    #store-pop-print-mount .cutting-print-no-filter {
-      filter: none !important;
+
+    // 5. A5 쇼카드 2-UP (A4 가로 297×210mm 내 상하좌우 5mm 프린터 하드웨어 안전여백 적용)
+    if (fmt === 'A5_2UP') {
+      const padded = targets.length >= 2 ? targets : [targets[0], targets[0]];
+      const pairs: Array<[StorePopSpec, StorePopSpec]> = [];
+      for (let i = 0; i < padded.length; i += 2) {
+        pairs.push([padded[i], padded[i + 1] || padded[0]]);
+      }
+      const safePadMm = 5;
+      const cellWMm = (297 - safePadMm * 2) / 2; // 143.5mm
+      const cellHMm = 210 - safePadMm * 2; // 200mm
+      return pairs.map(([leftSp, rightSp], idx) => (
+        <div
+          key={`${keyPrefix}_a5_${idx}`}
+          className="studio-print-sheet"
+          data-sheet-w-mm="297"
+          data-sheet-h-mm="210"
+          style={{
+            width: '297mm',
+            height: '209.6mm',
+            padding: `${safePadMm}mm`,
+            boxSizing: 'border-box',
+            display: 'grid',
+            gridTemplateColumns: '1fr 1fr',
+            background: '#FFFFFF',
+            overflow: 'hidden',
+            breakInside: 'avoid',
+            pageBreakInside: 'avoid',
+            breakAfter: idx < pairs.length - 1 ? 'page' : 'auto',
+            pageBreakAfter: idx < pairs.length - 1 ? 'always' : 'auto',
+          }}
+        >
+          <div
+            style={{
+              overflow: 'hidden',
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {renderScaledArtboardInSafeBox(
+              840,
+              1188,
+              cellWMm - 1.5,
+              cellHMm,
+              <StorePopArtboard
+                spec={leftSp}
+                customTemplates={customTemplates}
+                forceWide={false}
+              />
+            )}
+          </div>
+          <div
+            style={{
+              overflow: 'hidden',
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderLeft: '0.3mm dashed #9A9A9A',
+            }}
+          >
+            {renderScaledArtboardInSafeBox(
+              840,
+              1188,
+              cellWMm - 1.5,
+              cellHMm,
+              <StorePopArtboard
+                spec={rightSp}
+                customTemplates={customTemplates}
+                forceWide={false}
+              />
+            )}
+          </div>
+        </div>
+      ));
     }
-    #store-pop-print-mount .cutting-print-grad-text {
-      display: none !important;
+
+    // 6. A3 세로형 / 커팅 A3 다분할 (297×420mm 내 상하좌우 6.5mm 프린터 하드웨어 안전여백 적용)
+    if (
+      fmt === 'A3' ||
+      fmt === 'CUTTING_A3_2UP' ||
+      fmt === 'CUTTING_A3_4UP' ||
+      fmt === 'CUTTING_A3_6UP'
+    ) {
+      const safePadMm = 6.5;
+      return targets.map((sp, idx) => (
+        <div
+          key={`${keyPrefix}_a3p_${idx}`}
+          className="studio-print-sheet"
+          data-sheet-w-mm="297"
+          data-sheet-h-mm="420"
+          style={{
+            width: '297mm',
+            height: '419.5mm',
+            background: '#FFFFFF',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
+            breakInside: 'avoid',
+            pageBreakInside: 'avoid',
+            breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
+            pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
+          }}
+        >
+          {renderScaledArtboardInSafeBox(
+            840,
+            1188,
+            297 - safePadMm * 2,
+            420 - safePadMm * 2,
+            <StorePopArtboard
+              spec={sp}
+              customTemplates={customTemplates}
+              forceWide={false}
+            />
+          )}
+        </div>
+      ));
     }
-    #store-pop-print-mount svg,
-    #store-pop-print-mount svg * {
-      color-interpolation: sRGB !important;
-      -webkit-print-color-adjust: exact !important;
-      print-color-adjust: exact !important;
+
+    // 7. 16:9 와이드 TV 슬라이드 인쇄 시 (A4 가로 중앙 정렬 + 안전여백)
+    if (fmt === 'TV_16_9') {
+      const safePadMm = 5.5;
+      return targets.map((sp, idx) => (
+        <div
+          key={`${keyPrefix}_tv_${idx}`}
+          className="studio-print-sheet"
+          data-sheet-w-mm="297"
+          data-sheet-h-mm="210"
+          style={{
+            width: '297mm',
+            height: '209.6mm',
+            background: '#0F172A',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            boxSizing: 'border-box',
+            overflow: 'hidden',
+            breakInside: 'avoid',
+            pageBreakInside: 'avoid',
+            breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
+            pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
+          }}
+        >
+          {renderScaledArtboardInSafeBox(
+            1280,
+            720,
+            297 - safePadMm * 2,
+            210 - safePadMm * 2,
+            <StorePopArtboard spec={sp} customTemplates={customTemplates} forceWide />
+          )}
+        </div>
+      ));
     }
-  }`;
+
+    // 8. 기본 A4 세로형 / 커팅 A4 다분할 (210×297mm 내 상하좌우 5.5mm 프린터 하드웨어 안전여백 적용)
+    const safePadMm = 5.5;
+    return targets.map((sp, idx) => (
+      <div
+        key={`${keyPrefix}_a4p_${idx}`}
+        className="studio-print-sheet"
+        data-sheet-w-mm="210"
+        data-sheet-h-mm="297"
+        style={{
+          width: '210mm',
+          height: '296.6mm',
+          background: '#FFFFFF',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          boxSizing: 'border-box',
+          overflow: 'hidden',
+          breakInside: 'avoid',
+          pageBreakInside: 'avoid',
+          breakAfter: idx < targets.length - 1 ? 'page' : 'auto',
+          pageBreakAfter: idx < targets.length - 1 ? 'always' : 'auto',
+        }}
+      >
+        {renderScaledArtboardInSafeBox(
+          840,
+          1188,
+          210 - safePadMm * 2,
+          297 - safePadMm * 2,
+          <StorePopArtboard spec={sp} customTemplates={customTemplates} forceWide={false} />
+        )}
+      </div>
+    ));
+  };
+
+  const renderPrintSheets = (targets: StorePopSpec[]) => {
+    if (targets.length === 0) return null;
+    if (spec.fmt === 'A5_2UP' || spec.fmt === 'ESL_DOCK_4UP') {
+      return renderPrintSheetsForFormat(targets, spec.fmt, 'batch');
+    }
+    const groups: Array<{ fmt: StorePopFormat; items: StorePopSpec[] }> = [];
+    for (const sp of targets) {
+      const itemFmt: StorePopFormat = sp.fmt || spec.fmt || 'A4';
+      const prev = groups[groups.length - 1];
+      if (prev && prev.fmt === itemFmt) {
+        prev.items.push(sp);
+      } else {
+        groups.push({ fmt: itemFmt, items: [sp] });
+      }
+    }
+    return groups.flatMap((grp, gIdx) =>
+      renderPrintSheetsForFormat(grp.items, grp.fmt, `g${gIdx}`)
+    );
+  };
+
+  const resolvedPrintPageSize =
+    spec.fmt === 'A3' ||
+    spec.fmt === 'CUTTING_A3_2UP' ||
+    spec.fmt === 'CUTTING_A3_4UP' ||
+    spec.fmt === 'CUTTING_A3_6UP'
+      ? 'A3 portrait'
+      : spec.fmt === 'A3_LANDSCAPE' || spec.fmt === 'CUTTING_A3_1UP'
+      ? 'A3 landscape'
+      : spec.fmt === 'A5_2UP' ||
+        spec.fmt === 'A4_LANDSCAPE' ||
+        spec.fmt === 'CUTTING_A4_1UP' ||
+        spec.fmt === 'TV_16_9'
+      ? 'A4 landscape'
+      : 'A4 portrait';
+
+  const pageCssRule = `
+    @page {
+      size: ${resolvedPrintPageSize};
+      margin: 0mm !important;
+    }
+    @media print {
+      @page {
+        size: ${resolvedPrintPageSize};
+        margin: 0mm !important;
+      }
+      html,
+      body,
+      #root,
+      .app-shell-bg,
+      .store-pop-studio-root {
+        width: 100% !important;
+        min-height: 0 !important;
+        height: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        display: block !important;
+        background: #FFFFFF !important;
+        overflow: visible !important;
+      }
+      .no-print { display: none !important; }
+      #store-pop-print-mount {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
+        overflow: visible !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .studio-print-sheet {
+        margin: 0 auto !important;
+        box-sizing: border-box !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .store-pop-artboard img {
+        filter: none !important;
+        image-rendering: -webkit-optimize-contrast;
+      }
+      #store-pop-print-mount .cutting-print-no-filter {
+        filter: none !important;
+      }
+      #store-pop-print-mount .cutting-print-grad-text {
+        display: none !important;
+      }
+      #store-pop-print-mount svg,
+      #store-pop-print-mount svg * {
+        color-interpolation: sRGB !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  `;
 const filteredExcelRows = useMemo(() => {
 const q = excelSearch.trim().toUpperCase();
 if (!q) return excelCatalog.slice(0, 60);
@@ -2122,7 +2286,7 @@ onSwitchPopType={() => openPopTypeSelectModal()}
 );
 }
 return (
-<div className="min-h-screen bg-[#EDECE8] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100">
+<div className="store-pop-studio-root min-h-screen bg-[#EDECE8] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100">
 <style>{pageCssRule}</style>
 <div className="no-print">
 <header
