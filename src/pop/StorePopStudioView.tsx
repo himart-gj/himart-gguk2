@@ -1442,6 +1442,59 @@ notify('엑셀 파일을 읽는 중 오류가 발생했습니다.');
 e.target.value = '';
 }
 };
+const alignTargetSpecWithActiveFormat = (
+  item: StorePopSpec,
+  activeFmt: StorePopFormat
+): StorePopSpec => {
+  if (item.fmt === activeFmt) return item;
+  const itemIsCutting = item.tpl === 'edge_cutting';
+  const activeIsCuttingFmt = activeFmt.startsWith('CUTTING_');
+  let resolvedFmt: StorePopFormat = activeFmt;
+
+  if (itemIsCutting && !activeIsCuttingFmt) {
+    // 일반 포스터 규격(A3/A4 등)이 선택된 상태에서 커팅 아이템을 인쇄할 때 용지 크기(A3/A4)만 맞춤 동기화
+    const grid = item.cutting?.sheetGrid || '6up';
+    if (activeFmt === 'A3' || activeFmt === 'A3_LANDSCAPE') {
+      resolvedFmt =
+        grid === '1up'
+          ? 'CUTTING_A3_1UP'
+          : grid === '2up'
+          ? 'CUTTING_A3_2UP'
+          : grid === '4up'
+          ? 'CUTTING_A3_4UP'
+          : 'CUTTING_A3_6UP';
+    } else if (activeFmt === 'A3_SPLIT_A4_2UP') {
+      resolvedFmt = 'CUTTING_A3_SPLIT_A4_2UP';
+    } else {
+      resolvedFmt =
+        grid === '1up'
+          ? 'CUTTING_A4_1UP'
+          : grid === '2up'
+          ? 'CUTTING_A4_2UP'
+          : grid === '4up'
+          ? 'CUTTING_A4_4UP'
+          : 'A4';
+    }
+  } else if (!itemIsCutting && activeIsCuttingFmt) {
+    // 커팅 규격이 선택된 상태에서 일반 포스터 아이템을 인쇄할 때 대응하는 A3/A4 용지로 맞춤 동기화
+    resolvedFmt =
+      activeFmt === 'CUTTING_A3_1UP'
+        ? 'A3_LANDSCAPE'
+        : activeFmt === 'CUTTING_A3_SPLIT_A4_2UP'
+        ? 'A3_SPLIT_A4_2UP'
+        : activeFmt.startsWith('CUTTING_A3_')
+        ? 'A3'
+        : activeFmt === 'CUTTING_A4_1UP'
+        ? 'A4_LANDSCAPE'
+        : 'A4';
+  }
+
+  return {
+    ...item,
+    fmt: resolvedFmt,
+  };
+};
+
 const expandSingleSpecForSequentialPrint = (item: StorePopSpec): StorePopSpec[] => {
   if (item.tpl !== 'edge_cutting') return [item];
   const pages = buildCuttingSequentialPages(item.cutting, item.fmt);
@@ -1458,7 +1511,10 @@ const expandSingleSpecForSequentialPrint = (item: StorePopSpec): StorePopSpec[] 
   }));
 };
 
-const buildPrintTargetSpecs = (useQueue: boolean): StorePopSpec[] => {
+const buildPrintTargetSpecs = (
+  useQueue: boolean,
+  forceActiveFmtForNativePrint = false
+): StorePopSpec[] => {
   if (spec.fmt === 'A5_2UP') {
     if (spec.a5PairMode === 'pair_queue') {
       if (queue.length === 1) {
@@ -1476,7 +1532,10 @@ const buildPrintTargetSpecs = (useQueue: boolean): StorePopSpec[] => {
     }
     return [spec, spec];
   }
-  const baseTargets = useQueue && queue.length > 0 ? queue : [spec];
+  const rawTargets = useQueue && queue.length > 0 ? queue : [spec];
+  const baseTargets = forceActiveFmtForNativePrint
+    ? rawTargets.map((t) => alignTargetSpecWithActiveFormat(t, spec.fmt))
+    : rawTargets;
   return baseTargets.flatMap((t) => expandSingleSpecForSequentialPrint(t));
 };
 const mountOffscreenBoard = async (
@@ -1495,7 +1554,7 @@ await waitForPrintFontsAndPaint(board);
 return board;
 };
 const triggerNativePrint = async (useQueue = false) => {
-const list = buildPrintTargetSpecs(useQueue);
+const list = buildPrintTargetSpecs(useQueue, true);
 setPrintTargets(list);
 await new Promise((r) => window.setTimeout(r, 140));
 const mount = document.getElementById('store-pop-print-mount');
@@ -1503,7 +1562,7 @@ await waitForPrintFontsAndPaint(mount);
 window.print();
 };
 const exportStudioPdf = async (useQueue = false) => {
-const list = buildPrintTargetSpecs(useQueue);
+const list = buildPrintTargetSpecs(useQueue, true);
 setIsExporting(true);
 try {
 const label =
@@ -1853,9 +1912,9 @@ const MM_TO_CSS_PX = 96 / 25.4;
       });
     }
 
-    // 3. A3 가로형 / 커팅 A3 1-UP (420×297mm 내 상하좌우 6.5mm 프린터 하드웨어 안전여백 적용)
+    // 3. A3 가로형 / 커팅 A3 1-UP (420×297mm 내 상하좌우 5mm 프린터 하드웨어 안전여백 적용)
     if (fmt === 'A3_LANDSCAPE' || fmt === 'CUTTING_A3_1UP') {
-      const safePadMm = 6.5;
+      const safePadMm = 5;
       return targets.map((sp, idx) => {
         const landSpec: StorePopSpec = {
           ...sp,
@@ -2045,14 +2104,14 @@ const MM_TO_CSS_PX = 96 / 25.4;
       ));
     }
 
-    // 6. A3 세로형 / 커팅 A3 다분할 (297×420mm 내 상하좌우 6.5mm 프린터 하드웨어 안전여백 적용)
+    // 6. A3 세로형 / 커팅 A3 다분할 (297×420mm 내 상하좌우 5mm 프린터 하드웨어 안전여백 적용)
     if (
       fmt === 'A3' ||
       fmt === 'CUTTING_A3_2UP' ||
       fmt === 'CUTTING_A3_4UP' ||
       fmt === 'CUTTING_A3_6UP'
     ) {
-      const safePadMm = 6.5;
+      const safePadMm = 5;
       return targets.map((sp, idx) => (
         <div
           key={`${keyPrefix}_a3p_${idx}`}
@@ -2183,15 +2242,15 @@ const MM_TO_CSS_PX = 96 / 25.4;
     spec.fmt === 'CUTTING_A3_2UP' ||
     spec.fmt === 'CUTTING_A3_4UP' ||
     spec.fmt === 'CUTTING_A3_6UP'
-      ? 'A3 portrait'
+      ? '297mm 420mm'
       : spec.fmt === 'A3_LANDSCAPE' || spec.fmt === 'CUTTING_A3_1UP'
-      ? 'A3 landscape'
+      ? '420mm 297mm'
       : spec.fmt === 'A5_2UP' ||
         spec.fmt === 'A4_LANDSCAPE' ||
         spec.fmt === 'CUTTING_A4_1UP' ||
         spec.fmt === 'TV_16_9'
-      ? 'A4 landscape'
-      : 'A4 portrait';
+      ? '297mm 210mm'
+      : '210mm 297mm';
 
   const pageCssRule = `
     @page {
