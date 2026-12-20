@@ -59,6 +59,11 @@ function collectProductContextFromSpec(spec: StorePopSpec, cat: PopPrimaryCatego
       .join(' ')
       .trim();
   }
+  if (cat === 'mixed_set') {
+    return `${spec.mixedSet.title} ${spec.mixedSet.kicker} ${spec.mixedSet.items
+      .map((i) => `${i.cat} ${i.model}`)
+      .join(' ')}`.trim();
+  }
   if (cat === 'hybrid_combo') {
     return `${spec.hybrid.headline} ${spec.hybrid.kicker} ${spec.hybrid.items
       .map((i) => `${i.cat} ${i.model}`)
@@ -744,6 +749,10 @@ export async function generateAiCopyForActivePop(
               .join(', ')}`
           : cat === 'cutting'
           ? `커팅 POP 품목: ${spec.cutting.badges[0]?.categoryLabel || '인기가전'}, 문구: ${spec.cutting.badges[0]?.mainTitle || '판매 1위'}`
+          : cat === 'mixed_set'
+          ? `일반+구독 혼합구매 세트(한 무대 통합 패키지): ${spec.mixedSet.items
+              .map((it) => `${it.purchaseType === 'sub' ? (it.isZeroAddon ? '[+0원결합]' : `[${it.subPeriod}M구독]`) : '[일반구매]'} ${it.cat} ${it.model}`)
+              .join(' + ')}, 일반합계: ${spec.mixedSet.generalFinalTotalMan}만원, 구독월체감가: ${spec.mixedSet.subFinalMonthlyWon}원`
           : cat === 'hybrid_combo'
           ? `일반+구독 동시 연출(${spec.hybrid.mode}): ${spec.hybrid.items
               .map((it) => `${it.purchaseType === 'sub' ? '[구독]' : '[일반]'} ${it.cat} ${it.model}`)
@@ -806,7 +815,9 @@ export async function generateAiCopyForActivePop(
   }
 
   const productTitle =
-    (cat === 'hybrid_combo'
+    (cat === 'mixed_set'
+      ? spec.mixedSet.items.map((i) => i.cat).filter(Boolean).slice(0, 3).join(' + ')
+      : cat === 'hybrid_combo'
       ? spec.hybrid.items.map((i) => i.cat).filter(Boolean).slice(0, 2).join(' + ')
       : cat === 'general_set' || cat === 'sub_set'
       ? spec.pkg.items.map((i) => i.cat).filter(Boolean).slice(0, 2).join(' + ')
@@ -825,6 +836,17 @@ export async function generateAiCopyForActivePop(
           tileKeyword: '구독특가',
           specChips: `${spec.salesCalc.subPeriod}개월 약정, 무상 A/S 연장, 전문 케어 포함`,
           footerNote: '제휴카드 전월 실적 및 구독 약정 조건 충족 기준 안내',
+        }
+      : cat === 'mixed_set'
+      ? {
+          kicker: `${branch} 혼수 · 입주 스마트 혼합구매 세트`,
+          stockBadge: '일시불 특가 + 무상케어 구독 결합',
+          headline: `${productTitle} 스마트 혼합 세트!`,
+          subhead: '목돈 가전은 일시불 최대 혜택으로, 케어 가전은 60개월 무상구독으로 한 번에 묶었습니다',
+          priceLabel: '일반구매 세트 혜택가',
+          tileKeyword: '혼합세트',
+          specChips: '다품목 일시불 우대, 36·60개월 무상케어, 제휴카드 추가혜택',
+          footerNote: '제휴카드 전월 실적 조건 충족 및 동시 구매·구독 기준 매장 상담 안내',
         }
       : cat === 'hybrid_combo'
       ? {
@@ -909,6 +931,24 @@ function applyGeneratedCopyPatch(
   patch: GeneratedPopCopyBundle
 ): StorePopSpec {
   const branch = spec.store.branchName || '경기광주점';
+
+  if (cat === 'mixed_set') {
+    return {
+      ...spec,
+      mixedSet: {
+        ...spec.mixedSet,
+        kicker: patch.kicker || spec.mixedSet.kicker,
+        title: patch.headline || spec.mixedSet.title,
+        subLead: patch.subhead || spec.mixedSet.subLead,
+        generalPriceLabel: patch.priceLabel || spec.mixedSet.generalPriceLabel || '일반구매 세트 혜택가',
+        subPriceLabel: spec.mixedSet.subPriceLabel || '구독 결합 월 체감가',
+        synergyBannerText: patch.specChips
+          ? patch.specChips.split(',').map((t) => t.trim()).filter(Boolean).join(' · ')
+          : spec.mixedSet.synergyBannerText,
+        condNote: patch.footerNote ?? spec.mixedSet.condNote,
+      },
+    };
+  }
 
   if (cat === 'hybrid_combo') {
     return {
