@@ -72,6 +72,11 @@ import { fetchModelCutoutWithAi } from './storePopAiCutout';
 import StorePopArtboard, { getArtboardNaturalDimensions } from './StorePopArtboard';
 import { recalculateHybridComboTotals } from './storePopHybridConfig';
 import {
+  computeAutoMixedSetStageLayout,
+  createDefaultMixedSetItem,
+  recalculateMixedSetTotals,
+} from './storePopMixedSetConfig';
+import {
   applyInlineEditToExplainBlocks,
   createInitialExplainModularBlocks,
   sanitizeExplainModularBlocks,
@@ -174,7 +179,8 @@ raw === 'dock_hand' ||
 raw === 'compare_best3' ||
 raw === 'edge_cutting' ||
 raw === 'solution_exp' ||
-raw === 'hybrid_combo'
+raw === 'hybrid_combo' ||
+raw === 'mixed_set'
 ) {
 return raw;
 }
@@ -243,6 +249,7 @@ compareVariant: normalizeVariant(parsed.compareVariant),
 cuttingVariant: normalizeVariant(parsed.cuttingVariant),
 solutionVariant: normalizeVariant(parsed.solutionVariant),
 hybridVariant: normalizeVariant(parsed.hybridVariant),
+mixedSetVariant: normalizeVariant(parsed.mixedSetVariant),
 colorConfig: { ...fallback.colorConfig, ...(parsed.colorConfig || {}) },
 typoConfig: { ...fallback.typoConfig, ...(parsed.typoConfig || {}) },
 salesCalc: { ...fallback.salesCalc, ...(parsed.salesCalc || {}) },
@@ -292,6 +299,13 @@ hybrid: {
 ...fallback.hybrid,
 ...(parsed.hybrid || {}),
 items: Array.isArray(parsed.hybrid?.items) ? parsed.hybrid.items : fallback.hybrid.items,
+},
+}),
+mixedSet: recalculateMixedSetTotals({
+mixedSet: {
+...fallback.mixedSet,
+...(parsed.mixedSet || {}),
+items: Array.isArray(parsed.mixedSet?.items) ? parsed.mixedSet.items : fallback.mixedSet.items,
 },
 }),
 pkg: syncPackageSubAutoFields({
@@ -608,6 +622,7 @@ compare_best3: [],
 edge_cutting: [],
 solution_exp: [],
 hybrid_combo: [],
+mixed_set: [],
 };
 saveHiddenBuiltinVariants(emptyHidden);
 setHiddenVariants(emptyHidden);
@@ -680,7 +695,7 @@ const availH = Math.max(360, window.innerHeight - 195);
 const { boardW: natW, boardH: natH } = getArtboardNaturalDimensions(spec);
 const sc = Math.min(0.86, availW / natW, availH / natH);
 setPreviewScale(Number(Math.max(0.22, sc).toFixed(4)));
-}, [spec.fmt, spec.tpl, spec.compareVariant, spec.hybridVariant, isHubOpen]);
+}, [spec.fmt, spec.tpl, spec.compareVariant, spec.hybridVariant, spec.mixedSetVariant, isHubOpen]);
 useEffect(() => {
 recalcScale();
 const ro =
@@ -705,6 +720,62 @@ e.preventDefault();
 try {
 const cut = await cutoutUploadedFile(file);
 setSpec((prev) => {
+if (prev.tpl === 'mixed_set') {
+if (selectedPkgItemId && prev.mixedSet.items.some((it) => it.id === selectedPkgItemId)) {
+return {
+...prev,
+mixedSet: {
+...prev.mixedSet,
+items: prev.mixedSet.items.map((it) =>
+it.id === selectedPkgItemId
+? {
+...it,
+customImg: cut.dataUrl,
+baseW: estimateApplianceBaseWidth(it.cat || it.model, cut.aspect),
+}
+: it
+),
+},
+};
+}
+const emptyIdx = prev.mixedSet.items.findIndex((it) => !it.customImg);
+if (emptyIdx >= 0) {
+return {
+...prev,
+mixedSet: {
+...prev.mixedSet,
+items: prev.mixedSet.items.map((it, idx) =>
+idx === emptyIdx
+? {
+...it,
+customImg: cut.dataUrl,
+baseW: estimateApplianceBaseWidth(it.cat || it.model, cut.aspect),
+}
+: it
+),
+},
+};
+}
+if (prev.mixedSet.items.length >= 6) return prev;
+const nextType = prev.mixedSet.items.some((x) => x.purchaseType === 'general') ? 'sub' : 'general';
+const added = [
+...prev.mixedSet.items,
+createDefaultMixedSetItem({
+purchaseType: nextType,
+cat: nextType === 'general' ? '일반구매 품목' : '구독 품목',
+customImg: cut.dataUrl,
+baseW: estimateApplianceBaseWidth('', cut.aspect),
+z: prev.mixedSet.items.length + 1,
+}),
+];
+return {
+...prev,
+mixedSet: {
+...prev.mixedSet,
+items: prev.mixedSet.freePlaced ? added : computeAutoMixedSetStageLayout(added),
+},
+};
+}
 if (prev.tpl === 'hybrid_combo') {
 const firstIdx = prev.hybrid.items.findIndex((it) => !it.customImg);
 const targetIdx = firstIdx >= 0 ? firstIdx : 0;
@@ -827,6 +898,13 @@ spec.hybrid.generalBenefitLine,
 spec.hybrid.subBenefitLine,
 spec.hybrid.combinedSummaryNote,
 spec.hybrid.condNote,
+spec.mixedSet.kicker,
+spec.mixedSet.title,
+spec.mixedSet.subLead,
+spec.mixedSet.generalBenefitDesc,
+spec.mixedSet.subBenefitDesc,
+spec.mixedSet.synergyBannerText,
+spec.mixedSet.condNote,
 spec.compare.boardTitle,
 spec.compare.boardSubtitle,
 spec.compare.bottomNotice,
@@ -898,6 +976,16 @@ generalBenefitLine: sanitize(prev.hybrid.generalBenefitLine),
 subBenefitLine: sanitize(prev.hybrid.subBenefitLine),
 combinedSummaryNote: sanitize(prev.hybrid.combinedSummaryNote),
 condNote: sanitize(prev.hybrid.condNote),
+},
+mixedSet: {
+...prev.mixedSet,
+kicker: sanitize(prev.mixedSet.kicker),
+title: sanitize(prev.mixedSet.title),
+subLead: sanitize(prev.mixedSet.subLead),
+generalBenefitDesc: sanitize(prev.mixedSet.generalBenefitDesc),
+subBenefitDesc: sanitize(prev.mixedSet.subBenefitDesc),
+synergyBannerText: sanitize(prev.mixedSet.synergyBannerText),
+condNote: sanitize(prev.mixedSet.condNote),
 },
 compare: {
 ...prev.compare,
@@ -1167,6 +1255,41 @@ setAiCutoutBusyKey(null);
 );
 const applyCatalogToActiveMode = async (item: StudioCatalogItem) => {
 setModelQuery('');
+if (spec.tpl === 'mixed_set') {
+setSpec((prev) => {
+if (prev.mixedSet.items.length >= 6) return prev;
+const nextType = prev.mixedSet.items.some((x) => x.purchaseType === 'general') ? 'sub' : 'general';
+const newItem = createDefaultMixedSetItem({
+purchaseType: nextType,
+cat: [item.b, item.c].filter(Boolean).join(' ') || '추천 가전',
+model: item.m,
+brand: item.b || '',
+specs: item.pt ? item.pt.replace(/·/g, ',') : '',
+basePriceMan: nextType === 'general' ? item.p || '' : '',
+finalPriceMan: nextType === 'general' ? item.f || item.p || '' : '',
+});
+const nextItems = computeAutoMixedSetStageLayout([...prev.mixedSet.items, newItem]);
+return {
+...prev,
+mixedSet: recalculateMixedSetTotals({
+mixedSet: {
+...prev.mixedSet,
+freePlaced: false,
+items: nextItems,
+},
+instantDiscMan: prev.salesCalc.instantDiscMan,
+multiSetDiscMan: prev.salesCalc.multiSetDiscMan,
+extraPointMan: prev.salesCalc.extraPointMan,
+autoTierCashback: prev.salesCalc.autoTierCashback,
+manualCardCashbackMan: prev.salesCalc.manualCardCashbackMan,
+generalCardType: prev.salesCalc.generalCardType,
+hiPreedCounts: prev.salesCalc.hiPreedCounts,
+includeAllCare50k: prev.salesCalc.includeAllCare50k,
+}),
+};
+});
+return;
+}
 if (spec.tpl === 'display') {
 setSpec((prev) => ({
 ...prev,
@@ -1211,14 +1334,26 @@ await handleFetchSingleOrDisplayAiCutout('single', item.m);
 };
 const handleUpdatePkgTransform = useCallback(
 (id: string, patch: Partial<PackageStageItem>) => {
-setSpec((prev) => ({
+setSpec((prev) => {
+if (prev.tpl === 'mixed_set') {
+return {
+...prev,
+mixedSet: {
+...prev.mixedSet,
+freePlaced: true,
+items: prev.mixedSet.items.map((it) => (it.id === id ? { ...it, ...patch } : it)),
+},
+};
+}
+return {
 ...prev,
 pkg: {
 ...prev.pkg,
 freePlaced: true,
 items: prev.pkg.items.map((it) => (it.id === id ? { ...it, ...patch } : it)),
 },
-}));
+};
+});
 },
 []
 );
@@ -1316,19 +1451,60 @@ const adjustSelectedPkgItem = (
 action: 'bigger' | 'smaller' | 'front' | 'back' | 'flip' | 'auto'
 ) => {
 if (action === 'auto') {
-setSpec((prev) => ({
+setSpec((prev) =>
+prev.tpl === 'mixed_set'
+? {
+...prev,
+mixedSet: {
+...prev.mixedSet,
+freePlaced: false,
+items: computeAutoMixedSetStageLayout(prev.mixedSet.items),
+},
+}
+: {
 ...prev,
 pkg: {
 ...prev.pkg,
 freePlaced: false,
 items: computeAutoPackageStageLayout(prev.pkg.items),
 },
-}));
+}
+);
 notify('세트 품목들을 실제 치수 비례대로 자동 정렬했습니다.');
 return;
 }
 if (!selectedPkgItemId) return;
 setSpec((prev) => {
+if (prev.tpl === 'mixed_set') {
+const maxZ = prev.mixedSet.items.reduce((acc, x) => Math.max(acc, x.z || 1), 1);
+const minZ = prev.mixedSet.items.reduce((acc, x) => Math.min(acc, x.z || 1), 1);
+return {
+...prev,
+mixedSet: {
+...prev.mixedSet,
+freePlaced: true,
+items: prev.mixedSet.items.map((it) => {
+if (it.id !== selectedPkgItemId) return it;
+if (action === 'bigger') {
+return {
+...it,
+scale: Math.min(2.35, Number(((it.scale || 1) * 1.12).toFixed(3))),
+};
+}
+if (action === 'smaller') {
+return {
+...it,
+scale: Math.max(0.42, Number(((it.scale || 1) * 0.89).toFixed(3))),
+};
+}
+if (action === 'front') return { ...it, z: maxZ + 1 };
+if (action === 'back') return { ...it, z: minZ - 1 };
+if (action === 'flip') return { ...it, flip: !it.flip };
+return it;
+}),
+},
+};
+}
 const maxZ = prev.pkg.items.reduce((acc, x) => Math.max(acc, x.z || 1), 1);
 const minZ = prev.pkg.items.reduce((acc, x) => Math.min(acc, x.z || 1), 1);
 return {
@@ -1402,7 +1578,9 @@ const keepTpl =
 prev.tpl === 'everyday' ||
 prev.tpl === 'limited' ||
 prev.tpl === 'display' ||
-prev.tpl === 'package'
+prev.tpl === 'package' ||
+prev.tpl === 'mixed_set' ||
+prev.tpl === 'hybrid_combo'
 ? prev.tpl
 : 'everyday';
 return {
@@ -1542,6 +1720,14 @@ finalMonthlyWon: 0,
 })),
 },
 }),
+mixedSet: {
+...clean.mixedSet,
+kicker: prev.mixedSet.kicker,
+period: prev.mixedSet.period,
+title: prev.mixedSet.title,
+subLead: prev.mixedSet.subLead,
+items: [],
+},
 pkg: syncPackageSubAutoFields({
 ...clean.pkg,
 saleMode: prev.pkg.saleMode,
@@ -1692,7 +1878,9 @@ const list = buildPrintTargetSpecs(useQueue, true);
 setIsExporting(true);
 try {
 const resolveExportSpecLabel = (s: StorePopSpec): string =>
-(s.tpl === 'hybrid_combo'
+(s.tpl === 'mixed_set'
+? s.mixedSet.title || s.mixedSet.items?.[0]?.model
+: s.tpl === 'hybrid_combo'
 ? s.hybrid.items?.[0]?.model || s.hybrid.headline
 : s.tpl === 'package'
 ? s.pkg.title
@@ -1823,7 +2011,9 @@ const exportSinglePng = async () => {
         },
       });
       const label =
-        (pageSpec.tpl === 'hybrid_combo'
+        (pageSpec.tpl === 'mixed_set'
+          ? pageSpec.mixedSet.title || pageSpec.mixedSet.items?.[0]?.model
+          : pageSpec.tpl === 'hybrid_combo'
           ? pageSpec.hybrid.items?.[0]?.model || pageSpec.hybrid.headline
           : pageSpec.tpl === 'package'
           ? pageSpec.pkg.title
@@ -2931,7 +3121,7 @@ isCurFmt
 </div>
 );
 })()}
-{spec.tpl === 'package' && (
+{(spec.tpl === 'package' || spec.tpl === 'mixed_set') && (
 <div className="bg-[#191F28] text-white px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap text-xs">
 <span className="font-bold text-slate-200">
 제품 실사를 <b>터치로 끌어 위치 이동</b>하거나 우측 하단 <b>↘ 핸들</b>로 크기를 조절하세요.
@@ -3354,8 +3544,10 @@ const vShort = vCode.startsWith('custom_') ? '커스텀' : vCode;
 const qFmtLabel = STORE_POP_FORMAT_OPTIONS.find((f) => f.id === qItem.fmt)?.shortLabel || qItem.fmt;
 const isEditingThis = Boolean(qItem.id && qItem.id === editingQueueId);
 const title =
-qItem.tpl === 'hybrid_combo'
-                          ? `[일반+구독·${vShort}] ${qItem.hybrid?.items?.[0]?.model || qItem.hybrid?.headline || '듀얼'}`
+qItem.tpl === 'mixed_set'
+                          ? `[혼합세트·${vShort}] ${qItem.mixedSet?.title || qItem.mixedSet?.items?.[0]?.cat || '세트'}`
+: qItem.tpl === 'hybrid_combo'
+                          ? `[일반vs구독·${vShort}] ${qItem.hybrid?.items?.[0]?.model || qItem.hybrid?.headline || '비교'}`
 : qItem.tpl === 'dock_hand'
                           ? `[도크·${vShort}] ${qItem.dockHand?.modelCode || qItem.dockHand?.tileKeyword || '특가'}`
 : qItem.tpl === 'compare_best3'
