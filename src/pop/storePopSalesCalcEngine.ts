@@ -14,7 +14,8 @@ export type PopSalesCalcMode =
   | 'general_single'
   | 'general_set'
   | 'sub_single'
-  | 'sub_multi';
+  | 'sub_multi'
+  | 'hybrid_combo';
 
 /** 하이마트 가전 구독은 오직 36개월 · 60개월 2가지만 존재 */
 export type StrictHimartSubPeriod = 36 | 60;
@@ -358,7 +359,7 @@ export function loadLiveQuoteBridgeSnapshot(): LiveQuotePopBridgePayload | null 
     const raw = localStorage.getItem(LIVE_QUOTE_POP_BRIDGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed && typeof parsed === 'object' && (parsed.general || parsed.subscription)) {
+    if (parsed && typeof parsed === 'object' && (parsed.general || parsed.subscription || parsed.hybrid)) {
       return parsed as LiveQuotePopBridgePayload;
     }
   } catch {
