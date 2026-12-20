@@ -105,6 +105,22 @@ const UNIVERSAL_AI_PLACEHOLDERS: Record<
       },
     ],
   },
+  hybrid_combo: {
+    placeholder:
+      '예: WD25DB8995BZ 일반 혜택가 374만원 vs 60개월 구독 월 42,900원 한눈 비교 / 또는 KQ75QD70 일반 239만원 + 정수기 구독 월 19,900원 결합',
+    chips: [
+      {
+        label: '한 모델 일반vs구독',
+        sample:
+          '삼성 비스포크 AI 콤보 WD25DB8995BZ 일반구매 최대혜택가 374만원 vs 60개월 가전구독 월 42,900원 한눈에 비교 POP 만들어줘',
+      },
+      {
+        label: '단품(일반)+단품(구독)',
+        sample:
+          '75형 TV KQ75QD70 일반구매 239만원 + 세탁건조기 WD25DB8995BZ 60개월 구독 월 42,900원 1+1 동시 연출 POP 만들어줘',
+      },
+    ],
+  },
   compare: {
     placeholder:
       '예: WD25DB8995BZ 374만 월 42,900원, FH25EAE 434만 월 51,900원, WL22GEHU 341만 월 38,900원 세탁건조기 비교표 한 번에 채워줘',
@@ -205,7 +221,9 @@ export interface StorePopLeftSidebarProps {
   onAddCurrentToQueue: () => void;
   onAddSpecToQueue?: (customSpec: StorePopSpec, msg?: string) => void;
   onPrintNow: () => void;
+  onPrintCurrentOnly?: () => void;
   onDownloadPdf: () => void;
+  onDownloadCurrentPdfOnly?: () => void;
   onDownloadPng: () => void;
   onOpenTvFullscreen: () => void;
   onDownloadTvMp4: () => void;
@@ -256,7 +274,9 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
   onAddCurrentToQueue,
   onAddSpecToQueue,
   onPrintNow,
+  onPrintCurrentOnly,
   onDownloadPdf,
+  onDownloadCurrentPdfOnly,
   onDownloadPng,
   onOpenTvFullscreen,
   onDownloadTvMp4,
@@ -674,7 +694,9 @@ export const StorePopLeftSidebar: React.FC<StorePopLeftSidebarProps> = ({
             onAddCurrentToQueue={onAddCurrentToQueue}
             onAddCustomSpecToQueue={onAddSpecToQueue}
             onPrintNow={onPrintNow}
+            onPrintCurrentOnly={onPrintCurrentOnly}
             onDownloadPdf={onDownloadPdf}
+            onDownloadCurrentPdfOnly={onDownloadCurrentPdfOnly}
             onDownloadPng={onDownloadPng}
             onOpenTvFullscreen={onOpenTvFullscreen}
             onDownloadTvMp4={onDownloadTvMp4}
