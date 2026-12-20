@@ -47,9 +47,9 @@ type CuttingTuple = [
 ];
 
 test('1. 7대 대표 유형(일반·구독·세트·구독세트·비교표·커팅·설명형) 맞춤 단계 라우팅 및 TV 영상 출력 제외 검증', () => {
-  assert.equal(POP_PRIMARY_CATEGORIES.length, 8, '8대 상단 대표 유형(4x2 그리드, 일반+구독 포함)이 정확히 구성되어야 함');
+  assert.equal(POP_PRIMARY_CATEGORIES.length, 9, '9대 상단 대표 유형(3x3 대칭 그리드: 일반vs구독 비교 + 혼합 세트 모두 포함)이 정확히 구성되어야 함');
 
-  for (const cat of ['general_single', 'sub_single', 'general_set', 'sub_set', 'hybrid_combo'] as const) {
+  for (const cat of ['general_single', 'sub_single', 'general_set', 'sub_set', 'hybrid_combo', 'mixed_set'] as const) {
     const steps = getWizardStepsForCategory(cat);
     assert.equal(steps.length, 5, `${cat}은 5단계(디자인→모델/가격→혜택→문구/글꼴→크기/출력)여야 함`);
     assert.equal(getCategoryMeta(cat).allowsTvVideoOutput, true);

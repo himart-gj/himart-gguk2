@@ -169,13 +169,16 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
   const tpl = spec.tpl;
   const isPkg = tpl === 'package';
   const isHyb = tpl === 'hybrid_combo';
+  const isMixed = tpl === 'mixed_set';
   const isDisp = tpl === 'display';
   const isDock = tpl === 'dock_hand';
   const isSubSingle = !isPkg && !isDisp && spec.singleSaleKind === 'sub';
   const isSubPkg = isPkg && spec.pkg.saleMode === 'sub';
   const isSub = isSubSingle || isSubPkg;
 
-  const kickerVal = isHyb
+  const kickerVal = isMixed
+    ? spec.mixedSet.kicker
+    : isHyb
     ? spec.hybrid.kicker
     : isPkg
     ? spec.pkg.subKicker
@@ -188,7 +191,9 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
   const kickerField = isPkg ? 'subKicker' : isDisp ? 'badgeText' : isDock ? 'topTargetKicker' : 'kicker';
 
   const dockHasFeature = isMeaningfulPopValue(spec.dockHand.featureOneLine);
-  const headlineVal = isHyb
+  const headlineVal = isMixed
+    ? spec.mixedSet.title
+    : isHyb
     ? spec.hybrid.headline
     : isPkg
     ? spec.pkg.title
@@ -206,7 +211,9 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
       : 'tileKeyword'
     : 'headline';
 
-  const rawBase = isPkg
+  const rawBase = isMixed
+    ? spec.mixedSet.generalBaseTotalMan
+    : isPkg
     ? spec.pkg.baseTotal
     : isDisp
     ? spec.display.listPrice
@@ -217,7 +224,9 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
   const baseField = isPkg ? 'baseTotal' : isDisp || isDock ? 'listPrice' : 'basePrice';
 
   const dockUseSubField = isDock && isSubSingle && isMeaningfulPopValue(spec.dockHand.subMonthlyText);
-  const rawFinal = isHyb
+  const rawFinal = isMixed
+    ? spec.mixedSet.generalFinalTotalMan
+    : isHyb
     ? spec.hybrid.generalFinalTotalMan
     : isPkg
     ? spec.pkg.finalTotal
@@ -241,7 +250,16 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
       : 'salePrice'
     : 'finalPrice';
 
-  const benefitVal = isHyb
+  const benefitVal = isMixed
+    ? [
+        spec.mixedSet.subFinalMonthlyWon > 0
+          ? `구독 월 ${spec.mixedSet.subFinalMonthlyWon.toLocaleString('ko-KR')}원`
+          : '',
+        spec.mixedSet.synergyBannerText || spec.mixedSet.generalBenefitDesc || spec.mixedSet.subBenefitDesc,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : isHyb
     ? [
         spec.hybrid.subFinalMonthlyWon > 0
           ? `구독 월 ${spec.hybrid.subFinalMonthlyWon.toLocaleString('ko-KR')}원`

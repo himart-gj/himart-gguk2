@@ -105,6 +105,22 @@ const UNIVERSAL_AI_PLACEHOLDERS: Record<
       },
     ],
   },
+  mixed_set: {
+    placeholder:
+      '예: 75형 TV KQ75QD70 일반 239만 + 냉장고 RF85C90 일반 235만 + 워시콤보 WD25DB8995BZ 구독 월 42,900원 + 밥솥 0원결합 혼합세트로 다 채워줘',
+    chips: [
+      {
+        label: '일반2 + 구독2 혼합세트',
+        sample:
+          '75형 TV KQ75QD70 일반구매 239만원 + 냉장고 RF85C90 일반구매 235만원 + 세탁건조기 WD25DB8995BZ 60개월 구독 월 49,900원 + 정수기 RWP71411AAA 구독 월 19,900원 혼수 혼합세트 POP 만들어줘',
+      },
+      {
+        label: '일반 + 구독 + 0원결합',
+        sample:
+          '오브제 냉장고 M874AAA031 일반구매 219만원 + 식기세척기 DUE6BGE 60개월 구독 월 31,900원 + 전기밥솥 CRP-DHP0610FD 0원 결합 주방 혼합세트 만들어줘',
+      },
+    ],
+  },
   hybrid_combo: {
     placeholder:
       '예: WD25DB8995BZ 일반 혜택가 374만원 vs 60개월 구독 월 42,900원 한눈 비교 / 또는 KQ75QD70 일반 239만원 + 정수기 구독 월 19,900원 결합',

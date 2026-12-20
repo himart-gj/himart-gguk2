@@ -33,10 +33,10 @@ import {
 const ROOT = process.cwd();
 
 test('1. [v138] 8대 카테고리(4x2) 일반+구독(hybrid_combo) 등록 및 3서브그룹×2종=6종 짝수 시안 카탈로그 무결성 검증', () => {
-  assert.equal(POP_PRIMARY_CATEGORIES.length, 8);
+  assert.equal(POP_PRIMARY_CATEGORIES.length, 9);
   const hybCat = POP_PRIMARY_CATEGORIES.find((c) => c.id === 'hybrid_combo');
   assert.ok(hybCat, 'hybrid_combo 대표 카테고리가 존재해야 함');
-  assert.equal(hybCat!.shortLabel, '일반+구독');
+  assert.equal(hybCat!.shortLabel, '일반vs구독');
   assert.equal(hybCat!.allowsTvVideoOutput, true);
 
   const designs = getDesignsForPrimaryCategory('hybrid_combo');
@@ -327,8 +327,11 @@ test('5. [v138] 기존 UI 개선(현재 1장 단독 인쇄/PDF · 보관함 덮�
   assert.ok(studioSrc.includes('출력 규격:'), '미리보기 상단 실시간 출력 규격 전환 바가 있어야 함');
   assert.ok(step35Src.includes('현재 화면 1장만 인쇄'), 'Step 5에서도 현재 화면 1장만 인쇄 버튼이 제공되어야 함');
 
-  assert.ok(swText.includes('himart-shell-v138') && swText.includes('himart-data-v138'));
-  assert.ok(mainText.includes("APP_BUILD_VERSION = 'v138'"));
+  const swMatch = swText.match(/himart-shell-v(\d+)/);
+  assert.ok(swMatch && Number(swMatch[1]) >= 138);
+  const ver = swMatch[1];
+  assert.ok(swText.includes(`himart-data-v${ver}`));
+  assert.ok(mainText.includes(`APP_BUILD_VERSION = 'v${ver}'`) && mainText.includes(`./sw.js?v=${ver}`));
   assert.ok(mapText.includes('**v138**'));
 
   const untouchedFiles = [
