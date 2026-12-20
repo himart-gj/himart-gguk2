@@ -183,6 +183,8 @@ export const StorePopAiDesignCreatorModal: React.FC<StorePopAiDesignCreatorModal
         targetCat = 'cutting';
       } else if (tplDef.renderKind === 'explain_canvas' || tplDef.tpl === 'solution_exp') {
         targetCat = 'explain';
+      } else if (tplDef.tpl === 'hybrid_combo') {
+        targetCat = 'hybrid_combo';
       } else if (tplDef.tpl === 'package') {
         targetCat =
           targetCat === 'sub_set' || targetCat === 'sub_single'

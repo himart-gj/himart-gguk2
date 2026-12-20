@@ -36,6 +36,7 @@ import type {
 import { StorePopArtboardDisplay } from './StorePopArtboardDisplay';
 import { StorePopArtboardDockHand } from './StorePopArtboardDockHand';
 import { StorePopArtboardEveryday } from './StorePopArtboardEveryday';
+import { StorePopArtboardHybrid } from './StorePopArtboardHybrid';
 import { StorePopArtboardLimited } from './StorePopArtboardLimited';
 import { StorePopArtboardPackage } from './StorePopArtboardPackage';
 import { StorePopArtboardSolution } from './StorePopArtboardSolution';
@@ -145,6 +146,25 @@ function sanitizeSpecBasePricesForRender(raw: StorePopSpec): StorePopSpec {
             : '',
         }
       : raw.pkg,
+    hybrid: raw.hybrid
+      ? {
+          ...raw.hybrid,
+          generalBaseTotalMan: isValidHigherBasePrice(
+            raw.hybrid.generalBaseTotalMan,
+            raw.hybrid.generalFinalTotalMan
+          )
+            ? raw.hybrid.generalBaseTotalMan
+            : '',
+          items: Array.isArray(raw.hybrid.items)
+            ? raw.hybrid.items.map((it) => ({
+                ...it,
+                basePriceMan: isValidHigherBasePrice(it.basePriceMan, it.finalPriceMan)
+                  ? it.basePriceMan
+                  : '',
+              }))
+            : raw.hybrid.items,
+        }
+      : raw.hybrid,
     compare: raw.compare
       ? {
           ...raw.compare,
@@ -294,7 +314,9 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
       field === 'liveStatusBadge' ||
       field === 'zone1Badge' ||
       field === 'zone2Badge' ||
-      field === 'zeroAddonCat'
+      field === 'zeroAddonCat' ||
+      field === 'generalZoneTitle' ||
+      field === 'subZoneTitle'
     ) {
       return 'kicker';
     }
@@ -349,7 +371,10 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
       field === 'priceLabel' ||
       field === 'subPriceLabel' ||
       field === 'priceLabel1' ||
-      field === 'priceLabel2'
+      field === 'priceLabel2' ||
+      field === 'generalPriceLabel' ||
+      field === 'subPriceLabel' ||
+      field === 'generalBaseTotalMan'
     ) {
       return 'priceLabel';
     }
@@ -361,7 +386,8 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
       field === 'salePrice' ||
       field === 'subMonthlyText' ||
       field === 'priceValue1' ||
-      field === 'priceValue2'
+      field === 'priceValue2' ||
+      field === 'generalFinalTotalMan'
     ) {
       return 'finalPrice';
     }
@@ -374,7 +400,11 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
       field === 'preedBenefitDesc' ||
       field === 'cardBenefitNote' ||
       field === 'subPeriodNote' ||
-      field === 'zeroAddonOrigFee'
+      field === 'zeroAddonOrigFee' ||
+      field === 'generalSaveOverride' ||
+      field === 'generalBenefitLine' ||
+      field === 'subBenefitLine' ||
+      field === 'combinedSummaryNote'
     ) {
       return 'benefit';
     }
@@ -826,6 +856,9 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     }
     if (normalizedTpl === 'package') {
       return <StorePopArtboardPackage ctx={sharedCtx} />;
+    }
+    if (normalizedTpl === 'hybrid_combo') {
+      return <StorePopArtboardHybrid ctx={sharedCtx} />;
     }
     return <StorePopArtboardDisplay ctx={sharedCtx} />;
   };
