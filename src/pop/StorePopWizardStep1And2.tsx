@@ -18,13 +18,16 @@ import {
   Unlock,
   Upload,
   Wand2,
+  Zap,
 } from 'lucide-react';
+import { AFFILIATE_CARDS } from '../types/proposal';
 import {
   generateAiColorPaletteForSpec,
   fetchCompareModelsSpecsWithAi,
 } from './storePopAiAssistant';
 import { fetchModelCutoutWithAi } from './storePopAiCutout';
 import { StorePopExplainStep1Director } from './StorePopExplainWizardPanels';
+import { StorePopHybridStep2Panel } from './StorePopHybridWizardPanels';
 import {
   COMPARE_CATEGORY_PRESETS,
   POP_PRIMARY_CATEGORIES,
@@ -46,8 +49,10 @@ import {
   saveUserPopPalette,
 } from './storePopPaletteAndTypo';
 import {
+  computeGeneralSingleOrSetResult,
   computeSingleSubscriptionResult,
   formatManwonClean,
+  loadLiveQuoteBridgeSnapshot,
   normalizeStrictSubPeriod,
   smartParseToManwon,
 } from './storePopSalesCalcEngine';
@@ -242,6 +247,8 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
               ? 'general_set'
               : nextCat === 'sub_set'
               ? 'sub_multi'
+              : nextCat === 'hybrid_combo'
+              ? 'hybrid_combo'
               : 'general_single',
         },
       };
@@ -1179,6 +1186,211 @@ export const StorePopWizardStep2: React.FC<StorePopWizardStep2Props> = ({
   const labelCls =
     'block text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1';
 
+  /* ── [0] 일반+구독 동시 연출 전용 Step 2 ── */
+  if (activeCat === 'hybrid_combo') {
+    return (
+      <StorePopHybridStep2Panel
+        spec={spec}
+        setSpec={setSpec}
+        setIsExcelModalOpen={setIsExcelModalOpen}
+        notify={notify}
+      />
+    );
+  }
+
+  const handleQuickImportMainQuoteStep2 = () => {
+    const snap = loadLiveQuoteBridgeSnapshot();
+    if (!snap) {
+      notify('메인 견적 계산기에서 먼저 품목과 금액을 입력해 두면 1초 만에 불러옵니다.');
+      return;
+    }
+    const isSubMode = activeCat === 'sub_single' || activeCat === 'sub_set';
+    const isSetMode = activeCat === 'general_set' || activeCat === 'sub_set';
+
+    if (isSubMode) {
+      const subItems = (snap.subscription?.items || snap.hybrid?.items || []).filter(
+        (it: any) => (it.modelName || it.category || '').trim() !== '' || (it.monthlyFee || 0) > 0
+      );
+      if (subItems.length === 0) {
+        notify('메인 계산기에 입력된 구독 품목이 없습니다.');
+        return;
+      }
+      const subSrc = snap.subscription?.items?.length ? snap.subscription : snap.hybrid;
+      const cardObj = AFFILIATE_CARDS.find((c) => c.id === subSrc?.selectedCardId);
+      const tierObj = cardObj?.tiers.find((t) => t.id === subSrc?.selectedCardTierId);
+
+      if (isSetMode) {
+        const mapped = subItems.slice(0, 6).map((it: any, idx: number) => ({
+          id: 'pk_imp_' + idx + '_' + Date.now().toString(36),
+          cat: it.category || '구독 품목',
+          model: (it.modelName || it.modelCode || '').toUpperCase(),
+          customImg: '',
+          cx: 0.5,
+          by: 0.9,
+          scale: 1,
+          baseW: estimateApplianceBaseWidth(`${it.category} ${it.modelName}`),
+          flip: false,
+          z: idx + 1,
+          subPeriod: normalizeStrictSubPeriod(it.period, 60),
+          monthlyFee: Number(it.monthlyFee) || 0,
+        }));
+        setSpec((prev) => ({
+          ...prev,
+          pkg: syncPackageSubAutoFields({
+            ...prev.pkg,
+            saleMode: 'sub',
+            subMonths: `${normalizeStrictSubPeriod(subSrc?.subscriptionPeriod, 60)}개월`,
+            subHiPlusCounts: {
+              hi72: subSrc?.hiPlusCounts?.hi72 || 0,
+              hi90: subSrc?.hiPlusCounts?.hi90 || 0,
+              hi108: subSrc?.hiPlusCounts?.hi108 || 0,
+            },
+            subCardMonthlyDiscount: tierObj ? tierObj.monthlyDiscount : 0,
+            subCardMinSpendWon: tierObj ? tierObj.minSpendAmount : 300000,
+            showCardBenefit: Boolean(tierObj && tierObj.monthlyDiscount > 0),
+            showPreedBenefit:
+              (subSrc?.hiPlusCounts?.hi72 || 0) +
+                (subSrc?.hiPlusCounts?.hi90 || 0) +
+                (subSrc?.hiPlusCounts?.hi108 || 0) >
+              0,
+            items: computeAutoPackageStageLayout(mapped),
+          }),
+        }));
+        notify(`메인 계산기의 구독 품목 ${mapped.length}개와 혜택을 한 번에 불러왔습니다.`);
+      } else {
+        const first = subItems[0];
+        const per = normalizeStrictSubPeriod(first.period, 60);
+        const nextCalc = {
+          ...spec.salesCalc,
+          calcMode: 'sub_single' as const,
+          subPeriod: per,
+          subMonthlyFeeWon: String(first.monthlyFee || ''),
+          subCardId: subSrc?.selectedCardId || spec.salesCalc.subCardId,
+          subCardTierId: subSrc?.selectedCardTierId || spec.salesCalc.subCardTierId,
+          subHiPlusCounts: {
+            hi72: subSrc?.hiPlusCounts?.hi72 || 0,
+            hi90: subSrc?.hiPlusCounts?.hi90 || 0,
+            hi108: subSrc?.hiPlusCounts?.hi108 || 0,
+          },
+        };
+        const res = computeSingleSubscriptionResult({
+          monthlyFeeRaw: nextCalc.subMonthlyFeeWon,
+          period: per,
+          careLabel: nextCalc.subCareLabel,
+          cardId: nextCalc.subCardId,
+          cardTierId: nextCalc.subCardTierId,
+          hiPlusCounts: nextCalc.subHiPlusCounts,
+        });
+        setSpec((prev) => ({
+          ...prev,
+          singleSaleKind: 'sub',
+          salesCalc: nextCalc,
+          single: {
+            ...prev.single,
+            brandCat: first.category || prev.single.brandCat,
+            modelCode: (first.modelName || first.modelCode || prev.single.modelCode || '').toUpperCase(),
+            basePrice: res.finalMonthlyWon < res.baseMonthlyWon ? res.baseMonthlyWon.toLocaleString('ko-KR') : '',
+            finalPrice: res.baseMonthlyWon > 0 ? res.finalMonthlyWon.toLocaleString('ko-KR') : '',
+            benefit: res.autoSubBenefitLine,
+          },
+          dockHand: {
+            ...prev.dockHand,
+            brandCat: first.category || prev.dockHand.brandCat,
+            modelCode: (first.modelName || first.modelCode || prev.dockHand.modelCode || '').toUpperCase(),
+            subMonthlyText: res.finalMonthlyDisplayStr,
+            subPeriodNote: `${per}개월 가전구독 · 무상케어 포함`,
+            cardBenefitNote: res.autoSubBenefitLine,
+          },
+        }));
+        notify('메인 계산기의 구독 모델명·월구독료·혜택을 불러왔습니다.');
+      }
+      return;
+    }
+
+    const genSrc = snap.general?.generalItems?.length ? snap.general : snap.hybrid;
+    const genItems = (genSrc?.generalItems || []).filter(
+      (it: any) => (it.modelName || it.category || '').trim() !== '' || (it.unitPrice || 0) > 0
+    );
+    const totalBaseWon = genItems.reduce((acc: number, x: any) => acc + (Number(x.unitPrice) || 0), 0);
+    if (genItems.length === 0 && totalBaseWon <= 0) {
+      notify('메인 계산기에 입력된 일반 견적 품목이 없습니다.');
+      return;
+    }
+    const baseManStr = formatManwonClean(totalBaseWon / 10000);
+    const instStr = formatManwonClean((genSrc?.instantDiscount || 0) / 10000);
+    const ptStr = formatManwonClean(((genSrc?.earnedPoints || 0) + (genSrc?.pointUsed || 0)) / 10000);
+    const cbStr = formatManwonClean(((genSrc?.manualTierCashback || 0) + (genSrc?.extraCashback || 0)) / 10000);
+    const calcRes = computeGeneralSingleOrSetResult({
+      baseManRaw: baseManStr,
+      instantDiscManRaw: instStr,
+      extraPointManRaw: ptStr,
+      manualCardCashbackManRaw: cbStr,
+      customExtraDiscounts: [],
+      autoTierCashback: false,
+      isSetMode,
+    });
+    const firstGen = genItems[0];
+    const mappedPkg = genItems.slice(0, 6).map((it: any, idx: number) => ({
+      id: 'pk_gen_' + idx + '_' + Date.now().toString(36),
+      cat: it.category || '행사 품목',
+      model: (it.modelName || it.modelCode || '').toUpperCase(),
+      customImg: '',
+      cx: 0.5,
+      by: 0.9,
+      scale: 1,
+      baseW: estimateApplianceBaseWidth(`${it.category} ${it.modelName}`),
+      flip: false,
+      z: idx + 1,
+    }));
+
+    setSpec((prev) => ({
+      ...prev,
+      salesCalc: {
+        ...prev.salesCalc,
+        instantDiscMan: instStr,
+        extraPointMan: ptStr,
+        manualCardCashbackMan: cbStr,
+      },
+      single: {
+        ...prev.single,
+        brandCat: firstGen?.category || prev.single.brandCat,
+        modelCode: (firstGen?.modelName || prev.single.modelCode || '').toUpperCase(),
+        basePrice: calcRes.totalDiscountMan > 0 ? calcRes.baseManStr : '',
+        finalPrice: calcRes.finalManStr || baseManStr,
+        saveOverride: calcRes.saveBadgeStr,
+        benefit: calcRes.autoBenefitLine,
+      },
+      display: {
+        ...prev.display,
+        brandCat: firstGen?.category || prev.display.brandCat,
+        modelCode: (firstGen?.modelName || prev.display.modelCode || '').toUpperCase(),
+        listPrice: calcRes.totalDiscountMan > 0 ? calcRes.baseManStr : '',
+        displayPrice: calcRes.finalManStr || baseManStr,
+        benefit: calcRes.autoBenefitLine,
+      },
+      dockHand: {
+        ...prev.dockHand,
+        brandCat: firstGen?.category || prev.dockHand.brandCat,
+        modelCode: (firstGen?.modelName || prev.dockHand.modelCode || '').toUpperCase(),
+        listPrice: calcRes.totalDiscountMan > 0 ? calcRes.baseManStr : '',
+        salePrice: calcRes.finalManStr || baseManStr,
+        cardBenefitNote: calcRes.autoBenefitLine,
+      },
+      pkg: {
+        ...prev.pkg,
+        saleMode: 'sale',
+        baseTotal: calcRes.totalDiscountMan > 0 ? calcRes.baseManStr : '',
+        finalTotal: calcRes.finalManStr || baseManStr,
+        saveOverride: calcRes.saveBadgeStr,
+        showCardBenefit: Boolean(calcRes.autoBenefitLine),
+        cardBenefitTitle: '적용 혜택 요약',
+        cardBenefitDesc: calcRes.autoBenefitLine,
+        items: isSetMode && mappedPkg.length > 0 ? computeAutoPackageStageLayout(mappedPkg) : prev.pkg.items,
+      },
+    }));
+    notify(`메인 계산기의 일반 품목·금액·할인 혜택을 한 번에 불러왔습니다.`);
+  };
+
   /* ── [A] 비교표 전용 Step 2: 순위별 모델 입력 + AI 비교항목표·스펙·누끼 원클릭 자동 채움 ── */
   if (activeCat === 'compare') {
     const cmp = spec.compare;
@@ -1769,6 +1981,15 @@ export const StorePopWizardStep2: React.FC<StorePopWizardStep2Props> = ({
 
     return (
       <div className="space-y-3">
+        <button
+          type="button"
+          onClick={handleQuickImportMainQuoteStep2}
+          className="w-full py-2.5 px-3 rounded-xl bg-[#EFF6FF] dark:bg-blue-500/15 border border-[#93C5FD] text-[#1B64DA] dark:text-blue-300 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <Zap className="w-3.5 h-3.5" />
+          <span>메인 견적 계산기 품목 · 금액 1클릭 불러오기</span>
+        </button>
+
         {/* 세트 품목 AI 추가 */}
         <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 p-3 space-y-2">
           <div className="flex items-center justify-between">
@@ -2207,6 +2428,15 @@ export const StorePopWizardStep2: React.FC<StorePopWizardStep2Props> = ({
 
   return (
     <div className="space-y-3">
+      <button
+        type="button"
+        onClick={handleQuickImportMainQuoteStep2}
+        className="w-full py-2.5 px-3 rounded-xl bg-[#EFF6FF] dark:bg-blue-500/15 border border-[#93C5FD] text-[#1B64DA] dark:text-blue-300 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+      >
+        <Zap className="w-3.5 h-3.5" />
+        <span>메인 견적 계산기 품목 · 금액 1클릭 불러오기</span>
+      </button>
+
       {/* AI 모델 검색 & 실사 투명 누끼 */}
       <section className="rounded-2xl border border-[#E5E8EB] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 p-3 space-y-2">
         <div className="flex items-center justify-between">

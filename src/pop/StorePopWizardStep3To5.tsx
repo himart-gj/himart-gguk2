@@ -28,6 +28,7 @@ import {
   isFreeformExplainFrame,
 } from './storePopExplainComposer';
 import { StorePopExplainStep2BlockEditor } from './StorePopExplainWizardPanels';
+import { StorePopHybridStep3Panel } from './StorePopHybridWizardPanels';
 import {
   CUTTING_APPLIANCE_ICON_OPTIONS,
   CuttingApplianceIconKind,
@@ -117,6 +118,9 @@ export const StorePopWizardStep3: React.FC<StorePopWizardStep3Props> = ({
   notify,
 }) => {
   const activeCat = resolvePrimaryCategoryForSpec(spec);
+  if (activeCat === 'hybrid_combo') {
+    return <StorePopHybridStep3Panel spec={spec} setSpec={setSpec} notify={notify} />;
+  }
   const sc = spec.salesCalc;
   const isSub = activeCat === 'sub_single' || activeCat === 'sub_set';
   const isSet = activeCat === 'general_set' || activeCat === 'sub_set';
@@ -268,7 +272,7 @@ export const StorePopWizardStep3: React.FC<StorePopWizardStep3Props> = ({
         const mapped = subItems.slice(0, 6).map((it, idx) => ({
           id: 'pk_imp_' + idx + '_' + Date.now().toString(36),
           cat: it.category || '구독 품목',
-          model: it.modelName || it.modelCode || '',
+          model: it.modelName || '',
           customImg: '',
           cx: 0.5,
           by: 0.9,
@@ -304,6 +308,21 @@ export const StorePopWizardStep3: React.FC<StorePopWizardStep3Props> = ({
         notify(`계산기의 구독 세트(${mapped.length}품목) 혜택을 불러왔습니다.`);
       } else {
         const first = subItems[0];
+        const firstCat = (first.category || '').trim();
+        const firstModel = (first.modelName || first.modelCode || '').trim().toUpperCase();
+        setSpec((prev) => ({
+          ...prev,
+          single: {
+            ...prev.single,
+            brandCat: firstCat || prev.single.brandCat,
+            modelCode: firstModel || prev.single.modelCode,
+          },
+          dockHand: {
+            ...prev.dockHand,
+            brandCat: firstCat || prev.dockHand.brandCat,
+            modelCode: firstModel || prev.dockHand.modelCode,
+          },
+        }));
         applySubSinglePatch({
           subPeriod: normalizeStrictSubPeriod(first.period, 60),
           subMonthlyFeeWon: String(first.monthlyFee || ''),
@@ -329,10 +348,51 @@ export const StorePopWizardStep3: React.FC<StorePopWizardStep3Props> = ({
       return;
     }
     const baseManStr = formatManwonClean(totalBaseWon / 10000);
+    const firstGen = genItems[0];
+    const mappedPkgItems = genItems.slice(0, 6).map((it, idx) => ({
+      id: 'pk_gen_' + idx + '_' + Date.now().toString(36),
+      cat: it.category || '행사 품목',
+      model: (it.modelName || '').toUpperCase(),
+      customImg: '',
+      cx: 0.5,
+      by: 0.9,
+      scale: 1,
+      baseW: estimateApplianceBaseWidth(`${it.category} ${it.modelName}`),
+      flip: false,
+      z: idx + 1,
+    }));
     setSpec((prev) => ({
       ...prev,
-      single: { ...prev.single, basePrice: baseManStr, finalPrice: baseManStr },
-      pkg: { ...prev.pkg, baseTotal: baseManStr, finalTotal: baseManStr },
+      single: {
+        ...prev.single,
+        brandCat: firstGen?.category || prev.single.brandCat,
+        modelCode: (firstGen?.modelName || prev.single.modelCode || '').toUpperCase(),
+        basePrice: baseManStr,
+        finalPrice: baseManStr,
+      },
+      display: {
+        ...prev.display,
+        brandCat: firstGen?.category || prev.display.brandCat,
+        modelCode: (firstGen?.modelName || prev.display.modelCode || '').toUpperCase(),
+        listPrice: baseManStr,
+        displayPrice: baseManStr,
+      },
+      dockHand: {
+        ...prev.dockHand,
+        brandCat: firstGen?.category || prev.dockHand.brandCat,
+        modelCode: (firstGen?.modelName || prev.dockHand.modelCode || '').toUpperCase(),
+        listPrice: baseManStr,
+        salePrice: baseManStr,
+      },
+      pkg: {
+        ...prev.pkg,
+        baseTotal: baseManStr,
+        finalTotal: baseManStr,
+        items:
+          isSet && mappedPkgItems.length > 0
+            ? computeAutoPackageStageLayout(mappedPkgItems)
+            : prev.pkg.items,
+      },
     }));
     applyGeneralCalcPatch({
       instantDiscMan: formatManwonClean((snap.general.instantDiscount || 0) / 10000),
@@ -2440,7 +2500,9 @@ export interface StorePopWizardStep5Props {
   onAddCurrentToQueue: () => void;
   onAddCustomSpecToQueue?: (customSpec: StorePopSpec, msg?: string) => void;
   onPrintNow: () => void;
+  onPrintCurrentOnly?: () => void;
   onDownloadPdf: () => void;
+  onDownloadCurrentPdfOnly?: () => void;
   onDownloadPng: () => void;
   onOpenTvFullscreen: () => void;
   onDownloadTvMp4: () => void;
@@ -2457,7 +2519,9 @@ export const StorePopWizardStep5: React.FC<StorePopWizardStep5Props> = ({
   onAddCurrentToQueue,
   onAddCustomSpecToQueue,
   onPrintNow,
+  onPrintCurrentOnly,
   onDownloadPdf,
+  onDownloadCurrentPdfOnly,
   onDownloadPng,
   onOpenTvFullscreen,
   onDownloadTvMp4,
@@ -2962,6 +3026,32 @@ export const StorePopWizardStep5: React.FC<StorePopWizardStep5Props> = ({
           </span>
         </button>
 
+        {queueCount > 0 && (onPrintCurrentOnly || onDownloadCurrentPdfOnly) && (
+          <div className="grid grid-cols-2 gap-1.5">
+            {onPrintCurrentOnly && (
+              <button
+                type="button"
+                onClick={onPrintCurrentOnly}
+                className="py-2 px-2.5 rounded-xl bg-[#FFF1F2] dark:bg-rose-500/15 border border-[#FECDD3] text-[#E60012] dark:text-rose-300 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>현재 화면 1장만 인쇄</span>
+              </button>
+            )}
+            {onDownloadCurrentPdfOnly && (
+              <button
+                type="button"
+                disabled={isExporting}
+                onClick={onDownloadCurrentPdfOnly}
+                className="py-2 px-2.5 rounded-xl bg-[#EFF6FF] dark:bg-blue-500/15 border border-[#93C5FD] text-[#1B64DA] dark:text-blue-300 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>현재 화면 1장만 PDF</span>
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
@@ -2970,7 +3060,7 @@ export const StorePopWizardStep5: React.FC<StorePopWizardStep5Props> = ({
             className="py-2.5 px-3 rounded-xl bg-[#191F28] text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <FileText className="w-3.5 h-3.5 text-[#60A5FA]" />
-            <span>초고화질 PDF</span>
+            <span>{queueCount > 0 ? `전체 통합 PDF (${queueCount}건)` : '초고화질 PDF'}</span>
           </button>
           <button
             type="button"

@@ -50,6 +50,7 @@ export function getWizardStepsForCategory(cat: PopPrimaryCategory): PopWizardSte
       { key: 'paper_output', stepNum: 3, shortTitle: '분할·인쇄', fullTitle: '3단계 · A4/A3 4·6분할 규격 및 인쇄' },
     ];
   }
+
   if (cat === 'explain') {
     return [
       { key: 'type_design_color', stepNum: 1, shortTitle: 'AI조립·색상', fullTitle: '1단계 · AI 황금비율 조립 · 참고사진 분석 · 색상' },
@@ -103,6 +104,10 @@ export function doesCustomTemplateMatchCategory(
   if (cat === 'compare') {
     return ct.tpl === 'compare_best3';
   }
+  if (cat === 'hybrid_combo') {
+    return ct.tpl === 'hybrid_combo';
+  }
+
   if (cat === 'general_set' || cat === 'sub_set') {
     return ct.tpl === 'package';
   }
@@ -224,6 +229,22 @@ export function getDesignsForPrimaryCategory(cat: PopPrimaryCategory): CategoryD
     ];
   }
 
+  if (cat === 'hybrid_combo') {
+    return [
+      // 그룹 1: 동일 모델 일반 vs 구독 양면 비교 (2종 짝수)
+      { id: 'hyb_a', groupLabel: '동일 모델 일반 vs 구독 양면 비교', tpl: 'hybrid_combo', variant: 'A', badge: '듀얼 스플릿 VS', title: '에디토리얼 50 : 50 듀얼 스플릿 쇼카드', desc: '같은 가전의 일시불 최대 혜택가와 월 체감 구독료를 좌우 대칭으로 한눈 비교' },
+      { id: 'hyb_b', groupLabel: '동일 모델 일반 vs 구독 양면 비교', tpl: 'hybrid_combo', variant: 'B', badge: '다크 라운지 골드', title: '다크 플래그십 아틀리에 듀얼 데크', desc: '깊이 있는 다크 스튜디오 무대 위 골드 프레임으로 두 가지 구매 방식을 고급스럽게 제안' },
+
+      // 그룹 2: 단품(일반) + 단품(구독) 1+1 맞춤 결합 (2종 짝수)
+      { id: 'hyb_c', groupLabel: '단품(일반) + 단품(구독) 1+1 결합', tpl: 'hybrid_combo', variant: 'C', badge: '스위스 2열 매트릭스', title: '아키텍처 1+1 페어링 매트릭스 보드', desc: '일반구매 주력 가전과 무상케어 구독 가전을 좌우 독립 헤더와 그리드로 정갈하게 매칭' },
+      { id: 'hyb_d', groupLabel: '단품(일반) + 단품(구독) 1+1 결합', tpl: 'hybrid_combo', variant: 'D', badge: '절취선 트윈 바우처', title: '시그니처 트윈 바우처 영수증 티켓', desc: '상단 1+1 듀얼 쇼룸과 하단 절취선 노치 바우처 티켓으로 결합 혜택을 직관적으로 각인' },
+
+      // 그룹 3: 다품목 일반세트 + 구독세트 혼합 패키지 (2종 짝수)
+      { id: 'hyb_e', groupLabel: '다품목 일반세트 + 구독세트 혼합', tpl: 'hybrid_combo', variant: 'E', badge: '5m 고시인성 빅넘버', title: '원거리 풀컬러 빅넘버 더블 볼트', desc: '멀리서도 일반세트 총액과 구독세트 월 체감가가 즉시 꽂히는 고대비 2단 컬러블록 포스터' },
+      { id: 'hyb_f', groupLabel: '다품목 일반세트 + 구독세트 혼합', tpl: 'hybrid_combo', variant: 'F', badge: '백화점 디프티크 화보', title: '미니멀 갤러리 디프티크 혼합 패키지', desc: '여유로운 여백과 정돈된 품목 리스트로 혼수·입주 하이브리드 풀세트를 품격 있게 연출' },
+    ];
+  }
+
   if (cat === 'compare') {
     return [
       { id: 'cmp_a', groupLabel: '비교표 6대 스타일', tpl: 'compare_best3', variant: 'A', badge: '스타일 1 · 표준', title: '인기 BEST 3 골든 포디움 매트릭스', desc: '1·2·3위 왕관 메달 + 제품 누끼 + 추천 고객 태그 + 5행 스펙표' },
@@ -278,6 +299,17 @@ export interface ManualColorSlotMeta {
  */
 export function getManualColorSlotsForSpec(spec: StorePopSpec): ManualColorSlotMeta[] {
   const cat = resolvePrimaryCategoryForSpec(spec);
+
+  if (cat === 'hybrid_combo') {
+    return [
+      { slot: 'bgColor', label: '① 포스터 전체 바탕 배경색', hint: '쇼카드 전체 베이스 벽면·여백 색상' },
+      { slot: 'cardColor', label: '② 일반 · 구독 카드 무대 배경색', hint: '좌우 비교/결합 카드 안쪽 스테이지 면 색상' },
+      { slot: 'headerColor', label: '③ 일반구매 존 프레임 · 헤더색', hint: '일반구매 존 상단 배너·테두리 및 마스터 앵커 색상' },
+      { slot: 'titleColor', label: '④ 메인 대제목 글씨색', hint: '최상단 핵심 타이틀 텍스트 색상' },
+      { slot: 'priceColor', label: '⑤ 일반구매 최종 혜택가 숫자색', hint: '일반구매 최종 행사가 빅넘버 강조색' },
+      { slot: 'accentColor', label: '⑥ 가전구독 존 & 월 체감가 강조색', hint: '가전구독 존 프레임·배지 및 월 구독료 포인트 색상' },
+    ];
+  }
 
   if (cat === 'cutting') {
     return [
@@ -356,6 +388,8 @@ export function getAllowedFormatsForCategory(
     ];
   } else if (cat === 'explain') {
     ids = ['A4', 'A5_2UP', 'A3', 'A4_LANDSCAPE', 'A3_LANDSCAPE', 'A3_SPLIT_A4_2UP'];
+  } else if (cat === 'hybrid_combo') {
+    ids = ['A4', 'A4_LANDSCAPE', 'A3', 'A3_LANDSCAPE', 'A3_SPLIT_A4_2UP', 'A5_2UP', 'TV_16_9'];
   } else if (cat === 'compare') {
     ids = ['A3_LANDSCAPE', 'A3_SPLIT_A4_2UP', 'A3', 'A4_LANDSCAPE', 'A4', 'TV_16_9'];
   } else if (tpl === 'dock_hand') {
@@ -385,6 +419,115 @@ export interface OrderedTextFieldDescriptor {
  */
 export function getOrderedTextFieldsForSpec(spec: StorePopSpec): OrderedTextFieldDescriptor[] {
   const cat = resolvePrimaryCategoryForSpec(spec);
+
+  if (cat === 'hybrid_combo') {
+    return [
+      {
+        id: 'hyb_kick',
+        sector: 'kicker',
+        label: '① 상단 포인트 배지 (비우면 숨김)',
+        placeholder: '예: 일반구매 vs 가전구독 · 내게 맞는 구매방식 비교',
+        getValue: (s) => s.hybrid.kicker,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, kicker: v } }),
+      },
+      {
+        id: 'hyb_period',
+        sector: 'kicker',
+        label: '② 행사 기간 표기 (비우면 숨김)',
+        placeholder: '예: 12.20 — 12.31 (비워두면 날짜 미표시)',
+        getValue: (s) => s.hybrid.period,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, period: v } }),
+      },
+      {
+        id: 'hyb_head',
+        sector: 'headline',
+        label: '③ 메인 대제목 (비우면 숨김)',
+        placeholder: '예: 일반구매 최대혜택 vs 무상케어 가전구독 한눈 비교',
+        getValue: (s) => s.hybrid.headline,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, headline: v } }),
+      },
+      {
+        id: 'hyb_sub',
+        sector: 'subhead',
+        label: '④ 보조 리드 문구 (비우면 숨김)',
+        placeholder: '예: 일시불 할인과 초기 부담 없는 월 구독 혜택을 동시에 비교해 보세요',
+        getValue: (s) => s.hybrid.subLead,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, subLead: v } }),
+      },
+      {
+        id: 'hyb_gen_zone',
+        sector: 'kicker',
+        label: '⑤-1 일반구매 존 타이틀 배지 (비우면 숨김)',
+        placeholder: '예: OPTION 1 · 일반구매',
+        getValue: (s) => s.hybrid.generalZoneTitle,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, generalZoneTitle: v } }),
+      },
+      {
+        id: 'hyb_gen_plabel',
+        sector: 'priceLabel',
+        label: '⑤-2 일반구매 가격 라벨 (비우면 숨김)',
+        placeholder: '예: 일시불 최대 혜택가',
+        getValue: (s) => s.hybrid.generalPriceLabel,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, generalPriceLabel: v } }),
+      },
+      {
+        id: 'hyb_gen_save',
+        sector: 'benefit',
+        label: '⑤-3 일반구매 할인 스탬프 (비우면 숨김)',
+        placeholder: '예: 총 -45만원 혜택',
+        getValue: (s) => s.hybrid.generalSaveOverride,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, generalSaveOverride: v } }),
+      },
+      {
+        id: 'hyb_gen_ben',
+        sector: 'benefit',
+        label: '⑤-4 일반구매 혜택 요약 줄 (비우면 숨김)',
+        placeholder: '예: 즉시할인 · 캐시백 · L.POINT 적용 기준',
+        getValue: (s) => s.hybrid.generalBenefitLine,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, generalBenefitLine: v } }),
+      },
+      {
+        id: 'hyb_sub_zone',
+        sector: 'kicker',
+        label: '⑥-1 가전구독 존 타이틀 배지 (비우면 숨김)',
+        placeholder: '예: OPTION 2 · 가전구독',
+        getValue: (s) => s.hybrid.subZoneTitle,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, subZoneTitle: v } }),
+      },
+      {
+        id: 'hyb_sub_plabel',
+        sector: 'priceLabel',
+        label: '⑥-2 가전구독 가격 라벨 (비우면 숨김)',
+        placeholder: '예: 월 체감 구독료',
+        getValue: (s) => s.hybrid.subPriceLabel,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, subPriceLabel: v } }),
+      },
+      {
+        id: 'hyb_sub_ben',
+        sector: 'benefit',
+        label: '⑥-3 가전구독 혜택 요약 줄 (비우면 숨김)',
+        placeholder: '예: 60개월 구독 · 무상 A/S · 정기케어 포함',
+        getValue: (s) => s.hybrid.subBenefitLine,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, subBenefitLine: v } }),
+      },
+      {
+        id: 'hyb_comb_note',
+        sector: 'benefit',
+        label: '⑦ 하단 통합 결합 콜아웃 (비우면 숨김)',
+        placeholder: '예: 일시불 혜택과 월 구독을 결합해 초기 목돈 부담을 절반으로 낮추세요!',
+        getValue: (s) => s.hybrid.combinedSummaryNote,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, combinedSummaryNote: v } }),
+      },
+      {
+        id: 'hyb_cond',
+        sector: 'footer',
+        label: '⑧ 하단 유의·안내 멘트 (비우면 숨김)',
+        placeholder: '예: 제휴카드 전월 실적 및 약정 조건 충족 기준 매장 상담 안내',
+        getValue: (s) => s.hybrid.condNote,
+        setValue: (s, v) => ({ ...s, hybrid: { ...s.hybrid, condNote: v } }),
+      },
+    ];
+  }
 
   if (cat === 'compare') {
     return [

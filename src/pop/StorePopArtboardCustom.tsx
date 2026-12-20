@@ -168,13 +168,16 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
 
   const tpl = spec.tpl;
   const isPkg = tpl === 'package';
+  const isHyb = tpl === 'hybrid_combo';
   const isDisp = tpl === 'display';
   const isDock = tpl === 'dock_hand';
   const isSubSingle = !isPkg && !isDisp && spec.singleSaleKind === 'sub';
   const isSubPkg = isPkg && spec.pkg.saleMode === 'sub';
   const isSub = isSubSingle || isSubPkg;
 
-  const kickerVal = isPkg
+  const kickerVal = isHyb
+    ? spec.hybrid.kicker
+    : isPkg
     ? spec.pkg.subKicker
     : isDisp
     ? spec.display.badgeText
@@ -185,7 +188,9 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
   const kickerField = isPkg ? 'subKicker' : isDisp ? 'badgeText' : isDock ? 'topTargetKicker' : 'kicker';
 
   const dockHasFeature = isMeaningfulPopValue(spec.dockHand.featureOneLine);
-  const headlineVal = isPkg
+  const headlineVal = isHyb
+    ? spec.hybrid.headline
+    : isPkg
     ? spec.pkg.title
     : isDisp
     ? spec.display.headline
@@ -212,7 +217,9 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
   const baseField = isPkg ? 'baseTotal' : isDisp || isDock ? 'listPrice' : 'basePrice';
 
   const dockUseSubField = isDock && isSubSingle && isMeaningfulPopValue(spec.dockHand.subMonthlyText);
-  const rawFinal = isPkg
+  const rawFinal = isHyb
+    ? spec.hybrid.generalFinalTotalMan
+    : isPkg
     ? spec.pkg.finalTotal
     : isDisp
     ? spec.display.showExtraCard && spec.display.extraCardPrice
@@ -234,7 +241,16 @@ export const StorePopArtboardCustom: React.FC<StorePopArtboardCustomProps> = ({
       : 'salePrice'
     : 'finalPrice';
 
-  const benefitVal = isPkg
+  const benefitVal = isHyb
+    ? [
+        spec.hybrid.subFinalMonthlyWon > 0
+          ? `구독 월 ${spec.hybrid.subFinalMonthlyWon.toLocaleString('ko-KR')}원`
+          : '',
+        spec.hybrid.combinedSummaryNote || spec.hybrid.generalBenefitLine || spec.hybrid.subBenefitLine,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : isPkg
     ? [
         spec.pkg.showCardBenefit && isMeaningfulPopValue(spec.pkg.cardBenefitDesc)
           ? `${spec.pkg.cardBenefitTitle}: ${spec.pkg.cardBenefitDesc}`

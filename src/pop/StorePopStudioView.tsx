@@ -43,6 +43,7 @@ CUTTING_LAYER_LABELS,
 CuttingLayerKey,
 CuttingLayerOffset,
 CuttingLayerZAction,
+CuttingSheetGridKind,
 Isp30CornerPreset,
 resetCuttingBadgeTransform,
 resolveCuttingBadgeMetrics,
@@ -69,6 +70,7 @@ import StorePopHubLauncher from './StorePopHubLauncher';
 import { EditableSpecSection } from './StorePopVectorParts';
 import { fetchModelCutoutWithAi } from './storePopAiCutout';
 import StorePopArtboard, { getArtboardNaturalDimensions } from './StorePopArtboard';
+import { recalculateHybridComboTotals } from './storePopHybridConfig';
 import {
   applyInlineEditToExplainBlocks,
   createInitialExplainModularBlocks,
@@ -171,7 +173,8 @@ raw === 'display' ||
 raw === 'dock_hand' ||
 raw === 'compare_best3' ||
 raw === 'edge_cutting' ||
-raw === 'solution_exp'
+raw === 'solution_exp' ||
+raw === 'hybrid_combo'
 ) {
 return raw;
 }
@@ -239,6 +242,7 @@ dockHandVariant: normalizeVariant(parsed.dockHandVariant),
 compareVariant: normalizeVariant(parsed.compareVariant),
 cuttingVariant: normalizeVariant(parsed.cuttingVariant),
 solutionVariant: normalizeVariant(parsed.solutionVariant),
+hybridVariant: normalizeVariant(parsed.hybridVariant),
 colorConfig: { ...fallback.colorConfig, ...(parsed.colorConfig || {}) },
 typoConfig: { ...fallback.typoConfig, ...(parsed.typoConfig || {}) },
 salesCalc: { ...fallback.salesCalc, ...(parsed.salesCalc || {}) },
@@ -283,6 +287,13 @@ modularBlocks: Array.isArray(parsed.solution?.modularBlocks)
 ? sanitizeExplainModularBlocks(parsed.solution.modularBlocks)
 : fallback.solution.modularBlocks,
 },
+hybrid: recalculateHybridComboTotals({
+hybrid: {
+...fallback.hybrid,
+...(parsed.hybrid || {}),
+items: Array.isArray(parsed.hybrid?.items) ? parsed.hybrid.items : fallback.hybrid.items,
+},
+}),
 pkg: syncPackageSubAutoFields({
 ...fallback.pkg,
 ...(parsed.pkg || {}),
@@ -366,6 +377,7 @@ const [selectedFreeTextId, setSelectedFreeTextId] = useState<string | null>(null
 const [selectedCuttingTarget, setSelectedCuttingTarget] =
   useState<SelectedCuttingLayerTarget | null>({ badgeIndex: 0, layer: 'main' });
 const [queue, setQueue] = useState<StorePopSpec[]>(() => loadSavedQueue());
+const [editingQueueId, setEditingQueueId] = useState<string | null>(null);
 const [excelCatalog, setExcelCatalog] = useState<DisplayCatalogEntry[]>(() =>
 loadSavedExcelCatalog()
 );
@@ -595,6 +607,7 @@ dock_hand: [],
 compare_best3: [],
 edge_cutting: [],
 solution_exp: [],
+hybrid_combo: [],
 };
 saveHiddenBuiltinVariants(emptyHidden);
 setHiddenVariants(emptyHidden);
@@ -667,7 +680,7 @@ const availH = Math.max(360, window.innerHeight - 195);
 const { boardW: natW, boardH: natH } = getArtboardNaturalDimensions(spec);
 const sc = Math.min(0.86, availW / natW, availH / natH);
 setPreviewScale(Number(Math.max(0.22, sc).toFixed(4)));
-}, [spec.fmt, spec.tpl, spec.compareVariant, isHubOpen]);
+}, [spec.fmt, spec.tpl, spec.compareVariant, spec.hybridVariant, isHubOpen]);
 useEffect(() => {
 recalcScale();
 const ro =
@@ -692,6 +705,19 @@ e.preventDefault();
 try {
 const cut = await cutoutUploadedFile(file);
 setSpec((prev) => {
+if (prev.tpl === 'hybrid_combo') {
+const firstIdx = prev.hybrid.items.findIndex((it) => !it.customImg);
+const targetIdx = firstIdx >= 0 ? firstIdx : 0;
+return {
+...prev,
+hybrid: {
+...prev.hybrid,
+items: prev.hybrid.items.map((it, idx) =>
+idx === targetIdx ? { ...it, customImg: cut.dataUrl } : it
+),
+},
+};
+}
 if (prev.tpl === 'display') {
 return { ...prev, display: { ...prev.display, customImg: cut.dataUrl } };
 }
@@ -782,11 +808,35 @@ spec.single.specs,
 spec.display.badgeText,
 spec.display.headline,
 spec.display.benefit,
+spec.dockHand.featureOneLine,
+spec.dockHand.cardBenefitNote,
+spec.dockHand.subPeriodNote,
+spec.dockHand.topTargetKicker,
+spec.dockHand.tileKeyword,
+spec.dockHand.twoLineSubHeadline,
+spec.dockHand.handSubNotice,
 spec.pkg.title,
 spec.pkg.subKicker,
 spec.pkg.cardBenefitDesc,
 spec.pkg.preedBenefitDesc,
 spec.pkg.condNote,
+spec.hybrid.kicker,
+spec.hybrid.headline,
+spec.hybrid.subLead,
+spec.hybrid.generalBenefitLine,
+spec.hybrid.subBenefitLine,
+spec.hybrid.combinedSummaryNote,
+spec.hybrid.condNote,
+spec.compare.boardTitle,
+spec.compare.boardSubtitle,
+spec.compare.bottomNotice,
+...(spec.compare.models || []).flatMap((m) => [m.recommendTarget, m.recommendReason, m.summaryChips]),
+...(spec.cutting.badges || []).flatMap((b) => [b.topKicker, b.categoryLabel, b.mainTitle, b.subCopy]),
+spec.solution.topKicker,
+spec.solution.mainHeadline,
+spec.solution.subLead,
+spec.solution.actionCallout,
+...(spec.freeTextBoxes || []).map((b) => b.text),
 ];
 for (const txt of pool) {
 for (const rule of FORBIDDEN_POP_RULES) {
@@ -821,6 +871,16 @@ badgeText: sanitize(prev.display.badgeText),
 headline: sanitize(prev.display.headline),
 benefit: sanitize(prev.display.benefit),
 },
+dockHand: {
+...prev.dockHand,
+featureOneLine: sanitize(prev.dockHand.featureOneLine),
+cardBenefitNote: sanitize(prev.dockHand.cardBenefitNote),
+subPeriodNote: sanitize(prev.dockHand.subPeriodNote),
+topTargetKicker: sanitize(prev.dockHand.topTargetKicker),
+tileKeyword: sanitize(prev.dockHand.tileKeyword),
+twoLineSubHeadline: sanitize(prev.dockHand.twoLineSubHeadline),
+handSubNotice: sanitize(prev.dockHand.handSubNotice),
+},
 pkg: {
 ...prev.pkg,
 title: sanitize(prev.pkg.title),
@@ -829,8 +889,51 @@ cardBenefitDesc: sanitize(prev.pkg.cardBenefitDesc),
 preedBenefitDesc: sanitize(prev.pkg.preedBenefitDesc),
 condNote: sanitize(prev.pkg.condNote),
 },
+hybrid: {
+...prev.hybrid,
+kicker: sanitize(prev.hybrid.kicker),
+headline: sanitize(prev.hybrid.headline),
+subLead: sanitize(prev.hybrid.subLead),
+generalBenefitLine: sanitize(prev.hybrid.generalBenefitLine),
+subBenefitLine: sanitize(prev.hybrid.subBenefitLine),
+combinedSummaryNote: sanitize(prev.hybrid.combinedSummaryNote),
+condNote: sanitize(prev.hybrid.condNote),
+},
+compare: {
+...prev.compare,
+boardTitle: sanitize(prev.compare.boardTitle),
+boardSubtitle: sanitize(prev.compare.boardSubtitle),
+bottomNotice: sanitize(prev.compare.bottomNotice),
+models: prev.compare.models.map((m) => ({
+...m,
+recommendTarget: sanitize(m.recommendTarget),
+recommendReason: sanitize(m.recommendReason),
+summaryChips: sanitize(m.summaryChips),
+})),
+},
+cutting: {
+...prev.cutting,
+badges: prev.cutting.badges.map((b) => ({
+...b,
+topKicker: sanitize(b.topKicker),
+categoryLabel: sanitize(b.categoryLabel),
+mainTitle: sanitize(b.mainTitle),
+subCopy: sanitize(b.subCopy),
+})) as typeof prev.cutting.badges,
+},
+solution: {
+...prev.solution,
+topKicker: sanitize(prev.solution.topKicker),
+mainHeadline: sanitize(prev.solution.mainHeadline),
+subLead: sanitize(prev.solution.subLead),
+actionCallout: sanitize(prev.solution.actionCallout),
+},
+freeTextBoxes: (prev.freeTextBoxes || []).map((b) => ({
+...b,
+text: sanitize(b.text),
+})),
 }));
-notify('금지 표현을 표준 문구로 일괄 교정했습니다.');
+notify('모든 POP 템플릿과 자유 텍스트의 금지 표현을 표준 문구로 일괄 교정했습니다.');
 };
 const searchHits = useMemo(() => {
 const q = modelQuery.trim().toUpperCase();
@@ -1416,6 +1519,29 @@ subMonthlyText: '',
 customImg: '',
 })),
 },
+hybrid: recalculateHybridComboTotals({
+hybrid: {
+...clean.hybrid,
+mode: prev.hybrid.mode,
+kicker: prev.hybrid.kicker,
+period: prev.hybrid.period,
+headline: prev.hybrid.headline,
+subLead: prev.hybrid.subLead,
+generalZoneTitle: prev.hybrid.generalZoneTitle,
+subZoneTitle: prev.hybrid.subZoneTitle,
+items: prev.hybrid.items.map((it) => ({
+...it,
+cat: '',
+model: '',
+specs: '',
+customImg: '',
+basePriceMan: '',
+finalPriceMan: '',
+baseMonthlyWon: 0,
+finalMonthlyWon: 0,
+})),
+},
+}),
 pkg: syncPackageSubAutoFields({
 ...clean.pkg,
 saleMode: prev.pkg.saleMode,
@@ -1565,14 +1691,26 @@ const exportStudioPdf = async (useQueue = false) => {
 const list = buildPrintTargetSpecs(useQueue, true);
 setIsExporting(true);
 try {
+const resolveExportSpecLabel = (s: StorePopSpec): string =>
+(s.tpl === 'hybrid_combo'
+? s.hybrid.items?.[0]?.model || s.hybrid.headline
+: s.tpl === 'package'
+? s.pkg.title
+: s.tpl === 'compare_best3'
+? s.compare.boardTitle
+: s.tpl === 'edge_cutting'
+? s.cutting.badges?.[0]?.mainTitle || '커팅시트'
+: s.tpl === 'solution_exp'
+? s.solution.mainHeadline
+: s.tpl === 'dock_hand'
+? s.dockHand.modelCode || s.dockHand.tileKeyword
+: s.tpl === 'display'
+? s.display.modelCode
+: s.single.modelCode || s.single.headline) || '양식';
 const label =
 useQueue && queue.length >= 1
-          ? `보관함통합_${queue.length}건`
-: (spec.tpl === 'package'
-? spec.pkg.title
-: spec.tpl === 'display'
-? spec.display.modelCode
-: spec.single.modelCode) || '양식';
+? `보관함통합_${queue.length}건`
+: resolveExportSpecLabel(spec);
 if (spec.fmt === 'TV_16_9') {
 const tvPageW = 338.67;
 const tvPageH = 190.5;
@@ -1685,12 +1823,18 @@ const exportSinglePng = async () => {
         },
       });
       const label =
-        (pageSpec.tpl === 'package'
+        (pageSpec.tpl === 'hybrid_combo'
+          ? pageSpec.hybrid.items?.[0]?.model || pageSpec.hybrid.headline
+          : pageSpec.tpl === 'package'
           ? pageSpec.pkg.title
+          : pageSpec.tpl === 'compare_best3'
+          ? pageSpec.compare.boardTitle
           : pageSpec.tpl === 'solution_exp'
           ? pageSpec.solution.mainHeadline
           : pageSpec.tpl === 'edge_cutting'
           ? pageSpec.cutting.badges?.[0]?.mainTitle || '커팅시트'
+          : pageSpec.tpl === 'dock_hand'
+          ? pageSpec.dockHand.modelCode || pageSpec.dockHand.tileKeyword
           : pageSpec.tpl === 'display'
           ? pageSpec.display.modelCode
           : pageSpec.single.modelCode) || '양식';
@@ -2407,12 +2551,23 @@ className="inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-white dark:bg
 <FileText className="w-3.5 h-3.5 shrink-0 text-[#1B64DA] dark:text-blue-400" />
                 <span>{hasSavedQueue ? `PDF (${queue.length})` : 'PDF'}</span>
 </button>
+{hasSavedQueue && (
+<button
+type="button"
+onClick={() => void triggerNativePrint(false)}
+title={`보관함과 별개로 현재 화면의 시안 1장만 ${activeFmtShort} 규격으로 즉시 인쇄합니다`}
+className="hidden md:inline-flex items-center gap-1 h-8 px-2.5 rounded-xl bg-[#FFF1F2] dark:bg-rose-500/15 border border-[#FECDD3] dark:border-rose-500/40 text-[#E60012] dark:text-rose-300 text-xs font-black hover:bg-rose-100 cursor-pointer whitespace-nowrap"
+>
+<Printer className="w-3.5 h-3.5 shrink-0" />
+<span>현재 1장 ({activeFmtShort})</span>
+</button>
+)}
 <button
 type="button"
 onClick={() => void triggerNativePrint(hasSavedQueue)}
 title={
 hasSavedQueue
-                    ? `보관함에 저장된 ${queue.length}건 전체를 ${activeFmtShort} 규격으로 한 번에 인쇄합니다`
+                    ? `보관함에 저장된 ${queue.length}건 전체를 각 용지 규격대로 한 번에 인쇄합니다`
                     : `현재 시안을 ${activeFmtShort} 규격으로 인쇄합니다`
 }
 className="inline-flex items-center gap-1 h-8 px-2.5 sm:px-3 rounded-xl bg-[#E60012] hover:bg-[#C8000F] text-white text-xs font-black shadow-xs cursor-pointer whitespace-nowrap"
@@ -2677,7 +2832,9 @@ notify('보관함에 현재 POP를 담았습니다.');
 }}
 onAddSpecToQueue={handleAddCustomSpecToQueue}
 onPrintNow={() => void triggerNativePrint(hasSavedQueue)}
+onPrintCurrentOnly={() => void triggerNativePrint(false)}
 onDownloadPdf={() => void exportStudioPdf(hasSavedQueue)}
+onDownloadCurrentPdfOnly={() => void exportStudioPdf(false)}
 onDownloadPng={() => void exportSinglePng()}
 onOpenTvFullscreen={() => setIsTvOpen(true)}
 onDownloadTvMp4={() => void handleExportTvMotionMp4(true)}
@@ -2722,6 +2879,58 @@ className="sticky h-14 flex items-center justify-center"
 style={{ top: 'calc(var(--app-header-h, 0px) + 49px)' }}
 className="min-[600px]:sticky self-start flex flex-col min-w-0"
 >
+{(() => {
+const allowedQuickFmts = getAllowedFormatsForCategory(activePrimaryCat, spec.tpl);
+return (
+<div className="bg-white/90 dark:bg-[#131C2E]/90 backdrop-blur-xs border-b border-[#D1D6DB] dark:border-slate-800 px-3 py-1.5 flex items-center justify-between gap-2 flex-wrap text-[11px]">
+<div className="flex items-center gap-1.5 min-w-0">
+<span className="px-2 py-0.5 rounded-md bg-[#191F28] dark:bg-blue-600 text-white font-black shrink-0">
+{activeCatMeta.shortLabel}
+</span>
+<span className="font-extrabold text-[#4E5968] dark:text-slate-300 truncate">
+출력 규격: <b className="text-[#E60012] dark:text-amber-300">{activeFmtShort}</b> ({natW}×{natH})
+</span>
+</div>
+<div className="flex items-center gap-1 flex-wrap">
+{allowedQuickFmts.map((f) => {
+const isCurFmt = spec.fmt === f.id;
+return (
+<button
+key={f.id}
+type="button"
+onClick={() => {
+setSpec((prev) => {
+const nextGrid: CuttingSheetGridKind =
+f.id === 'CUTTING_A4_1UP' || f.id === 'CUTTING_A3_1UP' || f.id === 'CUTTING_A3_SPLIT_A4_2UP'
+? '1up'
+: f.id === 'CUTTING_A4_2UP' || f.id === 'CUTTING_A3_2UP'
+? '2up'
+: f.id === 'CUTTING_A4_4UP' || f.id === 'CUTTING_A3_4UP'
+? '4up'
+: f.id === 'CUTTING_A4_6UP' || f.id === 'CUTTING_A3_6UP'
+? '6up'
+: prev.cutting.sheetGrid;
+return {
+...prev,
+fmt: f.id,
+cutting: { ...prev.cutting, sheetGrid: nextGrid },
+};
+});
+}}
+className={`px-2 py-0.5 rounded-lg text-[10.5px] font-black border transition cursor-pointer ${
+isCurFmt
+? 'bg-[#E60012] text-white border-[#E60012]'
+: 'bg-[#F8FAFC] dark:bg-slate-800 text-[#4E5968] dark:text-slate-300 border-[#D1D6DB] dark:border-slate-700 hover:border-[#191F28]'
+}`}
+>
+{f.shortLabel}
+</button>
+);
+})}
+</div>
+</div>
+);
+})()}
 {spec.tpl === 'package' && (
 <div className="bg-[#191F28] text-white px-3.5 py-2 flex items-center justify-between gap-2 flex-wrap text-xs">
 <span className="font-bold text-slate-200">
@@ -3101,21 +3310,36 @@ className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover
     </>
   );
 })()}
-<div className="bg-white dark:bg-[#131C2E] border-t border-[#D1D6DB] dark:border-slate-800 px-3.5 py-2.5 flex items-center gap-2.5 flex-wrap">
+<div className="bg-white dark:bg-[#131C2E] border-t border-[#D1D6DB] dark:border-slate-800 px-3.5 py-2.5 flex items-center gap-2 flex-wrap">
+{editingQueueId && queue.some((q) => q.id === editingQueueId) && (
+<button
+type="button"
+onClick={() => {
+const updated: StorePopSpec = JSON.parse(JSON.stringify(spec));
+updated.id = editingQueueId;
+setQueue((prev) => prev.map((q) => (q.id === editingQueueId ? updated : q)));
+notify('선택된 보관함 시안에 수정 내용을 덮어써서 업데이트했습니다.');
+}}
+className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] text-white text-xs font-black cursor-pointer shrink-0 shadow-2xs"
+>
+<span>✓ 선택 시안 덮어쓰기</span>
+</button>
+)}
 <button
 type="button"
 onClick={() => {
 const clone: StorePopSpec = JSON.parse(JSON.stringify(spec));
 clone.id = 'q_' + Date.now().toString(36);
 setQueue((prev) => [...prev, clone]);
+setEditingQueueId(clone.id);
 notify(
-'보관함에 시안을 담았습니다. 상단 [인쇄] · [PDF] 클릭 시 보관함 전체가 한 번에 출력됩니다.'
+'보관함에 새 시안을 담았습니다. 상단 [전체 인쇄] · [PDF] 클릭 시 보관함 전체가 출력되며, [현재 1장]으로 단독 출력도 가능합니다.'
 );
 }}
 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#191F28] text-white text-xs font-extrabold cursor-pointer shrink-0"
 >
 <Plus className="w-3.5 h-3.5" />
-<span>보관함 시안 담기 ({queue.length})</span>
+<span>{editingQueueId && queue.some((q) => q.id === editingQueueId) ? `새로 추가 (${queue.length})` : `보관함 시안 담기 (${queue.length})`}</span>
 </button>
 <div className="flex items-center gap-1.5 flex-wrap flex-1 min-w-0">
 {queue.length === 0 ? (
@@ -3127,8 +3351,12 @@ className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#191F28] 
 {queue.map((qItem, idx) => {
 const vCode = getActiveVariantForSpec(qItem);
 const vShort = vCode.startsWith('custom_') ? '커스텀' : vCode;
+const qFmtLabel = STORE_POP_FORMAT_OPTIONS.find((f) => f.id === qItem.fmt)?.shortLabel || qItem.fmt;
+const isEditingThis = Boolean(qItem.id && qItem.id === editingQueueId);
 const title =
-qItem.tpl === 'dock_hand'
+qItem.tpl === 'hybrid_combo'
+                          ? `[일반+구독·${vShort}] ${qItem.hybrid?.items?.[0]?.model || qItem.hybrid?.headline || '듀얼'}`
+: qItem.tpl === 'dock_hand'
                           ? `[도크·${vShort}] ${qItem.dockHand?.modelCode || qItem.dockHand?.tileKeyword || '특가'}`
 : qItem.tpl === 'compare_best3'
                           ? `[비교·${vShort}] ${qItem.compare?.boardTitle || 'BEST 3'}`
@@ -3146,18 +3374,31 @@ qItem.tpl === 'dock_hand'
 return (
 <div
 key={qItem.id || idx}
-className="inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-[#F2F4F6] dark:bg-slate-800 border border-[#D1D6DB] dark:border-slate-700 text-[11.5px] font-bold"
+className={`inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full border text-[11.5px] font-bold transition ${
+isEditingThis
+? 'bg-[#EFF6FF] dark:bg-blue-950/60 border-[#1B64DA] text-[#1E3A8A] dark:text-blue-200 ring-1 ring-[#1B64DA]'
+: 'bg-[#F2F4F6] dark:bg-slate-800 border-[#D1D6DB] dark:border-slate-700'
+}`}
 >
 <button
 type="button"
-onClick={() => setSpec(JSON.parse(JSON.stringify(qItem)))}
-className="truncate max-w-[160px] cursor-pointer"
+onClick={() => {
+setSpec(JSON.parse(JSON.stringify(qItem)));
+setEditingQueueId(qItem.id || null);
+}}
+className="truncate max-w-[165px] cursor-pointer inline-flex items-center gap-1"
 >
-{idx + 1}. {title}
+<span>{idx + 1}. {title}</span>
 </button>
+<span className="px-1.5 py-0.2 rounded bg-white/90 dark:bg-slate-900 border border-[#CBD5E1] dark:border-slate-700 text-[9.5px] font-black text-[#4E5968] dark:text-slate-300 shrink-0">
+{qFmtLabel}
+</span>
 <button
 type="button"
-onClick={() => setQueue((prev) => prev.filter((_, i) => i !== idx))}
+onClick={() => {
+if (qItem.id && qItem.id === editingQueueId) setEditingQueueId(null);
+setQueue((prev) => prev.filter((_, i) => i !== idx));
+}}
 aria-label="보관함에서 제거"
 className="text-[#6B7684] hover:text-[#E60012] cursor-pointer"
 >
@@ -3171,6 +3412,7 @@ className="text-[#6B7684] hover:text-[#E60012] cursor-pointer"
 type="button"
 onClick={() => {
 setQueue([]);
+setEditingQueueId(null);
 notify('보관함 목록을 모두 비웠습니다.');
 }}
 className="px-2 py-1 rounded-full text-[11px] font-extrabold text-[#6B7684] hover:text-[#E60012] cursor-pointer"

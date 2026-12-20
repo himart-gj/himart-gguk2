@@ -26,6 +26,7 @@ export type PopPrimaryCategory =
   | 'sub_single'
   | 'general_set'
   | 'sub_set'
+  | 'hybrid_combo'
   | 'compare'
   | 'cutting'
   | 'explain';
@@ -69,6 +70,14 @@ export const POP_PRIMARY_CATEGORIES: readonly PopPrimaryCategoryMeta[] = [
     shortLabel: '구독 세트',
     title: '구독 다품목 세트 (36·60개월 맞춤 & +0원 결합)',
     desc: '품목별 36·60개월 구독 조합 + 제휴카드 + Hi구독플러스 + 소형가전 0원 결합 패키지 POP',
+    hasBenefitCalcStep: true,
+    allowsTvVideoOutput: true,
+  },
+  {
+    id: 'hybrid_combo',
+    shortLabel: '일반+구독',
+    title: '일반구매 + 구독구매 동시 연출 (양면비교 · 1+1 · 혼합세트)',
+    desc: '한 모델 일반 vs 구독 병기, 단품(일반)+단품(구독) 1+1 결합, 다품목 일반세트+구독세트 혼합 POP',
     hasBenefitCalcStep: true,
     allowsTvVideoOutput: true,
   },

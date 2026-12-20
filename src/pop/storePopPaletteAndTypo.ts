@@ -1806,6 +1806,21 @@ function extractContextSignals(ctx: DesignerColorContextInput): {
   } else if (tpl === 'package') {
     tags.add('set');
     contextLabel = '다품목 쇼룸 패키지';
+  } else if (tpl === 'hybrid_combo') {
+    if (v === 'B') {
+      tags.add('dark_stage');
+      tags.add('vip');
+      contextLabel = '다크 듀얼 라운지 시안';
+    } else if (v === 'D' || v === 'E') {
+      tags.add('promo');
+      tags.add('festa');
+      contextLabel = '일반+구독 빅넘버 바우처';
+    } else {
+      tags.add('editorial');
+      tags.add('objet');
+      tags.add('sub');
+      contextLabel = '일반+구독 듀얼 에디토리얼';
+    }
   }
 
   if (ctx.category === 'sub_single' || ctx.category === 'sub_set') {

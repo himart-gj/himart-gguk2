@@ -59,6 +59,12 @@ function collectProductContextFromSpec(spec: StorePopSpec, cat: PopPrimaryCatego
       .join(' ')
       .trim();
   }
+  if (cat === 'hybrid_combo') {
+    return `${spec.hybrid.headline} ${spec.hybrid.kicker} ${spec.hybrid.items
+      .map((i) => `${i.cat} ${i.model}`)
+      .join(' ')}`.trim();
+  }
+
   if (cat === 'general_set' || cat === 'sub_set') {
     return `${spec.pkg.title} ${spec.pkg.subKicker} ${spec.pkg.items
       .map((i) => `${i.cat} ${i.model}`)
@@ -738,6 +744,10 @@ export async function generateAiCopyForActivePop(
               .join(', ')}`
           : cat === 'cutting'
           ? `커팅 POP 품목: ${spec.cutting.badges[0]?.categoryLabel || '인기가전'}, 문구: ${spec.cutting.badges[0]?.mainTitle || '판매 1위'}`
+          : cat === 'hybrid_combo'
+          ? `일반+구독 동시 연출(${spec.hybrid.mode}): ${spec.hybrid.items
+              .map((it) => `${it.purchaseType === 'sub' ? '[구독]' : '[일반]'} ${it.cat} ${it.model}`)
+              .join(' + ')}, 일반가: ${spec.hybrid.generalFinalTotalMan}만원, 구독월체감가: ${spec.hybrid.subFinalMonthlyWon}원`
           : cat === 'general_set' || cat === 'sub_set'
           ? `세트 구성(${cat === 'sub_set' ? `${spec.pkg.subMonths} 구독` : '일시불 세트'}): ${spec.pkg.items
               .map((it) => `${it.cat} ${it.model}`)
@@ -796,7 +806,9 @@ export async function generateAiCopyForActivePop(
   }
 
   const productTitle =
-    (cat === 'general_set' || cat === 'sub_set'
+    (cat === 'hybrid_combo'
+      ? spec.hybrid.items.map((i) => i.cat).filter(Boolean).slice(0, 2).join(' + ')
+      : cat === 'general_set' || cat === 'sub_set'
       ? spec.pkg.items.map((i) => i.cat).filter(Boolean).slice(0, 2).join(' + ')
       : spec.tpl === 'dock_hand'
       ? spec.dockHand.brandCat || spec.single.brandCat
@@ -813,6 +825,23 @@ export async function generateAiCopyForActivePop(
           tileKeyword: '구독특가',
           specChips: `${spec.salesCalc.subPeriod}개월 약정, 무상 A/S 연장, 전문 케어 포함`,
           footerNote: '제휴카드 전월 실적 및 구독 약정 조건 충족 기준 안내',
+        }
+      : cat === 'hybrid_combo'
+      ? {
+          kicker:
+            spec.hybrid.mode === 'single_vs_sub'
+              ? `${branch} 일반구매 vs 가전구독 한눈 비교`
+              : `${branch} 일반구매 + 가전구독 스마트 결합`,
+          stockBadge: '유리한 구매방식 맞춤 설계',
+          headline:
+            spec.hybrid.mode === 'single_vs_sub'
+              ? `${productTitle} 일반 vs 구독 한눈에 비교!`
+              : `${productTitle} 일반특가 + 월 구독 동시 결합`,
+          subhead: '일시불 최대 할인과 초기 부담 없는 무상케어 구독을 한 번에 비교·설계하세요',
+          priceLabel: '최대 혜택 구매가',
+          tileKeyword: '맞춤설계',
+          specChips: '일시불 최대할인, 36·60개월 구독, 무상 A/S 케어',
+          footerNote: '제휴카드 전월 실적 및 구매·구독 조건 충족 기준 매장 상담 안내',
         }
       : cat === 'sub_set'
       ? {
@@ -880,6 +909,21 @@ function applyGeneratedCopyPatch(
   patch: GeneratedPopCopyBundle
 ): StorePopSpec {
   const branch = spec.store.branchName || '경기광주점';
+
+  if (cat === 'hybrid_combo') {
+    return {
+      ...spec,
+      hybrid: {
+        ...spec.hybrid,
+        kicker: patch.kicker || spec.hybrid.kicker,
+        headline: patch.headline || spec.hybrid.headline,
+        subLead: patch.subhead || spec.hybrid.subLead,
+        generalPriceLabel: patch.priceLabel || spec.hybrid.generalPriceLabel || '최대 혜택 구매가',
+        subPriceLabel: spec.hybrid.subPriceLabel || '월 체감 구독료',
+        condNote: patch.footerNote ?? spec.hybrid.condNote,
+      },
+    };
+  }
 
   if (cat === 'compare') {
     return {
