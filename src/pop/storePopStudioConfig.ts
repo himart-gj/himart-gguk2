@@ -23,6 +23,12 @@ import {
   PopTypoConfig,
 } from './storePopPaletteAndTypo';
 import {
+  applyHybridModePresetLabels,
+  createDefaultHybridComboFields,
+  createDefaultHybridComboItem,
+  HybridComboPopFields,
+} from './storePopHybridConfig';
+import {
   createDefaultPopSalesCalcHelper,
   PopSalesCalcHelperState,
 } from './storePopSalesCalcEngine';
@@ -31,6 +37,7 @@ export type StorePopMasterKind =
   | 'everyday'
   | 'limited'
   | 'package'
+  | 'hybrid_combo'
   | 'display'
   | 'dock_hand'
   | 'compare_best3'
@@ -380,6 +387,7 @@ export interface StorePopSpec {
   everydayVariant: SubVariantKind;
   limitedVariant: SubVariantKind;
   packageVariant: SubVariantKind;
+  hybridVariant: SubVariantKind;
   displayVariant: SubVariantKind;
   dockHandVariant: SubVariantKind;
   compareVariant: SubVariantKind;
@@ -395,6 +403,7 @@ export interface StorePopSpec {
   single: SinglePopFields;
   display: DisplayPopFields;
   pkg: PackagePopFields;
+  hybrid: HybridComboPopFields;
   dockHand: DockHandPopFields;
   compare: CompareBest3PopFields;
   cutting: EdgeCuttingPopFields;
@@ -598,6 +607,14 @@ export const STORE_POP_MASTER_THEMES: MasterThemeMeta[] = [
     title: '세트 · 구독 · 0원결합형',
     shortTitle: '세트·패키지',
     desc: '다품목 쇼룸 · 혼합구독 · 벤토 룩북 · 시어터 갈라',
+  },
+  {
+    id: 'hybrid_combo',
+    hubMenu: 'showcase',
+    tag: '대표메뉴 1 · 일반+구독 동시',
+    title: '일반구매 + 가전구독 동시 연출형 (6종)',
+    shortTitle: '일반+구독',
+    desc: '동일 모델 일반 vs 구독 병기 · 단품 1+1 결합 · 다품목 혼합 패키지',
   },
   {
     id: 'dock_hand',
@@ -974,6 +991,44 @@ export const THEME_VARIANT_OPTIONS: Record<StorePopMasterKind, VariantDesignMeta
       desc: '제품 실사 누끼나 AI 비주얼 아트워크를 화보처럼 크게 띄우고 핵심 포인트만 세련되게 얹는 비주얼 보드',
     },
   ],
+  hybrid_combo: [
+    {
+      v: 'A',
+      badge: '듀얼 스플릿',
+      title: '에디토리얼 50 : 50 듀얼 스플릿 쇼카드',
+      desc: '일반구매 혜택가와 가전구독 월 체감가를 좌우 대칭으로 한눈에 대조·결합하는 대표 보드',
+    },
+    {
+      v: 'B',
+      badge: '다크 아틀리에',
+      title: '다크 플래그십 라운지 & 골드 듀얼 데크',
+      desc: '깊이 있는 다크 스튜디오 무대 위 골드 프레임으로 프리미엄 일반·구독 플랜을 돋보이는 시안',
+    },
+    {
+      v: 'C',
+      badge: '스위스 매트릭스',
+      title: '아키텍처 2열 비교 · 결합 매트릭스',
+      desc: '일반구매 존과 가전구독 존을 정갈한 상단 헤더바와 그리드로 구획해 가독성을 극대화한 보드',
+    },
+    {
+      v: 'D',
+      badge: '트윈 바우처',
+      title: '절취선 트윈 바우처 영수증 티켓',
+      desc: '상단 듀얼 쇼룸 무대와 하단 절취선 티켓 노치 바우처로 실구매 전환율을 높이는 티켓형',
+    },
+    {
+      v: 'E',
+      badge: '원거리 빅넘버',
+      title: '5m 고시인성 풀컬러 빅넘버 더블 볼트',
+      desc: '멀리서도 일반 행사가와 월 구독료 숫자가 즉시 꽂히는 상하 고대비 풀컬러 블록 포스터',
+    },
+    {
+      v: 'F',
+      badge: '미니멀 디프티크',
+      title: '백화점 갤러리 디프티크(Diptych) 큐레이션',
+      desc: '여유로운 화이트 여백과 세련된 언더라인 타이포로 혼수·입주 고객에게 신뢰를 주는 화보형',
+    },
+  ],
 };
 
 export function isBuiltinVariant(v: string): v is BuiltinVariantKind {
@@ -1003,6 +1058,7 @@ export function getActiveVariantForSpec(spec: StorePopSpec): SubVariantKind {
   if (spec.tpl === 'everyday') return spec.everydayVariant || 'A';
   if (spec.tpl === 'limited') return spec.limitedVariant || 'A';
   if (spec.tpl === 'package') return spec.packageVariant || 'A';
+  if (spec.tpl === 'hybrid_combo') return spec.hybridVariant || 'A';
   if (spec.tpl === 'display') return spec.displayVariant || 'A';
   if (spec.tpl === 'dock_hand') return spec.dockHandVariant || 'A';
   if (spec.tpl === 'compare_best3') return spec.compareVariant || 'A';
@@ -1299,6 +1355,7 @@ export function applyThemeVariantMonthPreset(
     everydayVariant: tpl === 'everyday' ? variant : prev.everydayVariant,
     limitedVariant: tpl === 'limited' ? variant : prev.limitedVariant,
     packageVariant: tpl === 'package' ? variant : prev.packageVariant,
+    hybridVariant: tpl === 'hybrid_combo' ? variant : prev.hybridVariant,
     displayVariant: tpl === 'display' ? variant : prev.displayVariant,
     dockHandVariant: tpl === 'dock_hand' ? variant : prev.dockHandVariant,
     compareVariant: tpl === 'compare_best3' ? variant : prev.compareVariant,
@@ -1400,6 +1457,20 @@ export function applyThemeVariantMonthPreset(
         ? `${prev.salesCalc.subPeriod}개월 무상케어 구독`
         : '일시불 · 카드 · 결합 최대혜택',
     };
+  } else if (tpl === 'hybrid_combo') {
+    const inferredMode =
+      bv === 'C' || bv === 'D'
+        ? prev.hybrid?.mode === 'set_plus_set'
+          ? 'set_plus_set'
+          : prev.hybrid?.mode || 'single_plus_single'
+        : bv === 'E' || bv === 'F'
+        ? prev.hybrid?.mode || 'set_plus_set'
+        : prev.hybrid?.mode || 'single_vs_sub';
+    next.hybrid = applyHybridModePresetLabels(
+      prev.hybrid || createDefaultHybridComboFields(th.shortSeason),
+      inferredMode,
+      th.shortSeason
+    );
   }
 
   return next;
@@ -1432,6 +1503,7 @@ export function applySmartThemeVariantTransition(
       everydayVariant: nextTpl === 'everyday' ? nextVariant : prev.everydayVariant,
       limitedVariant: nextTpl === 'limited' ? nextVariant : prev.limitedVariant,
       packageVariant: nextTpl === 'package' ? nextVariant : prev.packageVariant,
+      hybridVariant: nextTpl === 'hybrid_combo' ? nextVariant : prev.hybridVariant,
       displayVariant: nextTpl === 'display' ? nextVariant : prev.displayVariant,
       dockHandVariant: nextTpl === 'dock_hand' ? nextVariant : prev.dockHandVariant,
       compareVariant: nextTpl === 'compare_best3' ? nextVariant : prev.compareVariant,
@@ -1473,6 +1545,14 @@ export function applySmartThemeVariantTransition(
     carriedModel = first.model || '';
     carriedBrandCat = first.cat || '';
     carriedImg = first.customImg || '';
+  } else if (prev.tpl === 'hybrid_combo' && prev.hybrid?.items?.length > 0) {
+    const first = prev.hybrid.items[0];
+    carriedModel = first.model || '';
+    carriedBrandCat = first.cat || '';
+    carriedSpecs = first.specs || '';
+    carriedImg = first.customImg || '';
+    carriedBasePrice = prev.hybrid.generalBaseTotalMan || first.basePriceMan || '';
+    carriedFinalPrice = prev.hybrid.generalFinalTotalMan || first.finalPriceMan || '';
   }
 
   const baseTransition = applyThemeVariantMonthPreset(prev, nextTpl, nextVariant, th.m);
@@ -1505,6 +1585,38 @@ export function applySmartThemeVariantTransition(
     listPrice: carriedBasePrice || prev.dockHand.listPrice,
     salePrice: carriedFinalPrice || prev.dockHand.salePrice,
   };
+
+  if (nextTpl === 'hybrid_combo') {
+    const curHyb = baseTransition.hybrid || createDefaultHybridComboFields(th.shortSeason);
+    const hasExistingHybData = curHyb.items.some((x) => x.model || x.cat || x.customImg);
+    if (!hasExistingHybData && (carriedModel || carriedBrandCat || carriedImg)) {
+      baseTransition.hybrid = {
+        ...curHyb,
+        generalBaseTotalMan: carriedBasePrice || curHyb.generalBaseTotalMan,
+        generalFinalTotalMan: carriedFinalPrice || curHyb.generalFinalTotalMan,
+        items: [
+          createDefaultHybridComboItem({
+            id: 'hyb_gen_1',
+            purchaseType: 'general',
+            cat: carriedBrandCat,
+            model: carriedModel,
+            specs: carriedSpecs,
+            customImg: carriedImg,
+            basePriceMan: carriedBasePrice,
+            finalPriceMan: carriedFinalPrice,
+          }),
+          createDefaultHybridComboItem({
+            id: 'hyb_sub_1',
+            purchaseType: 'sub',
+            cat: carriedBrandCat,
+            model: carriedModel,
+            specs: carriedSpecs,
+            customImg: carriedImg,
+          }),
+        ],
+      };
+    }
+  }
 
   if (nextTpl === 'package') {
     if (prev.pkg.items.length > 0) {
@@ -1552,6 +1664,7 @@ export function createEmptyHiddenVariantsMap(): HiddenVariantsMap {
     everyday: [],
     limited: [],
     package: [],
+    hybrid_combo: [],
     display: [],
     dock_hand: [],
     compare_best3: [],
@@ -1571,6 +1684,9 @@ export function loadHiddenBuiltinVariants(): HiddenVariantsMap {
       everyday: Array.isArray(parsed?.everyday) ? parsed.everyday.filter(isBuiltinVariant) : [],
       limited: Array.isArray(parsed?.limited) ? parsed.limited.filter(isBuiltinVariant) : [],
       package: Array.isArray(parsed?.package) ? parsed.package.filter(isBuiltinVariant) : [],
+      hybrid_combo: Array.isArray(parsed?.hybrid_combo)
+        ? parsed.hybrid_combo.filter(isBuiltinVariant)
+        : [],
       display: Array.isArray(parsed?.display) ? parsed.display.filter(isBuiltinVariant) : [],
       dock_hand: Array.isArray(parsed?.dock_hand) ? parsed.dock_hand.filter(isBuiltinVariant) : [],
       compare_best3: Array.isArray(parsed?.compare_best3)
@@ -1707,6 +1823,7 @@ export function createDefaultStorePopSpec(): StorePopSpec {
     everydayVariant: 'A',
     limitedVariant: 'B',
     packageVariant: 'A',
+    hybridVariant: 'A',
     displayVariant: 'C',
     dockHandVariant: 'A',
     compareVariant: 'A',
@@ -1789,6 +1906,7 @@ export function createDefaultStorePopSpec(): StorePopSpec {
       zeroAddonImg: '',
       items: [],
     },
+    hybrid: createDefaultHybridComboFields(th.shortSeason),
     dockHand: createDefaultDockHandFields(),
     compare: createDefaultCompareBest3Fields(),
     cutting: createDefaultEdgeCuttingFields(),
@@ -2403,6 +2521,7 @@ export function syncPackageSubAutoFields(pkg: PackagePopFields): PackagePopField
 }
 
 export function resolvePrimaryCategoryForSpec(spec: StorePopSpec): PopPrimaryCategory {
+  if (spec.tpl === 'hybrid_combo') return 'hybrid_combo';
   if (spec.primaryCategory) return spec.primaryCategory;
   if (spec.tpl === 'compare_best3') return 'compare';
   if (spec.tpl === 'edge_cutting') return 'cutting';
