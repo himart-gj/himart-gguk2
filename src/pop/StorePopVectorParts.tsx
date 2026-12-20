@@ -12,6 +12,7 @@ export type EditableSpecSection =
   | 'display'
   | 'pkg'
   | 'hybrid'
+  | 'mixedSet'
   | 'dockHand'
   | 'compare'
   | 'solution';
