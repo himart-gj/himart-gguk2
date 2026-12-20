@@ -1806,6 +1806,20 @@ function extractContextSignals(ctx: DesignerColorContextInput): {
   } else if (tpl === 'package') {
     tags.add('set');
     contextLabel = '다품목 쇼룸 패키지';
+  } else if (tpl === 'mixed_set') {
+    tags.add('set');
+    tags.add('sub');
+    if (v === 'E') {
+      tags.add('dark_stage');
+      tags.add('vip');
+      contextLabel = 'VIP 다크 시어터 혼합 세트';
+    } else if (v === 'B' || v === 'C') {
+      tags.add('editorial');
+      tags.add('objet');
+      contextLabel = '한 무대 혼합 에디토리얼 세트';
+    } else {
+      contextLabel = '일반+구독 한 무대 혼합 세트';
+    }
   } else if (tpl === 'hybrid_combo') {
     if (v === 'B') {
       tags.add('dark_stage');
@@ -1826,7 +1840,7 @@ function extractContextSignals(ctx: DesignerColorContextInput): {
   if (ctx.category === 'sub_single' || ctx.category === 'sub_set') {
     tags.add('sub');
   }
-  if (ctx.category === 'general_set' || ctx.category === 'sub_set') {
+  if (ctx.category === 'general_set' || ctx.category === 'sub_set' || ctx.category === 'mixed_set') {
     tags.add('set');
   }
   if (ctx.category === 'explain') {

@@ -15,6 +15,12 @@ import {
   recalculateHybridComboTotals,
 } from './storePopHybridConfig';
 import {
+  computeAutoMixedSetStageLayout,
+  createDefaultMixedSetItem,
+  MixedSetStageItem,
+  recalculateMixedSetTotals,
+} from './storePopMixedSetConfig';
+import {
   buildCompanionCuttingFromCompare,
   CompareModelColumn,
   createDefaultCompareBest3Fields,
@@ -243,8 +249,8 @@ export function detectTargetCategoryFromUniversalPrompt(
     return 'cutting';
   }
   const codesForIntent = extractModelCodesFromText(q);
-  const hasBothGeneralAndSubIntent =
-    /일반\s*(?:구매)?\s*[+·,/&와과]\s*구독|구독\s*(?:구매)?\s*[+·,/&와과]\s*일반|(?:일반|일시불)[^,;/]{0,30}(?:vs|대|또는|\+)[^,;/]{0,20}(?:가전\s*)?구독|동시\s*연출|양면\s*비교|혼합\s*(?:세트|패키지|구매|POP)/i.test(
+  const isExplicitGeneralVsSubCompare =
+    /(?:일반|일시불)[^,;/]{0,30}(?:vs|대|또는)[^,;/]{0,20}(?:가전\s*)?구독|양면\s*비교|일반\s*(?:구매)?\s*vs\s*구독/i.test(
       q
     ) ||
     (codesForIntent.length <= 1 &&
@@ -252,8 +258,30 @@ export function detectTargetCategoryFromUniversalPrompt(
       /구독|월\s*[0-9,]+\s*원/i.test(q) &&
       /(?:\s|^)vs(?:\s|$)|비교/i.test(q) &&
       !/비교\s*표|베스트\s*[34]|인기\s*[34]\s*종/i.test(q));
-  if (hasBothGeneralAndSubIntent) {
+  if (isExplicitGeneralVsSubCompare) {
     return 'hybrid_combo';
+  }
+
+  const isMixedSetPurchaseIntent =
+    /혼합\s*(?:세트|패키지|구매|POP)|섞어서\s*(?:구매|세트)|일반\s*(?:구매)?\s*(?:랑|와|과|\+|·|,)\s*구독\s*(?:구매)?[^.?!]{0,25}(?:세트|패키지|결합|묶|섞)/i.test(
+      q
+    ) ||
+    (codesForIntent.length >= 2 &&
+      /(?:일반\s*구매|일반가|일시불|일반\s*[0-9])/i.test(q) &&
+      /(?:구독|월\s*[0-9,]+(?:\.[0-9]+)?\s*(?:만원|만|원)|0원\s*결합)/i.test(q) &&
+      !/(?:\s|^)vs(?:\s|$)|양면\s*비교|한눈(?:에)?\s*비교/i.test(q));
+  if (isMixedSetPurchaseIntent) {
+    return 'mixed_set';
+  }
+
+  const hasBothGeneralAndSubIntent =
+    /일반\s*(?:구매)?\s*[+·,/&와과]\s*구독|구독\s*(?:구매)?\s*[+·,/&와과]\s*일반|동시\s*연출/i.test(
+      q
+    );
+  if (hasBothGeneralAndSubIntent) {
+    return codesForIntent.length >= 2 || /세트|패키지|혼수|입주/i.test(q)
+      ? 'mixed_set'
+      : 'hybrid_combo';
   }
   if (/비교\s*(?:표|POP|보드|해\s*줘|만들어)|(?:\s|^)VS(?:\s|$)|맞대결|라이벌\s*비교|베스트\s*[34]\s*비교/i.test(q)) {
     return 'compare';
@@ -286,7 +314,9 @@ export function detectTargetCategoryFromUniversalPrompt(
     monthlyMatches.length >= 1 &&
     /(?:행사가|판매가|일시불|최대\s*혜택가|일반가)\s*[:：]?\s*[0-9]/i.test(q)
   ) {
-    return 'hybrid_combo';
+    return codes.length >= 2 && !/(?:\s|^)vs(?:\s|$)|비교/i.test(q)
+      ? 'mixed_set'
+      : 'hybrid_combo';
   }
   if (codes.length === 1 && monthlyMatches.length >= 1 && !/(?:행사가|판매가|일시불)\s*[0-9]/i.test(q)) {
     return 'sub_single';
@@ -1303,6 +1333,161 @@ export async function autofillPopSpecFromFreeformPrompt(params: {
       summary: `커팅 POP 배지 ${nextBadges.length}개 문구${
         cutoutLoadedCount > 0 ? ` + 실사 누끼 ${cutoutLoadedCount}종` : ''
       }를 한 번에 채웠습니다!`,
+    };
+  }
+
+  // ── [NEW v139] 일반구매 + 가전구독 혼합구매 세트 ('mixed_set') ──
+  if (targetCat === 'mixed_set') {
+    const segs = det.segments;
+    let cutoutLoadedCount = 0;
+    const builtStageItems: MixedSetStageItem[] = [];
+
+    for (let i = 0; i < Math.min(6, Math.max(1, segs.length)); i++) {
+      const seg = segs[i];
+      const aiIt = aiPlan?.items?.[i];
+      const code = (aiIt?.modelCode || seg?.modelCode || '').trim().toUpperCase();
+      const query = code || aiIt?.modelName || seg?.modelName || '';
+      let customImg = '';
+      let fetchedName = '';
+      let fetchedBrand = '';
+      let fetchedSpecs = '';
+
+      if (query) {
+        onProgress?.(`[${query}] 실사 투명 누끼 및 스펙 불러오는 중...`);
+        try {
+          const cut = await fetchModelCutoutWithAi(query);
+          if (cut.ok && cut.cutoutDataUrl) {
+            customImg = cut.cutoutDataUrl;
+            cutoutLoadedCount++;
+          }
+          fetchedName = stripPriceTokensFromSpecText(cut.productName || cut.brandCat);
+          fetchedBrand = cut.brandCat ? cut.brandCat.split(' ')[0] : '';
+          fetchedSpecs = stripPriceTokensFromSpecText(cut.specs);
+        } catch {
+          // ignore
+        }
+      }
+
+      const catTitle =
+        sanitizeRetailCopy(aiIt?.modelName) ||
+        fetchedName ||
+        seg?.modelName ||
+        seg?.categoryLabel ||
+        (i === 0 ? '주력 일반가전' : '무상케어 구독가전');
+      const specsStr =
+        stripPriceTokensFromSpecText(aiIt?.specs) ||
+        fetchedSpecs ||
+        seg?.customNote ||
+        '';
+
+      const saleWon = Number(aiIt?.salePriceWon || seg?.salePriceWon || 0);
+      const baseWon = Number(aiIt?.basePriceWon || seg?.basePriceWon || 0);
+      const subWon = Number(aiIt?.monthlySubWon || seg?.monthlySubWon || 0);
+      const subPeriod = seg?.subPeriod === 36 ? 36 : det.globalSubPeriod;
+      const isZero = Boolean(seg?.isZeroAddon);
+
+      const segRawText = `${seg?.rawSegment || ''} ${seg?.customNote || ''}`;
+      const explicitSubWord = /구독|월\s*[0-9]|0원\s*결합/i.test(segRawText);
+      const explicitGenWord = /일반\s*구매|일시불|일반\s*[0-9]/i.test(segRawText);
+
+      const isSubItem =
+        isZero ||
+        (subWon > 0 && saleWon === 0) ||
+        (explicitSubWord && !explicitGenWord) ||
+        (segs.length >= 2 &&
+          i === segs.length - 1 &&
+          builtStageItems.every((x) => x.purchaseType === 'general'));
+
+      builtStageItems.push(
+        createDefaultMixedSetItem({
+          id: `mset_ai_${i + 1}`,
+          purchaseType: isSubItem ? 'sub' : 'general',
+          cat: catTitle,
+          model: code,
+          brand: fetchedBrand,
+          specs: specsStr,
+          customImg,
+          basePriceMan:
+            !isSubItem && baseWon > saleWon && saleWon > 0
+              ? formatManwonClean(baseWon / 10000)
+              : '',
+          finalPriceMan: !isSubItem && saleWon > 0 ? formatManwonClean(saleWon / 10000) : '',
+          subPeriod,
+          monthlyFee: isSubItem ? subWon : 0,
+          isZeroAddon: isSubItem ? isZero : false,
+          zeroOrigNote: isZero
+            ? subWon > 0
+              ? `월 ${subWon.toLocaleString('ko-KR')}원 상당`
+              : '월 구독료 0원 결합'
+            : '',
+        })
+      );
+    }
+
+    if (builtStageItems.length === 1 && builtStageItems[0].purchaseType === 'general') {
+      const m = cleanPrompt.match(/월\s*([0-9,]+(?:\.[0-9]+)?\s*(?:만원|만|원))/);
+      const parsedSub = m ? parseMonthlySubscriptionFeeWon(m[1]) : 0;
+      builtStageItems.push(
+        createDefaultMixedSetItem({
+          id: 'mset_ai_sub_extra',
+          purchaseType: 'sub',
+          cat: '무상케어 구독가전',
+          subPeriod: det.globalSubPeriod,
+          monthlyFee: parsedSub,
+        })
+      );
+    }
+
+    const laidOutItems = computeAutoMixedSetStageLayout(builtStageItems);
+    const hasZero = laidOutItems.some((x) => x.isZeroAddon);
+
+    const nextMixedSet = recalculateMixedSetTotals({
+      mixedSet: {
+        ...workingSpec.mixedSet,
+        freePlaced: false,
+        kicker:
+          sanitizeRetailCopy(aiPlan?.kicker) ||
+          workingSpec.mixedSet.kicker ||
+          `혼수 · 입주 ${laidOutItems.length}품목 스마트 혼합세트`,
+        title:
+          sanitizeRetailCopy(aiPlan?.headline) ||
+          `${laidOutItems.filter((x) => x.purchaseType === 'general').length}품목 일반특가 + ${
+            laidOutItems.filter((x) => x.purchaseType === 'sub').length
+          }품목 무상구독 세트`,
+        subLead:
+          sanitizeRetailCopy(aiPlan?.subLead) ||
+          workingSpec.mixedSet.subLead,
+        items: laidOutItems,
+      },
+      instantDiscMan: workingSpec.salesCalc.instantDiscMan,
+      multiSetDiscMan: workingSpec.salesCalc.multiSetDiscMan,
+      extraPointMan: workingSpec.salesCalc.extraPointMan,
+      autoTierCashback: workingSpec.salesCalc.autoTierCashback,
+      manualCardCashbackMan: workingSpec.salesCalc.manualCardCashbackMan,
+      generalCardType: workingSpec.salesCalc.generalCardType,
+      hiPreedCounts: workingSpec.salesCalc.hiPreedCounts,
+      includeAllCare50k: workingSpec.salesCalc.includeAllCare50k,
+    });
+
+    const recommendedVar = hasZero ? 'D' : workingSpec.mixedSetVariant || 'A';
+
+    return {
+      nextSpec: {
+        ...workingSpec,
+        primaryCategory: 'mixed_set',
+        tpl: 'mixed_set',
+        mixedSetVariant: workingSpec.mixedSetVariant?.startsWith('custom_')
+          ? workingSpec.mixedSetVariant
+          : recommendedVar,
+        mixedSet: nextMixedSet,
+      },
+      targetCategory: 'mixed_set',
+      categorySwitched,
+      usedGemini: Boolean(aiPlan),
+      cutoutLoadedCount,
+      summary: `일반+구독 한 무대 혼합구매 세트(${laidOutItems.length}품목${
+        cutoutLoadedCount > 0 ? ` · 실사 누끼 ${cutoutLoadedCount}종` : ''
+      }) POP를 한 번에 완성했습니다!`,
     };
   }
 

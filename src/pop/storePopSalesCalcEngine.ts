@@ -15,7 +15,8 @@ export type PopSalesCalcMode =
   | 'general_set'
   | 'sub_single'
   | 'sub_multi'
-  | 'hybrid_combo';
+  | 'hybrid_combo'
+  | 'mixed_set';
 
 /** 하이마트 가전 구독은 오직 36개월 · 60개월 2가지만 존재 */
 export type StrictHimartSubPeriod = 36 | 60;

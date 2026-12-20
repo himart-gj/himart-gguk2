@@ -28,6 +28,7 @@ import {
 import { fetchModelCutoutWithAi } from './storePopAiCutout';
 import { StorePopExplainStep1Director } from './StorePopExplainWizardPanels';
 import { StorePopHybridStep2Panel } from './StorePopHybridWizardPanels';
+import { StorePopMixedSetStep2Panel } from './StorePopMixedSetWizardPanels';
 import {
   COMPARE_CATEGORY_PRESETS,
   POP_PRIMARY_CATEGORIES,
@@ -249,6 +250,8 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
               ? 'sub_multi'
               : nextCat === 'hybrid_combo'
               ? 'hybrid_combo'
+              : nextCat === 'mixed_set'
+              ? 'mixed_set'
               : 'general_single',
         },
       };
@@ -429,7 +432,7 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
             유형별 맞춤 메뉴 자동 전환
           </span>
         </div>
-        <div className="grid grid-cols-2 min-[360px]:grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-3 gap-1.5">
           {POP_PRIMARY_CATEGORIES.map((cat) => {
             const isAct = activeCat === cat.id;
             return (
@@ -1186,7 +1189,18 @@ export const StorePopWizardStep2: React.FC<StorePopWizardStep2Props> = ({
   const labelCls =
     'block text-[11px] font-extrabold text-[#4E5968] dark:text-slate-300 mb-1';
 
-  /* ── [0] 일반+구독 동시 연출 전용 Step 2 ── */
+  /* ── [0] 일반+구독 혼합구매 세트(한 무대 통합) & 일반vs구독 비교 전용 Step 2 ── */
+  if (activeCat === 'mixed_set') {
+    return (
+      <StorePopMixedSetStep2Panel
+        spec={spec}
+        setSpec={setSpec}
+        setIsExcelModalOpen={setIsExcelModalOpen}
+        notify={notify}
+      />
+    );
+  }
+
   if (activeCat === 'hybrid_combo') {
     return (
       <StorePopHybridStep2Panel

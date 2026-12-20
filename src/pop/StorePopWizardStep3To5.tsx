@@ -29,6 +29,7 @@ import {
 } from './storePopExplainComposer';
 import { StorePopExplainStep2BlockEditor } from './StorePopExplainWizardPanels';
 import { StorePopHybridStep3Panel } from './StorePopHybridWizardPanels';
+import { StorePopMixedSetStep3Panel } from './StorePopMixedSetWizardPanels';
 import {
   CUTTING_APPLIANCE_ICON_OPTIONS,
   CuttingApplianceIconKind,
@@ -118,6 +119,9 @@ export const StorePopWizardStep3: React.FC<StorePopWizardStep3Props> = ({
   notify,
 }) => {
   const activeCat = resolvePrimaryCategoryForSpec(spec);
+  if (activeCat === 'mixed_set') {
+    return <StorePopMixedSetStep3Panel spec={spec} setSpec={setSpec} notify={notify} />;
+  }
   if (activeCat === 'hybrid_combo') {
     return <StorePopHybridStep3Panel spec={spec} setSpec={setSpec} notify={notify} />;
   }

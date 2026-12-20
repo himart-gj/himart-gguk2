@@ -107,6 +107,9 @@ export function doesCustomTemplateMatchCategory(
   if (cat === 'hybrid_combo') {
     return ct.tpl === 'hybrid_combo';
   }
+  if (cat === 'mixed_set') {
+    return ct.tpl === 'mixed_set';
+  }
 
   if (cat === 'general_set' || cat === 'sub_set') {
     return ct.tpl === 'package';
@@ -229,6 +232,22 @@ export function getDesignsForPrimaryCategory(cat: PopPrimaryCategory): CategoryD
     ];
   }
 
+  if (cat === 'mixed_set') {
+    return [
+      // 그룹 1: 한 무대 통합 혼합 세트 쇼룸 (2종 짝수)
+      { id: 'mset_a', groupLabel: '한 무대 통합 혼합 세트 쇼룸', tpl: 'mixed_set', variant: 'A', badge: '혼합 파노라마', title: '플래그십 한 무대 혼합 파노라마 쇼룸', desc: '일반구매 가전과 무상케어 구독 가전을 한 쇼룸 무대에 나란히 세우고 패키지 통합 혜택가로 제안' },
+      { id: 'mset_b', groupLabel: '한 무대 통합 혼합 세트 쇼룸', tpl: 'mixed_set', variant: 'B', badge: '빅카피 매거진', title: '대화형 빅카피 에디토리얼 혼합 세트', desc: '"목돈 가전은 특가로, 케어 가전은 구독으로!" 한눈에 꽂히는 잡지 커버형 혼합 세트 포스터' },
+
+      // 그룹 2: 벤토 영수증 & +0원 결합 패키지 (2종 짝수)
+      { id: 'mset_c', groupLabel: '벤토 영수증 & +0원 결합 패키지', tpl: 'mixed_set', variant: 'C', badge: '벤토 혼합 룩북', title: '건축 벤토 그리드 & 통합 영수증 룩북', desc: '모던 벤토 쇼룸 위 품목별 [일반]/[구독] 배지와 인보이스 티켓형 통합 결제 요약 보드' },
+      { id: 'mset_d', groupLabel: '벤토 영수증 & +0원 결합 패키지', tpl: 'mixed_set', variant: 'D', badge: '+0원 결합 강조', title: '주력 일반구매 + 무상구독 · 0원 결합 스포트라이트', desc: '주력 일반구매 세트와 함께 구독 결합 · 소형가전 +0원 혜택을 스포트라이트로 부각' },
+
+      // 그룹 3: VIP 시어터 갈라 & 백화점 큐레이션 (2종 짝수)
+      { id: 'mset_e', groupLabel: 'VIP 시어터 갈라 & 백화점 큐레이션', tpl: 'mixed_set', variant: 'E', badge: 'VIP 시어터 갈라', title: '다크 라운지 골드 아치 VIP 혼합 갈라', desc: '깊이 있는 다크 시어터 골드 프레임 무대로 프리미엄 혼수·입주 혼합 세트를 품격 있게 연출' },
+      { id: 'mset_f', groupLabel: 'VIP 시어터 갈라 & 백화점 큐레이션', tpl: 'mixed_set', variant: 'F', badge: '공간 큐레이션 보드', title: '백화점 공간 큐레이션 & 구성 체크 보드', desc: '통합 쇼룸 무대 아래 일반구매 품목군과 구독 결합 품목군을 정갈한 체크 보드로 한눈 정리' },
+    ];
+  }
+
   if (cat === 'hybrid_combo') {
     return [
       // 그룹 1: 동일 모델 일반 vs 구독 양면 비교 (2종 짝수)
@@ -299,6 +318,17 @@ export interface ManualColorSlotMeta {
  */
 export function getManualColorSlotsForSpec(spec: StorePopSpec): ManualColorSlotMeta[] {
   const cat = resolvePrimaryCategoryForSpec(spec);
+
+  if (cat === 'mixed_set') {
+    return [
+      { slot: 'bgColor', label: '① 포스터 전체 바탕 배경색', hint: '혼합 세트 포스터 전체 베이스 벽면·여백 색상' },
+      { slot: 'cardColor', label: '② 통합 쇼룸 무대 · 결제 카드 배경색', hint: '일반+구독 제품이 함께 서는 쇼룸 무대 및 하단 카드 면 색상' },
+      { slot: 'headerColor', label: '③ 일반구매 배지 & 상단 마스터 포인트색', hint: '무대 위 [일반구매] 태그·상단 헤더·프라이스 볼트 앵커 색상' },
+      { slot: 'titleColor', label: '④ 혼합 세트 메인 대제목 글씨색', hint: '최상단 세트 메인 타이틀 텍스트 색상' },
+      { slot: 'priceColor', label: '⑤ 일반구매 세트 총액 빅넘버 강조색', hint: '일반구매 세트 혜택가 숫자 및 할인 스탬프 강조색' },
+      { slot: 'accentColor', label: '⑥ [60M 구독] 배지 & 월 체감가 강조색', hint: '무대 위 [구독] 품목 태그 및 월 체감 구독료 포인트 색상' },
+    ];
+  }
 
   if (cat === 'hybrid_combo') {
     return [
@@ -388,7 +418,7 @@ export function getAllowedFormatsForCategory(
     ];
   } else if (cat === 'explain') {
     ids = ['A4', 'A5_2UP', 'A3', 'A4_LANDSCAPE', 'A3_LANDSCAPE', 'A3_SPLIT_A4_2UP'];
-  } else if (cat === 'hybrid_combo') {
+  } else if (cat === 'hybrid_combo' || cat === 'mixed_set') {
     ids = ['A4', 'A4_LANDSCAPE', 'A3', 'A3_LANDSCAPE', 'A3_SPLIT_A4_2UP', 'A5_2UP', 'TV_16_9'];
   } else if (cat === 'compare') {
     ids = ['A3_LANDSCAPE', 'A3_SPLIT_A4_2UP', 'A3', 'A4_LANDSCAPE', 'A4', 'TV_16_9'];
@@ -419,6 +449,115 @@ export interface OrderedTextFieldDescriptor {
  */
 export function getOrderedTextFieldsForSpec(spec: StorePopSpec): OrderedTextFieldDescriptor[] {
   const cat = resolvePrimaryCategoryForSpec(spec);
+
+  if (cat === 'mixed_set') {
+    return [
+      {
+        id: 'mset_kick',
+        sector: 'kicker',
+        label: '① 상단 포인트 배지 (비우면 숨김)',
+        placeholder: '예: 혼수 · 입주 스마트 혼합구매 세트',
+        getValue: (s) => s.mixedSet.kicker,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, kicker: v } }),
+      },
+      {
+        id: 'mset_period',
+        sector: 'kicker',
+        label: '② 행사 기간 표기 (비우면 숨김)',
+        placeholder: '예: 12.20 — 12.31 (비워두면 날짜 미표시)',
+        getValue: (s) => s.mixedSet.period,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, period: v } }),
+      },
+      {
+        id: 'mset_title',
+        sector: 'headline',
+        label: '③ 혼합 세트 메인 대제목 (비우면 숨김)',
+        placeholder: '예: 대형가전 일시불 특가 + 케어가전 무상 구독 세트',
+        getValue: (s) => s.mixedSet.title,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, title: v } }),
+      },
+      {
+        id: 'mset_lead',
+        sector: 'subhead',
+        label: '④ 보조 설명 리드 카피 (비우면 숨김)',
+        placeholder: '예: 목돈 주력 가전은 일시불 특가로, 케어 필수 가전은 무상케어 구독으로 한 번에 묶었습니다',
+        getValue: (s) => s.mixedSet.subLead,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, subLead: v } }),
+      },
+      {
+        id: 'mset_gen_badge',
+        sector: 'kicker',
+        label: '⑤-1 일반구매 파트 배지명 (비우면 숨김)',
+        placeholder: '예: 일반구매 구성',
+        getValue: (s) => s.mixedSet.generalBadgeLabel,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, generalBadgeLabel: v } }),
+      },
+      {
+        id: 'mset_gen_plabel',
+        sector: 'priceLabel',
+        label: '⑤-2 일반구매 합산 가격 라벨 (비우면 숨김)',
+        placeholder: '예: 일반구매 세트 혜택가',
+        getValue: (s) => s.mixedSet.generalPriceLabel,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, generalPriceLabel: v } }),
+      },
+      {
+        id: 'mset_gen_save',
+        sector: 'benefit',
+        label: '⑤-3 일반구매 할인 스탬프 (비우면 숨김)',
+        placeholder: '예: 일반 -94만원 혜택',
+        getValue: (s) => s.mixedSet.generalSaveBadge,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, generalSaveBadge: v } }),
+      },
+      {
+        id: 'mset_gen_ben',
+        sector: 'benefit',
+        label: '⑤-4 일반구매 적용 혜택 문구 (비우면 숨김)',
+        placeholder: '예: 즉시할인 · 다품목 우대 · 캐시백 적용가',
+        getValue: (s) => s.mixedSet.generalBenefitDesc,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, generalBenefitDesc: v } }),
+      },
+      {
+        id: 'mset_sub_badge',
+        sector: 'kicker',
+        label: '⑥-1 구독 결합 파트 배지명 (비우면 숨김)',
+        placeholder: '예: 무상케어 구독 결합',
+        getValue: (s) => s.mixedSet.subBadgeLabel,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, subBadgeLabel: v } }),
+      },
+      {
+        id: 'mset_sub_plabel',
+        sector: 'priceLabel',
+        label: '⑥-2 구독 결합 월 가격 라벨 (비우면 숨김)',
+        placeholder: '예: 구독 결합 월 체감가',
+        getValue: (s) => s.mixedSet.subPriceLabel,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, subPriceLabel: v } }),
+      },
+      {
+        id: 'mset_sub_ben',
+        sector: 'benefit',
+        label: '⑥-3 구독 케어 · 제휴카드 혜택 문구 (비우면 숨김)',
+        placeholder: '예: 60개월 구독 · 무상 A/S 연장 · 전문 케어 포함',
+        getValue: (s) => s.mixedSet.subBenefitDesc,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, subBenefitDesc: v } }),
+      },
+      {
+        id: 'mset_synergy',
+        sector: 'benefit',
+        label: '⑦ 혼합구매 시너지 한 줄 배너 (비우면 숨김)',
+        placeholder: '예: 일시불 동시구매 특별 우대 + 60개월 방문케어 · 무상 A/S 연장 동시 적용',
+        getValue: (s) => s.mixedSet.synergyBannerText,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, synergyBannerText: v } }),
+      },
+      {
+        id: 'mset_cond',
+        sector: 'footer',
+        label: '⑧ 하단 안내 · 유의사항 (비우면 숨김)',
+        placeholder: '예: 제휴카드 전월 실적 조건 충족 기준 매장 상세 안내',
+        getValue: (s) => s.mixedSet.condNote,
+        setValue: (s, v) => ({ ...s, mixedSet: { ...s.mixedSet, condNote: v } }),
+      },
+    ];
+  }
 
   if (cat === 'hybrid_combo') {
     return [

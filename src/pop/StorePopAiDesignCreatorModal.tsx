@@ -185,6 +185,8 @@ export const StorePopAiDesignCreatorModal: React.FC<StorePopAiDesignCreatorModal
         targetCat = 'explain';
       } else if (tplDef.tpl === 'hybrid_combo') {
         targetCat = 'hybrid_combo';
+      } else if (tplDef.tpl === 'mixed_set') {
+        targetCat = 'mixed_set';
       } else if (tplDef.tpl === 'package') {
         targetCat =
           targetCat === 'sub_set' || targetCat === 'sub_single'
