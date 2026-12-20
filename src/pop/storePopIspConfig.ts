@@ -24,9 +24,10 @@ export type StorePopHubMenuId =
 export type PopPrimaryCategory =
   | 'general_single'
   | 'sub_single'
+  | 'hybrid_combo'
   | 'general_set'
   | 'sub_set'
-  | 'hybrid_combo'
+  | 'mixed_set'
   | 'compare'
   | 'cutting'
   | 'explain';
@@ -58,6 +59,14 @@ export const POP_PRIMARY_CATEGORIES: readonly PopPrimaryCategoryMeta[] = [
     allowsTvVideoOutput: true,
   },
   {
+    id: 'hybrid_combo',
+    shortLabel: '일반vs구독',
+    title: '일반구매 vs 가전구독 좌우 양면 비교 (단품 VS · 1:1 대조)',
+    desc: '동일 모델 또는 1:1 구성의 일반구매 혜택가와 월 체감 구독료를 좌우 카드로 나란히 비교하는 POP',
+    hasBenefitCalcStep: true,
+    allowsTvVideoOutput: true,
+  },
+  {
     id: 'general_set',
     shortLabel: '일반 세트',
     title: '일반 다품목 세트 (혼수 · 입주 · 동시구매)',
@@ -74,10 +83,10 @@ export const POP_PRIMARY_CATEGORIES: readonly PopPrimaryCategoryMeta[] = [
     allowsTvVideoOutput: true,
   },
   {
-    id: 'hybrid_combo',
-    shortLabel: '일반+구독',
-    title: '일반구매 + 구독구매 동시 연출 (양면비교 · 1+1 · 혼합세트)',
-    desc: '한 모델 일반 vs 구독 병기, 단품(일반)+단품(구독) 1+1 결합, 다품목 일반세트+구독세트 혼합 POP',
+    id: 'mixed_set',
+    shortLabel: '혼합 세트',
+    title: '일반구매 + 가전구독 혼합구매 세트 (한 무대 통합 패키지)',
+    desc: '일반구매 가전과 36·60개월 구독 가전(+0원 결합)을 한 쇼룸 무대에 함께 세우고 세트로 제안하는 POP',
     hasBenefitCalcStep: true,
     allowsTvVideoOutput: true,
   },
