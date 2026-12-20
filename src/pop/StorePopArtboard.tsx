@@ -37,6 +37,7 @@ import { StorePopArtboardDisplay } from './StorePopArtboardDisplay';
 import { StorePopArtboardDockHand } from './StorePopArtboardDockHand';
 import { StorePopArtboardEveryday } from './StorePopArtboardEveryday';
 import { StorePopArtboardHybrid } from './StorePopArtboardHybrid';
+import { StorePopArtboardMixedSet } from './StorePopArtboardMixedSet';
 import { StorePopArtboardLimited } from './StorePopArtboardLimited';
 import { StorePopArtboardPackage } from './StorePopArtboardPackage';
 import { StorePopArtboardSolution } from './StorePopArtboardSolution';
@@ -165,6 +166,25 @@ function sanitizeSpecBasePricesForRender(raw: StorePopSpec): StorePopSpec {
             : raw.hybrid.items,
         }
       : raw.hybrid,
+    mixedSet: raw.mixedSet
+      ? {
+          ...raw.mixedSet,
+          generalBaseTotalMan: isValidHigherBasePrice(
+            raw.mixedSet.generalBaseTotalMan,
+            raw.mixedSet.generalFinalTotalMan
+          )
+            ? raw.mixedSet.generalBaseTotalMan
+            : '',
+          items: Array.isArray(raw.mixedSet.items)
+            ? raw.mixedSet.items.map((it) => ({
+                ...it,
+                basePriceMan: isValidHigherBasePrice(it.basePriceMan, it.finalPriceMan)
+                  ? it.basePriceMan
+                  : '',
+              }))
+            : raw.mixedSet.items,
+        }
+      : raw.mixedSet,
     compare: raw.compare
       ? {
           ...raw.compare,
@@ -404,7 +424,11 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
       field === 'generalSaveOverride' ||
       field === 'generalBenefitLine' ||
       field === 'subBenefitLine' ||
-      field === 'combinedSummaryNote'
+      field === 'combinedSummaryNote' ||
+      field === 'generalSaveBadge' ||
+      field === 'generalBenefitDesc' ||
+      field === 'subBenefitDesc' ||
+      field === 'synergyBannerText'
     ) {
       return 'benefit';
     }
@@ -859,6 +883,9 @@ export const StorePopArtboard: React.FC<StorePopArtboardProps> = ({
     }
     if (normalizedTpl === 'hybrid_combo') {
       return <StorePopArtboardHybrid ctx={sharedCtx} />;
+    }
+    if (normalizedTpl === 'mixed_set') {
+      return <StorePopArtboardMixedSet ctx={sharedCtx} />;
     }
     return <StorePopArtboardDisplay ctx={sharedCtx} />;
   };
