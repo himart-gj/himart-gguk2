@@ -411,7 +411,9 @@ export async function saveCustomerQuote(payload: {
           nextQuotes,
           existing.freedCounts
         )
-      : existing.freedCounts ?? resolvedFreedCounts;
+      : resolvedFreedCounts !== undefined
+      ? resolvedFreedCounts
+      : existing.freedCounts;
 
     const rawUpdatedCustomer: CustomerItem = {
       ...existing,

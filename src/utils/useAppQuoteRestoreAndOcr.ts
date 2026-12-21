@@ -17,8 +17,8 @@ import { AllCareGuideView } from '../components/AllCareGuideView';
 import { CustomerShareQuoteView } from '../components/CustomerShareQuoteView';
 import { isOwnerMarketingDbUnlocked, loadMarketingDbStore, MARKETING_DB_UPDATED_EVENT, syncLeadsFromGoogleSheet, verifyAndUnlockOwnerDb } from './marketingDbEngine';
 import MarketingDbManagerView from '../components/MarketingDbManagerView';
-import { CustomerItem, QuoteRecord, SettlementTabId } from '../crm/types/crm';
-import { CRM_CUSTOMERS_UPDATED_EVENT, getCachedCustomers, markAllConfirmedSlipsDelivered, setCachedCustomers, syncCustomerToGas } from '../crm/services/gasApi';
+import { CustomerFreedCounts, CustomerItem, QuoteRecord, SettlementTabId } from '../crm/types/crm';
+import { CRM_CUSTOMERS_UPDATED_EVENT, getCachedCustomers, markAllConfirmedSlipsDelivered, setCachedCustomers, syncCustomerToGas, syncProposalStateWithFreedCounts } from '../crm/services/gasApi';
 import { getPastDueDeliveryCustomers, isPendingLogisticsCustomer, isUrgentCustomer } from '../crm/utils/date';
 import { PAST_DELIVERY_POPUP_DISMISSED_KEY } from '../crm/CrmApp';
 import { CARE_TABLE_UPDATED_EVENT, CareTableDataset, fetchRemoteCareDataset, loadLocalCareDataset, saveLocalCareDataset } from './careTableParser';
@@ -47,6 +47,14 @@ import {
 } from './pwaInstallManager';
 
 import { AppMainShellView } from '../components/AppMainShellView';
+
+export function reconcileRestoredProposalStateWithCustomerFreed(
+  state: ProposalState,
+  freedCounts?: CustomerFreedCounts
+): ProposalState {
+  if (!freedCounts) return state;
+  return syncProposalStateWithFreedCounts(state, freedCounts) as ProposalState;
+}
 
 export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
   const {
@@ -89,8 +97,18 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
             ? savedProposalState.quoteMode
             : fallbackQuoteMode || 'general';
 
+        const quotesArr = Array.isArray(customer.quotes) ? customer.quotes : [];
+        const matchedQuote = activeQuoteId
+          ? quotesArr.find((q) => q.id === activeQuoteId)
+          : quotesArr[0];
+        const authoritativeFreed =
+          matchedQuote?.freedCounts ??
+          (quotesArr.length <= 1 ? customer.freedCounts : undefined);
         const base = createInitialState(targetMode);
-        const parsed = JSON.parse(JSON.stringify(savedProposalState));
+        const rawCloned = JSON.parse(JSON.stringify(savedProposalState));
+        const parsed = authoritativeFreed
+          ? syncProposalStateWithFreedCounts(rawCloned, authoritativeFreed)
+          : rawCloned;
 
         const mergedPlan1 = extractGeneralPlanData({
           ...base.generalPlan1,
@@ -284,12 +302,15 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
       // proposalState 스냅샷이 없는 일반 등록 고객인 경우 첫 품목에 자동 세팅
       const summaryStr = (fallbackItemSummary ?? customer.items ?? '').trim();
       const paidNum = Number(fallbackPaidAmount ?? customer.paidAmount ?? 0) || 0;
-      const isSub =
-        fallbackQuoteMode === 'subscription' || summaryStr.includes('구독');
-      const targetMode: QuoteMode = isSub ? 'subscription' : 'general';
+      const targetMode: QuoteMode =
+        fallbackQuoteMode === 'hybrid'
+          ? 'hybrid'
+          : fallbackQuoteMode === 'subscription' || summaryStr.includes('구독')
+          ? 'subscription'
+          : 'general';
 
       if (targetMode === 'subscription') {
-        const nextSub = createInitialState('subscription');
+        let nextSub = createInitialState('subscription');
         const firstSubItem = {
           id: `sub-crm-${Date.now()}`,
           category: summaryStr || '맞춤 구독 가전',
@@ -302,9 +323,31 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
         const subSnap = extractGeneralPlanData(nextSub);
         nextSub.generalPlans = [subSnap];
         nextSub.generalPlan1 = subSnap;
+        nextSub = reconcileRestoredProposalStateWithCustomerFreed(
+          nextSub,
+          customer.freedCounts
+        );
         setSubscriptionState(nextSub);
+      } else if (targetMode === 'hybrid') {
+        let nextHyb = createInitialState('hybrid');
+        const firstGenItem = {
+          id: `gen-crm-${Date.now()}`,
+          category: summaryStr || '맞춤 혼합 가전',
+          modelName: '',
+          quantity: 1,
+          unitPrice: customer.generalProductTotal || paidNum,
+        };
+        nextHyb.generalItems = [firstGenItem];
+        const hybSnap = extractGeneralPlanData(nextHyb);
+        nextHyb.generalPlans = [hybSnap];
+        nextHyb.generalPlan1 = hybSnap;
+        nextHyb = reconcileRestoredProposalStateWithCustomerFreed(
+          nextHyb,
+          customer.freedCounts
+        );
+        setHybridState(nextHyb);
       } else {
-        const nextGen = createInitialState('general');
+        let nextGen = createInitialState('general');
         const firstItem = {
           id: `gen-crm-${Date.now()}`,
           category: summaryStr || '맞춤 가전 패키지',
@@ -316,6 +359,10 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
         const genSnap = extractGeneralPlanData(nextGen);
         nextGen.generalPlans = [genSnap];
         nextGen.generalPlan1 = genSnap;
+        nextGen = reconcileRestoredProposalStateWithCustomerFreed(
+          nextGen,
+          customer.freedCounts
+        );
         setGeneralState(nextGen);
       }
 
