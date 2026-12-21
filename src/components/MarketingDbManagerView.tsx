@@ -1320,6 +1320,10 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
             deliveryDate: synced.deliveryDate,
             status: synced.status,
             logisticsConfirmed: synced.logisticsConfirmed,
+            paidAmount: synced.paidAmount,
+            netAmount: synced.netAmount,
+            expectedBenefit: synced.expectedBenefit,
+            freedCounts: synced.freedCounts,
             quotes: synced.quotes,
             updatedAtMs: nowMs,
           }
