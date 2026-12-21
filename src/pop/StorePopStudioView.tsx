@@ -77,6 +77,11 @@ import {
   recalculateMixedSetTotals,
 } from './storePopMixedSetConfig';
 import {
+  formatManwonClean,
+  resetGeneralSalesCalcDiscounts,
+  smartParseToManwon,
+} from './storePopSalesCalcEngine';
+import {
   applyInlineEditToExplainBlocks,
   createInitialExplainModularBlocks,
   sanitizeExplainModularBlocks,
@@ -300,6 +305,14 @@ hybrid: {
 ...(parsed.hybrid || {}),
 items: Array.isArray(parsed.hybrid?.items) ? parsed.hybrid.items : fallback.hybrid.items,
 },
+instantDiscMan: parsed.salesCalc?.instantDiscMan,
+multiSetDiscMan: parsed.salesCalc?.multiSetDiscMan,
+extraPointMan: parsed.salesCalc?.extraPointMan,
+autoTierCashback: parsed.salesCalc?.autoTierCashback,
+manualCardCashbackMan: parsed.salesCalc?.manualCardCashbackMan,
+generalCardType: parsed.salesCalc?.generalCardType,
+hiPreedCounts: parsed.salesCalc?.hiPreedCounts,
+includeAllCare50k: parsed.salesCalc?.includeAllCare50k,
 }),
 mixedSet: recalculateMixedSetTotals({
 mixedSet: {
@@ -307,6 +320,16 @@ mixedSet: {
 ...(parsed.mixedSet || {}),
 items: Array.isArray(parsed.mixedSet?.items) ? parsed.mixedSet.items : fallback.mixedSet.items,
 },
+instantDiscMan: parsed.salesCalc?.instantDiscMan,
+multiSetDiscMan: parsed.salesCalc?.multiSetDiscMan,
+extraPointMan: parsed.salesCalc?.extraPointMan,
+autoTierCashback: parsed.salesCalc?.autoTierCashback,
+manualCardCashbackMan: parsed.salesCalc?.manualCardCashbackMan,
+customExtraDiscounts: parsed.salesCalc?.customExtraDiscounts,
+generalCardType: parsed.salesCalc?.generalCardType,
+hiPreedCounts: parsed.salesCalc?.hiPreedCounts,
+includeAllCare50k: parsed.salesCalc?.includeAllCare50k,
+preserveCustomCopy: true,
 }),
 pkg: syncPackageSubAutoFields({
 ...fallback.pkg,
@@ -903,6 +926,8 @@ spec.mixedSet.title,
 spec.mixedSet.subLead,
 spec.mixedSet.generalBenefitDesc,
 spec.mixedSet.subBenefitDesc,
+spec.mixedSet.grandTotalBadgeLabel,
+spec.mixedSet.grandTotalLabel,
 spec.mixedSet.synergyBannerText,
 spec.mixedSet.condNote,
 spec.compare.boardTitle,
@@ -984,6 +1009,8 @@ title: sanitize(prev.mixedSet.title),
 subLead: sanitize(prev.mixedSet.subLead),
 generalBenefitDesc: sanitize(prev.mixedSet.generalBenefitDesc),
 subBenefitDesc: sanitize(prev.mixedSet.subBenefitDesc),
+grandTotalBadgeLabel: sanitize(prev.mixedSet.grandTotalBadgeLabel),
+grandTotalLabel: sanitize(prev.mixedSet.grandTotalLabel),
 synergyBannerText: sanitize(prev.mixedSet.synergyBannerText),
 condNote: sanitize(prev.mixedSet.condNote),
 },
@@ -1258,15 +1285,14 @@ setModelQuery('');
 if (spec.tpl === 'mixed_set') {
 setSpec((prev) => {
 if (prev.mixedSet.items.length >= 6) return prev;
-const nextType = prev.mixedSet.items.some((x) => x.purchaseType === 'general') ? 'sub' : 'general';
 const newItem = createDefaultMixedSetItem({
-purchaseType: nextType,
+purchaseType: 'general',
 cat: [item.b, item.c].filter(Boolean).join(' ') || '추천 가전',
 model: item.m,
 brand: item.b || '',
 specs: item.pt ? item.pt.replace(/·/g, ',') : '',
-basePriceMan: nextType === 'general' ? item.p || '' : '',
-finalPriceMan: nextType === 'general' ? item.f || item.p || '' : '',
+basePriceMan: item.p || '',
+finalPriceMan: item.f || item.p || '',
 });
 const nextItems = computeAutoMixedSetStageLayout([...prev.mixedSet.items, newItem]);
 return {
@@ -1282,6 +1308,7 @@ multiSetDiscMan: prev.salesCalc.multiSetDiscMan,
 extraPointMan: prev.salesCalc.extraPointMan,
 autoTierCashback: prev.salesCalc.autoTierCashback,
 manualCardCashbackMan: prev.salesCalc.manualCardCashbackMan,
+customExtraDiscounts: prev.salesCalc.customExtraDiscounts,
 generalCardType: prev.salesCalc.generalCardType,
 hiPreedCounts: prev.salesCalc.hiPreedCounts,
 includeAllCare50k: prev.salesCalc.includeAllCare50k,
@@ -1668,6 +1695,13 @@ const clean = createDefaultStorePopSpec();
 setSelectedPkgItemId(null);
 setSpec((prev) => ({
 ...prev,
+salesCalc: resetGeneralSalesCalcDiscounts(
+  {
+    ...clean.salesCalc,
+    calcMode: prev.salesCalc.calcMode,
+  },
+  prev.salesCalc.calcMode
+),
 single: {
 ...clean.single,
 kicker: prev.single.kicker, period: prev.single.period, lead: prev.single.lead, headline: prev.single.headline,
@@ -3744,14 +3778,8 @@ void applyCatalogToActiveMode({
 m: row.modelName,
 b: row.brand || '',
 c: row.category, s: row.specLine,
-p:
-row.listPrice > 0
-? String(Math.round((row.listPrice / 10000) * 10) / 10)
-: '',
-f:
-effSale > 0
-? String(Math.round((effSale / 10000) * 10) / 10)
-: '',
+p: row.listPrice > 0 ? formatManwonClean(smartParseToManwon(row.listPrice)) : '',
+f: effSale > 0 ? formatManwonClean(smartParseToManwon(effSale)) : '',
 bn: '제휴카드 캐시백 및 매장 특별 혜택 적용 기준 (전월 실적 조건 충족 시)', pt: row.specLine,
 });
 }}
@@ -3771,7 +3799,7 @@ className="w-full p-3 text-left hover:bg-[#F8FAFC] dark:hover:bg-slate-800/70 fl
 <div className="text-right shrink-0">
 {effSale > 0 && (
 <span className="text-xs font-black text-[#E60012]">
-{Math.round((effSale / 10000) * 10) / 10}만원
+{formatManwonClean(smartParseToManwon(effSale))}만원
 </span>
 )}
 </div>

@@ -95,15 +95,59 @@ export function createDefaultPopSalesCalcHelper(): PopSalesCalcHelperState {
 }
 
 /**
- * 직원이 '382' (만원 단위)로 입력하든 '3,820,000' (원 단위)로 입력하든 만원 단위 숫자로 스마트 정규화
+ * 이전 탭·단품 POP에서 입력했던 일반 할인값이 혼합 세트 등 신규 세트 계산에 잔류·오염되지 않도록 일반 할인 슬롯만 깨끗하게 초기화
+ */
+export function resetGeneralSalesCalcDiscounts(
+  prev: PopSalesCalcHelperState,
+  nextCalcMode?: PopSalesCalcMode
+): PopSalesCalcHelperState {
+  return {
+    ...prev,
+    calcMode: nextCalcMode || prev.calcMode,
+    instantDiscMan: '',
+    multiSetDiscMan: '',
+    extraPointMan: '',
+    autoTierCashback: false,
+    manualCardCashbackMan: '',
+    customExtraDiscounts: [],
+    hiPreedCounts: { hf75: 0, hf150: 0, hf225: 0, hf300: 0 },
+    includeAllCare50k: false,
+  };
+}
+
+/**
+ * 직원이 '382' (만원 단위)로 입력하든 '3,820,000' / '15,000원' (원 단위)로 입력하든 만원 단위 숫자로 오차 없이 정규화
  */
 export function smartParseToManwon(raw: string | number | null | undefined): number {
   if (raw == null) return 0;
-  const cleaned = String(raw).replace(/[,원만\s]/g, '').trim();
+  const rawStr = String(raw).trim();
+  if (!rawStr) return 0;
+
+  // '억' + '만' 또는 '만원'/'만' 단위 명시
+  const eokMatch = rawStr.match(/([0-9]+(?:\.[0-9]+)?)\s*억/);
+  const manMatch = rawStr.match(/([0-9,]+(?:\.[0-9]+)?)\s*만(?:원)?/);
+  if (eokMatch || manMatch) {
+    const eokMan = eokMatch ? parseFloat(eokMatch[1]) * 10000 : 0;
+    const manVal = manMatch ? parseFloat(manMatch[1].replace(/,/g, '')) : 0;
+    const totalMan = Math.round((eokMan + manVal) * 10) / 10;
+    return Number.isFinite(totalMan) && totalMan > 0 ? totalMan : 0;
+  }
+
+  // '천원' 명시 (예: '5천원' -> 0.5만)
+  const cheonMatch = rawStr.match(/([0-9,]+(?:\.[0-9]+)?)\s*천\s*원?/);
+  if (cheonMatch) {
+    const v = Math.round(parseFloat(cheonMatch[1].replace(/,/g, '')) * 0.1 * 10) / 10;
+    return Number.isFinite(v) && v > 0 ? v : 0;
+  }
+
+  const hasExplicitWonWithoutMan = /원/.test(rawStr) && !/만/.test(rawStr);
+  const cleaned = rawStr.replace(/[,원만\s]/g, '').trim();
   if (!cleaned) return 0;
   const num = parseFloat(cleaned);
   if (!Number.isFinite(num) || num <= 0) return 0;
-  if (num >= 20000) {
+
+  // '원'만 명시되어 있거나 10,000 이상(예: 10,000원=1만, 3,000,000=300만)이면 원(KRW) 단위로 해석
+  if (hasExplicitWonWithoutMan || num >= 10000) {
     return Math.round((num / 10000) * 10) / 10;
   }
   return Math.round(num * 10) / 10;
@@ -171,8 +215,27 @@ export function computeGeneralSingleOrSetResult(params: {
   const multiMan = params.isSetMode ? smartParseToManwon(params.multiSetDiscManRaw) : 0;
   const pointMan = smartParseToManwon(params.extraPointManRaw);
 
+  const safePreed = params.hiPreedCounts || { hf75: 0, hf150: 0, hf225: 0, hf300: 0 };
+  let preedSupportWon = 0;
+  let preedMaturityRefundWon = 0;
+  let preedAccounts = 0;
+  const preedParts: string[] = [];
+
+  for (const pl of GENERAL_HIPREED_PLANS) {
+    const c = safePreed[pl.id] || 0;
+    if (c <= 0) continue;
+    preedAccounts += c;
+    preedSupportWon += pl.supportAmount * c;
+    preedMaturityRefundWon += pl.maturityRefund * c;
+    preedParts.push(`${pl.name}×${c}구좌`);
+  }
+  const preedMan = Math.round((preedSupportWon / 10000) * 10) / 10;
+
   const cardType = params.cardType || '롯데 제휴카드';
-  const payBeforeCardWon = Math.max(0, Math.round((baseMan - instantMan - multiMan) * 10000));
+  const payBeforeCardWon = Math.max(
+    0,
+    Math.round((baseMan - instantMan - multiMan - preedMan) * 10000)
+  );
   const manualCashbackMan = smartParseToManwon(params.manualCardCashbackManRaw);
   const autoCardWon = params.autoTierCashback
     ? calculateAutoTierCashback(payBeforeCardWon, cardType)
@@ -190,22 +253,6 @@ export function computeGeneralSingleOrSetResult(params: {
     }
   }
   customExtraMan = Math.round(customExtraMan * 10) / 10;
-
-  const safePreed = params.hiPreedCounts || { hf75: 0, hf150: 0, hf225: 0, hf300: 0 };
-  let preedSupportWon = 0;
-  let preedMaturityRefundWon = 0;
-  let preedAccounts = 0;
-  const preedParts: string[] = [];
-
-  for (const pl of GENERAL_HIPREED_PLANS) {
-    const c = safePreed[pl.id] || 0;
-    if (c <= 0) continue;
-    preedAccounts += c;
-    preedSupportWon += pl.supportAmount * c;
-    preedMaturityRefundWon += pl.maturityRefund * c;
-    preedParts.push(`${pl.name}×${c}구좌`);
-  }
-  const preedMan = Math.round((preedSupportWon / 10000) * 10) / 10;
 
   const totalDiscountMan =
     Math.round((instantMan + multiMan + pointMan + cardMan + customExtraMan + preedMan) * 10) / 10;
@@ -233,6 +280,7 @@ export function computeGeneralSingleOrSetResult(params: {
     baseMan,
     finalMan,
     instantMan,
+    multiMan,
     pointMan,
     cardMan,
     customExtraMan,

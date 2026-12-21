@@ -33,6 +33,7 @@ import {
   computeSingleSubscriptionResult,
   formatManwonClean,
   normalizeStrictSubPeriod,
+  resetGeneralSalesCalcDiscounts,
 } from './storePopSalesCalcEngine';
 import {
   applySmartThemeVariantTransition,
@@ -1441,10 +1442,21 @@ export async function autofillPopSpecFromFreeformPrompt(params: {
     const laidOutItems = computeAutoMixedSetStageLayout(builtStageItems);
     const hasZero = laidOutItems.some((x) => x.isZeroAddon);
 
+    const cleanSalesCalcForAi = resetGeneralSalesCalcDiscounts(
+      workingSpec.salesCalc,
+      'mixed_set'
+    );
     const nextMixedSet = recalculateMixedSetTotals({
       mixedSet: {
         ...workingSpec.mixedSet,
         freePlaced: false,
+        generalSaleOverrideMan: '',
+        generalManualFinalMan: '',
+        generalManualBaseMan: '',
+        subManualBaseMonthlyWon: 0,
+        subManualFinalMonthlyWon: 0,
+        subManualFinalLocked: false,
+        combinedManualFinalMan: '',
         kicker:
           sanitizeRetailCopy(aiPlan?.kicker) ||
           workingSpec.mixedSet.kicker ||
@@ -1459,14 +1471,6 @@ export async function autofillPopSpecFromFreeformPrompt(params: {
           workingSpec.mixedSet.subLead,
         items: laidOutItems,
       },
-      instantDiscMan: workingSpec.salesCalc.instantDiscMan,
-      multiSetDiscMan: workingSpec.salesCalc.multiSetDiscMan,
-      extraPointMan: workingSpec.salesCalc.extraPointMan,
-      autoTierCashback: workingSpec.salesCalc.autoTierCashback,
-      manualCardCashbackMan: workingSpec.salesCalc.manualCardCashbackMan,
-      generalCardType: workingSpec.salesCalc.generalCardType,
-      hiPreedCounts: workingSpec.salesCalc.hiPreedCounts,
-      includeAllCare50k: workingSpec.salesCalc.includeAllCare50k,
     });
 
     const recommendedVar = hasZero ? 'D' : workingSpec.mixedSetVariant || 'A';
@@ -1476,6 +1480,7 @@ export async function autofillPopSpecFromFreeformPrompt(params: {
         ...workingSpec,
         primaryCategory: 'mixed_set',
         tpl: 'mixed_set',
+        salesCalc: cleanSalesCalcForAi,
         mixedSetVariant: workingSpec.mixedSetVariant?.startsWith('custom_')
           ? workingSpec.mixedSetVariant
           : recommendedVar,

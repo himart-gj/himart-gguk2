@@ -16,7 +16,13 @@ import {
   EmptyProductStagePrompt,
   HimartOfficialCiSvg,
 } from './StorePopVectorParts';
-import { MixedSetStageItem } from './storePopMixedSetConfig';
+import {
+  computeAutoMixedSetStageLayout,
+  formatWonToManwonClean,
+  MixedSetStageItem,
+} from './storePopMixedSetConfig';
+
+void HimartOfficialCiSvg;
 
 const ThumbnailMixedSetSilhouette: React.FC<{
   dark?: boolean;
@@ -35,7 +41,7 @@ const ThumbnailMixedSetSilhouette: React.FC<{
         justifyContent: 'center',
         gap: '20px',
         height: '84%',
-        paddingBottom: '12px',
+        paddingBottom: '10px',
         zIndex: 2,
       }}
     >
@@ -55,15 +61,15 @@ const ThumbnailMixedSetSilhouette: React.FC<{
         </span>
         <div
           style={{
-            width: '164px',
-            height: '106px',
+            width: '154px',
+            height: '98px',
             borderRadius: '10px',
             background: `linear-gradient(135deg, ${genColor} 0%, ${subColor} 100%)`,
             border: '4px solid #1E293B',
             boxShadow: '0 16px 26px rgba(0,0,0,0.22)',
           }}
         />
-        <div style={{ width: '48px', height: '6px', background: '#475569', borderRadius: '0 0 4px 4px' }} />
+        <div style={{ width: '46px', height: '6px', background: '#475569', borderRadius: '0 0 4px 4px' }} />
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -82,8 +88,8 @@ const ThumbnailMixedSetSilhouette: React.FC<{
         </span>
         <div
           style={{
-            width: '108px',
-            height: '192px',
+            width: '102px',
+            height: '180px',
             borderRadius: '12px',
             background: cardBg,
             border: stroke,
@@ -117,8 +123,8 @@ const ThumbnailMixedSetSilhouette: React.FC<{
         </span>
         <div
           style={{
-            width: '94px',
-            height: '184px',
+            width: '90px',
+            height: '172px',
             borderRadius: '12px',
             background: cardBg,
             border: `2.5px solid ${subColor}`,
@@ -127,12 +133,12 @@ const ThumbnailMixedSetSilhouette: React.FC<{
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'space-around',
-            padding: '12px 0',
+            padding: '10px 0',
           }}
         >
-          <div style={{ width: '44px', height: '44px', borderRadius: '50%', border: `5px solid ${subColor}`, opacity: 0.8 }} />
+          <div style={{ width: '40px', height: '40px', borderRadius: '50%', border: `5px solid ${subColor}`, opacity: 0.8 }} />
           <div style={{ width: '74%', height: '4px', background: subColor, borderRadius: '2px' }} />
-          <div style={{ width: '44px', height: '44px', borderRadius: '50%', border: `5px solid ${genColor}`, opacity: 0.8 }} />
+          <div style={{ width: '40px', height: '40px', borderRadius: '50%', border: `5px solid ${genColor}`, opacity: 0.8 }} />
         </div>
       </div>
     </div>
@@ -183,13 +189,19 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
       isMeaningfulPopValue(it.model) ||
       isMeaningfulPopValue(it.customImg) ||
       isMeaningfulPopValue(it.finalPriceMan) ||
+      isMeaningfulPopValue(it.basePriceMan) ||
       (it.monthlyFee || 0) > 0
   );
   const genItems = meaningfulItems.filter((it) => it.purchaseType === 'general');
   const subItems = meaningfulItems.filter((it) => it.purchaseType === 'sub');
-  const sortedStageItems = [...allItems].sort((a, b) => (a.z || 1) - (b.z || 1));
+  const distinctCxCount = new Set(allItems.map((it) => Math.round((it.cx ?? 0.5) * 100))).size;
+  const stageReadyItems =
+    !ms.freePlaced && allItems.length >= 2 && distinctCxCount <= 1
+      ? computeAutoMixedSetStageLayout(allItems)
+      : allItems;
+  const sortedStageItems = [...stageReadyItems].sort((a, b) => (a.z || 1) - (b.z || 1));
 
-  // 일반구매 합산 금액 (취소선 역전 방어 isValidHigherBasePrice 준수)
+  // ① 일반구매 행사 최종가 & 기준 합산가 (취소선 역전 방어 isValidHigherBasePrice 준수)
   const rawGenFinalStr = isMeaningfulPopValue(ms.generalFinalTotalMan)
     ? formatManwonDisplay(ms.generalFinalTotalMan)
     : thumbnailMode
@@ -197,26 +209,89 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
     : '';
   const hasGenPrice = isMeaningfulPopValue(rawGenFinalStr);
   const genHasUnit = /원|만/.test(rawGenFinalStr);
-  const hasValidGenBase = isValidHigherBasePrice(ms.generalBaseTotalMan, rawGenFinalStr);
-  const genBaseStr = hasValidGenBase ? formatManwonDisplay(ms.generalBaseTotalMan) : '';
+  const candidateGenBase = isMeaningfulPopValue(ms.generalBaseTotalMan)
+    ? ms.generalBaseTotalMan
+    : thumbnailMode && !isMeaningfulPopValue(ms.generalFinalTotalMan)
+    ? '568'
+    : '';
+  const hasValidGenBase = isValidHigherBasePrice(candidateGenBase, rawGenFinalStr);
+  const genBaseStr = hasValidGenBase ? formatManwonDisplay(candidateGenBase) : '';
 
-  // 구독구매 합산 월 체감가
+  // ② 구독구매 원래 월 금액 + 월 체감가 + 약정 기간 체감 총액
+  const effSubOrigMonthlyWon = Math.max(
+    0,
+    Math.round(Number(ms.subOrigMonthlyWithZeroWon || ms.subBaseMonthlyWon) || 0)
+  );
   const effSubBaseWon = Math.max(0, Math.round(Number(ms.subBaseMonthlyWon) || 0));
   const effSubFinalWon = Math.max(0, Math.round(Number(ms.subFinalMonthlyWon) || 0));
   const hasZeroAddonItem = subItems.some((it) => Boolean(it.isZeroAddon));
-  const hasSubData = effSubBaseWon > 0 || effSubFinalWon > 0 || hasZeroAddonItem || thumbnailMode;
-  const subFinalStr =
-    effSubBaseWon > 0 || effSubFinalWon > 0
-      ? effSubFinalWon.toLocaleString('ko-KR')
-      : hasZeroAddonItem
-      ? '0'
-      : thumbnailMode
-      ? '67,800'
-      : '';
-  const hasValidSubBase = effSubBaseWon > 0 && effSubBaseWon > effSubFinalWon;
-  const subBaseStr = hasValidSubBase ? effSubBaseWon.toLocaleString('ko-KR') : '';
+  const isThumbFallbackSub =
+    thumbnailMode && effSubBaseWon === 0 && effSubFinalWon === 0 && !hasZeroAddonItem;
 
-  // 대비 보장 컬러 토큰 (일반구매 앵커 vs 무상케어 구독 앵커가 어떤 팔레트에서도 명확히 시각 구분되도록 보정)
+  const dispSubOrigMonthlyWon = isThumbFallbackSub
+    ? 94800
+    : Math.max(effSubOrigMonthlyWon, effSubBaseWon);
+  const dispSubFinalMonthlyWon = isThumbFallbackSub ? 81800 : effSubFinalWon;
+  const hasSubData =
+    dispSubOrigMonthlyWon > 0 || dispSubFinalMonthlyWon > 0 || hasZeroAddonItem;
+
+  const subFinalStr = hasSubData ? dispSubFinalMonthlyWon.toLocaleString('ko-KR') : '';
+  const hasValidSubBase = dispSubOrigMonthlyWon > 0 && dispSubOrigMonthlyWon > dispSubFinalMonthlyWon;
+  const subBaseStr = hasValidSubBase ? dispSubOrigMonthlyWon.toLocaleString('ko-KR') : '';
+  const subMonthlyDiffWon = hasValidSubBase ? dispSubOrigMonthlyWon - dispSubFinalMonthlyWon : 0;
+
+  const dispPeriodLabel = ms.subPeriodLabel || `${ms.subPeriod || 60}개월`;
+  const effSubFinalTermWon = isThumbFallbackSub
+    ? 81800 * 60
+    : Math.max(0, Math.round(Number(ms.subFinalTermTotalWon) || 0));
+  const effSubBaseTermWon = isThumbFallbackSub
+    ? 94800 * 60
+    : Math.max(0, Math.round(Number(ms.subBaseTermTotalWon) || 0));
+  const subTermManStr =
+    effSubFinalTermWon > 0
+      ? `${formatManwonDisplay(formatWonToManwonClean(effSubFinalTermWon))}만원`
+      : hasZeroAddonItem
+      ? '0원'
+      : '';
+  const subBaseTermManStr =
+    effSubBaseTermWon > effSubFinalTermWon && effSubBaseTermWon > 0
+      ? `${formatManwonDisplay(formatWonToManwonClean(effSubBaseTermWon))}만원`
+      : '';
+
+  // ③ 일반 + 구독 최종 통합 실구매 총액 ("최종적으로 얼마에 사는 거다")
+  const effCombinedFinalWon = isThumbFallbackSub && !isMeaningfulPopValue(ms.generalFinalTotalMan)
+    ? 4740000 + 81800 * 60
+    : Math.max(0, Math.round(Number(ms.combinedFinalTotalWon) || 0));
+  const effCombinedBaseWon = isThumbFallbackSub && !isMeaningfulPopValue(ms.generalFinalTotalMan)
+    ? 5680000 + 94800 * 60
+    : Math.max(0, Math.round(Number(ms.combinedBaseTotalWon) || 0));
+  const effCombinedSaveWon = Math.max(0, effCombinedBaseWon - effCombinedFinalWon);
+
+  const combinedFinalManStr =
+    effCombinedFinalWon > 0
+      ? formatManwonDisplay(formatWonToManwonClean(effCombinedFinalWon))
+      : '';
+  const combinedBaseManStr =
+    effCombinedSaveWon > 0 && effCombinedBaseWon > 0
+      ? formatManwonDisplay(formatWonToManwonClean(effCombinedBaseWon))
+      : '';
+  const combinedSaveManStr =
+    effCombinedSaveWon > 0
+      ? formatManwonDisplay(formatWonToManwonClean(effCombinedSaveWon))
+      : '';
+  const showGrandTotal =
+    ms.showGrandTotalBar !== false &&
+    isMeaningfulPopValue(combinedFinalManStr) &&
+    (hasGenPrice || hasSubData);
+
+  const formulaLine =
+    isMeaningfulPopValue(ms.combinedFormulaText)
+      ? ms.combinedFormulaText
+      : isThumbFallbackSub
+      ? '일반 최종 474만원 + 구독 60개월 체감 총액 490.8만원'
+      : '';
+
+  // 대비 보장 컬러 토큰
   const genAnchorBg = ensureReadableTextOnBg(theme.primary, '#FFFFFF', 3.8);
   const rawSubCandidate =
     theme.primary.toUpperCase() === theme.accent.toUpperCase()
@@ -231,11 +306,12 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
 
   const headPx = calcHeadlineFontPx(
     ms.title || (thumbnailMode ? '일반 + 구독 스마트 혼합 세트' : ''),
-    isWide ? 46 : 49,
-    26
+    isWide ? 43 : 47,
+    25
   );
-  const genHeroPx = calcHeroPriceFontPx(rawGenFinalStr || '474', isWide ? 68 : 78, 34);
-  const subHeroPx = calcHeroPriceFontPx(subFinalStr || '67,800', isWide ? 58 : 66, 30);
+  const genHeroPx = calcHeroPriceFontPx(rawGenFinalStr || '474', isWide ? 52 : 66, 28);
+  const subHeroPx = calcHeroPriceFontPx(subFinalStr || '81,800', isWide ? 46 : 56, 26);
+  const grandHeroPx = calcHeroPriceFontPx(combinedFinalManStr || '964.8', isWide ? 44 : 58, 26);
 
   const formatItemRoleBadge = (it: MixedSetStageItem): { text: string; bg: string } => {
     if (it.purchaseType === 'sub') {
@@ -272,7 +348,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
           position: 'relative',
           flex: 1,
           minHeight: opts?.minHeightPx ? `${opts.minHeightPx}px` : 0,
-          borderRadius: frameless ? '0px' : '22px',
+          borderRadius: frameless ? '0px' : '20px',
           background: frameless
             ? 'transparent'
             : darkStage
@@ -295,7 +371,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               left: '8%',
               right: '8%',
               bottom: '8px',
-              height: '22px',
+              height: '20px',
               borderRadius: '50%',
               background: darkStage
                 ? 'radial-gradient(ellipse at center, rgba(255,255,255,0.16) 0%, transparent 72%)'
@@ -352,12 +428,12 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                 {/* 품목 상단 [일반구매] / [60M 구독] / [+0원 결합] 플로팅 역할 태그 */}
                 <div
                   style={{
-                    marginBottom: '6px',
+                    marginBottom: '5px',
                     padding: '3px 9px',
                     borderRadius: '99px',
                     background: role.bg,
                     color: '#FFFFFF',
-                    fontSize: '11px',
+                    fontSize: '10.5px',
                     fontWeight: 900,
                     whiteSpace: 'nowrap',
                     boxShadow: '0 4px 10px rgba(0,0,0,0.18)',
@@ -374,7 +450,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                     draggable={false}
                     style={{
                       width: '100%',
-                      maxHeight: isWide ? '210px' : '255px',
+                      maxHeight: isWide ? '185px' : '235px',
                       objectFit: 'contain',
                       transform: it.flip ? 'scaleX(-1)' : undefined,
                       filter: 'drop-shadow(0 14px 22px rgba(15,23,42,0.22))',
@@ -385,8 +461,8 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                   <div
                     style={{
                       width: '100%',
-                      minHeight: '96px',
-                      padding: '12px 8px',
+                      minHeight: '86px',
+                      padding: '10px 8px',
                       borderRadius: '14px',
                       background: darkStage ? 'rgba(255,255,255,0.10)' : '#FFFFFF',
                       border: `2px solid ${role.bg}`,
@@ -402,7 +478,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                     {isMeaningfulPopValue(it.cat) && (
                       <span
                         style={{
-                          fontSize: '13px',
+                          fontSize: '12.5px',
                           fontWeight: 900,
                           color: darkStage ? '#FFFFFF' : inkColor,
                           wordBreak: 'keep-all',
@@ -416,7 +492,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                       <code
                         style={{
                           fontFamily: numberFontFamily,
-                          fontSize: '11px',
+                          fontSize: '10.5px',
                           fontWeight: 800,
                           color: darkStage ? '#CBD5E1' : subColor,
                           overflowWrap: 'anywhere',
@@ -483,7 +559,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               baseW: 0.3,
               flip: false,
               z: 1,
-              basePriceMan: '',
+              basePriceMan: '289',
               finalPriceMan: '239',
               subPeriod: 60,
               monthlyFee: 0,
@@ -502,7 +578,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               baseW: 0.22,
               flip: false,
               z: 2,
-              basePriceMan: '',
+              basePriceMan: '279',
               finalPriceMan: '235',
               subPeriod: 60,
               monthlyFee: 0,
@@ -524,7 +600,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               basePriceMan: '',
               finalPriceMan: '',
               subPeriod: 60,
-              monthlyFee: 42900,
+              monthlyFee: 64900,
             },
           ]
         : [];
@@ -536,7 +612,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '7px',
+          gap: '6px',
           flexWrap: 'wrap',
           flexShrink: 0,
         }}
@@ -547,6 +623,17 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
           const tagLbl = it.isZeroAddon ? '+0원결합' : isSub ? `${it.subPeriod}M구독` : '일반';
           const titleTxt = it.cat || it.model;
           if (!isMeaningfulPopValue(titleTxt)) return null;
+          const itemPriceChip = isSub
+            ? it.isZeroAddon
+              ? '+0원'
+              : it.monthlyFee > 0
+              ? `월${it.monthlyFee.toLocaleString('ko-KR')}원`
+              : ''
+            : isMeaningfulPopValue(it.finalPriceMan)
+            ? `${formatManwonDisplay(it.finalPriceMan)}만`
+            : isMeaningfulPopValue(it.basePriceMan)
+            ? `${formatManwonDisplay(it.basePriceMan)}만`
+            : '';
           return (
             <div
               key={it.id || i}
@@ -554,8 +641,8 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               style={secStyle('model', {
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '6px',
-                padding: '4px 10px 4px 5px',
+                gap: '5px',
+                padding: '3.5px 9px 3.5px 4.5px',
                 borderRadius: '99px',
                 background: darkMode ? 'rgba(255,255,255,0.09)' : surfaceBg,
                 border: `1.5px solid ${darkMode ? 'rgba(255,255,255,0.18)' : lineColor}`,
@@ -563,11 +650,11 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
             >
               <span
                 style={{
-                  padding: '2px 7px',
+                  padding: '2px 6.5px',
                   borderRadius: '99px',
                   background: tagBg,
                   color: '#FFFFFF',
-                  fontSize: '10.5px',
+                  fontSize: '10px',
                   fontWeight: 900,
                 }}
               >
@@ -575,7 +662,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               </span>
               <span
                 style={{
-                  fontSize: '12.5px',
+                  fontSize: '12px',
                   fontWeight: 900,
                   color: darkMode ? '#F8FAFC' : inkColor,
                   wordBreak: 'keep-all',
@@ -583,17 +670,17 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               >
                 {titleTxt}
               </span>
-              {isMeaningfulPopValue(it.model) && isMeaningfulPopValue(it.cat) && (
-                <code
+              {isMeaningfulPopValue(itemPriceChip) && (
+                <span
                   style={{
                     fontFamily: numberFontFamily,
                     fontSize: '11px',
-                    fontWeight: 800,
-                    color: darkMode ? '#CBD5E1' : subColor,
+                    fontWeight: 900,
+                    color: darkMode ? '#FFE600' : isSub ? subFocalCol : genFocalCol,
                   }}
                 >
-                  {it.model}
-                </code>
+                  {itemPriceChip}
+                </span>
               )}
             </div>
           );
@@ -622,7 +709,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               justifyContent: centered ? 'center' : 'flex-start',
               gap: '8px',
               flexWrap: 'wrap',
-              marginBottom: '8px',
+              marginBottom: '6px',
             }}
           >
             {isMeaningfulPopValue(ms.kicker) && (
@@ -630,11 +717,11 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                 {...makeEdProps('mixedSet', 'kicker')}
                 style={secStyle('kicker', {
                   display: 'inline-block',
-                  padding: '4px 13px',
+                  padding: '3.5px 12px',
                   borderRadius: '99px',
                   background: darkMode ? theme.gold : genAnchorBg,
                   color: darkMode ? '#0F172A' : '#FFFFFF',
-                  fontSize: '13px',
+                  fontSize: '12.5px',
                   fontWeight: 900,
                 })}
               >
@@ -645,11 +732,11 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               <span
                 style={{
                   display: 'inline-block',
-                  padding: '4px 11px',
+                  padding: '3.5px 11px',
                   borderRadius: '99px',
                   background: subAnchorBg,
                   color: '#FFFFFF',
-                  fontSize: '12px',
+                  fontSize: '11.5px',
                   fontWeight: 900,
                 }}
               >
@@ -661,11 +748,11 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                 {...makeEdProps('mixedSet', 'period')}
                 style={secStyle('kicker', {
                   display: 'inline-block',
-                  padding: '4px 11px',
+                  padding: '3.5px 10px',
                   borderRadius: '99px',
                   border: `1.5px solid ${darkMode ? 'rgba(255,255,255,0.28)' : lineColor}`,
                   color: tCol,
-                  fontSize: '12px',
+                  fontSize: '11.5px',
                   fontWeight: 800,
                 })}
               >
@@ -698,11 +785,11 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
           <p
             {...makeEdProps('mixedSet', 'subLead')}
             style={secStyle('subhead', {
-              marginTop: '6px',
-              fontSize: isWide ? '14.5px' : '15px',
+              marginTop: '5px',
+              fontSize: isWide ? '13.5px' : '14.5px',
               fontWeight: 700,
               color: sCol,
-              lineHeight: 1.32,
+              lineHeight: 1.3,
               wordBreak: 'keep-all',
               textWrap: 'balance' as any,
             })}
@@ -714,13 +801,23 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
     );
   };
 
-  /** 하단 원패키지 통합 혼합결제 볼트 ([일반구매 세트 혜택가] + [구독 결합 월 체감가] 일체형 도크) */
+  /**
+   * 하단 3단 통합 혼합결제 볼트
+   * - [파트 1] 일반구매 기준 합산가(취소선) → 일반구매 행사 최종가
+   * - [파트 2] 구독 원래 월 금액(취소선·절감액) → 구독 월 체감가 (+ 약정 기간 체감 총액)
+   * - [파트 3] (=) 일반 + 구독 최종 통합 실구매 총액 ("최종적으로 얼마에 사는 거다")
+   */
   const renderUnifiedPackageVault = (opts?: {
     styleMode?: 'dark_vault' | 'light_ticket' | 'gold_gala';
   }) => {
     const modeStyle = opts?.styleMode || 'dark_vault';
     const isDarkBox = modeStyle === 'dark_vault' || modeStyle === 'gold_gala';
-    if (!hasGenPrice && !hasSubData && !isMeaningfulPopValue(ms.generalPriceLabel) && !isMeaningfulPopValue(ms.subPriceLabel)) {
+    if (
+      !hasGenPrice &&
+      !hasSubData &&
+      !isMeaningfulPopValue(ms.generalPriceLabel) &&
+      !isMeaningfulPopValue(ms.subPriceLabel)
+    ) {
       return null;
     }
 
@@ -728,7 +825,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
       modeStyle === 'gold_gala'
         ? 'linear-gradient(135deg, #131826 0%, #1F263B 100%)'
         : modeStyle === 'dark_vault'
-        ? `linear-gradient(135deg, ${genAnchorBg} 0%, ${mixHexColors(genAnchorBg, '#090D16', 0.45)} 100%)`
+        ? `linear-gradient(135deg, ${genAnchorBg} 0%, ${mixHexColors(genAnchorBg, '#090D16', 0.48)} 100%)`
         : surfaceBg;
     const vaultBorder =
       modeStyle === 'gold_gala'
@@ -737,243 +834,579 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
         ? `2.5px solid ${genAnchorBg}`
         : 'none';
 
+    const dividerCss = `1.5px dashed ${isDarkBox ? 'rgba(255,255,255,0.22)' : lineColor}`;
+    const mutedCol = isDarkBox ? 'rgba(255,255,255,0.66)' : '#64748B';
+
+    // ① 일반구매 열 블록
+    const generalColNode = (
+      <div
+        style={{
+          borderRight: dividerCss,
+          paddingRight: isWide ? '14px' : '18px',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          gap: '4px',
+          minWidth: 0,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+          {isMeaningfulPopValue(ms.generalBadgeLabel) && (
+            <span
+              {...makeEdProps('mixedSet', 'generalBadgeLabel')}
+              style={secStyle('kicker', {
+                padding: '2.5px 9px',
+                borderRadius: '6px',
+                background: isDarkBox ? 'rgba(255,255,255,0.18)' : genAnchorBg,
+                color: '#FFFFFF',
+                fontSize: '11.5px',
+                fontWeight: 900,
+              })}
+            >
+              {ms.generalBadgeLabel}
+            </span>
+          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+            {isMeaningfulPopValue(genBaseStr) && (
+              <s
+                style={{
+                  fontFamily: numberFontFamily,
+                  fontSize: '13.5px',
+                  fontWeight: 800,
+                  color: mutedCol,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                기준 합산 {genBaseStr}만원
+              </s>
+            )}
+            {isMeaningfulPopValue(ms.generalSaveBadge) && (
+              <span
+                {...makeEdProps('mixedSet', 'generalSaveBadge')}
+                style={{
+                  padding: '2px 7px',
+                  borderRadius: '5px',
+                  background: isDarkBox ? 'rgba(254,240,138,0.20)' : '#FFF1F2',
+                  color: isDarkBox ? '#FEF08A' : '#E11D48',
+                  fontSize: '10.5px',
+                  fontWeight: 900,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {ms.generalSaveBadge}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+          {isMeaningfulPopValue(ms.generalPriceLabel) && (
+            <span
+              {...makeEdProps('mixedSet', 'generalPriceLabel')}
+              style={secStyle('priceLabel', {
+                fontSize: '13.5px',
+                fontWeight: 800,
+                color: isDarkBox ? 'rgba(255,255,255,0.88)' : inkColor,
+                whiteSpace: 'nowrap',
+              })}
+            >
+              {ms.generalPriceLabel}
+            </span>
+          )}
+
+          {hasGenPrice && (
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '3px', marginLeft: 'auto' }}>
+              <span
+                data-pop-role="hero-price"
+                data-pop-sized="1"
+                {...makeEdProps('mixedSet', 'generalFinalTotalMan')}
+                style={secStyle('finalPrice', {
+                  fontFamily: numberFontFamily,
+                  fontSize: `${genHeroPx}px`,
+                  fontWeight: 900,
+                  lineHeight: 0.9,
+                  letterSpacing: '-0.048em',
+                  color: isDarkBox ? '#FFFFFF' : genFocalCol,
+                  fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
+                })}
+              >
+                {rawGenFinalStr}
+              </span>
+              {!genHasUnit && (
+                <span style={{ fontSize: isWide ? '19px' : '22px', fontWeight: 900, color: isDarkBox ? '#FFFFFF' : inkColor }}>
+                  만원
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {isMeaningfulPopValue(ms.generalBenefitDesc) && (
+          <div
+            {...makeEdProps('mixedSet', 'generalBenefitDesc')}
+            style={secStyle('benefit', {
+              fontSize: '11px',
+              fontWeight: 700,
+              color: isDarkBox ? 'rgba(255,255,255,0.80)' : subColor,
+              lineHeight: 1.25,
+              wordBreak: 'keep-all',
+            })}
+          >
+            {ms.generalBenefitDesc}
+          </div>
+        )}
+      </div>
+    );
+
+    // ② 구독구매 열 블록 (원래 월 금액 + 월 체감가 + 약정 총 체감액 명확 표기)
+    const subColNode = (
+      <div
+        style={{
+          paddingLeft: isWide ? '4px' : '6px',
+          paddingRight: isWide && showGrandTotal ? '14px' : 0,
+          borderRight: isWide && showGrandTotal ? dividerCss : 'none',
+          display: 'flex',
+          flexDirection: 'column',
+          justifyContent: 'space-between',
+          gap: '4px',
+          minWidth: 0,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+          {isMeaningfulPopValue(ms.subBadgeLabel) && (
+            <span
+              {...makeEdProps('mixedSet', 'subBadgeLabel')}
+              style={secStyle('kicker', {
+                padding: '2.5px 9px',
+                borderRadius: '6px',
+                background: modeStyle === 'gold_gala' ? theme.gold : subAnchorBg,
+                color: modeStyle === 'gold_gala' ? '#0F172A' : '#FFFFFF',
+                fontSize: '11.5px',
+                fontWeight: 900,
+              })}
+            >
+              {ms.subBadgeLabel}
+            </span>
+          )}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+            {isMeaningfulPopValue(subBaseStr) ? (
+              <>
+                <s
+                  style={{
+                    fontFamily: numberFontFamily,
+                    fontSize: '13.5px',
+                    fontWeight: 800,
+                    color: mutedCol,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  월 구독료 {subBaseStr}원
+                </s>
+                {subMonthlyDiffWon > 0 && (
+                  <span
+                    style={{
+                      padding: '2px 6.5px',
+                      borderRadius: '5px',
+                      background: isDarkBox ? 'rgba(56,189,248,0.22)' : '#EFF6FF',
+                      color: isDarkBox ? '#7DD3FC' : '#1D4ED8',
+                      fontSize: '10.5px',
+                      fontWeight: 900,
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    월 -{subMonthlyDiffWon.toLocaleString('ko-KR')}원
+                  </span>
+                )}
+              </>
+            ) : hasSubData ? (
+              <span
+                style={{
+                  fontSize: '11.5px',
+                  fontWeight: 800,
+                  color: mutedCol,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {dispPeriodLabel} 약정 기준
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+          {isMeaningfulPopValue(ms.subPriceLabel) && (
+            <span
+              {...makeEdProps('mixedSet', 'subPriceLabel')}
+              style={secStyle('priceLabel', {
+                fontSize: '13.5px',
+                fontWeight: 800,
+                color: isDarkBox ? 'rgba(255,255,255,0.90)' : inkColor,
+                whiteSpace: 'nowrap',
+              })}
+            >
+              {hasValidSubBase ? ms.subPriceLabel : `${dispPeriodLabel} 월 구독료`}
+            </span>
+          )}
+
+          {hasSubData && isMeaningfulPopValue(subFinalStr) && (
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '3px', marginLeft: 'auto' }}>
+              <span style={{ fontSize: isWide ? '18px' : '21px', fontWeight: 900, color: isDarkBox ? '#FFE600' : inkColor }}>
+                월
+              </span>
+              <span
+                data-pop-role="hero-price"
+                data-pop-sized="1"
+                style={secStyle('finalPrice', {
+                  fontFamily: numberFontFamily,
+                  fontSize: `${subHeroPx}px`,
+                  fontWeight: 900,
+                  lineHeight: 0.9,
+                  letterSpacing: '-0.048em',
+                  color: isDarkBox ? '#FFE600' : subFocalCol,
+                  fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
+                })}
+              >
+                {subFinalStr}
+              </span>
+              <span style={{ fontSize: isWide ? '18px' : '20px', fontWeight: 900, color: isDarkBox ? '#FFE600' : inkColor }}>
+                원
+              </span>
+            </div>
+          )}
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '6px',
+            flexWrap: 'wrap',
+            fontSize: '11px',
+            fontWeight: 800,
+            color: isDarkBox ? 'rgba(255,255,255,0.84)' : subColor,
+            lineHeight: 1.25,
+          }}
+        >
+          {isMeaningfulPopValue(subTermManStr) && (
+            <span style={{ fontFamily: numberFontFamily, color: isDarkBox ? '#FDE047' : inkColor }}>
+              {dispPeriodLabel} 체감 총액 {subBaseTermManStr ? <s style={{ opacity: 0.65, marginRight: '4px' }}>{subBaseTermManStr}</s> : null}
+              <b>{subTermManStr}</b>
+            </span>
+          )}
+          {isMeaningfulPopValue(ms.subBenefitDesc) && (
+            <span
+              {...makeEdProps('mixedSet', 'subBenefitDesc')}
+              style={secStyle('benefit', {
+                wordBreak: 'keep-all',
+              })}
+            >
+              {ms.subBenefitDesc}
+            </span>
+          )}
+        </div>
+      </div>
+    );
+
+    // ③ (=) 최종 통합 실구매 총액 클라이맥스 블록 ("최종적으로 얼마에 사는 거다")
+    const grandTotalClimaxNode = showGrandTotal ? (
+      isWide ? (
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: '15px',
+            background: isDarkBox
+              ? 'linear-gradient(135deg, rgba(250,204,21,0.18) 0%, rgba(255,255,255,0.08) 100%)'
+              : mixHexColors(genAnchorBg, '#FFFFFF', 0.91),
+            border: isDarkBox
+              ? `1.5px solid ${modeStyle === 'gold_gala' ? theme.gold : 'rgba(250,204,21,0.55)'}`
+              : `2px solid ${genAnchorBg}`,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+            gap: '4px',
+            minWidth: 0,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+            <span
+              {...makeEdProps('mixedSet', 'grandTotalBadgeLabel')}
+              style={{
+                padding: '2.5px 8px',
+                borderRadius: '6px',
+                background: isDarkBox ? '#FFE600' : genAnchorBg,
+                color: isDarkBox ? '#0F172A' : '#FFFFFF',
+                fontSize: '11px',
+                fontWeight: 900,
+              }}
+            >
+              = {ms.grandTotalBadgeLabel || '최종 통합 구매가'}
+            </span>
+            {isMeaningfulPopValue(combinedSaveManStr) && (
+              <span
+                style={{
+                  fontFamily: numberFontFamily,
+                  fontSize: '11px',
+                  fontWeight: 900,
+                  color: isDarkBox ? '#FFE600' : '#E11D48',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                총 -{combinedSaveManStr}만원 혜택
+              </span>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '8px' }}>
+            <span
+              {...makeEdProps('mixedSet', 'grandTotalLabel')}
+              style={{
+                fontSize: '12px',
+                fontWeight: 900,
+                color: isDarkBox ? '#FFFFFF' : inkColor,
+                wordBreak: 'keep-all',
+                lineHeight: 1.2,
+                minWidth: 0,
+              }}
+            >
+              {ms.grandTotalLabel || '최종 통합 실구매 총액'}
+            </span>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '3px', marginLeft: 'auto', flexShrink: 0, whiteSpace: 'nowrap' }}>
+              <span style={{ fontSize: '16.5px', fontWeight: 900, color: isDarkBox ? '#FFE600' : genFocalCol, whiteSpace: 'nowrap' }}>
+                총
+              </span>
+              <span
+                data-pop-role="hero-price"
+                data-pop-sized="1"
+                style={secStyle('finalPrice', {
+                  fontFamily: numberFontFamily,
+                  fontSize: `${grandHeroPx}px`,
+                  fontWeight: 900,
+                  lineHeight: 0.9,
+                  letterSpacing: '-0.05em',
+                  color: isDarkBox ? '#FFE600' : genFocalCol,
+                  fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
+                })}
+              >
+                {combinedFinalManStr}
+              </span>
+              <span style={{ fontSize: '17px', fontWeight: 900, color: isDarkBox ? '#FFE600' : inkColor, whiteSpace: 'nowrap' }}>
+                만원
+              </span>
+            </div>
+          </div>
+
+          <div
+            style={{
+              fontSize: '10.5px',
+              fontWeight: 800,
+              color: isDarkBox ? 'rgba(255,255,255,0.82)' : subColor,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '6px',
+              flexWrap: 'wrap',
+            }}
+          >
+            {isMeaningfulPopValue(formulaLine) && <span>{formulaLine}</span>}
+            {effCombinedFinalWon > 0 && (
+              <span style={{ fontFamily: numberFontFamily, opacity: 0.9 }}>
+                ({effCombinedFinalWon.toLocaleString('ko-KR')}원)
+              </span>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div
+          style={{
+            marginTop: '12px',
+            padding: '11px 16px',
+            borderRadius: '15px',
+            background: isDarkBox
+              ? 'linear-gradient(90deg, rgba(250,204,21,0.18) 0%, rgba(255,255,255,0.09) 100%)'
+              : mixHexColors(genAnchorBg, '#FFFFFF', 0.91),
+            border: isDarkBox
+              ? `1.5px solid ${modeStyle === 'gold_gala' ? theme.gold : 'rgba(250,204,21,0.55)'}`
+              : `2px solid ${genAnchorBg}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '14px',
+          }}
+        >
+          <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+              <span
+                {...makeEdProps('mixedSet', 'grandTotalBadgeLabel')}
+                style={{
+                  padding: '2.5px 9px',
+                  borderRadius: '6px',
+                  background: isDarkBox ? '#FFE600' : genAnchorBg,
+                  color: isDarkBox ? '#0F172A' : '#FFFFFF',
+                  fontSize: '11.5px',
+                  fontWeight: 900,
+                }}
+              >
+                = {ms.grandTotalBadgeLabel || '최종 통합 구매가'}
+              </span>
+              <span
+                {...makeEdProps('mixedSet', 'grandTotalLabel')}
+                style={{
+                  fontSize: '14.5px',
+                  fontWeight: 900,
+                  color: isDarkBox ? '#FFFFFF' : inkColor,
+                  wordBreak: 'keep-all',
+                }}
+              >
+                {ms.grandTotalLabel || '일반 + 구독 최종 통합 실구매 총액'}
+              </span>
+            </div>
+
+            <div
+              style={{
+                fontSize: '11.5px',
+                fontWeight: 800,
+                color: isDarkBox ? 'rgba(255,255,255,0.86)' : subColor,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                flexWrap: 'wrap',
+              }}
+            >
+              {isMeaningfulPopValue(formulaLine) && <span>{formulaLine}</span>}
+              {isMeaningfulPopValue(combinedSaveManStr) && (
+                <span
+                  style={{
+                    fontFamily: numberFontFamily,
+                    color: isDarkBox ? '#FFE600' : '#E11D48',
+                    fontWeight: 900,
+                  }}
+                >
+                  (기준 총합 {combinedBaseManStr}만원 대비 총 -{combinedSaveManStr}만원 혜택)
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div style={{ textAlign: 'right', flexShrink: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '3px' }}>
+              <span style={{ fontSize: '20px', fontWeight: 900, color: isDarkBox ? '#FFE600' : genFocalCol }}>
+                총
+              </span>
+              <span
+                data-pop-role="hero-price"
+                data-pop-sized="1"
+                style={secStyle('finalPrice', {
+                  fontFamily: numberFontFamily,
+                  fontSize: `${grandHeroPx}px`,
+                  fontWeight: 900,
+                  lineHeight: 0.88,
+                  letterSpacing: '-0.05em',
+                  color: isDarkBox ? '#FFE600' : genFocalCol,
+                  fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
+                })}
+              >
+                {combinedFinalManStr}
+              </span>
+              <span style={{ fontSize: '21px', fontWeight: 900, color: isDarkBox ? '#FFE600' : inkColor }}>
+                만원
+              </span>
+            </div>
+            {effCombinedFinalWon > 0 && (
+              <div
+                style={{
+                  fontFamily: numberFontFamily,
+                  fontSize: '11.5px',
+                  fontWeight: 800,
+                  color: isDarkBox ? 'rgba(255,255,255,0.78)' : subColor,
+                  marginTop: '2px',
+                }}
+              >
+                실구매 총액 {effCombinedFinalWon.toLocaleString('ko-KR')}원
+              </div>
+            )}
+          </div>
+        </div>
+      )
+    ) : null;
+
     return (
       <div
         style={{
           position: 'relative',
-          borderRadius: '22px',
+          borderRadius: '20px',
           background: vaultBg,
           border: vaultBorder,
           color: isDarkBox ? '#FFFFFF' : inkColor,
-          padding: isWide ? '14px 24px' : '18px 26px',
+          padding: isWide ? '12px 20px' : '14px 22px',
           flexShrink: 0,
-          boxShadow: isDarkBox ? '0 16px 34px rgba(15,23,42,0.20)' : 'none',
+          boxShadow: isDarkBox ? '0 14px 30px rgba(15,23,42,0.20)' : 'none',
         }}
       >
         {modeStyle === 'light_ticket' && renderTicketNotches(genAnchorBg)}
 
-        <div
-          style={{
-            position: 'relative',
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '26px',
-            alignItems: 'end',
-          }}
-        >
-          {/* 좌측: 일반구매 품목군 결제액 */}
+        {isWide && showGrandTotal ? (
           <div
             style={{
-              borderRight: `1.5px dashed ${isDarkBox ? 'rgba(255,255,255,0.22)' : lineColor}`,
-              paddingRight: '18px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '5px',
+              position: 'relative',
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr 1.18fr',
+              gap: '16px',
+              alignItems: 'stretch',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
-              {isMeaningfulPopValue(ms.generalBadgeLabel) && (
-                <span
-                  {...makeEdProps('mixedSet', 'generalBadgeLabel')}
-                  style={secStyle('kicker', {
-                    padding: '3px 10px',
-                    borderRadius: '6px',
-                    background: isDarkBox ? 'rgba(255,255,255,0.16)' : genAnchorBg,
-                    color: '#FFFFFF',
-                    fontSize: '12px',
-                    fontWeight: 900,
-                  })}
-                >
-                  {ms.generalBadgeLabel}
-                </span>
-              )}
-              {isMeaningfulPopValue(genBaseStr) && (
-                <s
-                  style={{
-                    fontFamily: numberFontFamily,
-                    fontSize: '14.5px',
-                    fontWeight: 800,
-                    color: isDarkBox ? 'rgba(255,255,255,0.58)' : '#64748B',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  합산 기준가 {genBaseStr}만원
-                </s>
-              )}
-            </div>
-
-            {isMeaningfulPopValue(ms.generalPriceLabel) && (
-              <div
-                {...makeEdProps('mixedSet', 'generalPriceLabel')}
-                style={secStyle('priceLabel', {
-                  fontSize: '14.5px',
-                  fontWeight: 800,
-                  color: isDarkBox ? 'rgba(255,255,255,0.85)' : inkColor,
-                })}
-              >
-                {ms.generalPriceLabel}
-              </div>
-            )}
-
-            {hasGenPrice && (
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '4px' }}>
-                <span
-                  data-pop-role="hero-price"
-                  data-pop-sized="1"
-                  {...makeEdProps('mixedSet', 'generalFinalTotalMan')}
-                  style={secStyle('finalPrice', {
-                    fontFamily: numberFontFamily,
-                    fontSize: `${genHeroPx}px`,
-                    fontWeight: 900,
-                    lineHeight: 0.88,
-                    letterSpacing: '-0.05em',
-                    color: isDarkBox ? '#FFFFFF' : genFocalCol,
-                    fontVariantNumeric: 'tabular-nums',
-                    whiteSpace: 'nowrap',
-                  })}
-                >
-                  {rawGenFinalStr}
-                </span>
-                {!genHasUnit && (
-                  <span style={{ fontSize: '24px', fontWeight: 900, color: isDarkBox ? '#FFFFFF' : inkColor }}>
-                    만원
-                  </span>
-                )}
-              </div>
-            )}
-
-            {isMeaningfulPopValue(ms.generalBenefitDesc) && (
-              <div
-                {...makeEdProps('mixedSet', 'generalBenefitDesc')}
-                style={secStyle('benefit', {
-                  fontSize: '11.5px',
-                  fontWeight: 700,
-                  color: isDarkBox ? 'rgba(255,255,255,0.78)' : subColor,
-                  lineHeight: 1.28,
-                  wordBreak: 'keep-all',
-                })}
-              >
-                {ms.generalBenefitDesc}
-              </div>
-            )}
+            {generalColNode}
+            {subColNode}
+            {grandTotalClimaxNode}
           </div>
-
-          {/* 우측: 가전구독 결합 품목군 월 체감가 */}
-          <div style={{ paddingLeft: '6px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
-              {isMeaningfulPopValue(ms.subBadgeLabel) && (
-                <span
-                  {...makeEdProps('mixedSet', 'subBadgeLabel')}
-                  style={secStyle('kicker', {
-                    padding: '3px 10px',
-                    borderRadius: '6px',
-                    background: modeStyle === 'gold_gala' ? theme.gold : subAnchorBg,
-                    color: modeStyle === 'gold_gala' ? '#0F172A' : '#FFFFFF',
-                    fontSize: '12px',
-                    fontWeight: 900,
-                  })}
-                >
-                  {ms.subBadgeLabel}
-                </span>
-              )}
-              {isMeaningfulPopValue(subBaseStr) && (
-                <s
-                  style={{
-                    fontFamily: numberFontFamily,
-                    fontSize: '14px',
-                    fontWeight: 800,
-                    color: isDarkBox ? 'rgba(255,255,255,0.62)' : '#64748B',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  기본 월 {subBaseStr}원
-                </s>
-              )}
-            </div>
-
-            {isMeaningfulPopValue(ms.subPriceLabel) && (
-              <div
-                {...makeEdProps('mixedSet', 'subPriceLabel')}
-                style={secStyle('priceLabel', {
-                  fontSize: '14.5px',
-                  fontWeight: 800,
-                  color: isDarkBox ? 'rgba(255,255,255,0.88)' : inkColor,
-                })}
-              >
-                {ms.subPriceLabel}
-              </div>
-            )}
-
-            {hasSubData && isMeaningfulPopValue(subFinalStr) && (
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '4px' }}>
-                <span style={{ fontSize: '23px', fontWeight: 900, color: isDarkBox ? '#FFE600' : inkColor }}>
-                  월
-                </span>
-                <span
-                  data-pop-role="hero-price"
-                  data-pop-sized="1"
-                  style={secStyle('finalPrice', {
-                    fontFamily: numberFontFamily,
-                    fontSize: `${subHeroPx}px`,
-                    fontWeight: 900,
-                    lineHeight: 0.88,
-                    letterSpacing: '-0.05em',
-                    color: isDarkBox ? '#FFE600' : subFocalCol,
-                    fontVariantNumeric: 'tabular-nums',
-                    whiteSpace: 'nowrap',
-                  })}
-                >
-                  {subFinalStr}
-                </span>
-                <span style={{ fontSize: '22px', fontWeight: 900, color: isDarkBox ? '#FFE600' : inkColor }}>
-                  원
-                </span>
-              </div>
-            )}
-
-            {isMeaningfulPopValue(ms.subBenefitDesc) && (
-              <div
-                {...makeEdProps('mixedSet', 'subBenefitDesc')}
-                style={secStyle('benefit', {
-                  fontSize: '11.5px',
-                  fontWeight: 700,
-                  color: isDarkBox ? 'rgba(255,255,255,0.82)' : subColor,
-                  lineHeight: 1.28,
-                  wordBreak: 'keep-all',
-                })}
-              >
-                {ms.subBenefitDesc}
-              </div>
-            )}
-          </div>
-
-          {/* 중앙 '+' 혼합 세트 결합 커넥터 */}
-          {hasGenPrice && hasSubData && (
+        ) : (
+          <>
             <div
               style={{
-                position: 'absolute',
-                left: '50%',
-                top: '50%',
-                transform: 'translate(-50%, -50%)',
-                width: '36px',
-                height: '36px',
-                borderRadius: '50%',
-                background: modeStyle === 'gold_gala' ? theme.gold : subAnchorBg,
-                color: modeStyle === 'gold_gala' ? '#0F172A' : '#FFFFFF',
-                border: `3px solid ${isDarkBox ? '#0F172A' : theme.bg}`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: numberFontFamily,
-                fontSize: '20px',
-                fontWeight: 900,
-                boxShadow: '0 6px 14px rgba(0,0,0,0.24)',
+                position: 'relative',
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '22px',
+                alignItems: 'end',
               }}
             >
-              +
+              {generalColNode}
+              {subColNode}
+
+              {/* 중앙 '+' 혼합 세트 결합 커넥터 */}
+              {hasGenPrice && hasSubData && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: '50%',
+                    top: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '50%',
+                    background: modeStyle === 'gold_gala' ? theme.gold : subAnchorBg,
+                    color: modeStyle === 'gold_gala' ? '#0F172A' : '#FFFFFF',
+                    border: `3px solid ${isDarkBox ? '#0F172A' : theme.bg}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontFamily: numberFontFamily,
+                    fontSize: '18px',
+                    fontWeight: 900,
+                    boxShadow: '0 6px 14px rgba(0,0,0,0.24)',
+                  }}
+                >
+                  +
+                </div>
+              )}
             </div>
-          )}
-        </div>
+            {grandTotalClimaxNode}
+          </>
+        )}
       </div>
     );
   };
@@ -986,8 +1419,8 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
       <div
         style={{
           flexShrink: 0,
-          padding: '9px 16px',
-          borderRadius: '13px',
+          padding: '7px 14px',
+          borderRadius: '12px',
           background: darkStrip ? 'rgba(255,255,255,0.09)' : theme.surfaceTint,
           border: `1.5px solid ${darkStrip ? 'rgba(255,255,255,0.16)' : lineColor}`,
           display: 'flex',
@@ -999,7 +1432,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
           <div
             {...makeEdProps('mixedSet', 'synergyBannerText')}
             style={secStyle('benefit', {
-              fontSize: '13px',
+              fontSize: '12.5px',
               fontWeight: 900,
               color: darkStrip ? '#FFE600' : genFocalCol,
               wordBreak: 'keep-all',
@@ -1013,7 +1446,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
           <div
             {...makeEdProps('mixedSet', 'condNote')}
             style={secStyle('footer', {
-              fontSize: '11px',
+              fontSize: '10.5px',
               fontWeight: 700,
               color: darkStrip ? 'rgba(255,255,255,0.75)' : subColor,
               wordBreak: 'keep-all',
@@ -1028,13 +1461,13 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
   };
 
   /* ═════════════════════════════════════════════════════════════════════════
-     [시안 B] 빅카피 혼합 매거진 — 노박스 오픈 쇼룸 & 초대형 결합 프라이스 락업
+     [시안 B] 빅카피 혼합 매거진 — 노박스 오픈 쇼룸 & 3단 에디토리얼 결합 프라이스 락업
      ═════════════════════════════════════════════════════════════════════════ */
   if (variant === 'B') {
     const bigHeadPx = calcHeadlineFontPx(
       ms.title || (thumbnailMode ? '대형가전 구매 + 케어가전 구독 다 합쳐도' : ''),
-      isWide ? 50 : 54,
-      28
+      isWide ? 46 : 51,
+      26
     );
     return (
       <article className="store-pop-artboard" style={baseBoardStyle}>
@@ -1046,10 +1479,10 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
             zIndex: 2,
             flex: 1,
             minHeight: 0,
-            padding: isWide ? '6px 46px 14px' : '12px 46px 18px',
+            padding: isWide ? '6px 46px 12px' : '10px 46px 16px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '12px',
+            gap: '10px',
             overflow: 'hidden',
           }}
         >
@@ -1058,10 +1491,10 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               <div
                 {...makeEdProps('mixedSet', 'kicker')}
                 style={secStyle('kicker', {
-                  fontSize: '14px',
+                  fontSize: '13.5px',
                   fontWeight: 900,
                   color: subFocalCol,
-                  marginBottom: '6px',
+                  marginBottom: '5px',
                 })}
               >
                 ● {ms.kicker}
@@ -1089,8 +1522,8 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               <p
                 {...makeEdProps('mixedSet', 'subLead')}
                 style={secStyle('subhead', {
-                  marginTop: '6px',
-                  fontSize: '15px',
+                  marginTop: '5px',
+                  fontSize: '14.5px',
                   fontWeight: 700,
                   color: subColor,
                   wordBreak: 'keep-all',
@@ -1105,118 +1538,205 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
           {renderUnifiedInteractiveStage({ darkStage: isDark, frameless: true })}
           {renderUnifiedRosterChips(isDark)}
 
-          {/* 오픈 타이포그래피 듀얼 프라이스 데크 */}
+          {/* 오픈 타이포그래피 3단 에디토리얼 프라이스 데크 (일반 최종가 + 구독 월금액/체감가 = 최종 통합 실구매가) */}
           {(hasGenPrice || hasSubData) && (
             <div
               style={{
                 borderTop: `3px solid ${titleColor}`,
-                paddingTop: '14px',
-                display: 'grid',
-                gridTemplateColumns: '1fr auto 1fr',
-                alignItems: 'center',
-                gap: '16px',
+                paddingTop: '11px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '9px',
                 flexShrink: 0,
               }}
             >
-              <div>
-                {isMeaningfulPopValue(ms.generalPriceLabel) && (
-                  <div
-                    {...makeEdProps('mixedSet', 'generalPriceLabel')}
-                    style={secStyle('priceLabel', { fontSize: '14px', fontWeight: 900, color: subColor })}
-                  >
-                    {ms.generalPriceLabel}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr auto 1fr',
+                  alignItems: 'center',
+                  gap: '14px',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    {isMeaningfulPopValue(ms.generalPriceLabel) && (
+                      <span
+                        {...makeEdProps('mixedSet', 'generalPriceLabel')}
+                        style={secStyle('priceLabel', { fontSize: '13.5px', fontWeight: 900, color: inkColor })}
+                      >
+                        {ms.generalPriceLabel}
+                      </span>
+                    )}
+                    {isMeaningfulPopValue(genBaseStr) && (
+                      <s style={{ fontFamily: numberFontFamily, fontSize: '13px', fontWeight: 800, color: subColor }}>
+                        기준 합산 {genBaseStr}만원
+                      </s>
+                    )}
                   </div>
+                  {hasGenPrice && (
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginTop: '2px' }}>
+                      <span
+                        data-pop-role="hero-price"
+                        data-pop-sized="1"
+                        {...makeEdProps('mixedSet', 'generalFinalTotalMan')}
+                        style={secStyle('finalPrice', {
+                          fontFamily: numberFontFamily,
+                          fontSize: `${genHeroPx}px`,
+                          fontWeight: 900,
+                          lineHeight: 0.88,
+                          letterSpacing: '-0.05em',
+                          color: genFocalCol,
+                        })}
+                      >
+                        {rawGenFinalStr}
+                      </span>
+                      {!genHasUnit && <span style={{ fontSize: '22px', fontWeight: 900, color: titleColor }}>만원</span>}
+                    </div>
+                  )}
+                  {isMeaningfulPopValue(ms.generalBenefitDesc) && (
+                    <div
+                      {...makeEdProps('mixedSet', 'generalBenefitDesc')}
+                      style={secStyle('benefit', { fontSize: '11px', fontWeight: 700, color: subColor, marginTop: '3px', wordBreak: 'keep-all' })}
+                    >
+                      {ms.generalBenefitDesc}
+                    </div>
+                  )}
+                </div>
+
+                {hasGenPrice && hasSubData ? (
+                  <div
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      borderRadius: '50%',
+                      background: subAnchorBg,
+                      color: '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontFamily: numberFontFamily,
+                      fontSize: '20px',
+                      fontWeight: 900,
+                    }}
+                  >
+                    +
+                  </div>
+                ) : (
+                  <div />
                 )}
-                {hasGenPrice && (
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', marginTop: '2px' }}>
+
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
+                    {isMeaningfulPopValue(subBaseStr) && (
+                      <s style={{ fontFamily: numberFontFamily, fontSize: '13px', fontWeight: 800, color: subColor }}>
+                        월 구독료 {subBaseStr}원
+                      </s>
+                    )}
+                    {isMeaningfulPopValue(ms.subPriceLabel) && (
+                      <span
+                        {...makeEdProps('mixedSet', 'subPriceLabel')}
+                        style={secStyle('priceLabel', { fontSize: '13.5px', fontWeight: 900, color: inkColor })}
+                      >
+                        {hasValidSubBase ? ms.subPriceLabel : `${dispPeriodLabel} 월 구독료`}
+                      </span>
+                    )}
+                  </div>
+                  {hasSubData && isMeaningfulPopValue(subFinalStr) && (
+                    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '4px', marginTop: '2px' }}>
+                      <span style={{ fontSize: '21px', fontWeight: 900, color: titleColor }}>월</span>
+                      <span
+                        data-pop-role="hero-price"
+                        data-pop-sized="1"
+                        style={secStyle('finalPrice', {
+                          fontFamily: numberFontFamily,
+                          fontSize: `${subHeroPx}px`,
+                          fontWeight: 900,
+                          lineHeight: 0.88,
+                          letterSpacing: '-0.05em',
+                          color: subFocalCol,
+                        })}
+                      >
+                        {subFinalStr}
+                      </span>
+                      <span style={{ fontSize: '20px', fontWeight: 900, color: titleColor }}>원</span>
+                    </div>
+                  )}
+                  <div style={{ fontSize: '11px', fontWeight: 800, color: subColor, marginTop: '3px', wordBreak: 'keep-all' }}>
+                    {isMeaningfulPopValue(subTermManStr) && (
+                      <span style={{ fontFamily: numberFontFamily, color: inkColor, marginRight: '6px' }}>
+                        ({dispPeriodLabel} 체감 총 {subTermManStr})
+                      </span>
+                    )}
+                    {ms.subBenefitDesc}
+                  </div>
+                </div>
+              </div>
+
+              {showGrandTotal && (
+                <div
+                  style={{
+                    borderTop: `1.5px solid ${lineColor}`,
+                    paddingTop: '9px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                  }}
+                >
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+                      <span
+                        {...makeEdProps('mixedSet', 'grandTotalBadgeLabel')}
+                        style={{
+                          padding: '2.5px 9px',
+                          borderRadius: '6px',
+                          background: genAnchorBg,
+                          color: '#FFFFFF',
+                          fontSize: '11px',
+                          fontWeight: 900,
+                        }}
+                      >
+                        = {ms.grandTotalBadgeLabel || '최종 통합 구매가'}
+                      </span>
+                      <span
+                        {...makeEdProps('mixedSet', 'grandTotalLabel')}
+                        style={{ fontSize: '14.5px', fontWeight: 900, color: titleColor }}
+                      >
+                        {ms.grandTotalLabel || '일반 + 구독 최종 통합 실구매 총액'}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '11.5px', fontWeight: 800, color: subColor, marginTop: '2px' }}>
+                      {formulaLine}
+                      {isMeaningfulPopValue(combinedSaveManStr) && (
+                        <span style={{ color: genFocalCol, fontWeight: 900, marginLeft: '6px' }}>
+                          (기준 총합 {combinedBaseManStr}만원 대비 총 -{combinedSaveManStr}만원 혜택)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px', flexShrink: 0 }}>
+                    <span style={{ fontSize: '20px', fontWeight: 900, color: titleColor }}>총</span>
                     <span
                       data-pop-role="hero-price"
                       data-pop-sized="1"
-                      {...makeEdProps('mixedSet', 'generalFinalTotalMan')}
                       style={secStyle('finalPrice', {
                         fontFamily: numberFontFamily,
-                        fontSize: `${Math.round(genHeroPx * 1.06)}px`,
+                        fontSize: `${grandHeroPx}px`,
                         fontWeight: 900,
                         lineHeight: 0.88,
                         letterSpacing: '-0.05em',
                         color: genFocalCol,
+                        fontVariantNumeric: 'tabular-nums',
                       })}
                     >
-                      {rawGenFinalStr}
+                      {combinedFinalManStr}
                     </span>
-                    {!genHasUnit && <span style={{ fontSize: '24px', fontWeight: 900, color: titleColor }}>만원</span>}
+                    <span style={{ fontSize: '21px', fontWeight: 900, color: titleColor }}>만원</span>
                   </div>
-                )}
-                {isMeaningfulPopValue(ms.generalBenefitDesc) && (
-                  <div
-                    {...makeEdProps('mixedSet', 'generalBenefitDesc')}
-                    style={secStyle('benefit', { fontSize: '11.5px', fontWeight: 700, color: subColor, marginTop: '4px', wordBreak: 'keep-all' })}
-                  >
-                    {ms.generalBenefitDesc}
-                  </div>
-                )}
-              </div>
-
-              {hasGenPrice && hasSubData ? (
-                <div
-                  style={{
-                    width: '42px',
-                    height: '42px',
-                    borderRadius: '50%',
-                    background: subAnchorBg,
-                    color: '#FFFFFF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontFamily: numberFontFamily,
-                    fontSize: '24px',
-                    fontWeight: 900,
-                  }}
-                >
-                  +
                 </div>
-              ) : (
-                <div />
               )}
-
-              <div style={{ textAlign: 'right' }}>
-                {isMeaningfulPopValue(ms.subPriceLabel) && (
-                  <div
-                    {...makeEdProps('mixedSet', 'subPriceLabel')}
-                    style={secStyle('priceLabel', { fontSize: '14px', fontWeight: 900, color: subColor })}
-                  >
-                    {ms.subPriceLabel}
-                  </div>
-                )}
-                {hasSubData && isMeaningfulPopValue(subFinalStr) && (
-                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: '4px', marginTop: '2px' }}>
-                    <span style={{ fontSize: '23px', fontWeight: 900, color: titleColor }}>월</span>
-                    <span
-                      data-pop-role="hero-price"
-                      data-pop-sized="1"
-                      style={secStyle('finalPrice', {
-                        fontFamily: numberFontFamily,
-                        fontSize: `${Math.round(subHeroPx * 1.06)}px`,
-                        fontWeight: 900,
-                        lineHeight: 0.88,
-                        letterSpacing: '-0.05em',
-                        color: subFocalCol,
-                      })}
-                    >
-                      {subFinalStr}
-                    </span>
-                    <span style={{ fontSize: '22px', fontWeight: 900, color: titleColor }}>원</span>
-                  </div>
-                )}
-                {isMeaningfulPopValue(ms.subBenefitDesc) && (
-                  <div
-                    {...makeEdProps('mixedSet', 'subBenefitDesc')}
-                    style={secStyle('benefit', { fontSize: '11.5px', fontWeight: 700, color: subColor, marginTop: '4px', wordBreak: 'keep-all' })}
-                  >
-                    {ms.subBenefitDesc}
-                  </div>
-                )}
-              </div>
             </div>
           )}
 
@@ -1228,7 +1748,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
   }
 
   /* ═════════════════════════════════════════════════════════════════════════
-     [시안 C] 건축 벤토 혼합 룩북 — 품목별 [일반/구독] 벤토 타일 & 절취 인보이스 티켓
+     [시안 C] 건축 벤토 혼합 룩북 — 품목별 [일반/구독] 벤토 타일 & 3단 절취 인보이스 티켓
      ═════════════════════════════════════════════════════════════════════════ */
   if (variant === 'C') {
     const bentoItems: MixedSetStageItem[] =
@@ -1250,7 +1770,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               baseW: 0.3,
               flip: false,
               z: 1,
-              basePriceMan: '',
+              basePriceMan: '289',
               finalPriceMan: '239',
               subPeriod: 60,
               monthlyFee: 0,
@@ -1269,7 +1789,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               baseW: 0.22,
               flip: false,
               z: 2,
-              basePriceMan: '',
+              basePriceMan: '279',
               finalPriceMan: '235',
               subPeriod: 60,
               monthlyFee: 0,
@@ -1310,8 +1830,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               basePriceMan: '',
               finalPriceMan: '',
               subPeriod: 60,
-              monthlyFee: 0,
-              isZeroAddon: true,
+              monthlyFee: 29900,
             },
           ]
         : [];
@@ -1333,10 +1852,10 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
           style={{
             flex: 1,
             minHeight: 0,
-            padding: isWide ? '10px 44px 14px' : '16px 44px 18px',
+            padding: isWide ? '8px 44px 12px' : '14px 44px 16px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '12px',
+            gap: '10px',
             overflow: 'hidden',
           }}
         >
@@ -1368,34 +1887,41 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                 minHeight: 0,
                 display: 'grid',
                 gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
-                gap: '11px',
+                gap: '10px',
                 overflow: 'hidden',
               }}
             >
               {bentoItems.map((it, idx) => {
                 const role = formatItemRoleBadge(it);
                 const isSub = it.purchaseType === 'sub';
+                const effItemFinal = isMeaningfulPopValue(it.finalPriceMan)
+                  ? formatManwonDisplay(it.finalPriceMan)
+                  : isMeaningfulPopValue(it.basePriceMan)
+                  ? formatManwonDisplay(it.basePriceMan)
+                  : '';
+                const hasItemBaseStrike =
+                  !isSub && isValidHigherBasePrice(it.basePriceMan, effItemFinal);
                 const itemPriceNote = isSub
                   ? it.isZeroAddon
                     ? '결합 체감 +0원'
                     : it.monthlyFee > 0
-                    ? `기본 월 ${it.monthlyFee.toLocaleString('ko-KR')}원`
+                    ? `월 ${it.monthlyFee.toLocaleString('ko-KR')}원`
                     : ''
-                  : isMeaningfulPopValue(it.finalPriceMan)
-                  ? `${formatManwonDisplay(it.finalPriceMan)}만원`
+                  : effItemFinal
+                  ? `${effItemFinal}만원`
                   : '';
                 return (
                   <div
                     key={it.id || idx}
                     style={{
-                      borderRadius: '18px',
+                      borderRadius: '16px',
                       background: surfaceBg,
                       border: `2px solid ${isSub ? subAnchorBg : lineColor}`,
-                      padding: '12px 14px',
+                      padding: '10px 13px',
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'space-between',
-                      gap: '6px',
+                      gap: '5px',
                       minHeight: 0,
                       overflow: 'hidden',
                     }}
@@ -1403,11 +1929,11 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
                       <span
                         style={{
-                          padding: '3px 9px',
+                          padding: '2.5px 8px',
                           borderRadius: '7px',
                           background: role.bg,
                           color: '#FFFFFF',
-                          fontSize: '11px',
+                          fontSize: '10.5px',
                           fontWeight: 900,
                         }}
                       >
@@ -1417,11 +1943,16 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                         <span
                           style={{
                             fontFamily: numberFontFamily,
-                            fontSize: '12px',
+                            fontSize: '11.5px',
                             fontWeight: 900,
                             color: it.isZeroAddon ? '#059669' : isSub ? subFocalCol : genFocalCol,
                           }}
                         >
+                          {hasItemBaseStrike && (
+                            <s style={{ color: subColor, fontWeight: 700, marginRight: '4px', fontSize: '10.5px' }}>
+                              {formatManwonDisplay(it.basePriceMan)}만
+                            </s>
+                          )}
                           {itemPriceNote}
                         </span>
                       )}
@@ -1434,7 +1965,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                           src={it.customImg}
                           alt={it.cat || it.model}
                           style={{
-                            maxHeight: isWide ? '135px' : bentoItems.length >= 4 ? '130px' : '195px',
+                            maxHeight: isWide ? '115px' : bentoItems.length >= 4 ? '112px' : '170px',
                             maxWidth: '90%',
                             objectFit: 'contain',
                             filter: 'drop-shadow(0 10px 18px rgba(15,23,42,0.18))',
@@ -1443,15 +1974,15 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                       ) : (
                         <div
                           style={{
-                            width: '74px',
-                            height: '74px',
-                            borderRadius: '18px',
+                            width: '66px',
+                            height: '66px',
+                            borderRadius: '16px',
                             background: theme.surfaceTint,
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
                             fontFamily: numberFontFamily,
-                            fontSize: '20px',
+                            fontSize: '18px',
                             fontWeight: 900,
                             color: role.bg,
                           }}
@@ -1465,11 +1996,11 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                       {isMeaningfulPopValue(it.cat) && (
                         <div
                           style={{
-                            fontSize: '14px',
+                            fontSize: '13.5px',
                             fontWeight: 900,
                             color: inkColor,
                             wordBreak: 'keep-all',
-                            lineHeight: 1.2,
+                            lineHeight: 1.18,
                           }}
                         >
                           {it.cat}
@@ -1479,7 +2010,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                         <code
                           style={{
                             fontFamily: numberFontFamily,
-                            fontSize: '11.5px',
+                            fontSize: '11px',
                             fontWeight: 800,
                             color: subColor,
                           }}
@@ -1515,10 +2046,10 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
             zIndex: 2,
             flex: 1,
             minHeight: 0,
-            padding: isWide ? '10px 44px 14px' : '16px 44px 18px',
+            padding: isWide ? '8px 44px 12px' : '14px 44px 16px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '12px',
+            gap: '10px',
             overflow: 'hidden',
           }}
         >
@@ -1531,16 +2062,16 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               minHeight: 0,
               display: 'grid',
               gridTemplateColumns: '58% 42%',
-              gap: '16px',
+              gap: '14px',
             }}
           >
             {/* 좌측: 주력 일반구매 세트 쇼룸 */}
             <div
               style={{
-                borderRadius: '22px',
+                borderRadius: '20px',
                 background: surfaceBg,
                 border: `2px solid ${genAnchorBg}`,
-                padding: '14px 16px',
+                padding: '12px 15px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -1554,11 +2085,11 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                   {...makeEdProps('mixedSet', 'generalBadgeLabel')}
                   style={{
                     alignSelf: 'flex-start',
-                    padding: '4px 12px',
+                    padding: '3.5px 11px',
                     borderRadius: '8px',
                     background: genAnchorBg,
                     color: '#FFFFFF',
-                    fontSize: '12.5px',
+                    fontSize: '12px',
                     fontWeight: 900,
                   }}
                 >
@@ -1578,41 +2109,63 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                         flexDirection: 'column',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        gap: '6px',
+                        gap: '5px',
                         minWidth: 0,
                       }}
                     >
                       {isMeaningfulPopValue(it.customImg) ? (
-                        <img
-                          data-pop-role="product-img"
-                          src={it.customImg}
-                          alt={it.cat || it.model}
-                          style={{
-                            maxHeight: isWide ? '170px' : '240px',
-                            maxWidth: '94%',
-                            objectFit: 'contain',
-                            filter: 'drop-shadow(0 12px 20px rgba(0,0,0,0.18))',
-                          }}
-                        />
+                        <>
+                          <img
+                            data-pop-role="product-img"
+                            src={it.customImg}
+                            alt={it.cat || it.model}
+                            style={{
+                              maxHeight: isWide ? '148px' : '215px',
+                              maxWidth: '94%',
+                              objectFit: 'contain',
+                              filter: 'drop-shadow(0 12px 20px rgba(0,0,0,0.18))',
+                            }}
+                          />
+                          {isMeaningfulPopValue(it.cat) && (
+                            <span style={{ fontSize: '12px', fontWeight: 900, color: inkColor, textAlign: 'center', wordBreak: 'keep-all' }}>
+                              {it.cat}
+                            </span>
+                          )}
+                        </>
                       ) : (
                         <div
                           style={{
-                            padding: '14px 10px',
-                            borderRadius: '14px',
+                            padding: '14px 12px',
+                            borderRadius: '15px',
                             background: theme.surfaceTint,
+                            border: `1.5px solid ${lineColor}`,
                             textAlign: 'center',
-                            width: '92%',
+                            width: '94%',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: '4px',
                           }}
                         >
                           <div style={{ fontSize: '13.5px', fontWeight: 900, color: inkColor, wordBreak: 'keep-all' }}>
                             {it.cat || it.model}
                           </div>
+                          {isMeaningfulPopValue(it.model) && isMeaningfulPopValue(it.cat) && (
+                            <code style={{ fontFamily: numberFontFamily, fontSize: '11px', fontWeight: 800, color: subColor }}>
+                              {it.model}
+                            </code>
+                          )}
+                          {(isMeaningfulPopValue(it.finalPriceMan) || isMeaningfulPopValue(it.basePriceMan)) && (
+                            <div style={{ fontFamily: numberFontFamily, fontSize: '12px', fontWeight: 900, color: genFocalCol }}>
+                              {isValidHigherBasePrice(it.basePriceMan, it.finalPriceMan) && (
+                                <s style={{ color: subColor, fontWeight: 700, marginRight: '4px', fontSize: '11px' }}>
+                                  {formatManwonDisplay(it.basePriceMan)}만
+                                </s>
+                              )}
+                              {formatManwonDisplay(isMeaningfulPopValue(it.finalPriceMan) ? it.finalPriceMan : it.basePriceMan)}만원
+                            </div>
+                          )}
                         </div>
-                      )}
-                      {isMeaningfulPopValue(it.cat) && (
-                        <span style={{ fontSize: '12.5px', fontWeight: 900, color: inkColor, textAlign: 'center', wordBreak: 'keep-all' }}>
-                          {it.cat}
-                        </span>
                       )}
                     </div>
                   ))
@@ -1627,13 +2180,13 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               </div>
             </div>
 
-            {/* 우측: 구독 · +0원 결합 스포트라이트 원형 아치 존 */}
+            {/* 우측: 구독 · +0원 결합 스포트라이트 존 */}
             <div
               style={{
-                borderRadius: '22px',
+                borderRadius: '20px',
                 background: `linear-gradient(165deg, ${mixHexColors(subAnchorBg, surfaceBg, 0.88)} 0%, ${surfaceBg} 100%)`,
                 border: `2.5px solid ${subAnchorBg}`,
-                padding: '14px 16px',
+                padding: '12px 15px',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -1647,11 +2200,11 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                 <span
                   {...makeEdProps('mixedSet', 'subBadgeLabel')}
                   style={{
-                    padding: '4px 13px',
+                    padding: '3.5px 12px',
                     borderRadius: '99px',
                     background: subAnchorBg,
                     color: '#FFFFFF',
-                    fontSize: '12.5px',
+                    fontSize: '12px',
                     fontWeight: 900,
                     flexShrink: 0,
                   }}
@@ -1669,7 +2222,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '8px',
+                  gap: '7px',
                 }}
               >
                 {subItems.length > 0 ? (
@@ -1678,14 +2231,14 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                       key={it.id || idx}
                       style={{
                         width: '100%',
-                        padding: isWide ? '6px 10px' : '8px 10px',
-                        borderRadius: '16px',
-                        background: 'rgba(255,255,255,0.78)',
-                        border: `1.5px solid ${it.isZeroAddon ? '#059669' : 'rgba(230,0,18,0.22)'}`,
+                        padding: isWide ? '5px 10px' : '7px 10px',
+                        borderRadius: '15px',
+                        background: 'rgba(255,255,255,0.80)',
+                        border: `1.5px solid ${it.isZeroAddon ? '#059669' : 'rgba(30,64,175,0.22)'}`,
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
-                        gap: '4px',
+                        gap: '3px',
                       }}
                     >
                       {isMeaningfulPopValue(it.customImg) && (
@@ -1694,13 +2247,13 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                           src={it.customImg}
                           alt={it.cat || it.model}
                           style={{
-                            maxHeight: subItems.length > 1 ? (isWide ? '64px' : '92px') : (isWide ? '125px' : '170px'),
+                            maxHeight: subItems.length > 1 ? (isWide ? '56px' : '82px') : (isWide ? '110px' : '155px'),
                             maxWidth: '86%',
                             objectFit: 'contain',
                           }}
                         />
                       )}
-                      <div style={{ fontSize: '13px', fontWeight: 900, color: '#0F172A', textAlign: 'center', wordBreak: 'keep-all' }}>
+                      <div style={{ fontSize: '12.5px', fontWeight: 900, color: '#0F172A', textAlign: 'center', wordBreak: 'keep-all' }}>
                         {it.cat || it.model}
                       </div>
                       <span
@@ -1709,12 +2262,14 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                           borderRadius: '99px',
                           background: it.isZeroAddon ? '#059669' : subAnchorBg,
                           color: '#FFFFFF',
-                          fontSize: '10.5px',
+                          fontSize: '10px',
                           fontWeight: 900,
                         }}
                       >
                         {it.isZeroAddon
                           ? '동시 결합 체감 +0원'
+                          : it.monthlyFee > 0
+                          ? `${it.subPeriod}개월 · 월 ${it.monthlyFee.toLocaleString('ko-KR')}원`
                           : `${it.subPeriod}개월 무상케어 구독`}
                       </span>
                     </div>
@@ -1740,7 +2295,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
   }
 
   /* ═════════════════════════════════════════════════════════════════════════
-     [시안 E] 다크 시어터 VIP 갈라 — 로얄 더블아치 다크 쇼룸 & 골드 통합 결제 볼트
+     [시안 E] 다크 시어터 VIP 갈라 — 로얄 더블아치 다크 쇼룸 & 골드 3단 통합 결제 볼트
      ═════════════════════════════════════════════════════════════════════════ */
   if (variant === 'E') {
     const darkBg = '#0F141F';
@@ -1758,10 +2313,10 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
           style={{
             flex: 1,
             minHeight: 0,
-            padding: isWide ? '10px 44px 14px' : '16px 44px 18px',
+            padding: isWide ? '8px 44px 12px' : '14px 44px 16px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '12px',
+            gap: '10px',
             overflow: 'hidden',
           }}
         >
@@ -1771,9 +2326,9 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
             style={{
               flex: 1,
               minHeight: 0,
-              borderRadius: '28px 28px 20px 20px',
+              borderRadius: '26px 26px 18px 18px',
               border: `2px solid ${theme.gold}`,
-              padding: '10px',
+              padding: '8px',
               display: 'flex',
               flexDirection: 'column',
               background: 'rgba(255,255,255,0.03)',
@@ -1807,7 +2362,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
           style={{
             flex: 1,
             minHeight: 0,
-            borderRadius: '20px',
+            borderRadius: '18px',
             background: surfaceBg,
             border: `2px solid ${isSubShelf ? subAnchorBg : lineColor}`,
             overflow: 'hidden',
@@ -1819,7 +2374,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
             style={{
               background: shelfColor,
               color: '#FFFFFF',
-              padding: '8px 16px',
+              padding: '6.5px 15px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -1827,12 +2382,12 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
             }}
           >
             {isMeaningfulPopValue(badgeText) && (
-              <span {...makeEdProps('mixedSet', badgeField)} style={{ fontSize: '13.5px', fontWeight: 900 }}>
+              <span {...makeEdProps('mixedSet', badgeField)} style={{ fontSize: '13px', fontWeight: 900 }}>
                 {badgeText}
               </span>
             )}
             {tierItems.length > 0 && (
-              <span style={{ fontSize: '11.5px', fontWeight: 800, opacity: 0.9 }}>
+              <span style={{ fontSize: '11px', fontWeight: 800, opacity: 0.92 }}>
                 {tierItems.length}품목 구성
               </span>
             )}
@@ -1842,11 +2397,11 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
             style={{
               flex: 1,
               minHeight: 0,
-              padding: '10px 16px',
+              padding: '8px 14px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: tierItems.length > 0 ? 'space-around' : 'center',
-              gap: '12px',
+              gap: '10px',
             }}
           >
             {tierItems.length === 0 ? (
@@ -1858,14 +2413,20 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               />
             ) : (
               tierItems.slice(0, 3).map((it, idx) => {
+                const effItemSale = isMeaningfulPopValue(it.finalPriceMan)
+                  ? formatManwonDisplay(it.finalPriceMan)
+                  : isMeaningfulPopValue(it.basePriceMan)
+                  ? formatManwonDisplay(it.basePriceMan)
+                  : '';
+                const hasStrike = !isSubShelf && isValidHigherBasePrice(it.basePriceMan, effItemSale);
                 const subTag = isSubShelf
                   ? it.isZeroAddon
                     ? '결합 체감 +0원'
                     : it.monthlyFee > 0
                     ? `${it.subPeriod}개월 · 월 ${it.monthlyFee.toLocaleString('ko-KR')}원`
                     : `${it.subPeriod}개월 구독`
-                  : isMeaningfulPopValue(it.finalPriceMan)
-                  ? `${formatManwonDisplay(it.finalPriceMan)}만원`
+                  : effItemSale
+                  ? `${effItemSale}만원`
                   : '';
                 return (
                   <div
@@ -1875,7 +2436,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                       height: '100%',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '10px',
+                      gap: '9px',
                       minWidth: 0,
                     }}
                   >
@@ -1885,8 +2446,8 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                         src={it.customImg}
                         alt={it.cat || it.model}
                         style={{
-                          maxHeight: isWide ? '92px' : '125px',
-                          maxWidth: '46%',
+                          maxHeight: isWide ? '80px' : '108px',
+                          maxWidth: '45%',
                           objectFit: 'contain',
                           flexShrink: 0,
                         }}
@@ -1894,12 +2455,12 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                     )}
                     <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                       {isMeaningfulPopValue(it.cat) && (
-                        <div style={{ fontSize: '14px', fontWeight: 900, color: inkColor, wordBreak: 'keep-all' }}>
+                        <div style={{ fontSize: '13.5px', fontWeight: 900, color: inkColor, wordBreak: 'keep-all' }}>
                           {it.cat}
                         </div>
                       )}
                       {isMeaningfulPopValue(it.model) && (
-                        <code style={{ fontFamily: numberFontFamily, fontSize: '11.5px', fontWeight: 800, color: subColor }}>
+                        <code style={{ fontFamily: numberFontFamily, fontSize: '11px', fontWeight: 800, color: subColor }}>
                           {it.model}
                         </code>
                       )}
@@ -1907,11 +2468,16 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
                         <span
                           style={{
                             fontFamily: numberFontFamily,
-                            fontSize: '12px',
+                            fontSize: '11.5px',
                             fontWeight: 900,
                             color: it.isZeroAddon ? '#059669' : isSubShelf ? subFocalCol : genFocalCol,
                           }}
                         >
+                          {hasStrike && (
+                            <s style={{ color: subColor, fontWeight: 700, marginRight: '4px', fontSize: '10.5px' }}>
+                              {formatManwonDisplay(it.basePriceMan)}만
+                            </s>
+                          )}
                           {subTag}
                         </span>
                       )}
@@ -1932,10 +2498,10 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
           style={{
             flex: 1,
             minHeight: 0,
-            padding: isWide ? '10px 44px 14px' : '16px 44px 18px',
+            padding: isWide ? '8px 44px 12px' : '14px 44px 16px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '11px',
+            gap: '9px',
             overflow: 'hidden',
           }}
         >
@@ -1948,7 +2514,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
               display: 'grid',
               gridTemplateColumns: isWide ? '1fr 1fr' : '1fr',
               gridTemplateRows: isWide ? '1fr' : '1fr 1fr',
-              gap: '11px',
+              gap: '9px',
             }}
           >
             {renderTierShelf(genItems, false, ms.generalBadgeLabel, 'generalBadgeLabel')}
@@ -1964,7 +2530,7 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
   }
 
   /* ═════════════════════════════════════════════════════════════════════════
-     [시안 A · 기본 대표] 파노라마 혼합 쇼룸 — 통합 무대 & 원패키지 결합 결제 볼트
+     [시안 A · 기본 대표] 파노라마 혼합 쇼룸 — 통합 무대 & 3단 원패키지 결합 결제 볼트
      ═════════════════════════════════════════════════════════════════════════ */
   return (
     <article className="store-pop-artboard" style={baseBoardStyle}>
@@ -1976,10 +2542,10 @@ export const StorePopArtboardMixedSet: React.FC<StorePopArtboardMixedSetProps> =
           zIndex: 2,
           flex: 1,
           minHeight: 0,
-          padding: isWide ? '10px 44px 14px' : '16px 44px 18px',
+          padding: isWide ? '8px 44px 12px' : '14px 44px 16px',
           display: 'flex',
           flexDirection: 'column',
-          gap: '12px',
+          gap: '10px',
           overflow: 'hidden',
         }}
       >
