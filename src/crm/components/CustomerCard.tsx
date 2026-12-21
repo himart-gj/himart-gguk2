@@ -53,6 +53,8 @@ import {
   resolveCustomerPerformanceProfile,
 } from '../utils/settlementEngine';
 import {
+  adjustCustomerFreedCountSmart,
+  CustomerFreedAdjustKey,
   normalizeOrderNoKey,
   QuoteSlipInlinePatch,
 } from '../services/gasApi';
@@ -253,6 +255,13 @@ export const CustomerCard: React.FC<CustomerCardProps> = ({
     perf.saleType,
     perf.performanceAmount,
     perf.contractDateStr,
+    perf.freedCounts.hi72,
+    perf.freedCounts.hi90,
+    perf.freedCounts.hi108,
+    perf.freedCounts.hf75,
+    perf.freedCounts.hf150,
+    perf.freedCounts.hf225,
+    perf.freedCounts.hf300,
     effectiveNetAmount,
   ]);
 
@@ -356,11 +365,8 @@ export const CustomerCard: React.FC<CustomerCardProps> = ({
     setIsEditingMemo(false);
   };
 
-  const adjustFreedDraft = (key: keyof CustomerFreedCounts, delta: number) => {
-    setFreedDraft((prev) => ({
-      ...prev,
-      [key]: Math.max(0, (prev[key] || 0) + delta),
-    }));
+  const adjustFreedDraft = (key: CustomerFreedAdjustKey, delta: number) => {
+    setFreedDraft((prev) => adjustCustomerFreedCountSmart(prev, key, delta));
   };
 
   const handleSaveExtraFields = () => {
@@ -1394,37 +1400,64 @@ ${totalPlans}가지 플랜 중 예산과 구성에 맞춰 편하게 선택해 �
               </div>
             </div>
 
-            {/* 프리드 구좌 수정 */}
+            {/* 프리드 구좌 수정 (구독 플러스 72·90·108 및 일반 75·150·225·300 전 등급 1:1 견적서 연동) */}
             <div className="bg-[#EFF6FF] dark:bg-blue-500/10 border border-[#BFDBFE] dark:border-blue-500/25 rounded-lg p-2 space-y-1.5">
-              <div className="ledger-row text-[11.5px] font-black text-[#191F28] dark:text-slate-100">
-                <span>💎 프리드 가입 건수 수정</span>
-                <span className="font-mono tabular-nums text-[#1B64DA] dark:text-blue-300">
-                  예상 수당 +{formatCurrency(draftFreedPreview.totalIncentive)}원
-                </span>
+              <div className="flex items-center justify-between gap-1 text-[11.5px] font-black text-[#191F28] dark:text-slate-100 flex-wrap">
+                <span>💎 프리드 가입 건수 수정 (견적서 1:1 자동 연동)</span>
+                <div className="flex items-center gap-2">
+                  {draftFreedPreview.totalCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFreedDraft({
+                          hi72: 0,
+                          hi90: 0,
+                          hi108: 0,
+                          hf75: 0,
+                          hf150: 0,
+                          hf225: 0,
+                          hf300: 0,
+                        })
+                      }
+                      className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-[#BFDBFE] dark:border-slate-700 text-[10.5px] font-extrabold text-[#4E5968] dark:text-slate-300 hover:text-[#E60012] cursor-pointer"
+                    >
+                      0건 초기화
+                    </button>
+                  )}
+                  <span className="font-mono tabular-nums text-[#1B64DA] dark:text-blue-300">
+                    예상 수당 +{formatCurrency(draftFreedPreview.totalIncentive)}원
+                  </span>
+                </div>
               </div>
-              <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-1 text-center">
+              <div className="grid grid-cols-3 sm:grid-cols-7 gap-1.5 sm:gap-1 text-center">
                 {[
-                  { key: 'hi90' as const, label: '플러스', unit: '9만' },
+                  { key: 'hi72' as const, label: '플러스72', unit: '9만' },
+                  { key: 'hi90' as const, label: '플러스90', unit: '9만' },
+                  { key: 'hi108' as const, label: '플러스108', unit: '9만' },
                   { key: 'hf75' as const, label: '75형', unit: '6만' },
                   { key: 'hf150' as const, label: '150형', unit: '12만' },
                   { key: 'hf225' as const, label: '225형', unit: '18만' },
                   { key: 'hf300' as const, label: '300형', unit: '24만' },
                 ].map((fItem) => {
-                  const val =
-                    fItem.key === 'hi90'
-                      ? freedDraft.hi72 + freedDraft.hi90 + freedDraft.hi108
-                      : freedDraft[fItem.key];
+                  const val = freedDraft[fItem.key] || 0;
                   return (
                     <div
                       key={fItem.key}
-                      className="bg-white dark:bg-[#131C2E] rounded border border-[#BFDBFE] dark:border-slate-700 p-1"
+                      className={`bg-white dark:bg-[#131C2E] rounded border p-1 ${
+                        val > 0
+                          ? 'border-[#1B64DA] dark:border-blue-400 ring-1 ring-[#1B64DA]/20'
+                          : 'border-[#BFDBFE] dark:border-slate-700'
+                      }`}
                     >
-                      <div className="text-[11.5px] font-black">{fItem.label}</div>
+                      <div className="text-[11px] font-black whitespace-nowrap">
+                        {fItem.label}
+                      </div>
                       <div className="flex items-center justify-center gap-0.5 mt-0.5">
                         <button
                           type="button"
+                          disabled={val <= 0}
                           onClick={() => adjustFreedDraft(fItem.key, -1)}
-                          className="w-5 h-5 rounded bg-[#F2F4F6] dark:bg-slate-800 text-[11.5px] font-black cursor-pointer"
+                          className="w-5 h-5 rounded bg-[#F2F4F6] dark:bg-slate-800 disabled:opacity-35 text-[11.5px] font-black cursor-pointer disabled:cursor-not-allowed"
                         >
                           -
                         </button>

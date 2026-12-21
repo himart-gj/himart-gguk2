@@ -21,6 +21,10 @@ import {
   createEmptyFreedCounts,
   parsePurchasedModelsFromItemsText,
 } from '../utils/settlementEngine';
+import {
+  adjustCustomerFreedCountSmart,
+  CustomerFreedAdjustKey,
+} from '../services/gasApi';
 
 interface NewCustomerModalProps {
   isOpen: boolean;
@@ -94,11 +98,8 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
 
   if (!isOpen) return null;
 
-  const adjustFreed = (key: keyof CustomerFreedCounts, delta: number) => {
-    setFreedCounts((prev) => ({
-      ...prev,
-      [key]: Math.max(0, (prev[key] || 0) + delta),
-    }));
+  const adjustFreed = (key: CustomerFreedAdjustKey, delta: number) => {
+    setFreedCounts((prev) => adjustCustomerFreedCountSmart(prev, key, delta));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -315,34 +316,38 @@ export const NewCustomerModal: React.FC<NewCustomerModalProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-center">
+            <div className="grid grid-cols-3 sm:grid-cols-7 gap-1.5 text-center">
               {[
-                { key: 'hi90' as const, label: '플러스구독', sub: '9만' },
+                { key: 'hi72' as const, label: '플러스72', sub: '9만' },
+                { key: 'hi90' as const, label: '플러스90', sub: '9만' },
+                { key: 'hi108' as const, label: '플러스108', sub: '9만' },
                 { key: 'hf75' as const, label: '프리드75', sub: '6만' },
                 { key: 'hf150' as const, label: '프리드150', sub: '12만' },
                 { key: 'hf225' as const, label: '프리드225', sub: '18만' },
                 { key: 'hf300' as const, label: '프리드300', sub: '24만' },
               ].map((item) => {
-                const val =
-                  item.key === 'hi90'
-                    ? freedCounts.hi72 + freedCounts.hi90 + freedCounts.hi108
-                    : freedCounts[item.key];
+                const val = freedCounts[item.key] || 0;
                 return (
                   <div
                     key={item.key}
-                    className="bg-white dark:bg-[#131C2E] rounded-xl border border-[#BFDBFE] dark:border-slate-700 p-1.5 space-y-1"
+                    className={`bg-white dark:bg-[#131C2E] rounded-xl border p-1.5 space-y-1 ${
+                      val > 0
+                        ? 'border-[#1B64DA] dark:border-blue-400 ring-1 ring-[#1B64DA]/20'
+                        : 'border-[#BFDBFE] dark:border-slate-700'
+                    }`}
                   >
-                    <div className="text-[11.5px] font-black text-[#191F28] dark:text-slate-100 whitespace-nowrap">
+                    <div className="text-[11px] font-black text-[#191F28] dark:text-slate-100 whitespace-nowrap">
                       {item.label}
                     </div>
-                    <div className="text-[11.5px] font-bold text-[#1B64DA] dark:text-blue-300 whitespace-nowrap">
+                    <div className="text-[10.5px] font-bold text-[#1B64DA] dark:text-blue-300 whitespace-nowrap">
                       건당 {item.sub}
                     </div>
-                    <div className="flex items-center justify-center gap-1">
+                    <div className="flex items-center justify-center gap-0.5">
                       <button
                         type="button"
+                        disabled={val <= 0}
                         onClick={() => adjustFreed(item.key, -1)}
-                        className="w-5 h-5 rounded bg-[#F2F4F6] dark:bg-slate-800 text-[#4E5968] dark:text-slate-200 text-xs font-black cursor-pointer"
+                        className="w-5 h-5 rounded bg-[#F2F4F6] dark:bg-slate-800 disabled:opacity-35 text-[#4E5968] dark:text-slate-200 text-xs font-black cursor-pointer disabled:cursor-not-allowed"
                       >
                         -
                       </button>

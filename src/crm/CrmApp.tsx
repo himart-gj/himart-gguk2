@@ -260,7 +260,7 @@ export const CrmApp: React.FC<CrmAppProps> = ({ onBackToHome, backLabel, onOpenC
   else if ('preedOrderNos' in patch) showToast(`💎 [${target?.name || '고객'}] 프리드 가입번호(${(patch.preedOrderNos || []).join(', ') || '초기화'})가 고객카드에 저장되었습니다.`, true);
   else showToast(`✅ [${target?.name || '고객'}] 정보가 업데이트되었습니다.`, true);
   if (syncedTarget) {
-   await syncCustomerToGas('update', { id: syncedTarget.id, ...patch, orderNo: syncedTarget.orderNo, contractDate: syncedTarget.contractDate, deliveryDate: syncedTarget.deliveryDate, status: syncedTarget.status, logisticsConfirmed: syncedTarget.logisticsConfirmed, quotes: syncedTarget.quotes, updatedAtMs: nowMs });
+   await syncCustomerToGas('update', { id: syncedTarget.id, ...patch, orderNo: syncedTarget.orderNo, contractDate: syncedTarget.contractDate, deliveryDate: syncedTarget.deliveryDate, status: syncedTarget.status, logisticsConfirmed: syncedTarget.logisticsConfirmed, paidAmount: syncedTarget.paidAmount, netAmount: syncedTarget.netAmount, expectedBenefit: syncedTarget.expectedBenefit, freedCounts: syncedTarget.freedCounts, quotes: syncedTarget.quotes, updatedAtMs: nowMs });
   } else await syncCustomerToGas('update', { id, ...patch });
  };
  const handleUpdateQuoteSlip = async (customerId: string, quoteId: string, patch: QuoteSlipInlinePatch) => {
