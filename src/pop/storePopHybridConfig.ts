@@ -263,9 +263,13 @@ export function recalculateHybridComboTotals(params: {
   }, 0);
 
   const rawGenBase = summedGenBaseMan > 0 ? summedGenBaseMan : smartParseToManwon(hybrid.generalBaseTotalMan);
+  const saleBaseBeforeExtra =
+    summedGenFinalDirectMan > 0
+      ? summedGenFinalDirectMan
+      : smartParseToManwon(hybrid.generalFinalTotalMan) || rawGenBase;
 
   const genCalc = computeGeneralSingleOrSetResult({
-    baseManRaw: rawGenBase,
+    baseManRaw: saleBaseBeforeExtra,
     instantDiscManRaw: params.instantDiscMan,
     multiSetDiscManRaw: params.multiSetDiscMan,
     extraPointManRaw: params.extraPointMan,
@@ -429,7 +433,7 @@ export function mapLiveQuoteSnapshotToHybridPop(params: {
     0
   );
   const instWon = Number(genSourcePlan?.instantDiscount) || 0;
-  const ptWon = (Number(genSourcePlan?.earnedPoints) || 0) + (Number(genSourcePlan?.pointUsed) || 0);
+  const ptWon = Math.max(Number(genSourcePlan?.earnedPoints) || 0, Number(genSourcePlan?.pointUsed) || 0);
   const payBeforeCard = Math.max(0, totalGenBaseWon - instWon);
   const cardCashWon = genSourcePlan?.autoTierCashback
     ? calculateAutoTierCashback(payBeforeCard, genSourcePlan.generalCardType || '롯데 제휴카드')
