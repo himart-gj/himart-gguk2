@@ -55,8 +55,10 @@ import {
   formatManwonClean,
   loadLiveQuoteBridgeSnapshot,
   normalizeStrictSubPeriod,
+  resetGeneralSalesCalcDiscounts,
   smartParseToManwon,
 } from './storePopSalesCalcEngine';
+import { recalculateMixedSetTotals } from './storePopMixedSetConfig';
 import {
   applySmartThemeVariantTransition,
   applyThemeVariantMonthPreset,
@@ -239,22 +241,40 @@ export const StorePopWizardStep1: React.FC<StorePopWizardStep1Props> = ({
               ? nextPkgMode
               : transitioned.pkg.saleMode,
         }),
-        salesCalc: {
-          ...transitioned.salesCalc,
-          calcMode:
-            nextCat === 'sub_single'
-              ? 'sub_single'
-              : nextCat === 'general_set'
-              ? 'general_set'
-              : nextCat === 'sub_set'
-              ? 'sub_multi'
-              : nextCat === 'hybrid_combo'
-              ? 'hybrid_combo'
-              : nextCat === 'mixed_set'
-              ? 'mixed_set'
-              : 'general_single',
-        },
+        salesCalc:
+          nextCat === 'mixed_set' && activeCat !== 'mixed_set'
+            ? resetGeneralSalesCalcDiscounts(transitioned.salesCalc, 'mixed_set')
+            : {
+                ...transitioned.salesCalc,
+                calcMode:
+                  nextCat === 'sub_single'
+                    ? 'sub_single'
+                    : nextCat === 'general_set'
+                    ? 'general_set'
+                    : nextCat === 'sub_set'
+                    ? 'sub_multi'
+                    : nextCat === 'hybrid_combo'
+                    ? 'hybrid_combo'
+                    : nextCat === 'mixed_set'
+                    ? 'mixed_set'
+                    : 'general_single',
+              },
       };
+
+      if (nextCat === 'mixed_set') {
+        transitioned.mixedSet = recalculateMixedSetTotals({
+          mixedSet: transitioned.mixedSet,
+          instantDiscMan: transitioned.salesCalc.instantDiscMan,
+          multiSetDiscMan: transitioned.salesCalc.multiSetDiscMan,
+          extraPointMan: transitioned.salesCalc.extraPointMan,
+          autoTierCashback: transitioned.salesCalc.autoTierCashback,
+          manualCardCashbackMan: transitioned.salesCalc.manualCardCashbackMan,
+          customExtraDiscounts: transitioned.salesCalc.customExtraDiscounts,
+          generalCardType: transitioned.salesCalc.generalCardType,
+          hiPreedCounts: transitioned.salesCalc.hiPreedCounts,
+          includeAllCare50k: transitioned.salesCalc.includeAllCare50k,
+        });
+      }
 
       if (prev.styleLocked) {
         transitioned.colorConfig = lockedColor;
