@@ -33,6 +33,7 @@ import {
   createDefaultMixedSetFields,
   createDefaultMixedSetItem,
   MixedSetPopFields,
+  recalculateMixedSetTotals,
 } from './storePopMixedSetConfig';
 import {
   createDefaultPopSalesCalcHelper,
@@ -1753,23 +1754,23 @@ export function applySmartThemeVariantTransition(
           items: converted,
         };
       } else if (carriedModel || carriedBrandCat || carriedImg) {
-        baseTransition.mixedSet = {
-          ...curMs,
-          generalBaseTotalMan: carriedBasePrice || curMs.generalBaseTotalMan,
-          generalFinalTotalMan: carriedFinalPrice || curMs.generalFinalTotalMan,
-          items: computeAutoMixedSetStageLayout([
-            createDefaultMixedSetItem({
-              id: 'mset_carry_g1',
-              purchaseType: 'general',
-              cat: carriedBrandCat,
-              model: carriedModel,
-              specs: carriedSpecs,
-              customImg: carriedImg,
-              basePriceMan: carriedBasePrice,
-              finalPriceMan: carriedFinalPrice,
-            }),
-          ]),
-        };
+        baseTransition.mixedSet = recalculateMixedSetTotals({
+          mixedSet: {
+            ...curMs,
+            items: computeAutoMixedSetStageLayout([
+              createDefaultMixedSetItem({
+                id: 'mset_carry_g1',
+                purchaseType: 'general',
+                cat: carriedBrandCat,
+                model: carriedModel,
+                specs: carriedSpecs,
+                customImg: carriedImg,
+                basePriceMan: carriedBasePrice,
+                finalPriceMan: carriedFinalPrice,
+              }),
+            ]),
+          },
+        });
       }
     }
   }
@@ -1919,9 +1920,16 @@ export function areDeletedDesignListsEqual(a: readonly string[], b: readonly str
 
 export function parseManwonNumber(raw: string | number | null | undefined): number {
   if (raw == null) return NaN;
-  const cleaned = String(raw).replace(/[,원만\s]/g, '');
+  const rawStr = String(raw).trim();
+  if (!rawStr) return NaN;
+  const hasExplicitWonOnly = /원/.test(rawStr) && !/만/.test(rawStr);
+  const cleaned = rawStr.replace(/[,원만\s]/g, '');
   const n = parseFloat(cleaned);
-  return Number.isFinite(n) ? n : NaN;
+  if (!Number.isFinite(n)) return NaN;
+  if (hasExplicitWonOnly || (!/만/.test(rawStr) && n >= 10000)) {
+    return Math.round((n / 10000) * 10) / 10;
+  }
+  return n;
 }
 
 export function formatManwonDisplay(raw: string | number | null | undefined): string {
