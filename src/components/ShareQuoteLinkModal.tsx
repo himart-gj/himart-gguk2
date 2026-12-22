@@ -528,7 +528,7 @@ export function composeCustomerShareMessages(params: {
           mode: m,
           planLabel: `${entry.planNum}안`,
           modeTitle,
-          line: `${prefix} ${formatSubMonthlyShort(sSum)} (${sSum.periodLabel} 총 체감 ${formatSubTotalShort(sSum)})`,
+          line: `${prefix} 최종 체감가 ${formatSubTotalShort(sSum)} (구독 ${formatSubMonthlyShort(sSum)} · ${sSum.periodLabel})`,
           itemNames: sSum.validSubNames,
         };
       }
@@ -536,7 +536,7 @@ export function composeCustomerShareMessages(params: {
         mode: m,
         planLabel: `${entry.planNum}안`,
         modeTitle,
-        line: `${prefix} 일시불 체감 ${gSum.rawNet.toLocaleString()}원 + 구독 ${formatSubMonthlyShort(sSum)}`,
+        line: `${prefix} 최종 체감가 ${(gSum.rawNet + sSum.finalTotalFee).toLocaleString()}원 (일반 일시불 ${gSum.rawNet.toLocaleString()}원 + 구독 ${formatSubMonthlyShort(sSum)})`,
         itemNames: [
           ...gSum.displayItems
             .map((it) => `${it.category}${it.modelName ? `(${it.modelName})` : ''}`)
