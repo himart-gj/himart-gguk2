@@ -630,18 +630,20 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
     const sSum = pEntry.subSummary;
     if (state.quoteMode === 'subscription') {
       if (sSum.totalBaseMonthly <= 0) return `${planNum}안`;
-      return (sSum.hasMultiPhaseFeel || sSum.isMixedPeriod)
-        ? `${planNum}안 · 혜택가 ${Math.round(Math.max(0, sSum.finalTotalFee) / 10000).toLocaleString()}만`
-        : `${planNum}안 · 월 ${Math.max(0, sSum.finalMonthlyFee).toLocaleString()}`;
+      const totalMan = Math.round(Math.max(0, sSum.finalTotalFee) / 10000).toLocaleString();
+      return sSum.hasMultiPhaseFeel || sSum.isMixedPeriod
+        ? `${planNum}안 · 최종 ${totalMan}만`
+        : `${planNum}안 · 최종 ${totalMan}만 (월 ${Math.max(0, sSum.finalMonthlyFee).toLocaleString()})`;
     }
     if (state.quoteMode === 'hybrid') {
       if (gSum.sum <= 0 && sSum.totalBaseMonthly <= 0) return `${planNum}안`;
-      return (sSum.hasMultiPhaseFeel || sSum.isMixedPeriod)
-        ? `${planNum}안 · 통합 ${Math.round((gSum.rawNet + sSum.finalTotalFee) / 10000).toLocaleString()}만`
-        : `${planNum}안 · ${Math.round(gSum.rawNet / 10000).toLocaleString()}만+월${Math.round(Math.max(0, sSum.finalMonthlyFee) / 1000).toLocaleString()}천`;
+      const totalMan = Math.round((gSum.rawNet + sSum.finalTotalFee) / 10000).toLocaleString();
+      return sSum.hasMultiPhaseFeel || sSum.isMixedPeriod
+        ? `${planNum}안 · 최종 ${totalMan}만`
+        : `${planNum}안 · 최종 ${totalMan}만 (${Math.round(gSum.rawNet / 10000).toLocaleString()}만+월${Math.round(Math.max(0, sSum.finalMonthlyFee) / 1000).toLocaleString()}천)`;
     }
     return gSum.sum > 0
-      ? `${planNum}안 · ${Math.round(gSum.rawNet / 10000).toLocaleString()}만`
+      ? `${planNum}안 · 최종 ${Math.round(gSum.rawNet / 10000).toLocaleString()}만`
       : `${planNum}안`;
   };
 

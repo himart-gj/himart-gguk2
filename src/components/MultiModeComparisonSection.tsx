@@ -292,6 +292,92 @@ export const PreviewModeComparisonBar: React.FC<
   );
 };
 
+export function formatComparisonCardPriceHierarchy(
+  mode: QuoteMode,
+  gSum: ReturnType<typeof calculateGeneralPurchaseSummary>,
+  sSum: ReturnType<typeof calculateSubscriptionSummary>
+): { mainLabel: string; mainAmount: string; subLine: string } {
+  const sSurplus = getSubscriptionSurplusMeta(
+    sSum.finalMonthlyFee,
+    sSum.hiPlusPayoutMethod
+  );
+  const isMultiPhase = Boolean(
+    (sSum.hasMultiPhaseFeel || sSum.isMixedPeriod) &&
+      Array.isArray(sSum.phaseSegments) &&
+      sSum.phaseSegments.length >= 2
+  );
+
+  const formatMonthlyDetail = (withPrefix: boolean): string => {
+    const pfx = withPrefix ? '구독 ' : '';
+    if (isMultiPhase) {
+      return sSum.phaseSegments
+        .slice(0, 2)
+        .map((seg) =>
+          seg.surplusFinalMonthly > 0
+            ? `${seg.startMonth}~${seg.endMonth}개월 월 0원(+${seg.surplusFinalMonthly.toLocaleString()}원)`
+            : `${seg.startMonth}~${seg.endMonth}개월 월 ${seg.effectiveFinalMonthly.toLocaleString()}원`
+        )
+        .join(' · ');
+    }
+    if (sSurplus.isSurplusZone) {
+      return sSurplus.monthlySurplus > 0
+        ? `${pfx}월 0원 (+월 ${sSurplus.monthlySurplus.toLocaleString()}원 입금)`
+        : `${pfx}월 0원`;
+    }
+    return `${pfx}월 ${Math.max(0, sSum.finalMonthlyFee).toLocaleString()}원`;
+  };
+
+  if (mode === 'general') {
+    return {
+      mainLabel: '최종 체감가',
+      mainAmount: `${gSum.rawNet.toLocaleString()}원`,
+      subLine: `당일 실결제 ${gSum.payPrice.toLocaleString()}원`,
+    };
+  }
+
+  if (mode === 'subscription') {
+    const subTotalAmount =
+      sSum.finalTotalFee < 0
+        ? `0원 (+${Math.abs(sSum.finalTotalFee).toLocaleString()}원 입금)`
+        : sSurplus.isSurplusZone && sSum.totalTermSurplus > 0 && sSum.finalTotalFee === 0
+        ? `0원 (+${sSum.totalTermSurplus.toLocaleString()}원 입금)`
+        : `${Math.max(0, sSum.finalTotalFee).toLocaleString()}원`;
+    return {
+      mainLabel: '최종 체감가',
+      mainAmount: subTotalAmount,
+      subLine: isMultiPhase
+        ? `구독 ${formatMonthlyDetail(false)}`
+        : `${formatMonthlyDetail(true)} (${sSum.periodLabel})`,
+    };
+  }
+
+  const hybCombinedNet = gSum.rawNet + sSum.finalTotalFee;
+  const hybTotalAmount =
+    hybCombinedNet < 0
+      ? `0원 (+${Math.abs(hybCombinedNet).toLocaleString()}원 입금)`
+      : `${hybCombinedNet.toLocaleString()}원`;
+  const hybSubMonthlyShort = isMultiPhase
+    ? `구독 ${sSum.phaseSegments
+        .slice(0, 2)
+        .map((seg) =>
+          seg.surplusFinalMonthly > 0
+            ? `${seg.startMonth}~${seg.endMonth}M 월 0원`
+            : `${seg.startMonth}~${seg.endMonth}M 월 ${seg.effectiveFinalMonthly.toLocaleString()}원`
+        )
+        .join('→')}`
+    : sSurplus.isSurplusZone
+    ? sSurplus.monthlySurplus > 0
+      ? `구독 월 0원(+월 ${sSurplus.monthlySurplus.toLocaleString()}원)`
+      : '구독 월 0원'
+    : `구독 월 ${Math.max(0, sSum.finalMonthlyFee).toLocaleString()}원`;
+
+  return {
+    mainLabel: '최종 체감가',
+    mainAmount: hybTotalAmount,
+    subLine: `일반 일시불 ${gSum.rawNet.toLocaleString()}원 + ${hybSubMonthlyShort}`,
+  };
+}
+
 export interface MultiModeTabSwitcherBannerProps {
   state: ProposalState;
   originState?: ProposalState;
@@ -306,26 +392,6 @@ export const MultiModeTabSwitcherBanner: React.FC<
   const refState = originState || state;
   const compareModes = getActiveCompareModes(refState);
   if (compareModes.length < 2) return null;
-
-  const formatSubTabPrice = (
-    sSum: ReturnType<typeof calculateSubscriptionSummary>,
-    surplus: ReturnType<typeof getSubscriptionSurplusMeta>
-  ) => {
-    if (
-      sSum.isMixedPeriod &&
-      Array.isArray(sSum.phaseSegments) &&
-      sSum.phaseSegments.length >= 2
-    ) {
-      return sSum.finalTotalFee < 0
-        ? `혜택가 0원 (+${Math.round(Math.abs(sSum.finalTotalFee) / 10000).toLocaleString()}만)`
-        : `혜택가 ${Math.max(0, sSum.finalTotalFee).toLocaleString()}원`;
-    }
-    return surplus.isSurplusZone
-      ? surplus.monthlySurplus > 0
-        ? `월 0원 (+월 ${surplus.monthlySurplus.toLocaleString()}원)`
-        : '월 0원'
-      : `월 ${Math.max(0, sSum.finalMonthlyFee).toLocaleString()}원`;
-  };
 
   const getModeMeta = (m: QuoteMode, idx: number) => {
     const modeSummaries = getModePlanSummaries(refState, m);
@@ -348,11 +414,7 @@ export const MultiModeTabSwitcherBanner: React.FC<
 
     const gSum = calculateGeneralPurchaseSummary(primaryData);
     const sSum = calculateSubscriptionSummary(primaryData);
-    const sSurplus = getSubscriptionSurplusMeta(
-      sSum.finalMonthlyFee,
-      sSum.hiPlusPayoutMethod
-    );
-    const hybCombinedNet = gSum.rawNet + sSum.finalTotalFee;
+    const hierarchy = formatComparisonCardPriceHierarchy(m, gSum, sSum);
 
     const planCount = displayPlans.length;
     const planBadge =
@@ -360,43 +422,19 @@ export const MultiModeTabSwitcherBanner: React.FC<
         ? `방식 ${idx + 1} · ${planCount}개 안 (${displayPlans.map((p) => `${p.planNum}안`).join('·')})`
         : `방식 ${idx + 1}`;
 
-    if (m === 'general') {
-      return {
-        badge: planBadge,
-        title: '일반구매 설계',
-        price: `${gSum.rawNet.toLocaleString()}원`,
-        sub: `실결제 ${gSum.payPrice.toLocaleString()}원`,
-        displayPlans,
-      };
-    }
-    if (m === 'subscription') {
-      return {
-        badge: planBadge,
-        title: `구독구매 (${sSum.periodLabel})`,
-        price: formatSubTabPrice(sSum, sSurplus),
-        sub:
-          sSum.finalTotalFee < 0
-            ? `+${Math.abs(sSum.finalTotalFee).toLocaleString()}원 입금`
-            : sSum.isMixedPeriod
-            ? '1~36개월 · 37~60개월 분리'
-            : `최종 혜택가 ${Math.max(0, sSum.finalTotalFee).toLocaleString()}원`,
-        displayPlans,
-      };
-    }
+    const title =
+      m === 'general'
+        ? '일반구매 설계'
+        : m === 'subscription'
+        ? `구독구매 (${sSum.periodLabel})`
+        : '일반 + 구독 혼합';
+
     return {
       badge: planBadge,
-      title: '일반 + 구독 혼합',
-      price: sSum.isMixedPeriod
-        ? `통합 ${hybCombinedNet.toLocaleString()}원`
-        : `일시불 ${Math.round(gSum.rawNet / 10000).toLocaleString()}만 + ${formatSubTabPrice(
-            sSum,
-            sSurplus
-          )}`,
-      sub: sSum.isMixedPeriod
-        ? `일시불 ${Math.round(gSum.rawNet / 10000).toLocaleString()}만 + 구독 ${Math.round(
-            Math.max(0, sSum.finalTotalFee) / 10000
-          ).toLocaleString()}만`
-        : `통합 혜택가 ${hybCombinedNet.toLocaleString()}원`,
+      title,
+      mainLabel: hierarchy.mainLabel,
+      mainAmount: hierarchy.mainAmount,
+      sub: hierarchy.subLine,
       displayPlans,
     };
   };
@@ -440,27 +478,33 @@ export const MultiModeTabSwitcherBanner: React.FC<
               }}
               className={`p-2.5 sm:p-3 rounded-xl text-left border-2 transition cursor-pointer schedule-tactile min-w-0 flex flex-col justify-between ${
                 active
-                  ? 'bg-[#191F28] dark:bg-[#1E293B] text-white border-[#191F28] dark:border-[#60A5FA] shadow-xs'
-                  : 'bg-[#F8FAFC] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100 border-[#CBD5E1] dark:border-white/10 hover:border-[#1B64DA]'
+                  ? 'bg-[#FDFEFF] dark:bg-[#1E293B] text-[#191F28] dark:text-white border-[#191F28] dark:border-[#60A5FA] ring-1 ring-[#191F28]/10 shadow-[0_3px_12px_rgba(15,23,42,0.08)]'
+                  : 'bg-[#F4F6F9] dark:bg-[#0B1120] text-[#191F28] dark:text-slate-100 border-[#CBD5E1] dark:border-white/10 hover:bg-white hover:border-[#1B64DA]'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between gap-1.5 mb-0.5">
                   <span
-                    className={`text-[11px] font-extrabold tracking-tight ${
-                      active ? 'text-[#93C5FD]' : 'text-[#1B64DA] dark:text-[#60A5FA]'
+                    className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10.5px] font-extrabold tracking-tight ${
+                      active
+                        ? 'bg-[#191F28] dark:bg-blue-600 text-white'
+                        : 'bg-white dark:bg-slate-900 border border-[#D1D5DB] dark:border-slate-700 text-[#4E5968] dark:text-slate-300'
                     }`}
                   >
                     {meta.badge}
                   </span>
-                  {active && (
-                    <span className="inline-flex items-center gap-0.5 text-[10.5px] font-extrabold text-emerald-300">
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                  {active ? (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#191F28] dark:bg-blue-600 text-[10px] font-black text-white whitespace-nowrap">
+                      <Check className="w-3 h-3 stroke-[3]" />
                       <span>열람중</span>
+                    </span>
+                  ) : (
+                    <span className="text-[10.5px] font-bold text-[#6B7280] dark:text-slate-400 whitespace-nowrap">
+                      눌러서 보기 →
                     </span>
                   )}
                 </div>
-                <div className="text-xs sm:text-[13px] font-extrabold break-keep leading-snug">
+                <div className="text-xs sm:text-[13px] font-extrabold text-[#191F28] dark:text-white break-keep leading-snug mt-0.5">
                   {meta.title}
                 </div>
 
@@ -486,7 +530,7 @@ export const MultiModeTabSwitcherBanner: React.FC<
                             isPlanSelected
                               ? {
                                   backgroundColor: theme.accentHex,
-                                  borderColor: '#FFFFFF',
+                                  borderColor: theme.accentHex,
                                   color: '#FFFFFF',
                                 }
                               : {
@@ -496,7 +540,7 @@ export const MultiModeTabSwitcherBanner: React.FC<
                                 }
                           }
                           className={`px-2 py-0.5 rounded-md border text-[11px] font-black transition cursor-pointer inline-flex items-center gap-1 ${
-                            isPlanSelected ? 'ring-2 ring-white/40 shadow-xs' : 'hover:opacity-95'
+                            isPlanSelected ? 'shadow-xs' : 'hover:opacity-95'
                           }`}
                         >
                           <span>{pEntry.planNum}안</span>
@@ -508,18 +552,19 @@ export const MultiModeTabSwitcherBanner: React.FC<
                 )}
               </div>
 
-              <div className="mt-1.5 pt-1.5 border-t border-current/10">
+              <div className="mt-2 pt-2 border-t border-[#E5E7EB] dark:border-slate-700/80">
                 <div
-                  className={`text-sm font-extrabold font-mono tabular-nums break-keep leading-tight ${
-                    active ? 'text-white' : 'text-[#E60012] dark:text-[#FF3B47]'
-                  }`}
+                  data-testid={`mode-tab-main-${m}`}
+                  className="text-[15px] sm:text-[17px] font-black tabular-nums tracking-tight break-keep leading-tight text-[#E60012] dark:text-[#FF4D5A]"
                 >
-                  {meta.price}
+                  <span className="text-[11px] font-extrabold mr-1 align-baseline whitespace-nowrap">
+                    {meta.mainLabel}
+                  </span>
+                  <span className="whitespace-nowrap">{meta.mainAmount}</span>
                 </div>
                 <div
-                  className={`text-[11px] font-medium mt-0.5 font-mono tabular-nums break-keep ${
-                    active ? 'text-slate-300' : 'text-[#4E5968] dark:text-slate-400'
-                  }`}
+                  data-testid={`mode-tab-sub-${m}`}
+                  className="text-[11px] sm:text-[11.5px] font-semibold mt-0.5 tabular-nums break-keep leading-snug text-[#4B5563] dark:text-slate-300"
                 >
                   {meta.sub}
                 </div>

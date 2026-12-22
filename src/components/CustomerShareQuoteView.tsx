@@ -76,7 +76,10 @@ import {
   PreedPromoSelectOptions,
 } from './PreedPromotionPopupModal';
 import { ProposalPreviewFreedGuide } from './ProposalPreviewFreedGuide';
-import { MultiModeTabSwitcherBanner } from './MultiModeComparisonSection';
+import {
+  formatComparisonCardPriceHierarchy,
+  MultiModeTabSwitcherBanner,
+} from './MultiModeComparisonSection';
 import { safeCopyText, scrollToTopInstant } from '../utils/mobileQaRuntime';
 import {
   ArrowDown,
@@ -1023,14 +1026,14 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
     const priced = validSharePlans.map((p) => {
       const compareVal =
         simState.quoteMode === 'subscription'
-          ? p.subSummary.finalMonthlyFee
+          ? p.subSummary.finalTotalFee
           : simState.quoteMode === 'hybrid'
           ? p.genSummary.rawNet + p.subSummary.finalTotalFee
           : p.genSummary.rawNet;
       return {
         planNum: p.planNum,
         compareVal,
-        subTotalVal: p.subSummary.finalTotalFee,
+        subMonthlyVal: p.subSummary.finalMonthlyFee,
       };
     });
     let minItem = priced[0];
@@ -1040,7 +1043,7 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
       if (item.compareVal > maxItem.compareVal) maxItem = item;
     }
     const diff = Math.abs(maxItem.compareVal - minItem.compareVal);
-    const subTotalDiff = Math.abs(maxItem.subTotalVal - minItem.subTotalVal);
+    const subTotalDiff = Math.abs(maxItem.subMonthlyVal - minItem.subMonthlyVal);
     return {
       cheaperPlanNum: diff > 0 ? minItem.planNum : 0,
       planDiffAmount: diff,
@@ -1180,10 +1183,10 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                     borderColor: getPlanVisualTheme(cheaperPlanNum).softBorderHex,
                     color: getPlanVisualTheme(cheaperPlanNum).textHex,
                   }}
-                  className="px-2.5 py-0.5 rounded-md border text-[11px] font-extrabold font-mono tabular-nums break-keep"
+                  className="px-2.5 py-0.5 rounded-md border text-[11px] font-extrabold tabular-nums break-keep"
                 >
                   {simState.quoteMode === 'subscription'
-                    ? `★ ${cheaperPlanNum}안 선택 시 최대 월 ${planDiffAmount.toLocaleString()}원 · 총 ${planTotalSubDiff.toLocaleString()}원 절감`
+                    ? `★ ${cheaperPlanNum}안 선택 시 총 ${planDiffAmount.toLocaleString()}원${planTotalSubDiff > 0 ? ` (월 ${planTotalSubDiff.toLocaleString()}원)` : ''} 절감`
                     : `★ ${cheaperPlanNum}안 선택 시 최대 ${planDiffAmount.toLocaleString()}원 절감`}
                 </span>
               ) : (
@@ -1214,44 +1217,12 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                   rawPlanObj,
                   simState.quoteMode
                 );
-                const sSurplus = getSubscriptionSurplusMeta(
-                  sSum.finalMonthlyFee,
-                  sSum.hiPlusPayoutMethod
+                const hierarchy = formatComparisonCardPriceHierarchy(
+                  simState.quoteMode,
+                  gSum,
+                  sSum
                 );
-                const isPlanMixed = Boolean(
-                  (sSum.hasMultiPhaseFeel || sSum.isMixedPeriod) &&
-                    Array.isArray(sSum.phaseSegments) &&
-                    sSum.phaseSegments.length >= 2
-                );
-                const monthlyText = isPlanMixed
-                  ? sSum.finalTotalFee < 0
-                    ? `혜택가 0원 (+${Math.abs(sSum.finalTotalFee).toLocaleString()}원)`
-                    : `구독 혜택가 ${Math.max(0, sSum.finalTotalFee).toLocaleString()}원`
-                  : sSurplus.isSurplusZone
-                  ? sSurplus.monthlySurplus > 0
-                    ? `체감가 월 0원 (${sSurplus.surplusStickyText})`
-                    : '체감가 월 0원'
-                  : `체감가 월 ${Math.max(0, sSum.finalMonthlyFee).toLocaleString()}원`;
-                const mainPrice =
-                  simState.quoteMode === 'subscription'
-                    ? monthlyText
-                    : simState.quoteMode === 'hybrid'
-                    ? isPlanMixed
-                      ? `통합 ${(gSum.rawNet + sSum.finalTotalFee).toLocaleString()}원`
-                      : `일시불 ${gSum.rawNet.toLocaleString()}원 + ${monthlyText}`
-                    : `${gSum.rawNet.toLocaleString()}원`;
-                const subPrice =
-                  simState.quoteMode === 'subscription'
-                    ? isPlanMixed
-                      ? '1~36개월 · 37~60개월 분리 약정'
-                      : sSurplus.isSurplusZone || sSum.finalTotalFee <= 0
-                      ? sSum.totalTermSurplus > 0
-                        ? `+${sSum.totalTermSurplus.toLocaleString()}원 초과 입금`
-                        : '최종 혜택가 0원'
-                      : `최종 혜택가 ${sSum.finalTotalFee.toLocaleString()}원`
-                    : simState.quoteMode === 'hybrid'
-                    ? `일시불 ${gSum.rawNet.toLocaleString()}원 · 실결제 ${gSum.payPrice.toLocaleString()}원`
-                    : `실결제 ${gSum.payPrice.toLocaleString()}원`;
+                const subPrice = hierarchy.subLine;
                 return (
                   <button
                     key={pNum}
@@ -1305,13 +1276,16 @@ export const CustomerShareQuoteView: React.FC<CustomerShareQuoteViewProps> = ({
                       )}
                     </div>
 
-                    <div className="mt-1">
+                    <div className="mt-1.5 pt-1.5 border-t border-[#E5E7EB] dark:border-slate-700/80">
                       <div
-                        className="text-sm sm:text-base font-black font-mono tabular-nums break-keep leading-snug text-[#E60012] dark:text-[#FF4D5A]"
+                        className="text-[14px] min-[420px]:text-[15px] sm:text-[17px] font-black tabular-nums tracking-tight break-keep leading-tight text-[#E60012] dark:text-[#FF4D5A]"
                       >
-                        {mainPrice}
+                        <span className="text-[10.5px] sm:text-[11px] font-extrabold mr-1 align-baseline whitespace-nowrap">
+                          {hierarchy.mainLabel}
+                        </span>
+                        <span className="whitespace-nowrap">{hierarchy.mainAmount}</span>
                       </div>
-                      <div className="text-[11px] font-semibold font-mono tabular-nums text-[#4B5563] dark:text-slate-300 break-keep mt-0.5">
+                      <div className="text-[11px] sm:text-[11.5px] font-semibold tabular-nums text-[#4B5563] dark:text-slate-300 break-keep mt-0.5">
                         {subPrice}
                       </div>
                     </div>
