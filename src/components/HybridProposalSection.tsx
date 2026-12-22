@@ -18,6 +18,7 @@ import {
   SubscriptionPhaseSegment,
 } from '../types/proposal';
 import {
+  PreedPromoCardFallbackSource,
   PreedPromoSelectOptions,
   PreedPromotionTriggerBanner,
 } from './PreedPromotionPopupModal';
@@ -66,6 +67,7 @@ export interface HybridProposalSectionProps {
   isQuoteLocked?: boolean;
   isModifiedFromOrigin?: boolean;
   onResetOrigin?: () => void;
+  previewCardFallback?: PreedPromoCardFallbackSource | null;
   fmtCat?: (raw?: string | null) => string;
   fmtModel?: (raw?: string | null) => string;
 }
@@ -97,6 +99,7 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
   isQuoteLocked = false,
   isModifiedFromOrigin = false,
   onResetOrigin,
+  previewCardFallback,
   fmtCat,
   fmtModel,
 }) => {
@@ -438,6 +441,8 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
             isCustomerViewer={!isStaff}
             isModifiedFromOrigin={isModifiedFromOrigin}
             onResetOrigin={onResetOrigin}
+            previewQuoteState={planState}
+            previewCardFallback={previewCardFallback}
           />
         )}
 
