@@ -981,6 +981,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
   originHasSubCard,
   originHasSubPreed,
   originSubCardShort,
+  previewCardFallback,
   simState,
   storeName,
   subCardBenefitLabel,
@@ -1619,6 +1620,8 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                 isCustomerViewer={true}
                 isModifiedFromOrigin={Boolean(isModifiedFromOrigin)}
                 onResetOrigin={onResetOrigin}
+                previewQuoteState={simState}
+                previewCardFallback={previewCardFallback}
               />
             )}
 
@@ -2019,6 +2022,7 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
           isQuoteLocked={Boolean(isQuoteLocked)}
           isModifiedFromOrigin={Boolean(isModifiedFromOrigin)}
           onResetOrigin={onResetOrigin}
+          previewCardFallback={previewCardFallback}
         />
       )}
     </section>
