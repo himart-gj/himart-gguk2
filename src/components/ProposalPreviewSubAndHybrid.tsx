@@ -505,6 +505,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
               }
               maxSelectableCount={MAX_FREED_ACCOUNTS}
               onSelectCounts={handleSelectHiPlusPromo}
+              previewQuoteState={state}
             />
           )}
 
