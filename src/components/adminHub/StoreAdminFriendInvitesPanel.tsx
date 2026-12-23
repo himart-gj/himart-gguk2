@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  ExternalLink,
   KeyRound,
   Loader2,
   MessageSquareHeart,
@@ -44,6 +45,7 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
     handleCycleMaxDevices,
     handleIssueFriendInvite,
     handleMutateFriendInvite,
+    handlePurgeRevokedFriendInvites,
     handleClearFriendNotice,
     handleOpenFriendNoticeEditor,
     handleOpenRemoteProfileEditor,
@@ -57,8 +59,10 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
     inputCls,
     isIssuingInvite,
     isLoadingInvites,
+    isPurgingRevokedInvites,
     isSavingFriendNotice,
     isSavingRemoteProfile,
+    masterSheetUrl,
     noticeDraftText,
     isSavingSharedAi,
     mutedText,
@@ -84,6 +88,9 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
   const [showOptionalProfileFields, setShowOptionalProfileFields] = useState<boolean>(false);
   const [expandedManageCodeId, setExpandedManageCodeId] = useState<string | null>(null);
   const [showAiKeyEditor, setShowAiKeyEditor] = useState<boolean>(false);
+  const revokedCount = Array.isArray(friendInvites)
+    ? friendInvites.filter((it: FriendInviteItem) => it.status === 'REVOKED').length
+    : 0;
 
   return (
     <div className="space-y-4">
@@ -179,23 +186,64 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
       </div>
 
       <div className={`rounded-2xl border p-4 space-y-3 ${cardBg}`}>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm font-extrabold">초대 사용자 및 권한 관리</h3>
             <span className="px-2 py-0.5 rounded-full bg-[#EFF6FF] dark:bg-blue-500/15 text-[#1B64DA] dark:text-blue-300 text-xs font-extrabold font-mono">
               {friendInvites.length}명
             </span>
+            {revokedCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-[#FFF1F2] dark:bg-rose-500/15 text-[#E60012] dark:text-rose-300 text-[11px] font-extrabold">
+                차단 {revokedCount}명
+              </span>
+            )}
           </div>
-          <button
-            type="button"
-            disabled={isLoadingInvites}
-            onClick={() => void handleRefreshFriendInvites()}
-            className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition ${subBoxBg}`}
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isLoadingInvites ? 'animate-spin' : ''}`} />
-            <span>새로고침</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {revokedCount > 0 && handlePurgeRevokedFriendInvites && (
+              <button
+                type="button"
+                disabled={Boolean(isPurgingRevokedInvites || busyInviteCodeId)}
+                onClick={() => void handlePurgeRevokedFriendInvites()}
+                className="px-2.5 py-1.5 rounded-xl bg-[#FFF1F2] hover:bg-rose-100 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 border border-[#FECDD3] dark:border-rose-500/40 text-[#E60012] dark:text-rose-300 text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition"
+              >
+                {isPurgingRevokedInvites ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="w-3.5 h-3.5" />
+                )}
+                <span>차단 계정 {revokedCount}명 시트 일괄 삭제</span>
+              </button>
+            )}
+            {masterSheetUrl && (
+              <a
+                href={masterSheetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition hover:border-[#1B64DA] ${subBoxBg}`}
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-[#1B64DA] dark:text-blue-300" />
+                <span>연동 시트 열기</span>
+              </a>
+            )}
+            <button
+              type="button"
+              disabled={isLoadingInvites}
+              onClick={() => void handleRefreshFriendInvites()}
+              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50 transition ${subBoxBg}`}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingInvites ? 'animate-spin' : ''}`} />
+              <span>새로고침</span>
+            </button>
+          </div>
         </div>
+
+        {revokedCount > 0 && (
+          <div className={`px-3 py-2 rounded-xl border text-[11.5px] font-semibold flex flex-wrap items-center justify-between gap-2 ${subBoxBg} ${mutedText}`}>
+            <span>
+              💡 <strong className="text-[#191F28] dark:text-slate-100">일시 차단</strong>은 추후 차단 해제를 위해 시트 D열 상태만 <code className="font-mono">REVOKED</code>로 바꾸고 행을 남겨둡니다. 시트에서 줄과 데이터를 완전히 지우려면 <strong className="text-[#E60012] dark:text-rose-300">시트 완전 삭제</strong>를 눌러주세요.
+            </span>
+          </div>
+        )}
 
         {friendPanelError && (
           <div className="px-3 py-2 rounded-xl bg-[#FFF1F2] dark:bg-rose-500/15 border border-[#FECDD3] dark:border-rose-500/35 text-[#E60012] dark:text-rose-300 text-xs font-bold">
@@ -331,24 +379,47 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
                         <span>{hasActiveNotice ? '1회 멘트 ON' : '1회 멘트'}</span>
                       </button>
 
-                      <button
-                        type="button"
-                        disabled={isBusy}
-                        onClick={() => void handleCopyFriendInviteGuide(item)}
-                        className="py-1.5 px-3 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer transition"
-                      >
-                        {isCopied ? (
-                          <>
-                            <Check className="w-3.5 h-3.5" />
-                            <span>복사됨</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>초대장 복사</span>
-                          </>
-                        )}
-                      </button>
+                      {isRevoked ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={isBusy || Boolean(isPurgingRevokedInvites)}
+                            onClick={() => void handleMutateFriendInvite(item, 'activate')}
+                            className="py-1.5 px-2.5 rounded-xl bg-[#059669] hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer transition"
+                          >
+                            <Unlock className="w-3.5 h-3.5" />
+                            <span>차단 해제</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy || Boolean(isPurgingRevokedInvites)}
+                            onClick={() => void handleMutateFriendInvite(item, 'delete')}
+                            className="py-1.5 px-2.5 rounded-xl bg-[#E60012] hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>시트 완전 삭제</span>
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleCopyFriendInviteGuide(item)}
+                          className="py-1.5 px-3 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer transition"
+                        >
+                          {isCopied ? (
+                            <>
+                              <Check className="w-3.5 h-3.5" />
+                              <span>복사됨</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>초대장 복사</span>
+                            </>
+                          )}
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -423,18 +494,19 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
                           ) : (
                             <>
                               <Ban className="w-3.5 h-3.5" />
-                              <span>접속 차단</span>
+                              <span>일시 접속 차단 (행 유지)</span>
                             </>
                           )}
                         </button>
                         <button
                           type="button"
-                          disabled={isBusy}
+                          disabled={isBusy || Boolean(isPurgingRevokedInvites)}
                           onClick={() => void handleMutateFriendInvite(item, 'delete')}
-                          className={`p-1.5 rounded-lg border hover:text-[#E60012] cursor-pointer ${cardBg} ${mutedText}`}
-                          title="초대코드 영구 삭제"
+                          className={`py-1.5 px-2.5 rounded-lg border hover:text-[#E60012] hover:border-[#FECDD3] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer ${cardBg} ${mutedText}`}
+                          title="구글 시트 행 및 클라우드 데이터 영구 삭제"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
+                          <span>시트 완전 삭제</span>
                         </button>
                       </div>
                     </div>

@@ -194,6 +194,7 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
   const [isSavingRemoteProfile, setIsSavingRemoteProfile] = useState<boolean>(false);
   const [isLoadingInvites, setIsLoadingInvites] = useState<boolean>(false);
   const [isIssuingInvite, setIsIssuingInvite] = useState<boolean>(false);
+  const [isPurgingRevokedInvites, setIsPurgingRevokedInvites] = useState<boolean>(false);
   const [busyInviteCodeId, setBusyInviteCodeId] = useState<string | null>(null);
   const [copiedInviteCodeId, setCopiedInviteCodeId] = useState<string | null>(null);
   const [friendPanelError, setFriendPanelError] = useState<string | null>(null);
@@ -826,10 +827,12 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
     handleCycleMaxDevices,
     handleCopyFriendInviteGuide,
     handleMutateFriendInvite,
+    handlePurgeRevokedFriendInvites,
   } = useStoreAdminFriendsAndAi({
     busyInviteCodeId,
     editProfileDraft,
     editingProfileCodeId,
+    friendInvites,
     friendLabelInput: friendLabelInput || `직원${friendInvites.length + 1}`,
     editingNoticeCodeId,
     friendNoticesMap,
@@ -839,6 +842,7 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
     noticeDraftText,
     gasUrl,
     isIssuingInvite,
+    isPurgingRevokedInvites,
     isSavingRemoteProfile,
     isSavingSharedAi,
     newFriendMaxDevices,
@@ -862,6 +866,7 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
     setIsFriendListCollapsed,
     setIsIssuingInvite,
     setIsLoadingInvites,
+    setIsPurgingRevokedInvites,
     setIsSavingRemoteProfile,
     setIsSavingSharedAi,
     setNeedsSheetBinding,
@@ -1289,6 +1294,7 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
                 handleCycleMaxDevices,
                 handleIssueFriendInvite,
                 handleMutateFriendInvite,
+                handlePurgeRevokedFriendInvites,
                 handleClearFriendNotice,
                 handleOpenFriendNoticeEditor,
                 handleOpenRemoteProfileEditor,
@@ -1303,9 +1309,21 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
                 isFriendListCollapsed,
                 isIssuingInvite,
                 isLoadingInvites,
+                isPurgingRevokedInvites,
                 isSavingFriendNotice,
                 isSavingRemoteProfile,
                 isSavingSharedAi,
+                masterSheetUrl: isAdmin && !isFriendRestrictedMode()
+                  ? (() => {
+                      const activeSid =
+                        extractGoogleSheetId(cloudDiag?.spreadsheetId) ||
+                        extractGoogleSheetId(spreadsheetIdInput);
+                      if (activeSid && !isReservedLeadDbSheetId(activeSid)) {
+                        return `https://docs.google.com/spreadsheets/d/${activeSid}/edit`;
+                      }
+                      return getMasterCloudSheetUrl(true, false);
+                    })()
+                  : '',
                 noticeDraftText,
                 mutedText,
                 newFriendMaxDevices,
