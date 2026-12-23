@@ -24,6 +24,7 @@ import {
   StoreCloudKind,
   buildStaffAutoConnectUrl,
   clearStoreCloudMicroCache,
+  fetchAllFriendMetadataFromCloud,
   fetchAllFriendRemoteProfiles,
   fetchFriendNoticesMap,
   fetchFriendScheduleMap,
@@ -274,41 +275,50 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
       void healCloudCareItemsFromLocalIfEmpty(loadLocalCareDataset());
 
       try {
-        const [res, remoteMap, schedMap, noticesMap, diag] = await Promise.all([
+        const [res, meta] = await Promise.all([
           fetchFriendInviteList(builtInUrl, targetPin, masterSid),
-          fetchAllFriendRemoteProfiles(builtInUrl),
-          fetchFriendScheduleMap(builtInUrl),
-          fetchFriendNoticesMap(builtInUrl),
-          diagnoseStoreCloudConnection(builtInUrl, targetPin, masterSid),
+          fetchAllFriendMetadataFromCloud(builtInUrl),
         ]);
         if (cancelled) return;
         const healedCfg = readRawSyncConfig();
         if (healedCfg.repo) setGasUrl(healedCfg.repo);
         if (healedCfg.token) setCloudPin(healedCfg.token);
-        setFriendRemoteProfiles(remoteMap || {});
-        setFriendScheduleMap(schedMap || {});
-        setFriendNoticesMap(noticesMap || {});
-        setCloudDiag(diag);
-        if (diag.ok) {
+        setFriendRemoteProfiles(meta.remoteProfiles || {});
+        setFriendScheduleMap(meta.scheduleMap || {});
+        setFriendNoticesMap(meta.noticesMap || {});
+
+        if (res.ok) {
           setCloudVerified(true);
           setNeedsSheetBinding(false);
-          if (diag.spreadsheetId && !isReservedLeadDbSheetId(diag.spreadsheetId)) {
-            setSpreadsheetIdInput(diag.spreadsheetId);
-          }
-          if (diag.sharedAi) setSharedAiState(diag.sharedAi);
-        } else {
-          setCloudVerified(false);
-          if (diag.needsSpreadsheetId) {
-            setNeedsSheetBinding(true);
-          }
-        }
-        if (res.ok) {
           setFriendInvites(res.items);
           if (res.sharedAi) setSharedAiState(res.sharedAi);
           setFriendPanelError(null);
+          void diagnoseStoreCloudConnection(builtInUrl, targetPin, masterSid)
+            .then((diag) => {
+              if (cancelled || !diag.ok) return;
+              setCloudDiag(diag);
+              if (diag.spreadsheetId && !isReservedLeadDbSheetId(diag.spreadsheetId)) {
+                setSpreadsheetIdInput(diag.spreadsheetId);
+              }
+              if (diag.sharedAi) setSharedAiState(diag.sharedAi);
+            })
+            .catch(() => {});
         } else {
-          if (res.needsSpreadsheetId) {
-            setNeedsSheetBinding(true);
+          const diag = await diagnoseStoreCloudConnection(builtInUrl, targetPin, masterSid);
+          if (cancelled) return;
+          setCloudDiag(diag);
+          if (diag.ok) {
+            setCloudVerified(true);
+            setNeedsSheetBinding(false);
+            if (diag.spreadsheetId && !isReservedLeadDbSheetId(diag.spreadsheetId)) {
+              setSpreadsheetIdInput(diag.spreadsheetId);
+            }
+            if (diag.sharedAi) setSharedAiState(diag.sharedAi);
+          } else {
+            setCloudVerified(false);
+            if (diag.needsSpreadsheetId || res.needsSpreadsheetId) {
+              setNeedsSheetBinding(true);
+            }
           }
           setFriendPanelError(res.error || diag.error || '본체 시트 관리자 PIN 확인이 필요합니다.');
         }
@@ -555,34 +565,38 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
     const builtInUrl = resolveBuiltInDefaultRelayUrl();
     const masterSid = resolveBuiltInMasterCloudSheetId();
     try {
-      const [diag, invRes, remoteMap, schedMap, noticesMap] = await Promise.all([
-        diagnoseStoreCloudConnection(builtInUrl, cleaned, masterSid),
+      const [invRes, meta] = await Promise.all([
         fetchFriendInviteList(builtInUrl, cleaned, masterSid),
-        fetchAllFriendRemoteProfiles(builtInUrl),
-        fetchFriendScheduleMap(builtInUrl),
-        fetchFriendNoticesMap(builtInUrl),
+        fetchAllFriendMetadataFromCloud(builtInUrl),
       ]);
+      const diag = invRes.ok
+        ? await diagnoseStoreCloudConnection(builtInUrl, cleaned, masterSid)
+        : await diagnoseStoreCloudConnection(builtInUrl, cleaned, masterSid);
       if (invRes.ok || diag.ok) {
         healStoredCloudAuth(builtInUrl, cleaned);
         try {
           localStorage.setItem(CLOUD_MASTER_ADMIN_PIN_KEY, cleaned);
         } catch {}
         await persistCloudMasterPinToIdb(cleaned);
+        const resolvedSid =
+          diag.ok && diag.spreadsheetId && !isReservedLeadDbSheetId(diag.spreadsheetId)
+            ? diag.spreadsheetId
+            : masterSid;
         saveGitHubSyncConfig({ repo: builtInUrl, branch: 'main', token: cleaned });
-        saveSpreadsheetId(masterSid);
+        saveSpreadsheetId(resolvedSid);
         refreshAdminPinBinding();
         clearStoreCloudMicroCache();
         setGasUrl(builtInUrl);
         setCloudPin(cleaned);
-        setSpreadsheetIdInput(masterSid);
+        setSpreadsheetIdInput(resolvedSid);
         setQuickReconnectPin('');
         setCloudDiag(diag);
         setCloudVerified(true);
         setNeedsSheetBinding(false);
         setFriendPanelError(null);
-        setFriendRemoteProfiles(remoteMap || {});
-        setFriendScheduleMap(schedMap || {});
-        setFriendNoticesMap(noticesMap || {});
+        setFriendRemoteProfiles(meta.remoteProfiles || {});
+        setFriendScheduleMap(meta.scheduleMap || {});
+        setFriendNoticesMap(meta.noticesMap || {});
         if (invRes.ok) {
           setFriendInvites(invRes.items);
           if (invRes.sharedAi) setSharedAiState(invRes.sharedAi);
@@ -590,7 +604,7 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
         if (diag.sharedAi) setSharedAiState(diag.sharedAi);
         showToastMessage(
           'success',
-          `본체 시트 연동 복구 완료! 기존 친구 ${invRes.items.length}명이 즉시 복원되었습니다.`
+          `본체 시트 연동 복구 완료! 초대 사용자 ${invRes.items.length}명 목록이 최신화되었습니다.`
         );
       } else {
         const msg = invRes.error || diag.error || '입력하신 PIN이 본체 시트(B3 셀)의 8자리 번호와 일치하지 않습니다.';
@@ -626,13 +640,11 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
     setCloudPin(cleanPin);
     setIsCheckingCloud(true);
     try {
-      const [diag, invRes, remoteMap, schedMap, noticesMap] = await Promise.all([
-        diagnoseStoreCloudConnection(normalized, cleanPin, extractedSid),
+      const [invRes, meta] = await Promise.all([
         fetchFriendInviteList(normalized, cleanPin, extractedSid),
-        fetchAllFriendRemoteProfiles(normalized),
-        fetchFriendScheduleMap(normalized),
-        fetchFriendNoticesMap(normalized),
+        fetchAllFriendMetadataFromCloud(normalized),
       ]);
+      const diag = await diagnoseStoreCloudConnection(normalized, cleanPin, extractedSid);
       const healedAfterCheck = readRawSyncConfig();
       if (healedAfterCheck.repo && healedAfterCheck.repo !== normalized) {
         setGasUrl(healedAfterCheck.repo);
@@ -641,9 +653,9 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
         setCloudPin(healedAfterCheck.token);
       }
       setCloudDiag(diag);
-      setFriendRemoteProfiles(remoteMap || {});
-      setFriendScheduleMap(schedMap || {});
-      setFriendNoticesMap(noticesMap || {});
+      setFriendRemoteProfiles(meta.remoteProfiles || {});
+      setFriendScheduleMap(meta.scheduleMap || {});
+      setFriendNoticesMap(meta.noticesMap || {});
       if (invRes.ok) {
         setFriendInvites(invRes.items);
         if (invRes.sharedAi) setSharedAiState(invRes.sharedAi);
@@ -842,6 +854,7 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
     noticeDraftText,
     gasUrl,
     isIssuingInvite,
+    isLoadingInvites,
     isPurgingRevokedInvites,
     isSavingRemoteProfile,
     isSavingSharedAi,
@@ -1127,7 +1140,10 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
           </div>
         )}
 
-        {isAdmin && !isLoadingInvites && (cloudVerified === false || Boolean(friendPanelError)) && (
+        {isAdmin &&
+          !isLoadingInvites &&
+          (cloudVerified === false ||
+            /PIN|비밀번호/.test(String(friendPanelError || ''))) && (
           <form
             onSubmit={(e) => void handleQuickPinReconnect(e)}
             className={`px-4 sm:px-6 py-3 border-b shrink-0 space-y-2 ${
@@ -1165,7 +1181,7 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
                 disabled={isReconnectingPin}
                 className="px-3.5 py-2 rounded-xl bg-[#1B64DA] hover:bg-[#1552B5] disabled:opacity-60 text-white text-xs font-extrabold shrink-0 cursor-pointer transition"
               >
-                {isReconnectingPin ? '복구 중...' : '저장 · 친구 4명 즉시 불러오기'}
+                {isReconnectingPin ? '복구 중...' : 'PIN 저장 · 목록 즉시 불러오기'}
               </button>
             </div>
           </form>
@@ -1313,6 +1329,22 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
                 isSavingFriendNotice,
                 isSavingRemoteProfile,
                 isSavingSharedAi,
+                connectedSheetId:
+                  isAdmin && !isFriendRestrictedMode()
+                    ? (() => {
+                        const activeSid =
+                          extractGoogleSheetId(cloudDiag?.spreadsheetId) ||
+                          extractGoogleSheetId(spreadsheetIdInput);
+                        if (activeSid && !isReservedLeadDbSheetId(activeSid)) {
+                          return activeSid;
+                        }
+                        return resolveBuiltInMasterCloudSheetId();
+                      })()
+                    : '',
+                connectedSheetTitle:
+                  isAdmin && !isFriendRestrictedMode()
+                    ? String(cloudDiag?.spreadsheetTitle || '').trim()
+                    : '',
                 masterSheetUrl: isAdmin && !isFriendRestrictedMode()
                   ? (() => {
                       const activeSid =
