@@ -39,6 +39,10 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { FormattedMoneyInput } from './FormattedMoneyInput';
+import {
+  StaffItemCatalogQuickRow,
+  StaffOnlineComparisonControlBar,
+} from './StaffOnlinePriceAndSpecControls';
 import { CardSpendProgressBarBox } from './ProposalComplianceBlocks';
 import { ViewportSafePopover } from './ui/ViewportSafePopover';
 
@@ -672,10 +676,41 @@ export const ControlPanelSubscriptionSection: React.FC<Record<string, any>> = ({
                       className="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-700 text-base sm:text-xs font-semibold text-[#111827] dark:text-slate-100 focus:border-[#1D4ED8] focus:outline-none"
                     />
                   )}
+
+                  <StaffItemCatalogQuickRow
+                    item={item}
+                    showOnlineInput={Boolean(state.showSubOnlinePriceComparison)}
+                    onPatchItem={(patch) => handleUpdateSubItem(item.id, patch)}
+                  />
                 </div>
               );
             })}
           </div>
+
+          <StaffOnlineComparisonControlBar
+            enabled={Boolean(state.showSubOnlinePriceComparison)}
+            onToggleEnabled={(next) =>
+              onChange((prev: any) =>
+                syncActivePlanIntoGeneralPlans({
+                  ...prev,
+                  showSubOnlinePriceComparison: next,
+                })
+              )
+            }
+            items={state.items}
+            himartFinalNetTotal={Math.max(0, Number(liveSubSummary?.finalTotalFee) || 0)}
+            isSubscription
+            onBatchPatchItems={(patchMap) =>
+              onChange((prev: any) =>
+                syncActivePlanIntoGeneralPlans({
+                  ...prev,
+                  items: (prev.items || []).map((it: any) =>
+                    patchMap[it.id] ? { ...it, ...patchMap[it.id] } : it
+                  ),
+                })
+              )
+            }
+          />
 
           {/* ==================== 구독 선납 신청금액 & 선납 결제카드 입력 박스 ==================== */}
           <div className="rounded-xl bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#D1D5DB] dark:border-slate-700 p-3.5 space-y-2.5">

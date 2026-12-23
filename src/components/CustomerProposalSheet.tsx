@@ -220,16 +220,14 @@ export const SubscriptionMobileViewerBody: React.FC<
       savedActiveConfigRef.current.selectedCardTierId ||
       originCleanPlan?.selectedCardTierId ||
       originSubAffiliateCard?.tiers?.[0]?.id ||
-      '',
-
-    nextTierId = fallbackCardId !== 'none' ? fallbackTierId : '';
+      '';
 
     if (mode === 'both') {
       onSetSimState((prev: any) => ({
         ...prev,
         hiPlusCounts: { ...fallbackCounts },
         selectedCardId: fallbackCardId,
-        selectedCardTierId: nextTierId,
+        selectedCardTierId: fallbackCardId !== 'none' ? fallbackTierId : '',
         subLotteBilling5p:
           isLotteClassCardId(fallbackCardId)
             ? savedActiveConfigRef.current.subLotteBilling5p
@@ -248,7 +246,7 @@ export const SubscriptionMobileViewerBody: React.FC<
         ...prev,
         hiPlusCounts: { hi72: 0, hi90: 0, hi108: 0 },
         selectedCardId: fallbackCardId,
-        selectedCardTierId: nextTierId,
+        selectedCardTierId: fallbackCardId !== 'none' ? fallbackTierId : '',
         subLotteBilling5p:
           isLotteClassCardId(fallbackCardId)
             ? savedActiveConfigRef.current.subLotteBilling5p

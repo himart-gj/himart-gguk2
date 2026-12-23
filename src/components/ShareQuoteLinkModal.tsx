@@ -1342,6 +1342,9 @@ export const ShareQuoteLinkModal: React.FC<ShareQuoteLinkModalProps> = ({
                 <div className="mt-1.5 px-2 py-1 rounded bg-white dark:bg-black/40 border border-[#FECDD3] dark:border-white/10 font-mono text-[11.5px] font-bold text-[#E60012] break-all">
                   예: {maskModelCodeAfter3(sampleRawModel)}
                 </div>
+                <div className="mt-1 text-[10.5px] font-semibold text-[#64748B] dark:text-slate-400 break-keep">
+                  ※ 모델코드를 가려도 팝업의 제품 사진 · 핵심 스펙은 정상 노출됩니다
+                </div>
               </button>
             </div>
           </div>
