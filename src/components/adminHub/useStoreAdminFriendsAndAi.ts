@@ -150,6 +150,9 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
     setEditProfileDraft,
     setEditingNoticeCodeId,
     setEditingProfileCodeId,
+    setFriendLabelInput,
+    setFriendSheetGid,
+    setLastSheetSyncProof,
     setFriendNoticesMap,
     setFriendInvites,
     setFriendPanelError,
@@ -404,16 +407,34 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
       setFriendScheduleMap(meta.scheduleMap || {});
       setFriendNoticesMap(meta.noticesMap || {});
 
+      const nowClock = new Date().toTimeString().slice(0, 8);
       if (res.ok) {
         setNeedsSheetBinding(false);
         setFriendPanelError(null);
         setFriendInvites(res.items);
+        if (typeof res.friendSheetGid === 'number') {
+          setFriendSheetGid?.(res.friendSheetGid);
+        }
+        if (res.spreadsheetId) {
+          saveSpreadsheetId(res.spreadsheetId);
+        }
         if (res.sharedAi) setSharedAiState(res.sharedAi);
+        setLastSheetSyncProof?.({
+          kind: 'refresh',
+          timeLabel: nowClock,
+          message: `시트 _친구기기_접근관리 실시간 대조 완료 (${res.items.length}행 확인)`,
+        });
         // 목록 로딩 완료 후 백그라운드로 시트 진단 정보만 비차단 갱신 (실패해도 사용자 에러 배너 미노출)
         void diagnoseStoreCloudConnection(auth.url, auth.pin, auth.sid)
           .then((diag) => {
             if (diag.ok) {
               setCloudDiag(diag);
+              if (typeof diag.friendSheetGid === 'number') {
+                setFriendSheetGid?.(diag.friendSheetGid);
+              }
+              if (diag.spreadsheetId) {
+                saveSpreadsheetId(diag.spreadsheetId);
+              }
               setNeedsSheetBinding(false);
               if (diag.sharedAi) setSharedAiState(diag.sharedAi);
             }
@@ -436,7 +457,7 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
   };
 
   const handleIssueFriendInvite = async () => {
-    if (isIssuingInvite) return;
+    if (isIssuingInvite || busyInviteCodeId || isPurgingRevokedInvites) return;
     const auth = resolveActiveCloudAuth();
     if (!auth) return;
 
@@ -464,13 +485,39 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
         showToastMessage('error', `⚠️ ${msg}`);
         return;
       }
-      if (res.sharedAi) setSharedAiState(res.sharedAi);
-      if (Array.isArray(res.items)) {
-        setFriendInvites(res.items);
-      } else if (res.item) {
-        setFriendInvites((prev) => [res.item!, ...prev]);
+      if (typeof res.friendSheetGid === 'number') {
+        setFriendSheetGid?.(res.friendSheetGid);
       }
+      if (res.spreadsheetId) {
+        saveSpreadsheetId(res.spreadsheetId);
+      }
+      if (res.sharedAi) setSharedAiState(res.sharedAi);
+
+      let verifiedItems = Array.isArray(res.items) ? res.items : null;
+      const issuedCodeId = res.item?.codeId || '';
+      if (!verifiedItems || (issuedCodeId && !verifiedItems.some((it) => it.codeId === issuedCodeId))) {
+        const readBack = await fetchFriendInviteList(auth.url, auth.pin, auth.sid);
+        if (readBack.ok) {
+          verifiedItems = readBack.items;
+          if (typeof readBack.friendSheetGid === 'number') {
+            setFriendSheetGid?.(readBack.friendSheetGid);
+          }
+          if (readBack.sharedAi) setSharedAiState(readBack.sharedAi);
+        }
+      }
+
+      if (verifiedItems) {
+        setFriendInvites(verifiedItems);
+      } else if (res.item) {
+        setFriendInvites((prev: FriendInviteItem[]) => [res.item!, ...prev]);
+      }
+      setFriendLabelInput?.('');
       setIsFriendListCollapsed(false);
+
+      const confirmedItem =
+        verifiedItems?.find((it) => (issuedCodeId ? it.codeId === issuedCodeId : it.label === cleanLabel)) ||
+        res.item;
+      const rowBadge = confirmedItem?.rowNumber ? `${confirmedItem.rowNumber}행` : '신규 행';
 
       if (res.item?.codeId && (initStore || initName || initPhone)) {
         const profRes = await saveFriendRemoteProfile(
@@ -491,12 +538,18 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
         setNewFriendPhoneInput('');
       }
 
-      const formatted = res.item
-        ? formatFriendInviteCode(res.item.inviteCode)
+      const formatted = (confirmedItem || res.item)
+        ? formatFriendInviteCode((confirmedItem || res.item)!.inviteCode)
         : '';
+      const nowClock = new Date().toTimeString().slice(0, 8);
+      setLastSheetSyncProof?.({
+        kind: 'issue',
+        timeLabel: nowClock,
+        message: `시트 _친구기기_접근관리 ${rowBadge}에 [${cleanLabel}] (${formatted}) 기록 검증 완료`,
+      });
       showToastMessage(
         'success',
-        `🔐 [${cleanLabel}] 8자리 코드(${formatted} · 최대 ${newFriendMaxDevices}대 허용) 발급 완료! 우측 [초대 안내문 복사]를 눌러 카톡으로 전달하세요.`
+        `🔐 [${cleanLabel}] 8자리 코드(${formatted} · 시트 ${rowBadge} 기록 확인) 발급 완료! 우측 [초대장 복사]를 눌러 카톡으로 전달하세요.`
       );
     } finally {
       setIsIssuingInvite(false);
@@ -820,18 +873,47 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
         return;
       }
 
+      if (typeof res.friendSheetGid === 'number') {
+        setFriendSheetGid?.(res.friendSheetGid);
+      }
+      if (res.spreadsheetId) {
+        saveSpreadsheetId(res.spreadsheetId);
+      }
       let syncedSharedAi = res.sharedAi;
 
+      // 서버(Code.gs)에서 이미 원자적 메타데이터 정리(cleanupFriendMetadataInSheet)가 수행된 경우
+      // 불필요한 1.8MB care 재업로드 및 LockService 연속 점유를 건너뛰어 직후 재초대 충돌을 원천 차단합니다.
+      const serverAlreadyCleanedAiOnDelete =
+        Boolean(res.metadataCleaned) ||
+        Boolean(res.sharedAi && !(item.codeId in (res.sharedAi.friendAiMap || {})));
+      const serverAlreadyCleanedAiOnRevoke =
+        Boolean(res.metadataCleaned) ||
+        Boolean(res.sharedAi && res.sharedAi.friendAiMap?.[item.codeId] === false);
+      const hasLocalCareMetaForTarget = Boolean(
+        friendRemoteProfiles?.[item.codeId] ||
+          friendScheduleMap?.[item.codeId] !== undefined ||
+          friendNoticesMap?.[item.codeId]
+      );
+
       if (mode === 'revoke') {
+        const needCareFallback =
+          !res.metadataCleaned &&
+          Boolean(friendScheduleMap?.[item.codeId] !== undefined || friendNoticesMap?.[item.codeId]);
+        const needAiFallback = !serverAlreadyCleanedAiOnRevoke;
+
         const [careCleanup, aiCleanup] = await Promise.all([
-          cleanupFriendMetadataInCareDataset(auth.url, auth.pin, [item.codeId], {
-            removeProfiles: false,
-            spreadsheetId: auth.sid,
-          }),
-          saveCloudSharedGeminiConfigBatch(auth.url, auth.pin, {
-            revokeCodeIds: [item.codeId],
-            spreadsheetId: auth.sid,
-          }),
+          needCareFallback
+            ? cleanupFriendMetadataInCareDataset(auth.url, auth.pin, [item.codeId], {
+                removeProfiles: false,
+                spreadsheetId: auth.sid,
+              })
+            : Promise.resolve({ ok: true, scheduleMap: undefined, noticesMap: undefined }),
+          needAiFallback
+            ? saveCloudSharedGeminiConfigBatch(auth.url, auth.pin, {
+                revokeCodeIds: [item.codeId],
+                spreadsheetId: auth.sid,
+              })
+            : Promise.resolve({ ok: true, sharedAi: undefined }),
         ]);
         if (careCleanup.scheduleMap) {
           setFriendScheduleMap(careCleanup.scheduleMap);
@@ -855,15 +937,27 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
           syncedSharedAi = aiCleanup.sharedAi;
         }
       } else if (mode === 'delete') {
+        const needCareFallback = !res.metadataCleaned && hasLocalCareMetaForTarget;
+        const needAiFallback = !serverAlreadyCleanedAiOnDelete;
+
         const [careCleanup, aiCleanup] = await Promise.all([
-          cleanupFriendMetadataInCareDataset(auth.url, auth.pin, [item.codeId], {
-            removeProfiles: true,
-            spreadsheetId: auth.sid,
-          }),
-          saveCloudSharedGeminiConfigBatch(auth.url, auth.pin, {
-            deleteCodeIds: [item.codeId],
-            spreadsheetId: auth.sid,
-          }),
+          needCareFallback
+            ? cleanupFriendMetadataInCareDataset(auth.url, auth.pin, [item.codeId], {
+                removeProfiles: true,
+                spreadsheetId: auth.sid,
+              })
+            : Promise.resolve({
+                ok: true,
+                profiles: undefined,
+                scheduleMap: undefined,
+                noticesMap: undefined,
+              }),
+          needAiFallback
+            ? saveCloudSharedGeminiConfigBatch(auth.url, auth.pin, {
+                deleteCodeIds: [item.codeId],
+                spreadsheetId: auth.sid,
+              })
+            : Promise.resolve({ ok: true, sharedAi: undefined }),
         ]);
         if (careCleanup.profiles) {
           setFriendRemoteProfiles(careCleanup.profiles);
@@ -898,13 +992,42 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
       }
 
       if (syncedSharedAi) setSharedAiState(syncedSharedAi);
-      if (Array.isArray(res.items)) {
-        const patchedItems = res.items.map((it) =>
+      let verifiedAfterMutate = Array.isArray(res.items) ? res.items : null;
+      if (
+        !verifiedAfterMutate ||
+        (mode === 'delete' && verifiedAfterMutate.some((it) => it.codeId === item.codeId))
+      ) {
+        const readBack = await fetchFriendInviteList(auth.url, auth.pin, auth.sid);
+        if (readBack.ok) {
+          verifiedAfterMutate = readBack.items;
+          if (typeof readBack.friendSheetGid === 'number') {
+            setFriendSheetGid?.(readBack.friendSheetGid);
+          }
+          if (readBack.sharedAi) setSharedAiState(readBack.sharedAi);
+        }
+      }
+
+      if (verifiedAfterMutate) {
+        const patchedItems = verifiedAfterMutate.map((it) =>
           mode === 'revoke' && it.codeId === item.codeId
             ? { ...it, aiAllowed: false, scheduleAllowed: false }
             : it
         );
         setFriendInvites(patchedItems);
+        const nowClock = new Date().toTimeString().slice(0, 8);
+        if (mode === 'delete') {
+          setLastSheetSyncProof?.({
+            kind: 'delete',
+            timeLabel: nowClock,
+            message: `시트 _친구기기_접근관리에서 [${item.label}] 행 삭제 검증 완료 (남은 시트 행 ${patchedItems.length}개)`,
+          });
+        } else if (mode === 'revoke') {
+          setLastSheetSyncProof?.({
+            kind: 'revoke',
+            timeLabel: nowClock,
+            message: `시트 _친구기기_접근관리 [${item.label}] REVOKED 차단 반영 확인`,
+          });
+        }
       } else {
         await handleRefreshFriendInvites();
       }

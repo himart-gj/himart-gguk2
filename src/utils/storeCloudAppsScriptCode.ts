@@ -412,21 +412,29 @@ function cleanupFriendMetadataInSheet(ss, codeIds, removeProfiles) {
 }
 
 function ensureFriendAccessSheet(ss) {
+  const HEADER_ROW_10 = [[
+    '코드ID',
+    '8자리초대코드',
+    '별칭',
+    '상태(ACTIVE/BOUND/REVOKED)',
+    '최대기기수',
+    '귀속기기토큰',
+    '기기정보(UA)',
+    '발급일시',
+    '최초귀속일시',
+    '최근접속일시'
+  ]];
   let sheet = ss.getSheetByName(FRIEND_ACCESS_TAB);
   if (!sheet) {
     sheet = ss.insertSheet(FRIEND_ACCESS_TAB);
-    sheet.getRange(1, 1, 1, 10).setValues([[
-      '코드ID',
-      '8자리초대코드',
-      '별칭',
-      '상태(ACTIVE/BOUND/REVOKED)',
-      '최대기기수',
-      '귀속기기토큰',
-      '기기정보(UA)',
-      '발급일시',
-      '최초귀속일시',
-      '최근접속일시'
-    ]]);
+    sheet.getRange(1, 1, 1, 10).setValues(HEADER_ROW_10);
+  } else {
+    try {
+      const colJHeader = String(sheet.getRange(1, 10).getValue() || '').trim();
+      if (!colJHeader) {
+        sheet.getRange(1, 1, 1, 10).setValues(HEADER_ROW_10);
+      }
+    } catch (e) {}
   }
   return sheet;
 }
@@ -594,6 +602,7 @@ function toClientFriendItem(rec, friendAiMap, scheduleMap) {
     label: rec.label,
     status: rec.status,
     maxDevices: rec.maxDevices,
+    rowNumber: rec.rowNumber,
     boundDeviceCount: tokens.length,
     boundDevicePreview: maskDeviceToken(rec.boundDeviceToken),
     boundUserAgent: rec.boundUserAgent,
@@ -867,6 +876,7 @@ function doPost(e) {
         bindingMode: ctx.mode,
         spreadsheetId: ss.getId(),
         spreadsheetTitle: ss.getName(),
+        friendSheetGid: friendStore.sheet.getSheetId(),
         inviteCount: friendStore.records.length,
         boundInviteCount: boundCount,
         sharedAi: toPublicSharedAiMeta(sharedCfg),
@@ -1083,6 +1093,9 @@ function doPost(e) {
       });
       return jsonResponse({
         ok: true,
+        spreadsheetId: ss.getId(),
+        spreadsheetTitle: ss.getName(),
+        friendSheetGid: store.sheet.getSheetId(),
         items: items,
         sharedAi: toPublicSharedAiMeta(sharedCfg)
       });
@@ -1099,7 +1112,11 @@ function doPost(e) {
       const schedMap = readCareScheduleMap(ss);
       const store = readAllFriendInviteRows(ss);
       const existingCodes = {};
-      store.records.forEach(function(r) { existingCodes[r.inviteCode] = true; });
+      let lastPopulatedRow = 1;
+      store.records.forEach(function(r) {
+        existingCodes[r.inviteCode] = true;
+        if (r.rowNumber > lastPopulatedRow) lastPopulatedRow = r.rowNumber;
+      });
       let inviteCode = '';
       for (let attempt = 0; attempt < 30; attempt++) {
         const candidate = String(Math.floor(10000000 + Math.random() * 90000000));
@@ -1113,18 +1130,27 @@ function doPost(e) {
       }
       const codeId = 'INV-' + Utilities.getUuid().slice(0, 8).toUpperCase();
       const nowStr = nowKstLabel();
-      store.sheet.appendRow([codeId, "'" + inviteCode, label, 'ACTIVE', maxDevices, '', '', "'" + nowStr, '', '']);
+      const targetRow = lastPopulatedRow + 1;
+      const targetRange = store.sheet.getRange(targetRow, 1, 1, 10);
+      targetRange.setValues([[codeId, "'" + inviteCode, label, 'ACTIVE', maxDevices, '', '', "'" + nowStr, '', '']]);
+      try {
+        targetRange.setFontColor('#191F28').setBackground('#FFFFFF');
+      } catch (e) {}
       SpreadsheetApp.flush();
       const updated = readAllFriendInviteRows(ss);
       const createdRec = updated.records.find(function(r) { return r.codeId === codeId; });
       return jsonResponse({
         ok: true,
+        spreadsheetId: ss.getId(),
+        spreadsheetTitle: ss.getName(),
+        friendSheetGid: updated.sheet.getSheetId(),
         item: createdRec ? toClientFriendItem(createdRec, sharedCfg.friendAiMap, schedMap) : {
           codeId: codeId,
           inviteCode: inviteCode,
           label: label,
           status: 'ACTIVE',
           maxDevices: maxDevices,
+          rowNumber: targetRow,
           boundDeviceCount: 0,
           aiAllowed: true,
           scheduleAllowed: false,
@@ -1181,6 +1207,10 @@ function doPost(e) {
         const updatedAfterPurge = readAllFriendInviteRows(ss);
         return jsonResponse({
           ok: true,
+          metadataCleaned: true,
+          spreadsheetId: ss.getId(),
+          spreadsheetTitle: ss.getName(),
+          friendSheetGid: updatedAfterPurge.sheet.getSheetId(),
           deletedCount: purgedIds.length,
           items: updatedAfterPurge.records.slice().reverse().map(function(r) {
             return toClientFriendItem(r, sharedCfgAfterPurge.friendAiMap, schedMapAfterPurge);
@@ -1224,6 +1254,10 @@ function doPost(e) {
       const updated = readAllFriendInviteRows(ss);
       return jsonResponse({
         ok: true,
+        metadataCleaned: true,
+        spreadsheetId: ss.getId(),
+        spreadsheetTitle: ss.getName(),
+        friendSheetGid: updated.sheet.getSheetId(),
         items: updated.records.slice().reverse().map(function(r) {
           return toClientFriendItem(r, sharedCfg.friendAiMap, schedMap);
         }),

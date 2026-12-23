@@ -63,9 +63,12 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
     isLoadingInvites,
     isPurgingRevokedInvites,
     isSavingFriendNotice,
+    friendSheetGid,
     isSavingRemoteProfile,
+    lastSheetSyncProof,
     masterSheetUrl,
     noticeDraftText,
+    showToastMessage,
     isSavingSharedAi,
     mutedText,
     newFriendMaxDevices,
@@ -90,9 +93,35 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
   const [showOptionalProfileFields, setShowOptionalProfileFields] = useState<boolean>(false);
   const [expandedManageCodeId, setExpandedManageCodeId] = useState<string | null>(null);
   const [showAiKeyEditor, setShowAiKeyEditor] = useState<boolean>(false);
+  const [copiedSheetUrl, setCopiedSheetUrl] = useState<boolean>(false);
   const revokedCount = Array.isArray(friendInvites)
     ? friendInvites.filter((it: FriendInviteItem) => it.status === 'REVOKED').length
     : 0;
+  const sheetRowsOrdered = Array.isArray(friendInvites)
+    ? friendInvites
+        .slice()
+        .sort((a: FriendInviteItem, b: FriendInviteItem) => (a.rowNumber || 999) - (b.rowNumber || 999))
+    : [];
+
+  const handleCopyConnectedSheetUrl = async () => {
+    if (!masterSheetUrl) return;
+    try {
+      await navigator.clipboard.writeText(masterSheetUrl);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = masterSheetUrl;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedSheetUrl(true);
+    window.setTimeout(() => setCopiedSheetUrl(false), 2200);
+    showToastMessage?.(
+      'success',
+      '📋 실제 연동 구글 시트 주소가 복사되었습니다! 크롬(Chrome) 주소창에 붙여넣어 확인하세요.'
+    );
+  };
 
   return (
     <div className="space-y-4">
@@ -146,7 +175,7 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
           </div>
           <button
             type="button"
-            disabled={isIssuingInvite}
+            disabled={Boolean(isIssuingInvite || busyInviteCodeId || isPurgingRevokedInvites)}
             onClick={() => void handleIssueFriendInvite()}
             className="py-2.5 px-4 rounded-xl bg-[#191F28] hover:bg-slate-800 dark:bg-[#1B64DA] dark:hover:bg-blue-600 disabled:opacity-55 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition shrink-0"
           >
@@ -241,32 +270,63 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
 
         {masterSheetUrl && (
           <div
-            className={`px-3 py-2 rounded-xl border text-[11.5px] font-semibold flex flex-wrap items-center justify-between gap-2 ${subBoxBg} ${mutedText}`}
+            className={`px-3 py-2.5 rounded-xl border text-[11.5px] font-semibold space-y-1.5 ${subBoxBg} ${mutedText}`}
           >
-            <span className="inline-flex items-center gap-1.5 flex-wrap">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-              <span>현재 앱 연동 시트:</span>
-              <strong className="text-[#191F28] dark:text-slate-100">
-                {connectedSheetTitle || '본체 통합 클라우드 시트'}
-              </strong>
-              {connectedSheetId && (
-                <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono text-[11px] text-[#191F28] dark:text-slate-200">
-                  ID …{String(connectedSheetId).slice(-6)}
-                </code>
-              )}
-              <span>
-                · 탭: <code className="font-mono">_친구기기_접근관리</code>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 flex-wrap">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <span>현재 앱 연동 시트:</span>
+                <strong className="text-[#191F28] dark:text-slate-100">
+                  {connectedSheetTitle || '[롯데하이마트 경기광주점] 스마트상담 통합 클라우드 DB'}
+                </strong>
+                {connectedSheetId && (
+                  <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono text-[11px] text-[#191F28] dark:text-slate-200">
+                    ID …{String(connectedSheetId).slice(-6)}
+                  </code>
+                )}
+                <span>
+                  · 하단 탭: <code className="font-mono font-extrabold text-[#1B64DA] dark:text-blue-300">_친구기기_접근관리</code>
+                  {typeof friendSheetGid === 'number' ? ' (직결됨)' : ' (3번째 탭)'}
+                </span>
               </span>
-            </span>
-            <a
-              href={masterSheetUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#1B64DA] dark:text-blue-300 font-extrabold inline-flex items-center gap-0.5 hover:underline shrink-0"
-            >
-              <span>실제 연동 시트 바로 열기</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyConnectedSheetUrl()}
+                  className="px-2 py-1 rounded-lg border border-[#BFDBFE] dark:border-blue-500/40 bg-[#EFF6FF] dark:bg-blue-500/15 text-[#1B64DA] dark:text-blue-300 font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  {copiedSheetUrl ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedSheetUrl ? '주소 복사됨' : '시트 주소 복사'}</span>
+                </button>
+                <a
+                  href={masterSheetUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#1B64DA] dark:text-blue-300 font-extrabold inline-flex items-center gap-0.5 hover:underline"
+                >
+                  <span>실제 연동 시트 열기</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
+
+            <div className="pt-1 border-t border-[#E5E8EB] dark:border-white/10 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+              <span className="text-[#059669] dark:text-emerald-300 font-bold">
+                ✓ 시트 실제 행 실시간 대조
+                {lastSheetSyncProof?.timeLabel ? ` (${lastSheetSyncProof.timeLabel})` : ''}:{' '}
+                {sheetRowsOrdered.length > 0
+                  ? sheetRowsOrdered
+                      .map(
+                        (r: FriendInviteItem, idx: number) =>
+                          `${r.rowNumber || idx + 2}행 ${r.label}(${formatFriendInviteCode(r.inviteCode)})`
+                      )
+                      .join(' · ')
+                  : '등록된 행 없음'}
+              </span>
+              <span className="opacity-85">
+                ※ 시트 앱이 다른 구글 계정(예전 시트)으로 열리면 [시트 주소 복사] 후 크롬에 붙여넣어 확인하세요.
+              </span>
+            </div>
           </div>
         )}
 
@@ -355,6 +415,11 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
                         >
                           {statusBadge.text}
                         </span>
+                        {item.rowNumber && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-black/5 dark:bg-white/10 text-[10.5px] font-mono font-bold text-[#4E5968] dark:text-slate-300">
+                            시트 {item.rowNumber}행
+                          </span>
+                        )}
                       </div>
                       <div className={`text-[11px] font-medium truncate ${mutedText}`}>
                         {hasAssignedProf

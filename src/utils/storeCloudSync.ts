@@ -67,6 +67,7 @@ export interface CloudDiagnosticsReport {
   bindingMode?: 'container' | 'standalone_id';
   spreadsheetId?: string;
   spreadsheetTitle?: string;
+  friendSheetGid?: number;
   inviteCount?: number;
   boundInviteCount?: number;
   sharedAi?: SharedGeminiAdminState;
@@ -867,11 +868,13 @@ export async function diagnoseStoreCloudConnection(
           if (returnedSid && !isReservedLeadDbSheetId(returnedSid)) {
             saveSpreadsheetId(returnedSid);
           }
+          const rawGid = Number(json.friendSheetGid);
           return {
             ok: true,
             bindingMode: json.bindingMode === 'standalone_id' ? 'standalone_id' : 'container',
             spreadsheetId: returnedSid || resolveBuiltInMasterCloudSheetId(),
             spreadsheetTitle: String(json.spreadsheetTitle || '비공개 구글 시트'),
+            ...(Number.isFinite(rawGid) && rawGid >= 0 ? { friendSheetGid: Math.floor(rawGid) } : {}),
             inviteCount: invCount,
             boundInviteCount: Math.max(0, Number(json.boundInviteCount) || 0),
             sharedAi: normalizeSharedGeminiAdminState(json.sharedAi),
