@@ -1478,3 +1478,115 @@ export async function mutateFriendInviteStatus(
     error: lastError,
   };
 }
+
+export async function purgeRevokedFriendInvites(
+  rawGasUrl: string,
+  pin: string,
+  revokedCodeIds: string[],
+  options?: { spreadsheetId?: string }
+): Promise<{
+  ok: boolean;
+  deletedCount: number;
+  items?: FriendInviteItem[];
+  sharedAi?: FriendSharedAiMeta;
+  needsSpreadsheetId?: boolean;
+  error?: string;
+}> {
+  const cleanIds = Array.from(
+    new Set((revokedCodeIds || []).map((id) => String(id || '').trim()).filter(Boolean))
+  );
+  const urls = buildCandidateGasUrls(rawGasUrl);
+  const pins = collectCandidateAdminPins(pin);
+  const spreadsheetId =
+    normalizeSheetIdCandidate(options?.spreadsheetId) || readSavedSheetId();
+
+  if (!urls.length || !pins.length || cleanIds.length === 0) {
+    return {
+      ok: false,
+      deletedCount: 0,
+      error: cleanIds.length === 0 ? '정리할 차단 계정이 없습니다.' : '필수 요청 정보(URL · PIN)가 누락되었습니다.',
+    };
+  }
+
+  // 1차 시도: 최신 Code.gs의 purge_revoked 원자적 일괄 삭제 호출 (_개인별_CRM클라우드 + 시트 행 + 메타데이터 한 번에 삭제)
+  for (const gasUrl of urls) {
+    for (const candidatePin of pins) {
+      try {
+        const res = await fetchGasWithTimeout(gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'updateFriendInviteStatus',
+            pin: candidatePin,
+            codeId: cleanIds[0],
+            codeIds: cleanIds,
+            mode: 'purge_revoked',
+            ...(spreadsheetId ? { spreadsheetId } : {}),
+          }),
+        });
+        if (!res.ok) break;
+        const json = await res.json();
+        if (json?.ok) {
+          healStoredCloudAuth(gasUrl, candidatePin);
+          return {
+            ok: true,
+            deletedCount:
+              typeof json.deletedCount === 'number'
+                ? Math.max(0, json.deletedCount)
+                : cleanIds.length,
+            items: Array.isArray(json.items)
+              ? json.items.map(normalizeInviteItem)
+              : undefined,
+            sharedAi: parseSharedAiMeta(json.sharedAi),
+          };
+        }
+        const rawErr = String(json?.error || '');
+        if (rawErr.includes('지원하지 않는 상태 변경 모드') || rawErr.includes('purge_revoked')) {
+          break;
+        }
+        if (!rawErr.includes('비밀번호') && !rawErr.includes('PIN')) {
+          break;
+        }
+      } catch {
+        break;
+      }
+    }
+  }
+
+  // 2차 폴백: 구버전 Code.gs 배포 환경에서도 즉시 시트 행 삭제가 이뤄지도록 개별 mode='delete' 순차 실행
+  let deletedCount = 0;
+  let latestItems: FriendInviteItem[] | undefined;
+  let latestSharedAi: FriendSharedAiMeta | undefined;
+  let lastError = '차단 계정 일괄 삭제에 실패했습니다.';
+  let lastNeedsSid = false;
+
+  for (const cid of cleanIds) {
+    const step = await mutateFriendInviteStatus(rawGasUrl, pin, cid, 'delete', {
+      spreadsheetId,
+    });
+    if (step.ok) {
+      deletedCount++;
+      if (step.items) latestItems = step.items;
+      if (step.sharedAi) latestSharedAi = step.sharedAi;
+    } else {
+      if (step.error) lastError = step.error;
+      if (step.needsSpreadsheetId) lastNeedsSid = true;
+    }
+  }
+
+  if (deletedCount > 0) {
+    return {
+      ok: true,
+      deletedCount,
+      items: latestItems,
+      sharedAi: latestSharedAi,
+    };
+  }
+
+  return {
+    ok: false,
+    deletedCount: 0,
+    needsSpreadsheetId: lastNeedsSid,
+    error: lastError,
+  };
+}

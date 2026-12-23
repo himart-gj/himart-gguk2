@@ -286,6 +286,131 @@ function writeUserCrmToSheet(ss, userKey, serializedJson) {
   SpreadsheetApp.flush();
 }
 
+function deleteUserCrmKeysFromSheet(ss, userKeys) {
+  if (!ss || !userKeys || !userKeys.length) return 0;
+  const sheet = ss.getSheetByName(USER_CRM_CLOUD_TAB);
+  if (!sheet || sheet.getLastRow() < 2) return 0;
+  const dropSet = {};
+  for (let k = 0; k < userKeys.length; k++) {
+    const keyStr = String(userKeys[k] || '').trim();
+    if (keyStr) dropSet[keyStr] = true;
+  }
+  const existing = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getValues();
+  const kept = [];
+  let removed = 0;
+  for (let i = 0; i < existing.length; i++) {
+    const rowKey = String(existing[i][0] || '').trim();
+    if (!rowKey) continue;
+    if (dropSet[rowKey]) {
+      removed++;
+    } else {
+      kept.push(existing[i]);
+    }
+  }
+  if (removed > 0) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).clearContent();
+    if (kept.length > 0) {
+      sheet.getRange(2, 1, kept.length, 5).setValues(kept);
+    }
+  }
+  return removed;
+}
+
+function writeDatasetObjectToSheet(ss, kind, dataObj) {
+  const tabName = TAB_MAP[kind];
+  if (!ss || !tabName) return;
+  const serialized = JSON.stringify(dataObj || {});
+  const chunks = [];
+  for (let i = 0; i < serialized.length; i += CHUNK_SIZE) {
+    chunks.push(serialized.slice(i, i + CHUNK_SIZE));
+  }
+  if (chunks.length === 0) chunks.push('{}');
+  const nowIso = new Date().toISOString();
+  const sheet = ensureSheet(ss, tabName);
+  if (sheet.getLastRow() >= 2) {
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).clearContent();
+  }
+  const rows = chunks.map(function(chunk, idx) {
+    return [kind, idx + 1, chunks.length, nowIso, chunk];
+  });
+  sheet.getRange(2, 1, rows.length, 5).setValues(rows);
+}
+
+function cleanupFriendMetadataInSheet(ss, codeIds, removeProfiles) {
+  if (!codeIds || !codeIds.length) return;
+  const targetIds = [];
+  for (let i = 0; i < codeIds.length; i++) {
+    const cid = String(codeIds[i] || '').trim();
+    if (cid) targetIds.push(cid);
+  }
+  if (!targetIds.length) return;
+
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const currentCfg = readSharedGeminiConfig();
+    const nextAiMap = currentCfg.friendAiMap || {};
+    let aiChanged = false;
+    for (let i = 0; i < targetIds.length; i++) {
+      const cid = targetIds[i];
+      if (removeProfiles === true) {
+        if (Object.prototype.hasOwnProperty.call(nextAiMap, cid)) {
+          delete nextAiMap[cid];
+          aiChanged = true;
+        }
+      } else if (nextAiMap[cid] !== false) {
+        nextAiMap[cid] = false;
+        aiChanged = true;
+      }
+    }
+    if (aiChanged) {
+      props.setProperty('SHARED_GEMINI_FRIEND_MAP', JSON.stringify(nextAiMap));
+    }
+  } catch (e) {}
+
+  try {
+    const care = readKindDataset(ss, 'care');
+    if (care && care.data && typeof care.data === 'object') {
+      const careObj = care.data;
+      let careChanged = false;
+      const schedMap = (careObj.__friendScheduleMap && typeof careObj.__friendScheduleMap === 'object')
+        ? careObj.__friendScheduleMap
+        : null;
+      const noticeMap = (careObj.__friendNotices && typeof careObj.__friendNotices === 'object')
+        ? careObj.__friendNotices
+        : null;
+      const legacyNoticeMap = (careObj.__friendOneTimeNotices && typeof careObj.__friendOneTimeNotices === 'object')
+        ? careObj.__friendOneTimeNotices
+        : null;
+      const profMap = (careObj.__friendProfiles && typeof careObj.__friendProfiles === 'object')
+        ? careObj.__friendProfiles
+        : null;
+
+      for (let i = 0; i < targetIds.length; i++) {
+        const cid = targetIds[i];
+        if (schedMap && Object.prototype.hasOwnProperty.call(schedMap, cid)) {
+          delete schedMap[cid];
+          careChanged = true;
+        }
+        if (noticeMap && Object.prototype.hasOwnProperty.call(noticeMap, cid)) {
+          delete noticeMap[cid];
+          careChanged = true;
+        }
+        if (legacyNoticeMap && Object.prototype.hasOwnProperty.call(legacyNoticeMap, cid)) {
+          delete legacyNoticeMap[cid];
+          careChanged = true;
+        }
+        if (removeProfiles === true && profMap && Object.prototype.hasOwnProperty.call(profMap, cid)) {
+          delete profMap[cid];
+          careChanged = true;
+        }
+      }
+      if (careChanged) {
+        writeDatasetObjectToSheet(ss, 'care', careObj);
+      }
+    }
+  } catch (e) {}
+}
+
 function ensureFriendAccessSheet(ss) {
   let sheet = ss.getSheetByName(FRIEND_ACCESS_TAB);
   if (!sheet) {
@@ -767,9 +892,31 @@ function doPost(e) {
         props.setProperty('SHARED_GEMINI_ENABLED', body.globalEnabled ? 'true' : 'false');
       }
 
+      const nextMap = current.friendAiMap || {};
+      let mapMutated = false;
       if (body.friendCodeId && typeof body.friendAiAllowed === 'boolean') {
-        const nextMap = current.friendAiMap || {};
         nextMap[String(body.friendCodeId).trim()] = body.friendAiAllowed;
+        mapMutated = true;
+      }
+      if (Array.isArray(body.revokeCodeIds)) {
+        body.revokeCodeIds.forEach(function(rawCid) {
+          const cid = String(rawCid || '').trim();
+          if (cid) {
+            nextMap[cid] = false;
+            mapMutated = true;
+          }
+        });
+      }
+      if (Array.isArray(body.deleteCodeIds)) {
+        body.deleteCodeIds.forEach(function(rawCid) {
+          const cid = String(rawCid || '').trim();
+          if (cid && Object.prototype.hasOwnProperty.call(nextMap, cid)) {
+            delete nextMap[cid];
+            mapMutated = true;
+          }
+        });
+      }
+      if (mapMutated) {
         props.setProperty('SHARED_GEMINI_FRIEND_MAP', JSON.stringify(nextMap));
       }
 
@@ -999,14 +1146,65 @@ function doPost(e) {
       const codeId = String(body.codeId || '').trim();
       const mode = String(body.mode || '').trim();
       const store = readAllFriendInviteRows(ss);
+
+      if (mode === 'purge_revoked') {
+        const requestedIds = {};
+        const hasFilter = Array.isArray(body.codeIds) && body.codeIds.length > 0;
+        if (hasFilter) {
+          body.codeIds.forEach(function(rawCid) {
+            const cid = String(rawCid || '').trim();
+            if (cid) requestedIds[cid] = true;
+          });
+        }
+        const targets = store.records.filter(function(r) {
+          if (hasFilter) return Boolean(requestedIds[r.codeId]);
+          return r.status === 'REVOKED';
+        });
+        const sortedDesc = targets.slice().sort(function(a, b) { return b.rowNumber - a.rowNumber; });
+        const purgedIds = [];
+        const crmKeys = [];
+        for (let i = 0; i < sortedDesc.length; i++) {
+          const rec = sortedDesc[i];
+          store.sheet.deleteRow(rec.rowNumber);
+          if (rec.codeId) {
+            purgedIds.push(rec.codeId);
+            crmKeys.push('FRIEND_' + rec.codeId);
+          }
+        }
+        if (purgedIds.length > 0) {
+          deleteUserCrmKeysFromSheet(ss, crmKeys);
+          cleanupFriendMetadataInSheet(ss, purgedIds, true);
+        }
+        SpreadsheetApp.flush();
+        const sharedCfgAfterPurge = readSharedGeminiConfig();
+        const schedMapAfterPurge = readCareScheduleMap(ss);
+        const updatedAfterPurge = readAllFriendInviteRows(ss);
+        return jsonResponse({
+          ok: true,
+          deletedCount: purgedIds.length,
+          items: updatedAfterPurge.records.slice().reverse().map(function(r) {
+            return toClientFriendItem(r, sharedCfgAfterPurge.friendAiMap, schedMapAfterPurge);
+          }),
+          sharedAi: toPublicSharedAiMeta(sharedCfgAfterPurge)
+        });
+      }
+
       const target = store.records.find(function(r) { return r.codeId === codeId; });
       if (!target) {
         return jsonResponse({ ok: false, error: '대상 초대코드를 찾을 수 없습니다.' });
       }
       if (mode === 'delete') {
         store.sheet.deleteRow(target.rowNumber);
+        if (target.codeId) {
+          const cid = target.codeId;
+          deleteUserCrmKeysFromSheet(ss, ['FRIEND_' + cid]);
+          cleanupFriendMetadataInSheet(ss, [cid], true);
+        }
       } else if (mode === 'revoke') {
         store.sheet.getRange(target.rowNumber, 4).setValue('REVOKED');
+        if (target.codeId) {
+          cleanupFriendMetadataInSheet(ss, [target.codeId], false);
+        }
       } else if (mode === 'reset_device') {
         store.sheet.getRange(target.rowNumber, 4).setValue('ACTIVE');
         store.sheet.getRange(target.rowNumber, 6, 1, 2).setValues([['', '']]);

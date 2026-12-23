@@ -1020,6 +1020,86 @@ export async function saveCloudSharedGeminiConfig(
   }
 }
 
+export async function saveCloudSharedGeminiConfigBatch(
+  rawGasUrl: string,
+  pin: string,
+  patch: {
+    revokeCodeIds?: string[];
+    deleteCodeIds?: string[];
+    spreadsheetId?: string;
+  }
+): Promise<{
+  ok: boolean;
+  sharedAi?: SharedGeminiAdminState;
+}> {
+  const gasUrl = normalizeGasWebAppUrl(rawGasUrl || readRawSyncConfig().repo);
+  const cleanPin = sanitizeAdminPinInput(pin) || collectCandidateAdminPins()[0] || '';
+  const spreadsheetId =
+    extractGoogleSheetId(patch.spreadsheetId) || loadSavedSpreadsheetId();
+  const revokeIds = (patch.revokeCodeIds || []).map((s) => String(s || '').trim()).filter(Boolean);
+  const deleteIds = (patch.deleteCodeIds || []).map((s) => String(s || '').trim()).filter(Boolean);
+  const allTargets = Array.from(new Set([...revokeIds, ...deleteIds]));
+  if (!gasUrl || cleanPin.length < 4 || allTargets.length === 0) {
+    return { ok: false };
+  }
+
+  let latestSharedAi: SharedGeminiAdminState | undefined;
+  try {
+    const batchRes = await getNativeFetch()(gasUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'saveSharedGeminiConfig',
+        pin: cleanPin,
+        ...(revokeIds.length ? { revokeCodeIds: revokeIds } : {}),
+        ...(deleteIds.length ? { deleteCodeIds: deleteIds } : {}),
+        ...(allTargets.length === 1
+          ? { friendCodeId: allTargets[0], friendAiAllowed: false }
+          : {}),
+        ...(spreadsheetId ? { spreadsheetId } : {}),
+      }),
+    });
+    if (batchRes.ok) {
+      const json = await batchRes.json();
+      if (json?.ok) {
+        latestSharedAi = normalizeSharedGeminiAdminState(json.sharedAi);
+        if (allTargets.length > 1) {
+          const stillAllowed = allTargets.filter(
+            (cid) => latestSharedAi?.friendAiMap?.[cid] !== false
+          );
+          for (const cid of stillAllowed) {
+            const single = await saveCloudSharedGeminiConfig(gasUrl, cleanPin, {
+              friendCodeId: cid,
+              friendAiAllowed: false,
+              spreadsheetId,
+            });
+            if (single.ok && single.sharedAi) {
+              latestSharedAi = single.sharedAi;
+            }
+          }
+        }
+        return { ok: true, sharedAi: latestSharedAi };
+      }
+    }
+  } catch {
+    // fallback below
+  }
+
+  let anyOk = false;
+  for (const cid of allTargets) {
+    const single = await saveCloudSharedGeminiConfig(gasUrl, cleanPin, {
+      friendCodeId: cid,
+      friendAiAllowed: false,
+      spreadsheetId,
+    });
+    if (single.ok) {
+      anyOk = true;
+      if (single.sharedAi) latestSharedAi = single.sharedAi;
+    }
+  }
+  return { ok: anyOk, sharedAi: latestSharedAi };
+}
+
 export async function fetchFriendSharedGeminiKeyFromCloud(
   rawGasUrlOverride?: string
 ): Promise<{
@@ -1258,14 +1338,28 @@ export async function saveFriendOneTimeNotice(
   };
 }
 
-export async function deleteFriendRemoteProfile(
+export async function cleanupFriendMetadataInCareDataset(
   rawGasUrl: string,
   pin: string,
-  codeId: string
-): Promise<void> {
-  const cleanCodeId = String(codeId || '').trim();
+  codeIds: string[],
+  options?: {
+    removeProfiles?: boolean;
+    spreadsheetId?: string;
+  }
+): Promise<{
+  ok: boolean;
+  profiles?: Record<string, FriendRemoteProfile>;
+  scheduleMap?: Record<string, boolean>;
+  noticesMap?: Record<string, FriendOneTimeNotice>;
+}> {
+  const targets = Array.from(
+    new Set((codeIds || []).map((id) => String(id || '').trim()).filter(Boolean))
+  );
   const gasUrl = normalizeGasWebAppUrl(rawGasUrl || readRawSyncConfig().repo);
-  if (!cleanCodeId || !gasUrl || !pin.trim()) return;
+  if (!targets.length || !gasUrl || !pin.trim()) {
+    return { ok: false };
+  }
+  const removeProfiles = options?.removeProfiles === true;
   try {
     const existingCare = await fetchStoreCloudDataset<Record<string, unknown>>(
       'care',
@@ -1274,18 +1368,43 @@ export async function deleteFriendRemoteProfile(
         gasUrlOverride: gasUrl,
       }
     );
-    if (!existingCare || typeof existingCare !== 'object' || Array.isArray(existingCare)) return;
+    if (!existingCare || typeof existingCare !== 'object' || Array.isArray(existingCare)) {
+      return { ok: false };
+    }
     const prevMap = extractFriendRemoteProfilesMap(existingCare);
     const prevSched = extractFriendScheduleMap(existingCare);
     const prevNotices = extractFriendNoticesMap(existingCare);
-    if (!(cleanCodeId in prevMap) && !(cleanCodeId in prevSched) && !(cleanCodeId in prevNotices)) return;
+
     const nextMap = { ...prevMap };
     const nextSched = { ...prevSched };
     const nextNotices = { ...prevNotices };
-    delete nextMap[cleanCodeId];
-    delete nextSched[cleanCodeId];
-    delete nextNotices[cleanCodeId];
-    await saveStoreCloudDataset(
+    let changed = false;
+
+    for (const cid of targets) {
+      if (removeProfiles && cid in nextMap) {
+        delete nextMap[cid];
+        changed = true;
+      }
+      if (cid in nextSched) {
+        delete nextSched[cid];
+        changed = true;
+      }
+      if (cid in nextNotices) {
+        delete nextNotices[cid];
+        changed = true;
+      }
+    }
+
+    if (!changed) {
+      return {
+        ok: true,
+        profiles: nextMap,
+        scheduleMap: nextSched,
+        noticesMap: nextNotices,
+      };
+    }
+
+    const saveRes = await saveStoreCloudDataset(
       'care',
       {
         ...existingCare,
@@ -1296,11 +1415,31 @@ export async function deleteFriendRemoteProfile(
       {
         repo: gasUrl,
         token: pin.trim(),
+        ...(options?.spreadsheetId ? { spreadsheetId: options.spreadsheetId } : {}),
       }
     );
+
+    return {
+      ok: saveRes.ok,
+      profiles: nextMap,
+      scheduleMap: nextSched,
+      noticesMap: nextNotices,
+    };
   } catch {
-    // ignore optional cleanup errors
+    return { ok: false };
   }
+}
+
+export async function deleteFriendRemoteProfile(
+  rawGasUrl: string,
+  pin: string,
+  codeId: string,
+  spreadsheetIdOverride?: string
+): Promise<void> {
+  await cleanupFriendMetadataInCareDataset(rawGasUrl, pin, [codeId], {
+    removeProfiles: true,
+    spreadsheetId: spreadsheetIdOverride,
+  });
 }
 
 function readHeaderValue(headersInit: HeadersInit | undefined, targetName: string): string {
