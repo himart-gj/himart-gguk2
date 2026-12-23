@@ -535,6 +535,8 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
               periodLabel={periodLabel}
               totalPrincipal={Math.max(0, Number(subSummary.totalPrincipal) || 0)}
               rawTotalBaseMonthly={rawTotalBaseMonthly}
+              finalNetTotal={Math.max(0, Number(viewSubSummary.finalTotalFee) || 0)}
+              showOnlinePriceComparison={Boolean(state.showSubOnlinePriceComparison)}
               isMixedPeriod={isMixed}
               fallbackCare={state.careService}
               fmtCat={fmtCat}
@@ -551,7 +553,7 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                 {hasPreedBenefit
                   ? '월 할인 산출 내역 및 Hi구독플러스 납입 · 환급 조건'
                   : `월 구독 할인 및 제휴카드(${resolvedSubCardBenefitLabel}) 실적 안내`}
-              </h2>
+              </h3>
 
               {hasPreedBenefit ? (
                 <div className="grid grid-cols-1 @min-[580px]:grid-cols-2 gap-3.5 items-stretch">
