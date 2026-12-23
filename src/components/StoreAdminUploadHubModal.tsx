@@ -199,6 +199,12 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
   const [busyInviteCodeId, setBusyInviteCodeId] = useState<string | null>(null);
   const [copiedInviteCodeId, setCopiedInviteCodeId] = useState<string | null>(null);
   const [friendPanelError, setFriendPanelError] = useState<string | null>(null);
+  const [friendSheetGid, setFriendSheetGid] = useState<number | null>(null);
+  const [lastSheetSyncProof, setLastSheetSyncProof] = useState<{
+    kind: string;
+    timeLabel: string;
+    message: string;
+  } | null>(null);
   const [cardFeedback, setCardFeedback] = useState<
     Record<StoreCloudKind, CardUploadFeedback>
   >({
@@ -275,8 +281,9 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
       void healCloudCareItemsFromLocalIfEmpty(loadLocalCareDataset());
 
       try {
+        const activeBootSid = savedSid || masterSid;
         const [res, meta] = await Promise.all([
-          fetchFriendInviteList(builtInUrl, targetPin, masterSid),
+          fetchFriendInviteList(builtInUrl, targetPin, activeBootSid),
           fetchAllFriendMetadataFromCloud(builtInUrl),
         ]);
         if (cancelled) return;
@@ -291,14 +298,30 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
           setCloudVerified(true);
           setNeedsSheetBinding(false);
           setFriendInvites(res.items);
+          if (typeof res.friendSheetGid === 'number') {
+            setFriendSheetGid(res.friendSheetGid);
+          }
+          if (res.spreadsheetId && !isReservedLeadDbSheetId(res.spreadsheetId)) {
+            const persistedSid = saveSpreadsheetId(res.spreadsheetId);
+            setSpreadsheetIdInput(persistedSid);
+          }
           if (res.sharedAi) setSharedAiState(res.sharedAi);
           setFriendPanelError(null);
-          void diagnoseStoreCloudConnection(builtInUrl, targetPin, masterSid)
+          setLastSheetSyncProof({
+            kind: 'refresh',
+            timeLabel: new Date().toTimeString().slice(0, 8),
+            message: `시트 _친구기기_접근관리 실시간 대조 완료 (${res.items.length}행 확인)`,
+          });
+          void diagnoseStoreCloudConnection(builtInUrl, targetPin, activeBootSid)
             .then((diag) => {
               if (cancelled || !diag.ok) return;
               setCloudDiag(diag);
+              if (typeof diag.friendSheetGid === 'number') {
+                setFriendSheetGid(diag.friendSheetGid);
+              }
               if (diag.spreadsheetId && !isReservedLeadDbSheetId(diag.spreadsheetId)) {
-                setSpreadsheetIdInput(diag.spreadsheetId);
+                const persistedSid = saveSpreadsheetId(diag.spreadsheetId);
+                setSpreadsheetIdInput(persistedSid);
               }
               if (diag.sharedAi) setSharedAiState(diag.sharedAi);
             })
@@ -868,6 +891,9 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
     setCopiedInviteCodeId,
     setEditProfileDraft,
     setEditingProfileCodeId,
+    setFriendLabelInput,
+    setFriendSheetGid,
+    setLastSheetSyncProof,
     setFriendInvites,
     setFriendPanelError,
     setEditingNoticeCodeId,
@@ -1345,15 +1371,22 @@ export const StoreAdminUploadHubModal: React.FC<StoreAdminUploadHubModalProps> =
                   isAdmin && !isFriendRestrictedMode()
                     ? String(cloudDiag?.spreadsheetTitle || '').trim()
                     : '',
+                friendSheetGid,
+                lastSheetSyncProof,
+                showToastMessage,
                 masterSheetUrl: isAdmin && !isFriendRestrictedMode()
                   ? (() => {
                       const activeSid =
                         extractGoogleSheetId(cloudDiag?.spreadsheetId) ||
                         extractGoogleSheetId(spreadsheetIdInput);
-                      if (activeSid && !isReservedLeadDbSheetId(activeSid)) {
-                        return `https://docs.google.com/spreadsheets/d/${activeSid}/edit`;
-                      }
-                      return getMasterCloudSheetUrl(true, false);
+                      const baseSheetUrl =
+                        activeSid && !isReservedLeadDbSheetId(activeSid)
+                          ? `https://docs.google.com/spreadsheets/d/${activeSid}/edit`
+                          : getMasterCloudSheetUrl(true, false);
+                      if (!baseSheetUrl) return '';
+                      return typeof friendSheetGid === 'number'
+                        ? `${baseSheetUrl}#gid=${friendSheetGid}`
+                        : baseSheetUrl;
                     })()
                   : '',
                 noticeDraftText,
