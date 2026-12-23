@@ -85,6 +85,10 @@ import {
 } from '../utils/aiImageParser';
 import { ViewportSafePopover } from './ui/ViewportSafePopover';
 import { FormattedMoneyInput } from './FormattedMoneyInput';
+import {
+  StaffItemCatalogQuickRow,
+  StaffOnlineComparisonControlBar,
+} from './StaffOnlinePriceAndSpecControls';
 import { ShareQuoteLinkModal } from './ShareQuoteLinkModal';
 import { ProposalPreviewFreedGuide } from './ProposalPreviewFreedGuide';
 import { ProposalGeneralItemsPopupCard } from './ProposalItemsPopupModal';
@@ -109,6 +113,10 @@ export interface LotteItem {
   modelName: string;
   quantity: number;
   unitPrice: number;
+  imageUrl?: string;
+  keySpecs?: string[];
+  onlineLowestPrice?: number;
+  visualKind?: import('../types/proposal').ProductVisualKind;
 }
 
 type PlanSpendTarget = 70 | 120 | 200;
@@ -133,6 +141,7 @@ export interface LottePlanDraft {
   cardUsageMode: LottePlanCardUsageMode;
   woongjinCounts: HiPlusCounts;
   hideWoongjinFreed: boolean;
+  showOnlinePriceComparison?: boolean;
 }
 
 const QUOTE_SPLIT_PCT_KEY = 'himart_quote_split_pct_v1';
@@ -349,6 +358,7 @@ export function evaluateLottePlanDraft(draft: LottePlanDraft) {
     cardUsageMode: draft.cardUsageMode,
     woongjinCounts: effectiveWoongjinCounts,
     hideWoongjinFreed: Boolean(draft.hideWoongjinFreed),
+    showOnlinePriceComparison: Boolean(draft.showOnlinePriceComparison),
   });
 
   const mergedExtraBenefits: GeneralExtraBenefitItem[] = [
@@ -737,6 +747,7 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
         ? EMPTY_WOONGJIN_COUNTS
         : activeDraft.woongjinCounts,
       hideWoongjinFreed: Boolean(activeDraft.hideWoongjinFreed),
+      showOnlinePriceComparison: Boolean(activeDraft.showOnlinePriceComparison),
     });
 
     const allPlanDatas = allEvaluatedPlans.map((ev) => ev.planData);
@@ -1717,9 +1728,35 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                       </span>
                     </div>
                   </div>
+
+                  <StaffItemCatalogQuickRow
+                    item={item}
+                    showOnlineInput={Boolean(activeDraft.showOnlinePriceComparison)}
+                    onPatchItem={(patch) => handleUpdateItem(item.id, patch)}
+                  />
                 </div>
               ))}
             </div>
+
+            <StaffOnlineComparisonControlBar
+              enabled={Boolean(activeDraft.showOnlinePriceComparison)}
+              onToggleEnabled={(next) =>
+                updateActiveDraft((prev) => ({
+                  ...prev,
+                  showOnlinePriceComparison: next,
+                }))
+              }
+              items={activeDraft.items}
+              himartFinalNetTotal={calc.finalNetPrice}
+              onBatchPatchItems={(patchMap) =>
+                updateActiveDraft((prev) => ({
+                  ...prev,
+                  items: prev.items.map((it) =>
+                    patchMap[it.id] ? { ...it, ...patchMap[it.id] } : it
+                  ),
+                }))
+              }
+            />
 
             {/* 모델명 · 행사가 입력칸 바로 아래: 일시불 · 2개월 · 3개월 · 4개월 · 5개월 할부 결제 버튼 */}
             <div className="bg-[#F8FAFC] dark:bg-slate-900/70 p-3 rounded-xl border border-[#E5E8EB] dark:border-slate-800 space-y-2">
@@ -3271,6 +3308,10 @@ export const LottePlanCalcView: React.FC<LottePlanCalcViewProps> = ({
                 <ProposalGeneralItemsPopupCard
                   items={activeGenSummary.displayItems}
                   totalSum={calc.totalPrice}
+                  finalNetTotal={calc.finalNetPrice}
+                  showOnlinePriceComparison={Boolean(
+                    activeDraft.showOnlinePriceComparison
+                  )}
                   fmtCat={fmtCat}
                   fmtModel={fmtModel}
                   stepBadge="STEP 1"
