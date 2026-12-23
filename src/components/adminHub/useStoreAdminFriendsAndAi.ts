@@ -50,6 +50,7 @@ import {
   cleanupFriendMetadataInCareDataset,
   clearStoreCloudMicroCache,
   deleteFriendRemoteProfile,
+  fetchAllFriendMetadataFromCloud,
   fetchAllFriendRemoteProfiles,
   fetchFriendNoticesMap,
   fetchFriendScheduleMap,
@@ -132,6 +133,7 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
     friendScheduleMap,
     gasUrl,
     isIssuingInvite,
+    isLoadingInvites,
     isPurgingRevokedInvites,
     isSavingFriendNotice,
     isSavingRemoteProfile,
@@ -386,34 +388,47 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
   };
 
   const handleRefreshFriendInvites = async () => {
+    if (isLoadingInvites) return;
     const auth = resolveActiveCloudAuth();
     if (!auth) return;
     setIsLoadingInvites(true);
     setFriendPanelError(null);
     try {
-      const [res, remoteMap, schedMap, noticesMap, diag] = await Promise.all([
+      // Apps Script doPost의 LockService(직렬 락) 충돌 방지를 위해 POST는 listFriendInvites 1건만 우선 실행하고,
+      // care 데이터셋(프로필·휴무표·1회멘트)도 중복 3회가 아닌 단 1회 GET으로 병합 조회합니다.
+      const [res, meta] = await Promise.all([
         fetchFriendInviteList(auth.url, auth.pin, auth.sid),
-        fetchAllFriendRemoteProfiles(auth.url),
-        fetchFriendScheduleMap(auth.url),
-        fetchFriendNoticesMap(auth.url),
-        diagnoseStoreCloudConnection(auth.url, auth.pin, auth.sid),
+        fetchAllFriendMetadataFromCloud(auth.url),
       ]);
-      setFriendRemoteProfiles(remoteMap || {});
-      setFriendScheduleMap(schedMap || {});
-      setFriendNoticesMap(noticesMap || {});
-      setCloudDiag(diag);
-      if (diag.ok) {
-        setNeedsSheetBinding(false);
-        if (diag.sharedAi) setSharedAiState(diag.sharedAi);
-      } else if (diag.needsSpreadsheetId) {
-        setNeedsSheetBinding(true);
-      }
+      setFriendRemoteProfiles(meta.remoteProfiles || {});
+      setFriendScheduleMap(meta.scheduleMap || {});
+      setFriendNoticesMap(meta.noticesMap || {});
+
       if (res.ok) {
+        setNeedsSheetBinding(false);
+        setFriendPanelError(null);
         setFriendInvites(res.items);
         if (res.sharedAi) setSharedAiState(res.sharedAi);
+        // 목록 로딩 완료 후 백그라운드로 시트 진단 정보만 비차단 갱신 (실패해도 사용자 에러 배너 미노출)
+        void diagnoseStoreCloudConnection(auth.url, auth.pin, auth.sid)
+          .then((diag) => {
+            if (diag.ok) {
+              setCloudDiag(diag);
+              setNeedsSheetBinding(false);
+              if (diag.sharedAi) setSharedAiState(diag.sharedAi);
+            }
+          })
+          .catch(() => {});
       } else {
-        if (res.needsSpreadsheetId) setNeedsSheetBinding(true);
-        setFriendPanelError(res.error || '초대코드 목록 조회에 실패했습니다.');
+        const diag = await diagnoseStoreCloudConnection(auth.url, auth.pin, auth.sid);
+        setCloudDiag(diag);
+        if (diag.ok) {
+          setNeedsSheetBinding(false);
+          if (diag.sharedAi) setSharedAiState(diag.sharedAi);
+        } else if (diag.needsSpreadsheetId || res.needsSpreadsheetId) {
+          setNeedsSheetBinding(true);
+        }
+        setFriendPanelError(res.error || diag.error || '초대코드 목록 조회에 실패했습니다.');
       }
     } finally {
       setIsLoadingInvites(false);

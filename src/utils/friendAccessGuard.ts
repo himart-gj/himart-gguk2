@@ -216,16 +216,54 @@ export async function hydrateCloudMasterPinFromIdb(): Promise<string> {
   });
 }
 
-async function fetchGasWithTimeout(url: string, init: RequestInit, timeoutMs = 14000): Promise<Response> {
+function isAbortTimeoutError(err: unknown): boolean {
+  const name = String((err as any)?.name || '');
+  const msg = String((err as any)?.message || err || '').toLowerCase();
+  return (
+    name === 'AbortError' ||
+    name === 'TimeoutError' ||
+    msg.includes('aborted') ||
+    msg.includes('abort') ||
+    msg.includes('timed out')
+  );
+}
+
+function formatGasNetworkCatchError(err: unknown): string {
+  if (isAbortTimeoutError(err)) {
+    return '구글 시트 응답 지연으로 연결 시간이 초과되었습니다. 잠시 후 [새로고침]을 한 번 더 눌러주세요.';
+  }
+  const raw = String((err as any)?.message || '').trim();
+  if (!raw || /failed to fetch|networkerror|load failed/i.test(raw)) {
+    return '구글 시트 통신 오류 (인터넷 연결 또는 웹앱 배포 권한을 확인해 주세요)';
+  }
+  return `구글 시트 통신 오류 (${raw})`;
+}
+
+async function fetchGasWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 22000,
+  retryOnAbort = 1
+): Promise<Response> {
   if (typeof AbortController === 'undefined') {
     return fetch(url, init);
   }
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...init, signal: ctrl.signal });
-  } finally {
-    clearTimeout(timer);
+  let attempt = 0;
+  while (true) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new Error('GAS_TIMEOUT')), timeoutMs);
+    try {
+      return await fetch(url, { ...init, signal: ctrl.signal });
+    } catch (err) {
+      if (attempt < retryOnAbort && isAbortTimeoutError(err)) {
+        attempt++;
+        await new Promise((r) => setTimeout(r, 350));
+        continue;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
 
@@ -1305,7 +1343,7 @@ export async function fetchFriendInviteList(
           break;
         }
       } catch (err: any) {
-        lastError = `구글 시트 통신 오류 (${err?.message || '연결 확인'})`;
+        lastError = formatGasNetworkCatchError(err);
         break; // network/CORS error on this URL -> try fallback default relay URL
       }
     }
@@ -1388,7 +1426,7 @@ export async function issueNewFriendInvite(
         lastNeedsSid = Boolean(json?.needsSpreadsheetId) || formatted.needsSpreadsheetId;
         if (!rawErr.includes('비밀번호') && !rawErr.includes('PIN')) break;
       } catch (err: any) {
-        lastError = `구글 시트 통신 오류 (${err?.message || '연결 확인'})`;
+        lastError = formatGasNetworkCatchError(err);
         break;
       }
     }
@@ -1466,7 +1504,7 @@ export async function mutateFriendInviteStatus(
         lastNeedsSid = Boolean(json?.needsSpreadsheetId) || formatted.needsSpreadsheetId;
         if (!rawErr.includes('비밀번호') && !rawErr.includes('PIN')) break;
       } catch (err: any) {
-        lastError = `구글 시트 통신 오류 (${err?.message || '연결 확인'})`;
+        lastError = formatGasNetworkCatchError(err);
         break;
       }
     }

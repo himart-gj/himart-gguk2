@@ -30,6 +30,8 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
   const {
     busyInviteCodeId,
     cardBg,
+    connectedSheetId,
+    connectedSheetTitle,
     copiedInviteCodeId,
     editProfileDraft,
     editingNoticeCodeId,
@@ -236,6 +238,37 @@ export const StoreAdminFriendInvitesPanel: React.FC<{ ctx: Record<string, any> }
             </button>
           </div>
         </div>
+
+        {masterSheetUrl && (
+          <div
+            className={`px-3 py-2 rounded-xl border text-[11.5px] font-semibold flex flex-wrap items-center justify-between gap-2 ${subBoxBg} ${mutedText}`}
+          >
+            <span className="inline-flex items-center gap-1.5 flex-wrap">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span>현재 앱 연동 시트:</span>
+              <strong className="text-[#191F28] dark:text-slate-100">
+                {connectedSheetTitle || '본체 통합 클라우드 시트'}
+              </strong>
+              {connectedSheetId && (
+                <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono text-[11px] text-[#191F28] dark:text-slate-200">
+                  ID …{String(connectedSheetId).slice(-6)}
+                </code>
+              )}
+              <span>
+                · 탭: <code className="font-mono">_친구기기_접근관리</code>
+              </span>
+            </span>
+            <a
+              href={masterSheetUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#1B64DA] dark:text-blue-300 font-extrabold inline-flex items-center gap-0.5 hover:underline shrink-0"
+            >
+              <span>실제 연동 시트 바로 열기</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
+        )}
 
         {revokedCount > 0 && (
           <div className={`px-3 py-2 rounded-xl border text-[11.5px] font-semibold flex flex-wrap items-center justify-between gap-2 ${subBoxBg} ${mutedText}`}>
