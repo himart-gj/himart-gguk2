@@ -220,14 +220,16 @@ export const SubscriptionMobileViewerBody: React.FC<
       savedActiveConfigRef.current.selectedCardTierId ||
       originCleanPlan?.selectedCardTierId ||
       originSubAffiliateCard?.tiers?.[0]?.id ||
-      '';
+      '',
+
+    nextTierId = fallbackCardId !== 'none' ? fallbackTierId : '';
 
     if (mode === 'both') {
       onSetSimState((prev: any) => ({
         ...prev,
         hiPlusCounts: { ...fallbackCounts },
         selectedCardId: fallbackCardId,
-        selectedCardTierId: fallbackCardId !== 'none' ? fallbackTierId : '',
+        selectedCardTierId: nextTierId,
         subLotteBilling5p:
           isLotteClassCardId(fallbackCardId)
             ? savedActiveConfigRef.current.subLotteBilling5p
@@ -246,7 +248,7 @@ export const SubscriptionMobileViewerBody: React.FC<
         ...prev,
         hiPlusCounts: { hi72: 0, hi90: 0, hi108: 0 },
         selectedCardId: fallbackCardId,
-        selectedCardTierId: fallbackCardId !== 'none' ? fallbackTierId : '',
+        selectedCardTierId: nextTierId,
         subLotteBilling5p:
           isLotteClassCardId(fallbackCardId)
             ? savedActiveConfigRef.current.subLotteBilling5p
@@ -619,6 +621,8 @@ export const SubscriptionMobileViewerBody: React.FC<
         periodLabel={subSummary.periodLabel}
         totalPrincipal={totalPrincipalVal}
         rawTotalBaseMonthly={rawBaseMonthly}
+        finalNetTotal={Math.max(0, Number(subSummary.finalTotalFee) || 0)}
+        showOnlinePriceComparison={Boolean(simState.showSubOnlinePriceComparison)}
         isMixedPeriod={isMixed}
         fallbackCare={simState.careService}
         stepBadge="STEP 1"
@@ -1325,6 +1329,8 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
           <ProposalGeneralItemsPopupCard
             items={generalSummary.displayItems}
             totalSum={generalSummary.sum}
+            finalNetTotal={generalSummary.rawNet}
+            showOnlinePriceComparison={Boolean(simState.showOnlinePriceComparison)}
             stepBadge="STEP 1"
             hideFooterSumRow
           />
@@ -1648,6 +1654,8 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
               periodLabel={subSummary.periodLabel}
               totalPrincipal={Math.max(0, Number(subSummary.totalPrincipal) || 0)}
               rawTotalBaseMonthly={rawTotalBaseMonthly}
+              finalNetTotal={Math.max(0, Number(subSummary.finalTotalFee) || 0)}
+              showOnlinePriceComparison={Boolean(simState.showSubOnlinePriceComparison)}
               isMixedPeriod={isMixed}
               fallbackCare={simState.careService}
               stepBadge="STEP 1"

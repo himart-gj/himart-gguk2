@@ -13,6 +13,10 @@ import { Camera, Check, Copy, CreditCard, Eye, EyeOff, KeyRound, Loader2, Minus,
 import { ControlPanelSubscriptionSection } from './ControlPanelSubscriptionSection';
 import { QuoteModeComparisonControlBar } from './MultiModeComparisonSection';
 import { FormattedMoneyInput } from './FormattedMoneyInput';
+import {
+  StaffItemCatalogQuickRow,
+  StaffOnlineComparisonControlBar,
+} from './StaffOnlinePriceAndSpecControls';
 import { FlagshipModalShell } from './ui/FlagshipModalShell';
 
 interface ControlPanelProps {
@@ -317,6 +321,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       manualTierCashback: 0,
       extraCashback: 0,
       extraBenefits: [],
+      showOnlinePriceComparison: false,
       generalHiPreedCounts: {
         hf75: 0,
         hf150: 0,
@@ -992,9 +997,50 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                         </span>
                       </div>
                     </div>
+
+                    <StaffItemCatalogQuickRow
+                      item={item}
+                      showOnlineInput={Boolean(state.showOnlinePriceComparison)}
+                      onPatchItem={(patch) =>
+                        handleUpdateGeneralItem(item.id, {
+                          ...patch,
+                          ...(patch.category ? { name: patch.category } : {}),
+                        })
+                      }
+                    />
                   </div>
                 ))}
               </div>
+
+              <StaffOnlineComparisonControlBar
+                enabled={Boolean(state.showOnlinePriceComparison)}
+                onToggleEnabled={(next) =>
+                  onChange((prev) =>
+                    syncActivePlanIntoGeneralPlans({
+                      ...prev,
+                      showOnlinePriceComparison: next,
+                    })
+                  )
+                }
+                items={state.generalItems}
+                himartFinalNetTotal={liveGenSummary.rawNet}
+                onBatchPatchItems={(patchMap) =>
+                  onChange((prev) =>
+                    syncActivePlanIntoGeneralPlans({
+                      ...prev,
+                      generalItems: prev.generalItems.map((it) => {
+                        const p = patchMap[it.id];
+                        if (!p) return it;
+                        return {
+                          ...it,
+                          ...p,
+                          ...(p.category ? { name: p.category } : {}),
+                        };
+                      }),
+                    })
+                  )
+                }
+              />
             </div>
 
             {/* STEP 2. 결제카드 및 할인/캐시백 */}
