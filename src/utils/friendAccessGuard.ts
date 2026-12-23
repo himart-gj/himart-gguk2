@@ -68,6 +68,7 @@ export interface FriendInviteItem {
   label: string;
   status: FriendInviteStatus;
   maxDevices: number;
+  rowNumber?: number;
   boundDeviceCount?: number;
   boundDevicePreview?: string;
   boundUserAgent?: string;
@@ -239,6 +240,17 @@ function formatGasNetworkCatchError(err: unknown): string {
   return `구글 시트 통신 오류 (${raw})`;
 }
 
+function isGasTransientLockError(rawErr: unknown): boolean {
+  const s = String(rawErr || '').toLowerCase();
+  return (
+    s.includes('lock timeout') ||
+    s.includes('holding the lock') ||
+    s.includes('waitlock') ||
+    s.includes('service invoked too many times') ||
+    s.includes('잠시 후 다시 시도')
+  );
+}
+
 async function fetchGasWithTimeout(
   url: string,
   init: RequestInit,
@@ -264,6 +276,35 @@ async function fetchGasWithTimeout(
     } finally {
       clearTimeout(timer);
     }
+  }
+}
+
+async function postGasJsonWithLockRetry(
+  url: string,
+  payload: Record<string, unknown>,
+  maxLockRetries = 2
+): Promise<{ httpOk: boolean; status: number; json: any }> {
+  let lockAttempt = 0;
+  while (true) {
+    const res = await fetchGasWithTimeout(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      return { httpOk: false, status: res.status, json: null };
+    }
+    const json = await res.json();
+    if (
+      !json?.ok &&
+      lockAttempt < maxLockRetries &&
+      isGasTransientLockError(json?.error)
+    ) {
+      lockAttempt++;
+      await new Promise((r) => setTimeout(r, 450 * lockAttempt));
+      continue;
+    }
+    return { httpOk: true, status: res.status, json };
   }
 }
 
@@ -1204,12 +1245,14 @@ function normalizeInviteItem(raw: any): FriendInviteItem {
       : status === 'BOUND'
       ? 1
       : 0;
+  const rawRow = Number(raw?.rowNumber);
   return {
     codeId: String(raw?.codeId || '').trim(),
     inviteCode: String(raw?.inviteCode || '').trim(),
     label: String(raw?.label || '친구1').trim(),
     status,
     maxDevices: Math.max(1, Number(raw?.maxDevices) || 1),
+    ...(Number.isFinite(rawRow) && rawRow >= 2 ? { rowNumber: Math.floor(rawRow) } : {}),
     boundDeviceCount: inferredCount,
     boundDevicePreview: previewStr,
     boundUserAgent: raw?.boundUserAgent ? String(raw.boundUserAgent) : undefined,
@@ -1262,6 +1305,24 @@ function normalizeSheetIdCandidate(raw?: string | null): string {
   return id;
 }
 
+function normalizeInviteItemsWithInferredRows(rawItems: any): FriendInviteItem[] {
+  if (!Array.isArray(rawItems)) return [];
+  const total = rawItems.length;
+  return rawItems.map((raw, idx) => {
+    const normalized = normalizeInviteItem(raw);
+    if (!normalized.rowNumber) {
+      // Code.gs reads rows 2..lastRow in order and returns records.slice().reverse()
+      normalized.rowNumber = 2 + (total - 1 - idx);
+    }
+    return normalized;
+  });
+}
+
+function parseOptionalSheetGid(val: unknown): number | undefined {
+  const n = Number(val);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : undefined;
+}
+
 export async function fetchFriendInviteList(
   rawGasUrl: string,
   pin: string,
@@ -1270,6 +1331,9 @@ export async function fetchFriendInviteList(
   ok: boolean;
   items: FriendInviteItem[];
   sharedAi?: FriendSharedAiMeta;
+  spreadsheetId?: string;
+  spreadsheetTitle?: string;
+  friendSheetGid?: number;
   needsSpreadsheetId?: boolean;
   error?: string;
 }> {
@@ -1290,30 +1354,29 @@ export async function fetchFriendInviteList(
     ok: boolean;
     items: FriendInviteItem[];
     sharedAi?: FriendSharedAiMeta;
+    spreadsheetId?: string;
+    spreadsheetTitle?: string;
+    friendSheetGid?: number;
   } | null = null;
 
   for (const gasUrl of urls) {
     for (let pIdx = 0; pIdx < pins.length; pIdx++) {
       const candidatePin = pins[pIdx];
       try {
-        const res = await fetchGasWithTimeout(gasUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'listFriendInvites',
-            pin: candidatePin,
-            ...(spreadsheetId ? { spreadsheetId } : {}),
-          }),
+        const { httpOk, status, json } = await postGasJsonWithLockRetry(gasUrl, {
+          action: 'listFriendInvites',
+          pin: candidatePin,
+          ...(spreadsheetId ? { spreadsheetId } : {}),
         });
-        if (!res.ok) {
-          lastError = `구글 시트 응답 오류 (${res.status})`;
+        if (!httpOk) {
+          lastError = `구글 시트 응답 오류 (${status})`;
           break; // try next URL
         }
-        const json = await res.json();
         if (json?.ok) {
-          const items = Array.isArray(json.items)
-            ? json.items.map(normalizeInviteItem)
-            : [];
+          const items = normalizeInviteItemsWithInferredRows(json.items);
+          const respSid = normalizeSheetIdCandidate(json.spreadsheetId) || undefined;
+          const respTitle = json.spreadsheetTitle ? String(json.spreadsheetTitle).trim() : undefined;
+          const respGid = parseOptionalSheetGid(json.friendSheetGid);
           const builtInUrl = resolveBuiltInDefaultRelayUrl();
           // 비기본 URL이 빈 목록(0명)을 반환한 경우 본체 공식 서버에 기존 등록 친구가 있는지 먼저 확인
           if (items.length === 0 && gasUrl !== builtInUrl && urls.includes(builtInUrl)) {
@@ -1321,6 +1384,9 @@ export async function fetchFriendInviteList(
               ok: true,
               items,
               sharedAi: parseSharedAiMeta(json.sharedAi),
+              spreadsheetId: respSid,
+              spreadsheetTitle: respTitle,
+              friendSheetGid: respGid,
             };
             break;
           }
@@ -1329,6 +1395,9 @@ export async function fetchFriendInviteList(
             ok: true,
             items,
             sharedAi: parseSharedAiMeta(json.sharedAi),
+            spreadsheetId: respSid,
+            spreadsheetTitle: respTitle,
+            friendSheetGid: respGid,
           };
         }
         const rawErr = String(json?.error || '');
@@ -1371,6 +1440,9 @@ export async function issueNewFriendInvite(
   item?: FriendInviteItem;
   items?: FriendInviteItem[];
   sharedAi?: FriendSharedAiMeta;
+  spreadsheetId?: string;
+  spreadsheetTitle?: string;
+  friendSheetGid?: number;
   needsSpreadsheetId?: boolean;
   error?: string;
 }> {
@@ -1390,31 +1462,37 @@ export async function issueNewFriendInvite(
   for (const gasUrl of urls) {
     for (const candidatePin of pins) {
       try {
-        const res = await fetchGasWithTimeout(gasUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'issueFriendInvite',
-            pin: candidatePin,
-            label: String(label || '').trim() || '친구1',
-            maxDevices: Math.max(1, Math.min(5, Math.floor(Number(maxDevices) || 3))),
-            ...(spreadsheetId ? { spreadsheetId } : {}),
-          }),
+        const { httpOk, status, json } = await postGasJsonWithLockRetry(gasUrl, {
+          action: 'issueFriendInvite',
+          pin: candidatePin,
+          label: String(label || '').trim() || '친구1',
+          maxDevices: Math.max(1, Math.min(5, Math.floor(Number(maxDevices) || 3))),
+          ...(spreadsheetId ? { spreadsheetId } : {}),
         });
-        if (!res.ok) {
-          lastError = `구글 시트 응답 오류 (${res.status})`;
+        if (!httpOk) {
+          lastError = `구글 시트 응답 오류 (${status})`;
           break;
         }
-        const json = await res.json();
         if (json?.ok) {
           healStoredCloudAuth(gasUrl, candidatePin);
+          const parsedItems = Array.isArray(json.items)
+            ? normalizeInviteItemsWithInferredRows(json.items)
+            : undefined;
+          let parsedItem = json.item ? normalizeInviteItem(json.item) : undefined;
+          if (parsedItem && !parsedItem.rowNumber && parsedItems) {
+            const matchedInList = parsedItems.find((it) => it.codeId === parsedItem?.codeId);
+            if (matchedInList?.rowNumber) {
+              parsedItem = { ...parsedItem, rowNumber: matchedInList.rowNumber };
+            }
+          }
           return {
             ok: true,
-            item: json.item ? normalizeInviteItem(json.item) : undefined,
-            items: Array.isArray(json.items)
-              ? json.items.map(normalizeInviteItem)
-              : undefined,
+            item: parsedItem,
+            items: parsedItems,
             sharedAi: parseSharedAiMeta(json.sharedAi),
+            spreadsheetId: normalizeSheetIdCandidate(json.spreadsheetId) || undefined,
+            spreadsheetTitle: json.spreadsheetTitle ? String(json.spreadsheetTitle).trim() : undefined,
+            friendSheetGid: parseOptionalSheetGid(json.friendSheetGid),
           };
         }
         const rawErr = String(json?.error || '');
@@ -1448,6 +1526,10 @@ export async function mutateFriendInviteStatus(
   ok: boolean;
   items?: FriendInviteItem[];
   sharedAi?: FriendSharedAiMeta;
+  metadataCleaned?: boolean;
+  spreadsheetId?: string;
+  spreadsheetTitle?: string;
+  friendSheetGid?: number;
   needsSpreadsheetId?: boolean;
   message?: string;
   error?: string;
@@ -1468,32 +1550,31 @@ export async function mutateFriendInviteStatus(
   for (const gasUrl of urls) {
     for (const candidatePin of pins) {
       try {
-        const res = await fetchGasWithTimeout(gasUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'updateFriendInviteStatus',
-            pin: candidatePin,
-            codeId,
-            mode,
-            ...(typeof options?.maxDevices === 'number'
-              ? { maxDevices: options.maxDevices }
-              : {}),
-            ...(spreadsheetId ? { spreadsheetId } : {}),
-          }),
+        const { httpOk, status, json } = await postGasJsonWithLockRetry(gasUrl, {
+          action: 'updateFriendInviteStatus',
+          pin: candidatePin,
+          codeId,
+          mode,
+          ...(typeof options?.maxDevices === 'number'
+            ? { maxDevices: options.maxDevices }
+            : {}),
+          ...(spreadsheetId ? { spreadsheetId } : {}),
         });
-        if (!res.ok) {
-          lastError = `구글 시트 응답 오류 (${res.status})`;
+        if (!httpOk) {
+          lastError = `구글 시트 응답 오류 (${status})`;
           break;
         }
-        const json = await res.json();
         if (json?.ok) {
           healStoredCloudAuth(gasUrl, candidatePin);
           return {
             ok: true,
+            metadataCleaned: Boolean(json.metadataCleaned),
+            spreadsheetId: normalizeSheetIdCandidate(json.spreadsheetId) || undefined,
+            spreadsheetTitle: json.spreadsheetTitle ? String(json.spreadsheetTitle).trim() : undefined,
+            friendSheetGid: parseOptionalSheetGid(json.friendSheetGid),
             message: json.message ? String(json.message) : undefined,
             items: Array.isArray(json.items)
-              ? json.items.map(normalizeInviteItem)
+              ? normalizeInviteItemsWithInferredRows(json.items)
               : undefined,
             sharedAi: parseSharedAiMeta(json.sharedAi),
           };
@@ -1550,20 +1631,15 @@ export async function purgeRevokedFriendInvites(
   for (const gasUrl of urls) {
     for (const candidatePin of pins) {
       try {
-        const res = await fetchGasWithTimeout(gasUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({
-            action: 'updateFriendInviteStatus',
-            pin: candidatePin,
-            codeId: cleanIds[0],
-            codeIds: cleanIds,
-            mode: 'purge_revoked',
-            ...(spreadsheetId ? { spreadsheetId } : {}),
-          }),
+        const { httpOk, json } = await postGasJsonWithLockRetry(gasUrl, {
+          action: 'updateFriendInviteStatus',
+          pin: candidatePin,
+          codeId: cleanIds[0],
+          codeIds: cleanIds,
+          mode: 'purge_revoked',
+          ...(spreadsheetId ? { spreadsheetId } : {}),
         });
-        if (!res.ok) break;
-        const json = await res.json();
+        if (!httpOk) break;
         if (json?.ok) {
           healStoredCloudAuth(gasUrl, candidatePin);
           return {
@@ -1573,7 +1649,7 @@ export async function purgeRevokedFriendInvites(
                 ? Math.max(0, json.deletedCount)
                 : cleanIds.length,
             items: Array.isArray(json.items)
-              ? json.items.map(normalizeInviteItem)
+              ? normalizeInviteItemsWithInferredRows(json.items)
               : undefined,
             sharedAi: parseSharedAiMeta(json.sharedAi),
           };
