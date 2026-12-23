@@ -936,7 +936,10 @@ export async function diagnoseStoreCloudConnection(
           break;
         }
       } catch (err: any) {
-        lastError = `구글 시트 통신 오류 (${err?.message || '인터넷 또는 배포 권한 확인'})`;
+        const rawMsg = String(err?.message || '');
+        lastError = /abort|timed out/i.test(rawMsg)
+          ? '구글 시트 응답 지연으로 연결 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.'
+          : `구글 시트 통신 오류 (${rawMsg || '인터넷 또는 배포 권한 확인'})`;
         break;
       }
     }
@@ -1182,6 +1185,32 @@ export async function fetchAllFriendRemoteProfiles(
     gasUrlOverride,
   });
   return extractFriendRemoteProfilesMap(careData);
+}
+
+export function extractAllFriendMetadataFromCareDataset(rawData: unknown): {
+  remoteProfiles: Record<string, FriendRemoteProfile>;
+  scheduleMap: Record<string, boolean>;
+  noticesMap: Record<string, FriendOneTimeNotice>;
+} {
+  return {
+    remoteProfiles: extractFriendRemoteProfilesMap(rawData),
+    scheduleMap: extractFriendScheduleMap(rawData),
+    noticesMap: extractFriendNoticesMap(rawData),
+  };
+}
+
+export async function fetchAllFriendMetadataFromCloud(
+  gasUrlOverride?: string
+): Promise<{
+  remoteProfiles: Record<string, FriendRemoteProfile>;
+  scheduleMap: Record<string, boolean>;
+  noticesMap: Record<string, FriendOneTimeNotice>;
+}> {
+  const careData = await fetchStoreCloudDataset<Record<string, unknown>>('care', {
+    bypassCache: true,
+    gasUrlOverride,
+  });
+  return extractAllFriendMetadataFromCareDataset(careData);
 }
 
 export async function saveFriendRemoteProfile(
