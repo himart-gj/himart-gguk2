@@ -42,10 +42,12 @@ import {
   extractGoogleSheetId,
   loadSavedSpreadsheetId,
   saveCloudSharedGeminiConfig,
+  saveCloudSharedGeminiConfigBatch,
   saveSpreadsheetId,
   SharedGeminiAdminState,
   StoreCloudKind,
   buildStaffAutoConnectUrl,
+  cleanupFriendMetadataInCareDataset,
   clearStoreCloudMicroCache,
   deleteFriendRemoteProfile,
   fetchAllFriendRemoteProfiles,
@@ -71,6 +73,7 @@ import {
   FriendInviteItem,
   issueNewFriendInvite,
   mutateFriendInviteStatus,
+  purgeRevokedFriendInvites,
 } from '../../utils/friendAccessGuard';
 import {
   ADMIN_MODE_CHANGED_EVENT,
@@ -122,12 +125,14 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
     editProfileDraft,
     editingNoticeCodeId,
     editingProfileCodeId,
+    friendInvites,
     friendNoticesMap,
     friendLabelInput,
     friendRemoteProfiles,
     friendScheduleMap,
     gasUrl,
     isIssuingInvite,
+    isPurgingRevokedInvites,
     isSavingFriendNotice,
     isSavingRemoteProfile,
     noticeDraftText,
@@ -151,6 +156,7 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
     setIsFriendListCollapsed,
     setIsIssuingInvite,
     setIsLoadingInvites,
+    setIsPurgingRevokedInvites,
     setIsSavingFriendNotice,
     setIsSavingRemoteProfile,
     setNoticeDraftText,
@@ -764,7 +770,7 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
     item: FriendInviteItem,
     mode: 'revoke' | 'reset_device' | 'activate' | 'delete'
   ) => {
-    if (busyInviteCodeId) return;
+    if (busyInviteCodeId || isPurgingRevokedInvites) return;
     const auth = resolveActiveCloudAuth();
     if (!auth) return;
 
@@ -776,7 +782,7 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
       if (!ok) return;
     } else if (mode === 'delete') {
       const ok = window.confirm(
-        `[${item.label} (${formattedCode})] 초대코드를 목록에서 완전히 삭제할까요?\n삭제 즉시 해당 기기의 접근도 차단됩니다.`
+        `[${item.label} (${formattedCode})] 계정을 구글 시트에서 완전히 삭제할까요?\n• 시트(_친구기기_접근관리) 행 영구 삭제\n• 휴무표·AI 공유 권한·원격 프로필·1회 멘트 및 클라우드 CRM 흔적 모두 삭제`
       );
       if (!ok) return;
     }
@@ -798,22 +804,92 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
         showToastMessage('error', `⚠️ ${msg}`);
         return;
       }
-      if (mode === 'delete') {
-        void deleteFriendRemoteProfile(auth.url, auth.pin, item.codeId);
-        setFriendRemoteProfiles((prev) => {
-          const next = { ...prev };
-          delete next[item.codeId];
-          return next;
-        });
-        setFriendNoticesMap((prev: Record<string, any>) => {
-          const next = { ...(prev || {}) };
-          delete next[item.codeId];
-          return next;
-        });
+
+      let syncedSharedAi = res.sharedAi;
+
+      if (mode === 'revoke') {
+        const [careCleanup, aiCleanup] = await Promise.all([
+          cleanupFriendMetadataInCareDataset(auth.url, auth.pin, [item.codeId], {
+            removeProfiles: false,
+            spreadsheetId: auth.sid,
+          }),
+          saveCloudSharedGeminiConfigBatch(auth.url, auth.pin, {
+            revokeCodeIds: [item.codeId],
+            spreadsheetId: auth.sid,
+          }),
+        ]);
+        if (careCleanup.scheduleMap) {
+          setFriendScheduleMap(careCleanup.scheduleMap);
+        } else {
+          setFriendScheduleMap((prev: Record<string, boolean>) => {
+            const next = { ...(prev || {}) };
+            delete next[item.codeId];
+            return next;
+          });
+        }
+        if (careCleanup.noticesMap) {
+          setFriendNoticesMap(careCleanup.noticesMap);
+        } else {
+          setFriendNoticesMap((prev: Record<string, any>) => {
+            const next = { ...(prev || {}) };
+            delete next[item.codeId];
+            return next;
+          });
+        }
+        if (aiCleanup.ok && aiCleanup.sharedAi) {
+          syncedSharedAi = aiCleanup.sharedAi;
+        }
+      } else if (mode === 'delete') {
+        const [careCleanup, aiCleanup] = await Promise.all([
+          cleanupFriendMetadataInCareDataset(auth.url, auth.pin, [item.codeId], {
+            removeProfiles: true,
+            spreadsheetId: auth.sid,
+          }),
+          saveCloudSharedGeminiConfigBatch(auth.url, auth.pin, {
+            deleteCodeIds: [item.codeId],
+            spreadsheetId: auth.sid,
+          }),
+        ]);
+        if (careCleanup.profiles) {
+          setFriendRemoteProfiles(careCleanup.profiles);
+        } else {
+          setFriendRemoteProfiles((prev: Record<string, any>) => {
+            const next = { ...(prev || {}) };
+            delete next[item.codeId];
+            return next;
+          });
+        }
+        if (careCleanup.scheduleMap) {
+          setFriendScheduleMap(careCleanup.scheduleMap);
+        } else {
+          setFriendScheduleMap((prev: Record<string, boolean>) => {
+            const next = { ...(prev || {}) };
+            delete next[item.codeId];
+            return next;
+          });
+        }
+        if (careCleanup.noticesMap) {
+          setFriendNoticesMap(careCleanup.noticesMap);
+        } else {
+          setFriendNoticesMap((prev: Record<string, any>) => {
+            const next = { ...(prev || {}) };
+            delete next[item.codeId];
+            return next;
+          });
+        }
+        if (aiCleanup.ok && aiCleanup.sharedAi) {
+          syncedSharedAi = aiCleanup.sharedAi;
+        }
       }
-      if (res.sharedAi) setSharedAiState(res.sharedAi);
+
+      if (syncedSharedAi) setSharedAiState(syncedSharedAi);
       if (Array.isArray(res.items)) {
-        setFriendInvites(res.items);
+        const patchedItems = res.items.map((it) =>
+          mode === 'revoke' && it.codeId === item.codeId
+            ? { ...it, aiAllowed: false, scheduleAllowed: false }
+            : it
+        );
+        setFriendInvites(patchedItems);
       } else {
         await handleRefreshFriendInvites();
       }
@@ -821,7 +897,7 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
       if (mode === 'revoke') {
         showToastMessage(
           'success',
-          `🚫 [${item.label}] 접근이 즉시 차단되었습니다! 친구 기기 진입/복귀 시 즉시 잠금 화면으로 전환됩니다.`
+          `🚫 [${item.label}] 접속이 차단되고 시트 내 휴무표·AI 권한도 OFF 반영되었습니다! (시트 행까지 완전히 지우시려면 [시트 완전 삭제]를 눌러주세요)`
         );
       } else if (mode === 'activate') {
         showToastMessage(
@@ -834,10 +910,112 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
           `🔄 [${item.label}] 기기 귀속이 초기화되었습니다. 새 기기에서 다시 등록할 수 있습니다.`
         );
       } else if (mode === 'delete') {
-        showToastMessage('info', `🗑️ [${item.label}] 초대코드가 삭제되었습니다.`);
+        showToastMessage(
+          'info',
+          `🗑️ [${item.label}] 계정이 구글 시트(_친구기기_접근관리 및 권한 메타데이터)에서 완전히 삭제되었습니다.`
+        );
       }
     } finally {
       setBusyInviteCodeId(null);
+    }
+  };
+
+  const handlePurgeRevokedFriendInvites = async () => {
+    if (busyInviteCodeId || isPurgingRevokedInvites) return;
+    const auth = resolveActiveCloudAuth();
+    if (!auth) return;
+
+    const revokedList: FriendInviteItem[] = Array.isArray(friendInvites)
+      ? friendInvites.filter((it: FriendInviteItem) => it.status === 'REVOKED')
+      : [];
+    if (revokedList.length === 0) {
+      showToastMessage('info', '현재 차단된 계정이 없습니다.');
+      return;
+    }
+
+    const previewNames = revokedList
+      .slice(0, 5)
+      .map((it) => it.label)
+      .join(', ');
+    const moreSuffix = revokedList.length > 5 ? ` 외 ${revokedList.length - 5}명` : '';
+    const ok = window.confirm(
+      `차단된 계정 ${revokedList.length}명(${previewNames}${moreSuffix})을 구글 시트에서 한 번에 완전 삭제할까요?\n\n• _친구기기_접근관리 시트 행 영구 삭제\n• 원격 프로필 · 휴무표/AI 공유 권한 · 1회 멘트 · 클라우드 CRM 데이터 일괄 정리`
+    );
+    if (!ok) return;
+
+    const targetIds = revokedList.map((it) => it.codeId).filter(Boolean);
+    setIsPurgingRevokedInvites?.(true);
+    setFriendPanelError(null);
+    try {
+      const purgeRes = await purgeRevokedFriendInvites(auth.url, auth.pin, targetIds, {
+        spreadsheetId: auth.sid,
+      });
+      if (!purgeRes.ok) {
+        if (purgeRes.needsSpreadsheetId) setNeedsSheetBinding(true);
+        const msg = purgeRes.error || '차단 계정 시트 일괄 삭제에 실패했습니다.';
+        setFriendPanelError(msg);
+        showToastMessage('error', `⚠️ ${msg}`);
+        return;
+      }
+
+      const [careCleanup, aiCleanup] = await Promise.all([
+        cleanupFriendMetadataInCareDataset(auth.url, auth.pin, targetIds, {
+          removeProfiles: true,
+          spreadsheetId: auth.sid,
+        }),
+        saveCloudSharedGeminiConfigBatch(auth.url, auth.pin, {
+          deleteCodeIds: targetIds,
+          spreadsheetId: auth.sid,
+        }),
+      ]);
+
+      const dropSet = new Set(targetIds);
+      if (careCleanup.profiles) {
+        setFriendRemoteProfiles(careCleanup.profiles);
+      } else {
+        setFriendRemoteProfiles((prev: Record<string, any>) => {
+          const next = { ...(prev || {}) };
+          targetIds.forEach((id) => delete next[id]);
+          return next;
+        });
+      }
+      if (careCleanup.scheduleMap) {
+        setFriendScheduleMap(careCleanup.scheduleMap);
+      } else {
+        setFriendScheduleMap((prev: Record<string, boolean>) => {
+          const next = { ...(prev || {}) };
+          targetIds.forEach((id) => delete next[id]);
+          return next;
+        });
+      }
+      if (careCleanup.noticesMap) {
+        setFriendNoticesMap(careCleanup.noticesMap);
+      } else {
+        setFriendNoticesMap((prev: Record<string, any>) => {
+          const next = { ...(prev || {}) };
+          targetIds.forEach((id) => delete next[id]);
+          return next;
+        });
+      }
+
+      if (aiCleanup.ok && aiCleanup.sharedAi) {
+        setSharedAiState(aiCleanup.sharedAi);
+      } else if (purgeRes.sharedAi) {
+        setSharedAiState(purgeRes.sharedAi);
+      }
+
+      if (Array.isArray(purgeRes.items)) {
+        setFriendInvites(purgeRes.items.filter((it) => !dropSet.has(it.codeId)));
+      } else {
+        await handleRefreshFriendInvites();
+      }
+
+      showToastMessage(
+        'success',
+        `🗑️ 차단 계정 ${purgeRes.deletedCount}명의 행과 권한 데이터가 구글 시트에서 깔끔하게 일괄 삭제되었습니다!`
+      );
+    } finally {
+      setIsPurgingRevokedInvites?.(false);
     }
   };
 
@@ -857,5 +1035,6 @@ export function useStoreAdminFriendsAndAi(ctx: Record<string, any>) {
     handleCycleMaxDevices,
     handleCopyFriendInviteGuide,
     handleMutateFriendInvite,
+    handlePurgeRevokedFriendInvites,
   };
 }
