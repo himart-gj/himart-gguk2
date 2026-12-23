@@ -3,6 +3,7 @@ import type {
   GeneralPlanData,
   HiPlusCounts,
   HiPlusPlanSpec,
+  ProductVisualKind,
   ProposalState,
 } from './proposal';
 
@@ -491,6 +492,10 @@ export interface LottePlanQuoteBuildInput {
     modelName: string;
     quantity: number;
     unitPrice: number;
+    imageUrl?: string;
+    keySpecs?: string[];
+    onlineLowestPrice?: number;
+    visualKind?: ProductVisualKind;
   }[];
   instantDiscount: number;
   lpointUsed: number;
@@ -507,6 +512,7 @@ export interface LottePlanQuoteBuildInput {
   cardUsageMode?: LottePlanCardUsageMode;
   woongjinCounts?: Partial<HiPlusCounts> | null;
   hideWoongjinFreed?: boolean;
+  showOnlinePriceComparison?: boolean;
 }
 
 export interface LottePlanQuoteMeta {
