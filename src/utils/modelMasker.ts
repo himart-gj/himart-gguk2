@@ -1,4 +1,5 @@
 import { ProposalState } from '../types/proposal';
+import { enrichProposalStateProductCatalog } from './productCatalogEnricher';
 
 /**
  * 모델명 앞 3글자만 남기고 뒷부분을 '*'로 마스킹합니다.
@@ -75,10 +76,12 @@ export function maskEmbeddedModelInCategory(rawCategory?: string | null): string
 }
 
 /**
- * ProposalState 전체의 일반품목·구독품목(1안·2안 포함) 모델명을 앞 3글자만 남기고 마스킹한 사본 반환
+ * ProposalState 전체의 일반품목·구독품목(1안·2안~6안 포함) 모델명을 앞 3글자만 남기고 마스킹한 사본 반환
+ * - 마스킹 전 원본 전체 모델코드를 기반으로 제품 시각 아키타입(visualKind), 대표 이미지(imageUrl), 핵심 스펙(keySpecs)을 먼저 확정·보존하므로
+ *   모델명을 가린 상태로 고객에게 링크를 보내도 팝업에서 제품 사진과 핵심 스펙은 100% 선명하게 노출됩니다.
  */
 export function maskProposalStateModels(state: ProposalState): ProposalState {
-  const cloned: ProposalState = JSON.parse(JSON.stringify(state));
+  const cloned = enrichProposalStateProductCatalog(state);
 
   const maskGenList = (list: ProposalState['generalItems']) =>
     (list || []).map((it) => ({

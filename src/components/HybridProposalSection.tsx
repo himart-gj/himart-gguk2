@@ -477,6 +477,8 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
           <ProposalGeneralItemsPopupCard
             items={generalSummary.displayItems}
             totalSum={generalSummary.sum}
+            finalNetTotal={generalSummary.rawNet}
+            showOnlinePriceComparison={Boolean(planState.showOnlinePriceComparison)}
             fmtCat={formatCat}
             fmtModel={formatMod}
             stepBadge="① 일반 구성"
@@ -490,6 +492,8 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
             periodLabel={periodLabel}
             totalPrincipal={totalPrincipal}
             rawTotalBaseMonthly={rawBaseMonthly}
+            finalNetTotal={Math.max(0, Number(subSummary.finalTotalFee) || 0)}
+            showOnlinePriceComparison={Boolean(planState.showSubOnlinePriceComparison)}
             isMixedPeriod={isMixed}
             fallbackCare={planState.careService}
             fmtCat={formatCat}

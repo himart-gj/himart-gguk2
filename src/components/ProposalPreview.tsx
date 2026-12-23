@@ -1551,6 +1551,8 @@ export const ProposalPreview: React.FC<ProposalPreviewProps> = ({
                   <ProposalGeneralItemsPopupCard
                     items={generalSummary.displayItems}
                     totalSum={generalSummary.sum}
+                    finalNetTotal={generalSummary.rawNet}
+                    showOnlinePriceComparison={Boolean(state.showOnlinePriceComparison)}
                     fmtCat={fmtCat}
                     fmtModel={fmtModel}
                     stepBadge="STEP 1"

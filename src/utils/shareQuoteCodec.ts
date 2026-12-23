@@ -9,6 +9,9 @@ import {
   HiPlusPayoutMethod,
   MAX_QUOTE_PLANS,
   normalizeAffiliateCardId,
+  normalizeProductVisualKind,
+  PRODUCT_VISUAL_KINDS,
+  ProductVisualKind,
   normalizeHiPlusPayoutMethod,
   normalizeSelectedCardTierId,
   normalizeSubPrepayCardType,
@@ -26,6 +29,11 @@ import {
   SubscriptionPeriod,
   switchQuoteModeInState,
 } from '../types/proposal';
+import {
+  enrichProposalStateProductCatalog,
+  sanitizeHttpsProductImageUrl,
+  sanitizeProductSpecList,
+} from './productCatalogEnricher';
 import { loadSavedUserName } from '../components/ScheduleModal';
 import { ADMIN_PIN_CODE } from './careTableParser';
 import {
@@ -429,6 +437,21 @@ function unpackCat(val: number | string | undefined): string {
   return typeof val === 'string' ? val : '';
 }
 
+function packVisualKind(kind?: ProductVisualKind): number {
+  const norm = normalizeProductVisualKind(kind);
+  if (!norm || norm === 'generic') return 0;
+  const idx = PRODUCT_VISUAL_KINDS.indexOf(norm);
+  return idx >= 0 ? idx + 1 : 0;
+}
+
+function unpackVisualKind(val: unknown): ProductVisualKind | undefined {
+  const n = Number(val) || 0;
+  if (n >= 1 && n <= PRODUCT_VISUAL_KINDS.length) {
+    return PRODUCT_VISUAL_KINDS[n - 1];
+  }
+  return undefined;
+}
+
 function trimTrailingZeros(arr: any[]): any[] {
   const copy = [...arr];
   while (
@@ -447,16 +470,22 @@ function packPlanTuple(plan: GeneralPlanData): any[] {
       (it.modelName || '').trim() !== '' ||
       (Number(it.unitPrice) || 0) > 0
   );
-  const genTuples = validGen.map((it) =>
-    trimTrailingZeros([
+  const genTuples = validGen.map((it) => {
+    const cleanImg = sanitizeHttpsProductImageUrl(it.imageUrl);
+    const cleanSpecs = sanitizeProductSpecList(it.keySpecs);
+    return trimTrailingZeros([
       packCat(it.category),
       (it.modelName || '').trim(),
       Math.max(1, Number(it.quantity) || 1) === 1
         ? 0
         : Math.max(1, Number(it.quantity) || 1),
       packMoney(it.unitPrice),
-    ])
-  );
+      packMoney(it.onlineLowestPrice),
+      cleanImg || '',
+      cleanSpecs.length > 0 ? cleanSpecs.join('|') : '',
+      packVisualKind(it.visualKind),
+    ]);
+  });
 
   const validSub = (plan.items || []).filter(
     (it) =>
@@ -500,6 +529,8 @@ function packPlanTuple(plan: GeneralPlanData): any[] {
         : (Number(it.contractAmount) || 0) > 0 && p > 0
         ? Math.round(Number(it.contractAmount) / p)
         : 0;
+    const cleanImg = sanitizeHttpsProductImageUrl(it.imageUrl);
+    const cleanSpecs = sanitizeProductSpecList(it.keySpecs);
     return trimTrailingZeros([
       packCat(it.category),
       (it.modelName || '').trim(),
@@ -508,6 +539,10 @@ function packPlanTuple(plan: GeneralPlanData): any[] {
       it.contractAmount ? packMoney(it.contractAmount) : 0,
       itCarePacked,
       itWarrantyPacked,
+      packMoney(it.onlineLowestPrice),
+      cleanImg || '',
+      cleanSpecs.length > 0 ? cleanSpecs.join('|') : '',
+      packVisualKind(it.visualKind),
     ]);
   });
 
@@ -554,7 +589,9 @@ function packPlanTuple(plan: GeneralPlanData): any[] {
   const hidePreedMask =
     (plan.hideHiPreed ? 1 : 0) |
     (plan.hideSubPreed ? 2 : 0) |
-    (plan.hiPlusSupportPeriod === 36 ? 4 : 0);
+    (plan.hiPlusSupportPeriod === 36 ? 4 : 0) |
+    (plan.showOnlinePriceComparison ? 8 : 0) |
+    (plan.showSubOnlinePriceComparison ? 16 : 0);
 
   const payoutMethod = normalizeHiPlusPayoutMethod(plan.hiPlusPayoutMethod);
   const payoutMethodCode =
@@ -602,13 +639,27 @@ function unpackPlanTuple(tuple: any[], prefix: string): GeneralPlanData {
 
   const generalItems =
     rawGen.length > 0
-      ? rawGen.map((g: any[], idx: number) => ({
-          id: `${prefix}-g-${idx + 1}`,
-          category: unpackCat(g?.[0]),
-          modelName: String(g?.[1] || ''),
-          quantity: g?.[2] ? Math.max(1, Number(g[2]) || 1) : 1,
-          unitPrice: unpackMoney(g?.[3]),
-        }))
+      ? rawGen.map((g: any[], idx: number) => {
+          const onlineLowestPrice = unpackMoney(g?.[4]);
+          const imageUrl = sanitizeHttpsProductImageUrl(
+            typeof g?.[5] === 'string' ? g[5] : ''
+          );
+          const keySpecs = sanitizeProductSpecList(
+            typeof g?.[6] === 'string' && g[6] ? g[6].split('|') : []
+          );
+          const visualKind = unpackVisualKind(g?.[7]);
+          return {
+            id: `${prefix}-g-${idx + 1}`,
+            category: unpackCat(g?.[0]),
+            modelName: String(g?.[1] || ''),
+            quantity: g?.[2] ? Math.max(1, Number(g[2]) || 1) : 1,
+            unitPrice: unpackMoney(g?.[3]),
+            ...(onlineLowestPrice > 0 ? { onlineLowestPrice } : {}),
+            ...(imageUrl ? { imageUrl } : {}),
+            ...(keySpecs.length > 0 ? { keySpecs } : {}),
+            ...(visualKind ? { visualKind } : {}),
+          };
+        })
       : [
           {
             id: `${prefix}-g-1`,
@@ -652,6 +703,14 @@ function unpackPlanTuple(tuple: any[], prefix: string): GeneralPlanData {
               : careService;
           const itemWarranty =
             typeof s?.[6] === 'string' && s[6] ? s[6] : resolvedPlanWarranty;
+          const onlineLowestPrice = unpackMoney(s?.[7]);
+          const imageUrl = sanitizeHttpsProductImageUrl(
+            typeof s?.[8] === 'string' ? s[8] : ''
+          );
+          const keySpecs = sanitizeProductSpecList(
+            typeof s?.[9] === 'string' && s[9] ? s[9].split('|') : []
+          );
+          const visualKind = unpackVisualKind(s?.[10]);
           return {
             id: `${prefix}-s-${idx + 1}`,
             category: unpackCat(s?.[0]),
@@ -661,6 +720,10 @@ function unpackPlanTuple(tuple: any[], prefix: string): GeneralPlanData {
             careService: itemCare,
             warrantyType: itemWarranty,
             ...(contractAmount ? { contractAmount } : {}),
+            ...(onlineLowestPrice > 0 ? { onlineLowestPrice } : {}),
+            ...(imageUrl ? { imageUrl } : {}),
+            ...(keySpecs.length > 0 ? { keySpecs } : {}),
+            ...(visualKind ? { visualKind } : {}),
           };
         })
       : [
@@ -758,6 +821,8 @@ function unpackPlanTuple(tuple: any[], prefix: string): GeneralPlanData {
       selectedCardId === 'lotte_members' ? false : Boolean(arr[25]),
     subPrepayAmount: unpackMoney(arr[27]),
     subPrepayCardType,
+    showOnlinePriceComparison: Boolean(hidePreedMask & 8),
+    showSubOnlinePriceComparison: Boolean(hidePreedMask & 16),
   };
 }
 
@@ -766,7 +831,7 @@ function isPlanEffectivelyEmpty(plan: GeneralPlanData, mode?: QuoteMode): boolea
 }
 
 export function packCompactQuoteV2(payload: SharedQuotePayload): any[] {
-  const st = payload.state;
+  const st = enrichProposalStateProductCatalog(payload.state);
   const primaryMode: QuoteMode = st.quoteMode || 'general';
   const rawPlans = resolveModePlansFromState(st, primaryMode);
   const validIndexed = rawPlans

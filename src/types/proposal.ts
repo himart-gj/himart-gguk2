@@ -12,6 +12,48 @@ export function normalizeSubscriptionPeriod(
 }
 
 // ==================== 일반구매(일시불) 타입 ====================
+export type ProductVisualKind =
+  | 'refrigerator'
+  | 'kimchi_fridge'
+  | 'washer_dryer'
+  | 'tv'
+  | 'aircon'
+  | 'system_aircon'
+  | 'dishwasher'
+  | 'styler'
+  | 'vacuum'
+  | 'robot_vacuum'
+  | 'air_purifier'
+  | 'water_purifier'
+  | 'cooker'
+  | 'massage_chair'
+  | 'laptop'
+  | 'generic';
+
+export const PRODUCT_VISUAL_KINDS: readonly ProductVisualKind[] = [
+  'refrigerator',
+  'kimchi_fridge',
+  'washer_dryer',
+  'tv',
+  'aircon',
+  'system_aircon',
+  'dishwasher',
+  'styler',
+  'vacuum',
+  'robot_vacuum',
+  'air_purifier',
+  'water_purifier',
+  'cooker',
+  'massage_chair',
+  'laptop',
+  'generic',
+] as const;
+
+export function normalizeProductVisualKind(raw?: unknown): ProductVisualKind | undefined {
+  const s = String(raw || '').trim() as ProductVisualKind;
+  return (PRODUCT_VISUAL_KINDS as readonly string[]).includes(s) ? s : undefined;
+}
+
 export interface GeneralPurchaseItem {
   id: string;
   category: string;
@@ -25,6 +67,10 @@ export interface GeneralPurchaseItem {
   discount1?: number; // 기타할인1 (즉시할인 합계)
   discount2?: number; // 기타할인2 (L.Point 합계)
   cashback?: number; // 캐시백 (금액대 캐시백)
+  imageUrl?: string; // 제품 대표 이미지 URL (HTTPS)
+  keySpecs?: string[]; // 핵심 스펙 태그 (3~4개)
+  onlineLowestPrice?: number; // 인터넷 최저가 (단품 1대 기준, 직원 보정 가능)
+  visualKind?: ProductVisualKind; // 모델 마스킹 후에도 보존되는 제품 외형 아키타입
 }
 
 export type GeneralExtraBenefitType = 'discount' | 'etc';
@@ -535,6 +581,8 @@ export interface GeneralPlanData {
   subLotteBilling5p?: boolean;
   subPrepayAmount?: number;
   subPrepayCardType?: SubPrepayCardType;
+  showOnlinePriceComparison?: boolean;
+  showSubOnlinePriceComparison?: boolean;
 }
 
 export function extractGeneralPlanData(
@@ -543,7 +591,10 @@ export function extractGeneralPlanData(
   const s = source || {};
   const normCardId = normalizeAffiliateCardId(s.selectedCardId);
   return {
-    generalItems: (s.generalItems || []).map((it) => ({ ...it })),
+    generalItems: (s.generalItems || []).map((it) => ({
+      ...it,
+      ...(Array.isArray(it.keySpecs) ? { keySpecs: [...it.keySpecs] } : {}),
+    })),
     generalCardType: s.generalCardType || '미정',
     instantDiscount: Number(s.instantDiscount) || 0,
     earnedPoints: Number(s.earnedPoints) || 0,
@@ -563,6 +614,7 @@ export function extractGeneralPlanData(
 
     items: (s.items || []).map((it) => ({
       ...it,
+      ...(Array.isArray(it.keySpecs) ? { keySpecs: [...it.keySpecs] } : {}),
       period: normalizeSubscriptionPeriod(
         it.period,
         normalizeSubscriptionPeriod(s.subscriptionPeriod, 60)
@@ -594,6 +646,8 @@ export function extractGeneralPlanData(
     subLotteBilling5p: normCardId === 'lotte_members' ? false : Boolean(s.subLotteBilling5p),
     subPrepayAmount: Math.max(0, Math.round(Number(s.subPrepayAmount) || 0)),
     subPrepayCardType: normalizeSubPrepayCardType(s.subPrepayCardType),
+    showOnlinePriceComparison: Boolean(s.showOnlinePriceComparison),
+    showSubOnlinePriceComparison: Boolean(s.showSubOnlinePriceComparison),
   };
 }
 
@@ -605,6 +659,7 @@ export function cloneGeneralPlanData(
   return {
     generalItems: (source.generalItems || []).map((it, idx) => ({
       ...it,
+      ...(Array.isArray(it.keySpecs) ? { keySpecs: [...it.keySpecs] } : {}),
       id: `${idPrefix}-item-${Date.now()}-${idx}-${Math.random()
         .toString(36)
         .slice(2, 6)}`,
@@ -633,6 +688,7 @@ export function cloneGeneralPlanData(
 
     items: (source.items || []).map((it, idx) => ({
       ...it,
+      ...(Array.isArray(it.keySpecs) ? { keySpecs: [...it.keySpecs] } : {}),
       id: `${idPrefix}-sub-${Date.now()}-${idx}-${Math.random()
         .toString(36)
         .slice(2, 6)}`,
@@ -667,6 +723,8 @@ export function cloneGeneralPlanData(
     subLotteBilling5p: normCardId === 'lotte_members' ? false : Boolean(source.subLotteBilling5p),
     subPrepayAmount: Math.max(0, Math.round(Number(source.subPrepayAmount) || 0)),
     subPrepayCardType: normalizeSubPrepayCardType(source.subPrepayCardType),
+    showOnlinePriceComparison: Boolean(source.showOnlinePriceComparison),
+    showSubOnlinePriceComparison: Boolean(source.showSubOnlinePriceComparison),
   };
 }
 
@@ -2417,6 +2475,10 @@ export interface SubscriptionItem {
   warrantyType?: string;
   cardName?: string;
   contractAmount?: number;
+  imageUrl?: string;
+  keySpecs?: string[];
+  onlineLowestPrice?: number;
+  visualKind?: ProductVisualKind;
 }
 
 export type AffiliateCardId =
@@ -2565,6 +2627,8 @@ export interface ProposalState {
   subLotteBilling5p?: boolean;
   subPrepayAmount?: number;
   subPrepayCardType?: SubPrepayCardType;
+  showOnlinePriceComparison?: boolean;
+  showSubOnlinePriceComparison?: boolean;
 }
 
 export const MAX_HI_PLUS_ACCOUNTS = MAX_FREED_ACCOUNTS;
@@ -3098,6 +3162,8 @@ export const createEmptyGeneralPlanData = (
   subLotteBilling5p: false,
   subPrepayAmount: 0,
   subPrepayCardType: "none",
+  showOnlinePriceComparison: false,
+  showSubOnlinePriceComparison: false,
 });
 
 export const createInitialState = (mode: QuoteMode): ProposalState => {
@@ -3366,6 +3432,14 @@ export function buildProposalStateFromLottePlan(
             discount1: 0,
             discount2: 0,
             cashback: 0,
+            ...(it.imageUrl ? { imageUrl: it.imageUrl } : {}),
+            ...(Array.isArray(it.keySpecs) && it.keySpecs.length > 0
+              ? { keySpecs: [...it.keySpecs] }
+              : {}),
+            ...(Number(it.onlineLowestPrice) > 0
+              ? { onlineLowestPrice: Math.round(Number(it.onlineLowestPrice)) }
+              : {}),
+            ...(it.visualKind ? { visualKind: it.visualKind } : {}),
           };
         })
       : base.generalPlan1.generalItems;
@@ -3423,6 +3497,7 @@ export function buildProposalStateFromLottePlan(
     subscriptionPeriod: 36,
     hiPlusCounts: safeWjCounts,
     hideSubPreed: Boolean(input.hideWoongjinFreed),
+    showOnlinePriceComparison: Boolean(input.showOnlinePriceComparison),
   };
 
   return {
