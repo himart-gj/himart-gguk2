@@ -781,53 +781,60 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
         </section>
       </div>
 
+      {/* 3-B. ① 일반구매 · ② 구독구매 상세 내역 직하단(상조·환급 설명 바로 위): 통합 최종 혜택 합계(최종 혜택가) */}
+      <HybridBottomCombinedNetSummaryCard
+        generalRawNet={generalSummary.rawNet}
+        subFinalTotalFee={finalTotalFee}
+        hybridCombinedNetTotal={hybridCombinedNetTotal}
+        hybridTotalDiscountAndSupport={hybridTotalDiscountAndSupport}
+        periodLabel={periodLabel}
+      />
+
       {/* 4. 웅진프리드라이프 상조·라이프케어 결합 조건 상세 및 제휴카드 전월실적 */}
-      <div className="space-y-3">
-        {hasSubPreedActive ? (
-          <SubscriptionRefundTimelineCard
-            hiSummary={effectiveHiSummary}
-            payoutMethod={subSummary.hiPlusPayoutMethod}
-            onSelectPayoutMethod={onSelectPayoutMethod}
-            useMobileFluid={effectiveFluid}
-            showGeneralLine={!planState.hideHiPreed && generalHiPreedAcc > 0}
-            generalHiPreedSummary={!planState.hideHiPreed ? generalHiPreedSummary : null}
-          />
-        ) : !planState.hideHiPreed && generalHiPreedAcc > 0 && generalHiPreedSummary ? (
-          <div className="rounded-[4px] bg-[#F9FAFB] dark:bg-slate-800/70 border border-[#D1D5DB] dark:border-slate-700 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="flex items-center gap-1.5 font-bold text-[#111827] dark:text-white break-keep">
-              <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300 shrink-0" />
-              <span>↳ [위 선지원금 조건] {generalHiPreedSummary.comboLabel || 'Hi프리드'} · 1~150회 별도 납입 · 만기 100% 환급</span>
-            </span>
-            <span className="text-[11.5px] font-extrabold text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums break-keep">
-              150회 만기 {(Number(generalHiPreedSummary.totalMaturityRefund) || 0).toLocaleString()}원 환급
-            </span>
-          </div>
-        ) : null}
+      {(hasSubPreedActive ||
+        (!planState.hideHiPreed &&
+          generalHiPreedAcc > 0 &&
+          Boolean(generalHiPreedSummary)) ||
+        Boolean(hasSubCardActive && currentCard && currentCardTier)) && (
+        <div className="space-y-3">
+          {hasSubPreedActive ? (
+            <SubscriptionRefundTimelineCard
+              hiSummary={effectiveHiSummary}
+              payoutMethod={subSummary.hiPlusPayoutMethod}
+              onSelectPayoutMethod={onSelectPayoutMethod}
+              useMobileFluid={effectiveFluid}
+              showGeneralLine={!planState.hideHiPreed && generalHiPreedAcc > 0}
+              generalHiPreedSummary={!planState.hideHiPreed ? generalHiPreedSummary : null}
+            />
+          ) : !planState.hideHiPreed && generalHiPreedAcc > 0 && generalHiPreedSummary ? (
+            <div className="rounded-[4px] bg-[#F9FAFB] dark:bg-slate-800/70 border border-[#D1D5DB] dark:border-slate-700 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="flex items-center gap-1.5 font-bold text-[#111827] dark:text-white break-keep">
+                <ShieldCheck className="w-4 h-4 text-[#374151] dark:text-slate-300 shrink-0" />
+                <span>↳ [위 선지원금 조건] {generalHiPreedSummary.comboLabel || 'Hi프리드'} · 1~150회 별도 납입 · 만기 100% 환급</span>
+              </span>
+              <span className="text-[11.5px] font-extrabold text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums break-keep">
+                150회 만기 {(Number(generalHiPreedSummary.totalMaturityRefund) || 0).toLocaleString()}원 환급
+              </span>
+            </div>
+          ) : null}
 
-        {hasSubCardActive && currentCard && currentCardTier && (
-          <SubscriptionCardSpendGaugeCard
-            cardName={currentCard.name}
-            benefitLabel={resolvedCardBenefitLabel}
-            cardDiscount={cardDiscount}
-            minSpendLabel={currentCardTier.minSpendLabel}
-            targetCardMinSpend={subSummary.targetCardMinSpend || 0}
-            countPreedTowardCardSpend={subSummary.countPreedTowardCardSpend}
-            hasSubPreedActive={hasSubPreedActive}
-            payoutMethod={subSummary.hiPlusPayoutMethod}
-            recognizedPreedSpend={subSummary.recognizedPreedSpend || 0}
-            additionalCardSpendNeeded={subSummary.additionalCardSpendNeeded || 0}
-            representativePeriod={representativePeriod}
-          />
-        )}
-
-        <HybridBottomCombinedNetSummaryCard
-          generalRawNet={generalSummary.rawNet}
-          subFinalTotalFee={finalTotalFee}
-          hybridCombinedNetTotal={hybridCombinedNetTotal}
-          hybridTotalDiscountAndSupport={hybridTotalDiscountAndSupport}
-          periodLabel={periodLabel}
-        />
-      </div>
+          {hasSubCardActive && currentCard && currentCardTier && (
+            <SubscriptionCardSpendGaugeCard
+              cardName={currentCard.name}
+              benefitLabel={resolvedCardBenefitLabel}
+              cardDiscount={cardDiscount}
+              minSpendLabel={currentCardTier.minSpendLabel}
+              targetCardMinSpend={subSummary.targetCardMinSpend || 0}
+              countPreedTowardCardSpend={subSummary.countPreedTowardCardSpend}
+              hasSubPreedActive={hasSubPreedActive}
+              payoutMethod={subSummary.hiPlusPayoutMethod}
+              recognizedPreedSpend={subSummary.recognizedPreedSpend || 0}
+              additionalCardSpendNeeded={subSummary.additionalCardSpendNeeded || 0}
+              representativePeriod={representativePeriod}
+            />
+          )}
+        </div>
+      )}
 
       {!hideInlineSafetyBox && (
         <PreedSafetyGuideBox

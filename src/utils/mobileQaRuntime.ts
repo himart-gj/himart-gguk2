@@ -1,4 +1,9 @@
 import React, { ComponentType, LazyExoticComponent, lazy } from 'react';
+import {
+  canSafelyAutoReloadForSwUpdate,
+  flushRegisteredWorkspaceDraftNow,
+  isRecentCameraOrOcrActivity,
+} from './workspaceDraftPersistence';
 
 const CHUNK_RELOAD_GUARD_KEY = 'himart_chunk_reload_guard_ts_v1';
 
@@ -101,6 +106,7 @@ export function tryRecoverFromStaleChunkError(err?: unknown): boolean {
     const now = Date.now();
     const last = Number(sessionStorage.getItem(CHUNK_RELOAD_GUARD_KEY) || 0);
     if (now - last > 15000) {
+      flushRegisteredWorkspaceDraftNow();
       sessionStorage.setItem(CHUNK_RELOAD_GUARD_KEY, String(now));
       window.location.reload();
       return true;
@@ -204,8 +210,16 @@ export function installLifecycleResumeAndUpdateGuard(options: {
 
   const triggerResume = () => {
     if (document.visibilityState === 'hidden') return;
+    // 카메라 촬영·갤러리 선택 직후에는 메모리 폭증 및 SW 강제 교체를 막기 위해 무거운 클라우드/SW 갱신을 유예
+    if (isRecentCameraOrOcrActivity()) {
+      return;
+    }
     options.onResumeSync();
-    if ('serviceWorker' in navigator && navigator.onLine !== false) {
+    if (
+      'serviceWorker' in navigator &&
+      navigator.onLine !== false &&
+      canSafelyAutoReloadForSwUpdate()
+    ) {
       navigator.serviceWorker
         .getRegistration()
         .then((reg) => reg?.update().catch(() => {}))

@@ -288,6 +288,46 @@ export async function generateContentWithTier1Retry(
 /**
  * HTML5 Canvas를 사용해 가로 최대 1920px, JPEG 품질 0.85로 자동 압축/리사이징하는 헬퍼 함수
  */
+function readFileAsDataUrlFallback(file: File): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+export function computeSafeCanvasDimensions(
+  rawW: number,
+  rawH: number,
+  maxWidth = 1920
+): { width: number; height: number } {
+  const safeMaxW = Math.max(320, Math.round(Number(maxWidth) || 1920));
+  // 세로 촬영 고해상도 사진(예: 3000x4000, 1440x8000 스크롤 캡처)에서 캔버스 OOM 크래시가 발생하지 않도록 세로 상한 및 총 픽셀 면적 상한을 함께 적용
+  const safeMaxH = Math.max(Math.round(safeMaxW * 1.8), 2560);
+  const maxPixelArea = Math.max(Math.round(safeMaxW * safeMaxW * 1.35), 4_500_000);
+
+  let w = Math.max(1, Math.round(Number(rawW) || 1));
+  let h = Math.max(1, Math.round(Number(rawH) || 1));
+
+  if (w > safeMaxW) {
+    const r = safeMaxW / w;
+    w = safeMaxW;
+    h = Math.max(1, Math.round(h * r));
+  }
+  if (h > safeMaxH) {
+    const r = safeMaxH / h;
+    h = safeMaxH;
+    w = Math.max(1, Math.round(w * r));
+  }
+  if (w * h > maxPixelArea) {
+    const r = Math.sqrt(maxPixelArea / (w * h));
+    w = Math.max(1, Math.round(w * r));
+    h = Math.max(1, Math.round(h * r));
+  }
+  return { width: w, height: h };
+}
+
 export async function compressImageFile(
   input: File | string,
   maxWidth = 1920,
@@ -298,44 +338,65 @@ export async function compressImageFile(
   dataUrl: string;
   mimeType: string;
 }> {
-  const sourceDataUrl =
+  const canUseBlobUrl =
+    typeof input !== 'string' &&
+    typeof URL !== 'undefined' &&
+    typeof URL.createObjectURL === 'function';
+
+  let objectUrl: string | null = null;
+  const imgSrc =
     typeof input === 'string'
       ? input
-      : await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(input);
-        });
+      : canUseBlobUrl
+      ? (objectUrl = URL.createObjectURL(input))
+      : await readFileAsDataUrlFallback(input);
+
+  const revokeIfNeeded = () => {
+    if (objectUrl) {
+      try {
+        URL.revokeObjectURL(objectUrl);
+      } catch {
+        // ignore
+      }
+      objectUrl = null;
+    }
+  };
+
+  const resolveFallback = async () => {
+    revokeIfNeeded();
+    const rawDataUrl =
+      typeof input === 'string' ? input : await readFileAsDataUrlFallback(input);
+    const fallbackBase64 = rawDataUrl.includes(',')
+      ? rawDataUrl.split(',')[1]
+      : rawDataUrl;
+    return {
+      base64: fallbackBase64,
+      base64Data: fallbackBase64,
+      dataUrl: rawDataUrl,
+      mimeType: 'image/jpeg',
+    };
+  };
 
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
+      let canvas: HTMLCanvasElement | null = null;
       try {
-        let targetW = img.naturalWidth || img.width;
-        let targetH = img.naturalHeight || img.height;
+        const rawW = img.naturalWidth || img.width || 1;
+        const rawH = img.naturalHeight || img.height || 1;
+        const { width: targetW, height: targetH } = computeSafeCanvasDimensions(
+          rawW,
+          rawH,
+          maxWidth
+        );
 
-        if (targetW > maxWidth) {
-          const ratio = maxWidth / targetW;
-          targetW = maxWidth;
-          targetH = Math.max(1, Math.round(targetH * ratio));
-        }
-
-        const canvas = document.createElement('canvas');
+        canvas = document.createElement('canvas');
         canvas.width = targetW;
         canvas.height = targetH;
         const ctx = canvas.getContext('2d');
 
         if (!ctx) {
-          const fallbackBase64 = sourceDataUrl.includes(',')
-            ? sourceDataUrl.split(',')[1]
-            : sourceDataUrl;
-          resolve({
-            base64: fallbackBase64,
-            base64Data: fallbackBase64,
-            dataUrl: sourceDataUrl,
-            mimeType: 'image/jpeg',
-          });
+          void resolveFallback().then(resolve);
           return;
         }
 
@@ -346,6 +407,13 @@ export async function compressImageFile(
         const compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
         const base64 = compressedDataUrl.split(',')[1] || compressedDataUrl;
 
+        // 모바일 카메라 복귀 직후 GPU/RAM 캔버스 버퍼 즉시 해제 (OOM 탭 튕김 방지)
+        ctx.clearRect(0, 0, targetW, targetH);
+        canvas.width = 0;
+        canvas.height = 0;
+        img.src = '';
+        revokeIfNeeded();
+
         resolve({
           base64,
           base64Data: base64,
@@ -353,31 +421,21 @@ export async function compressImageFile(
           mimeType: 'image/jpeg',
         });
       } catch {
-        const fallbackBase64 = sourceDataUrl.includes(',')
-          ? sourceDataUrl.split(',')[1]
-          : sourceDataUrl;
-        resolve({
-          base64: fallbackBase64,
-          base64Data: fallbackBase64,
-          dataUrl: sourceDataUrl,
-          mimeType: 'image/jpeg',
-        });
+        if (canvas) {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
+        img.src = '';
+        void resolveFallback().then(resolve);
       }
     };
 
     img.onerror = () => {
-      const fallbackBase64 = sourceDataUrl.includes(',')
-        ? sourceDataUrl.split(',')[1]
-        : sourceDataUrl;
-      resolve({
-        base64: fallbackBase64,
-        base64Data: fallbackBase64,
-        dataUrl: sourceDataUrl,
-        mimeType: 'image/jpeg',
-      });
+      img.src = '';
+      void resolveFallback().then(resolve);
     };
 
-    img.src = sourceDataUrl;
+    img.src = imgSrc;
   });
 }
 

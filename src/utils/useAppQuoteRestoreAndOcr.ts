@@ -27,6 +27,7 @@ import { mapGeneralCardName, mapSubscriptionAffiliateCard, parseGeneralImageWith
 import { Columns2 } from 'lucide-react';
 import { AppHeaderAndHome } from '../components/AppHeaderAndHome';
 import { AppGlobalModals, getStepShortLabel, ScreenErrorBoundary } from '../components/AppGlobalModals';
+import { setOcrParsingActive } from './workspaceDraftPersistence';
 import { OPEN_ADMIN_UPLOAD_HUB_EVENT } from '../components/StoreAdminUploadHubModal';
 import { StoreCloudKind } from './storeCloudSync';
 import {
@@ -411,6 +412,7 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
     async (file: File) => {
       setIsParsingGeneral(true);
       setParseGeneralError(null);
+      setOcrParsingActive(true);
 
       try {
         const result = await parseGeneralImageWithFallback(file);
@@ -497,6 +499,7 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
         );
       } finally {
         setIsParsingGeneral(false);
+        setOcrParsingActive(false);
       }
     },
     [setCurrentState]
@@ -507,6 +510,7 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
     async (file: File) => {
       setIsParsing(true);
       setParseError(null);
+      setOcrParsingActive(true);
 
       try {
         const data = await parseSubscriptionImageWithFallback(file);
@@ -637,6 +641,7 @@ export function useAppQuoteRestoreAndOcr(ctx: Record<string, any>) {
         setParseError(err?.message || '이미지 분석 중 오류가 발생했습니다.');
       } finally {
         setIsParsing(false);
+        setOcrParsingActive(false);
       }
     },
     [setCurrentState]
