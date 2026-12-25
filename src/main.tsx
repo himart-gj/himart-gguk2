@@ -14,6 +14,13 @@ import {
   verifyFriendSessionHeartbeat,
 } from './utils/friendAccessGuard';
 import { installMobileViewportAndKeyboardGuard } from './utils/mobileQaRuntime';
+import {
+  canSafelyAutoReloadForSwUpdate,
+  flushRegisteredWorkspaceDraftNow,
+  installGlobalCameraAndLifecycleDraftLocks,
+  isRecentCameraOrOcrActivity,
+  subscribeSafeIdleForSwUpdate,
+} from './utils/workspaceDraftPersistence';
 import StaffApp from './App';
 import {
   CustomerShareStandaloneRoot,
@@ -28,15 +35,17 @@ declare global {
 }
 
 installGlobalPwaInstallListeners();
+installGlobalCameraAndLifecycleDraftLocks();
 
 const INITIAL_BOOT_MODE: BootEntryMode = resolveBootEntryMode();
 if (INITIAL_BOOT_MODE === 'staff-app' && isFriendRestrictedMode()) {
   purgeLocalScheduleAndOwnerState();
 }
 
-export const APP_BUILD_VERSION = 'v148';
+export const APP_BUILD_VERSION = 'v149';
 
 export async function forceRefreshAppNow(): Promise<void> {
+  flushRegisteredWorkspaceDraftNow();
   try {
     if ('serviceWorker' in navigator) {
       const regs = await navigator.serviceWorker.getRegistrations();
@@ -55,6 +64,7 @@ export async function forceRefreshAppNow(): Promise<void> {
 }
 
 const HEARTBEAT_COOLDOWN_MS = 60_000;
+const SW_UPDATE_POLL_MS = 300_000;
 
 const RootDispatcher: React.FC = () => {
   const [mode, setMode] = useState<BootEntryMode>(INITIAL_BOOT_MODE);
@@ -123,6 +133,7 @@ const RootDispatcher: React.FC = () => {
     const onVisibilityChange = () => {
       if (document.visibilityState !== 'visible') return;
       if (!isFriendRestrictedMode()) return;
+      if (isRecentCameraOrOcrActivity()) return;
       const now = Date.now();
       if (now - lastCheckedAt < HEARTBEAT_COOLDOWN_MS) return;
       lastCheckedAt = now;
@@ -138,35 +149,72 @@ const RootDispatcher: React.FC = () => {
   useEffect(() => {
     if ('serviceWorker' in navigator && import.meta.env.PROD) {
       let refreshing = false;
+      let pendingReloadOnIdle = false;
       let activeReg: ServiceWorkerRegistration | null = null;
       const hadController = Boolean(navigator.serviceWorker.controller);
-      const onControllerChange = () => {
-        if (!hadController || refreshing) return;
+
+      const performSafeReload = () => {
+        if (refreshing) return;
+        flushRegisteredWorkspaceDraftNow();
         refreshing = true;
         window.location.reload();
       };
+
+      const tryActivateWaitingWorker = (worker?: ServiceWorker | null) => {
+        const target = worker || activeReg?.waiting;
+        if (!target) return;
+        if (mode !== 'customer-quote' && !canSafelyAutoReloadForSwUpdate()) {
+          // 견적 작성·제안서 확인·카메라 스캔 중에는 절대 강제 활성화/리로드하지 않고 홈 복귀 시점까지 보류
+          return;
+        }
+        flushRegisteredWorkspaceDraftNow();
+        target.postMessage({ type: 'SKIP_WAITING' });
+      };
+
+      const onControllerChange = () => {
+        if (!hadController || refreshing) return;
+        flushRegisteredWorkspaceDraftNow();
+        if (mode !== 'customer-quote' && !canSafelyAutoReloadForSwUpdate()) {
+          pendingReloadOnIdle = true;
+          return;
+        }
+        performSafeReload();
+      };
       navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+
+      const unsubscribeIdle = subscribeSafeIdleForSwUpdate(() => {
+        if (pendingReloadOnIdle) {
+          pendingReloadOnIdle = false;
+          performSafeReload();
+          return;
+        }
+        if (activeReg?.waiting) {
+          tryActivateWaitingWorker(activeReg.waiting);
+        }
+      });
 
       const attachAndActivate = (reg: ServiceWorkerRegistration) => {
         activeReg = reg;
         if (reg.waiting) {
-          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          tryActivateWaitingWorker(reg.waiting);
         }
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           if (!nw) return;
           nw.addEventListener('statechange', () => {
             if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-              nw.postMessage({ type: 'SKIP_WAITING' });
+              tryActivateWaitingWorker(nw);
             }
           });
         });
-        reg.update().catch(() => {});
+        if (!isRecentCameraOrOcrActivity() && canSafelyAutoReloadForSwUpdate()) {
+          reg.update().catch(() => {});
+        }
       };
 
       if (mode !== 'customer-quote') {
         navigator.serviceWorker
-          .register('./sw.js?v=148', { updateViaCache: 'none' })
+          .register('./sw.js?v=149', { updateViaCache: 'none' })
           .then(attachAndActivate)
           .catch(() => {});
       } else {
@@ -179,24 +227,24 @@ const RootDispatcher: React.FC = () => {
       }
 
       const checkSwUpdate = () => {
-        if (document.visibilityState === 'visible' && activeReg) {
-          activeReg.update().catch(() => {});
-          if (activeReg.waiting) {
-            activeReg.waiting.postMessage({ type: 'SKIP_WAITING' });
-          }
+        if (document.visibilityState !== 'visible' || !activeReg) return;
+        // 카메라 촬영·갤러리 복귀 직후 또는 견적 작성 중에는 SW 업데이트 체크/강제 교체를 수행하지 않음
+        if (isRecentCameraOrOcrActivity() || !canSafelyAutoReloadForSwUpdate()) {
+          return;
+        }
+        activeReg.update().catch(() => {});
+        if (activeReg.waiting) {
+          tryActivateWaitingWorker(activeReg.waiting);
         }
       };
-      const pollTimer = window.setInterval(checkSwUpdate, 45_000);
+      const pollTimer = window.setInterval(checkSwUpdate, SW_UPDATE_POLL_MS);
       document.addEventListener('visibilitychange', checkSwUpdate);
-      window.addEventListener('focus', checkSwUpdate);
-      window.addEventListener('pageshow', checkSwUpdate);
 
       return () => {
         window.clearInterval(pollTimer);
+        unsubscribeIdle();
         navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
         document.removeEventListener('visibilitychange', checkSwUpdate);
-        window.removeEventListener('focus', checkSwUpdate);
-        window.removeEventListener('pageshow', checkSwUpdate);
       };
     }
   }, [mode]);

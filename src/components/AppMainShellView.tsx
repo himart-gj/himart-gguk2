@@ -251,6 +251,10 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
         urgentCount={urgentCount}
       />
 
+      <ScreenErrorBoundary
+        stepKey={`${step}-${activeMode}`}
+        onResetToHome={() => navigateToStep('home', { reset: true })}
+      >
       {/* ==================== STEP 1: 조건 입력 & 폴드/PC 3-모드 실시간 상담 스테이지 ==================== */}
       {step === 'input' && (
         <div
@@ -500,10 +504,6 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
       )}
 
       {/* ==================== 지연 로딩(React.lazy) 서브 뷰 영역 ==================== */}
-      <ScreenErrorBoundary
-        stepKey={step}
-        onResetToHome={() => navigateToStep('home', { reset: true })}
-      >
         <Suspense
           fallback={
             <div className="flex-1 flex items-center justify-center py-20 text-xs sm:text-sm font-black opacity-70">
@@ -682,6 +682,7 @@ export const AppMainShellView: React.FC<{ ctx: Record<string, any> }> = ({ ctx }
         stealthPinError={stealthPinError}
         stealthPinInput={stealthPinInput}
         step={step}
+        subScanNotice={subScanNotice}
         toggleUiTheme={toggleUiTheme}
         uploadHubFocus={uploadHubFocus}
       />

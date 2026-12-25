@@ -51,22 +51,43 @@ import {
 
 import { AppMainShellView } from './components/AppMainShellView';
 import { useAppQuoteRestoreAndOcr } from './utils/useAppQuoteRestoreAndOcr';
+import {
+  loadWorkspaceDraftSnapshot,
+  registerWorkspaceDraftFlusher,
+  saveWorkspaceDraftSnapshot,
+  setWorkspaceActiveStepState,
+  WorkspaceDraftSnapshot,
+} from './utils/workspaceDraftPersistence';
 export function App() {
-  const [activeMode, setActiveMode] = useState<QuoteMode>('subscription');
-  const [step, setStep] = useState<AppStep>('home');
-  const [stepHistory, setStepHistory] = useState<AppStep[]>([]);
-  const stepHistoryRef = useRef<AppStep[]>([]);
-  const currentStepRef = useRef<AppStep>('home');
+  const initialWorkspaceDraft = useMemo(() => loadWorkspaceDraftSnapshot(), []);
 
-  // 3개 메뉴 완전 개별 상태 분리
-  const [generalState, setGeneralState] = useState<ProposalState>(() =>
-    createInitialState('general')
+  const [activeMode, setActiveMode] = useState<QuoteMode>(
+    () => initialWorkspaceDraft?.activeMode ?? 'subscription'
+  );
+  const [step, setStep] = useState<AppStep>(
+    () => initialWorkspaceDraft?.step ?? 'home'
+  );
+  const [stepHistory, setStepHistory] = useState<AppStep[]>(
+    () => initialWorkspaceDraft?.stepHistory ?? []
+  );
+  const stepHistoryRef = useRef<AppStep[]>(
+    initialWorkspaceDraft?.stepHistory ?? []
+  );
+  const currentStepRef = useRef<AppStep>(
+    initialWorkspaceDraft?.step ?? 'home'
+  );
+
+  // 3개 메뉴 완전 개별 상태 분리 (카메라 촬영 OOM·백그라운드 리로드 후에도 작성 중이던 견적 100% 복원)
+  const [generalState, setGeneralState] = useState<ProposalState>(
+    () => initialWorkspaceDraft?.generalState ?? createInitialState('general')
   );
   const [subscriptionState, setSubscriptionState] = useState<ProposalState>(
-    () => createInitialState('subscription')
+    () =>
+      initialWorkspaceDraft?.subscriptionState ??
+      createInitialState('subscription')
   );
-  const [hybridState, setHybridState] = useState<ProposalState>(() =>
-    createInitialState('hybrid')
+  const [hybridState, setHybridState] = useState<ProposalState>(
+    () => initialWorkspaceDraft?.hybridState ?? createInitialState('hybrid')
   );
 
   // CRM 연동 상태: 현재 작업 중인 고객 및 저장 모달
@@ -75,7 +96,7 @@ export function App() {
     name: string;
     phone?: string;
     activeQuoteId?: string;
-  } | null>(null);
+  } | null>(() => initialWorkspaceDraft?.activeCustomer ?? null);
   const [isSaveToCrmOpen, setIsSaveToCrmOpen] = useState(false);
   const [crmCustomers, setCrmCustomers] = useState<CustomerItem[]>(() =>
     getCachedCustomers()
@@ -233,11 +254,17 @@ export function App() {
     useState<SharedQuotePayload | null>(null);
   const [foldStageMode, setFoldStageMode] = useState<
     'input' | 'preview' | 'split'
-  >(() =>
-    typeof window !== 'undefined' && window.innerWidth >= 1180
+  >(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 680) {
+      return 'input';
+    }
+    if (initialWorkspaceDraft?.foldStageMode) {
+      return initialWorkspaceDraft.foldStageMode;
+    }
+    return typeof window !== 'undefined' && window.innerWidth >= 1180
       ? 'split'
-      : 'input'
-  );
+      : 'input';
+  });
 
   useEffect(() => {
     const handleStageResize = () => {
@@ -1002,6 +1029,101 @@ export function App() {
       updatedAt: Date.now(),
     });
   }, [activeMode, generalState, subscriptionState, hybridState]);
+
+  // 작업 화면·견적 입력 내용 실시간 이중 저장(localStorage + sessionStorage) 및 카메라/백그라운드 즉시 플러시
+  const latestDraftSnapshotRef = useRef<WorkspaceDraftSnapshot | null>(null);
+  useEffect(() => {
+    latestDraftSnapshotRef.current = {
+      v: 1,
+      savedAt: Date.now(),
+      step,
+      stepHistory,
+      activeMode,
+      foldStageMode,
+      generalState,
+      subscriptionState,
+      hybridState,
+      activeCustomer,
+    };
+  }, [
+    step,
+    stepHistory,
+    activeMode,
+    foldStageMode,
+    generalState,
+    subscriptionState,
+    hybridState,
+    activeCustomer,
+  ]);
+
+  useEffect(() => {
+    return registerWorkspaceDraftFlusher(() =>
+      latestDraftSnapshotRef.current
+        ? { ...latestDraftSnapshotRef.current, savedAt: Date.now() }
+        : null
+    );
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      saveWorkspaceDraftSnapshot({
+        step,
+        stepHistory,
+        activeMode,
+        foldStageMode,
+        generalState,
+        subscriptionState,
+        hybridState,
+        activeCustomer,
+      });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [
+    step,
+    stepHistory,
+    activeMode,
+    foldStageMode,
+    generalState,
+    subscriptionState,
+    hybridState,
+    activeCustomer,
+  ]);
+
+  useEffect(() => {
+    const hasOpenModal =
+      isOmnibarOpen ||
+      isAiCommandModalOpen ||
+      isSaveToCrmOpen ||
+      isInstallGuideOpen ||
+      isInstallmentModalOpen ||
+      isCardIssueOpen ||
+      isAsCenterOpen ||
+      isPartnerLinksOpen ||
+      isScheduleModalOpen ||
+      isStealthPinOpen ||
+      isHomePastDeliveryOpen ||
+      isUploadHubOpen;
+    setWorkspaceActiveStepState({
+      step,
+      isBusy: isParsing || isParsingGeneral || hasOpenModal,
+    });
+  }, [
+    step,
+    isParsing,
+    isParsingGeneral,
+    isOmnibarOpen,
+    isAiCommandModalOpen,
+    isSaveToCrmOpen,
+    isInstallGuideOpen,
+    isInstallmentModalOpen,
+    isCardIssueOpen,
+    isAsCenterOpen,
+    isPartnerLinksOpen,
+    isScheduleModalOpen,
+    isStealthPinOpen,
+    isHomePastDeliveryOpen,
+    isUploadHubOpen,
+  ]);
 
   const setCurrentState: React.Dispatch<React.SetStateAction<ProposalState>> =
     useCallback(

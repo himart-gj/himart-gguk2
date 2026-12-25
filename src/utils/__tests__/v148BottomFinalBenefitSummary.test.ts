@@ -239,16 +239,22 @@ test('2. [혼합 견적서] 일반 + 구독 혼합 구매 시 직원 제안서 �
   ] as const) {
     const subDetailIdx = html.indexOf('② 구독구매 상세 내역');
     const bottomHybridIdx = html.indexOf('data-testid="hybrid-bottom-net-summary"');
+    const preedExplainIdx = html.indexOf('[위 지원금 적용 조건] Hi구독플러스 별도 납입');
     assert.ok(subDetailIdx > 0, `${label}: ② 구독구매 상세 내역이 렌더링되어야 함`);
+    assert.ok(preedExplainIdx > 0, `${label}: Hi구독플러스(상조) 별도 납입·환급 조건 박스가 렌더링되어야 함`);
     assert.ok(
       bottomHybridIdx > subDetailIdx,
-      `${label}: 하단 통합 최종 혜택 합계(최종 혜택가)가 상세 산출 내역 아래에 위치해야 함`
+      `${label}: 하단 통합 최종 혜택 합계(최종 혜택가)가 ①·② 상세 산출 내역 아래에 위치해야 함`
+    );
+    assert.ok(
+      bottomHybridIdx < preedExplainIdx,
+      `${label}: 하단 통합 최종 혜택 합계(최종 혜택가)가 상조 설명(Hi구독플러스 별도 납입·만기 100% 환급) 바로 위쪽에 위치해야 함`
     );
 
-    const bottomSlice = html.slice(bottomHybridIdx);
+    const bottomSlice = html.slice(bottomHybridIdx, preedExplainIdx);
     assert.ok(
       bottomSlice.includes('통합 최종 혜택 합계 (최종 혜택가)'),
-      `${label}: 하단 통합 최종 혜택가 타이틀 노출`
+      `${label}: 상조 설명 위쪽에 통합 최종 혜택가 타이틀 노출`
     );
     assert.ok(
       bottomSlice.includes(`${combinedNet.toLocaleString()}원`),
@@ -257,17 +263,20 @@ test('2. [혼합 견적서] 일반 + 구독 혼합 구매 시 직원 제안서 �
   }
 });
 
-test('3. PWA v148 버전 3종 동기화 및 quote-view(v75) 공유 컴포넌트 1:1 바이트 일치 검증', () => {
+test('3. PWA v149+ 버전 3종 동기화 및 quote-view(v76+) 공유 컴포넌트 1:1 바이트 일치 검증', () => {
   const root = process.cwd();
   const mainTsx = fs.readFileSync(path.join(root, 'src/main.tsx'), 'utf8');
   const swJs = fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8');
   const modMap = fs.readFileSync(path.join(root, 'MODIFICATION_MAP.md'), 'utf8');
 
-  assert.ok(mainTsx.includes("APP_BUILD_VERSION = 'v148'"));
-  assert.ok(mainTsx.includes('./sw.js?v=148'));
-  assert.ok(swJs.includes("'himart-shell-v148'"));
-  assert.ok(swJs.includes("'himart-data-v148'"));
-  assert.ok(modMap.includes('**v148 + quote-view v75**'));
+  const verMatch = mainTsx.match(/APP_BUILD_VERSION = 'v(\d+)'/);
+  assert.ok(verMatch, 'APP_BUILD_VERSION 상수가 존재해야 함');
+  const verNum = Number(verMatch[1]);
+  assert.ok(verNum >= 149, `APP_BUILD_VERSION(v${verNum})은 v149 이상이어야 함`);
+  assert.ok(mainTsx.includes(`./sw.js?v=${verNum}`));
+  assert.ok(swJs.includes(`'himart-shell-v${verNum}'`));
+  assert.ok(swJs.includes(`'himart-data-v${verNum}'`));
+  assert.ok(modMap.includes('**v149 + quote-view v76**'));
 
   const qvRoot = path.resolve(root, '../quote-view');
   if (fs.existsSync(qvRoot)) {
