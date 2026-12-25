@@ -23,6 +23,7 @@ import {
   PreedPromotionTriggerBanner,
 } from './PreedPromotionPopupModal';
 import {
+  HybridBottomCombinedNetSummaryCard,
   PreedSafetyGuideBox,
   SubscriptionCardSpendGaugeCard,
   SubscriptionRefundTimelineCard,
@@ -818,6 +819,14 @@ export const HybridProposalSection: React.FC<HybridProposalSectionProps> = ({
             representativePeriod={representativePeriod}
           />
         )}
+
+        <HybridBottomCombinedNetSummaryCard
+          generalRawNet={generalSummary.rawNet}
+          subFinalTotalFee={finalTotalFee}
+          hybridCombinedNetTotal={hybridCombinedNetTotal}
+          hybridTotalDiscountAndSupport={hybridTotalDiscountAndSupport}
+          periodLabel={periodLabel}
+        />
       </div>
 
       {!hideInlineSafetyBox && (

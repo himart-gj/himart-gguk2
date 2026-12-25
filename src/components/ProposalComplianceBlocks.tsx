@@ -1459,6 +1459,161 @@ export const SubscriptionTermTotalsBox: React.FC<SubscriptionTermTotalsBoxProps>
   );
 };
 
+export interface SubscriptionBottomNetSummaryCardProps {
+  subSummary: ReturnType<typeof calculateSubscriptionSummary> | Record<string, any>;
+}
+
+export const SubscriptionBottomNetSummaryCard: React.FC<
+  SubscriptionBottomNetSummaryCardProps
+> = ({ subSummary }) => {
+  const totals = buildSubscriptionTermTotalsBreakdown(
+    subSummary as ReturnType<typeof calculateSubscriptionSummary>
+  );
+
+  const subFormulaParts: string[] = [
+    `약정 원금 ${totals.totalPrincipal.toLocaleString()}원`,
+  ];
+  if (totals.subPrepayDiscount > 0) {
+    subFormulaParts.push(
+      `선납 7% 할인 -${totals.subPrepayDiscount.toLocaleString()}원`
+    );
+  }
+  if (totals.subInstantDiscount > 0) {
+    subFormulaParts.push(
+      `즉시할인 -${totals.subInstantDiscount.toLocaleString()}원`
+    );
+  }
+  if (totals.subLotteBillingDiscount > 0) {
+    subFormulaParts.push(
+      `5% 청구할인 -${totals.subLotteBillingDiscount.toLocaleString()}원`
+    );
+  }
+  if (totals.preedTermSupport > 0) {
+    subFormulaParts.push(
+      `구독지원금 -${totals.preedTermSupport.toLocaleString()}원`
+    );
+  }
+  if (totals.cardTermDiscount > 0) {
+    subFormulaParts.push(
+      `제휴카드 -${totals.cardTermDiscount.toLocaleString()}원`
+    );
+  }
+  if (totals.oneTimeCashback > 0) {
+    subFormulaParts.push(
+      `캐시백 -${totals.oneTimeCashback.toLocaleString()}원`
+    );
+  }
+
+  return (
+    <div
+      data-testid="subscription-bottom-net-summary"
+      className="rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 border-t-2 border-t-[#E60012] dark:border-t-rose-500 bg-[#FFF1F2]/55 dark:bg-rose-950/30 px-3.5 sm:px-4 py-3 ledger-row items-center"
+    >
+      <div className="ledger-row-label space-y-0.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-sm sm:text-base font-black text-[#111827] dark:text-white break-keep">
+            최종 혜택가
+          </span>
+          {totals.periodLabel && (
+            <span className="px-2 py-0.5 rounded-[3px] bg-white dark:bg-slate-900 border border-[#FECDD3] dark:border-rose-500/40 text-[10.5px] font-extrabold text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums whitespace-nowrap">
+              약정 {totals.periodLabel}
+            </span>
+          )}
+          {totals.totalSubBenefit > 0 && (
+            <span className="text-[11px] font-bold text-[#374151] dark:text-slate-300 font-mono tabular-nums break-keep">
+              총 할인·지원 -{totals.totalSubBenefit.toLocaleString()}원
+            </span>
+          )}
+        </div>
+        <div className="text-[11px] font-medium text-[#4B5563] dark:text-slate-300 font-mono tabular-nums break-keep">
+          {subFormulaParts.join(' · ')}
+          {totals.subActualPrepayPaid > 0
+            ? ` (실제 선납금 ${totals.subActualPrepayPaid.toLocaleString()}원 포함)`
+            : ''}
+        </div>
+      </div>
+
+      <div className="ledger-row-value flex flex-wrap items-center justify-end gap-1.5">
+        {totals.finalTermNetTotal < 0 && (
+          <span className="px-2 py-0.5 rounded-[3px] bg-[#E60012] text-white text-[10.5px] font-bold font-mono tabular-nums whitespace-nowrap">
+            +{Math.abs(totals.finalTermNetTotal).toLocaleString()}원 입금
+          </span>
+        )}
+        <span className="text-xl sm:text-2xl font-black font-mono tabular-nums whitespace-nowrap text-[#E60012] dark:text-[#FF4D5A]">
+          {totals.finalTermNetTotal < 0 ? (
+            '0원'
+          ) : (
+            <SpringNumberFlow
+              value={totals.displayFinalTermNetTotal}
+              suffix="원"
+            />
+          )}
+        </span>
+      </div>
+    </div>
+  );
+};
+
+export interface HybridBottomCombinedNetSummaryCardProps {
+  generalRawNet: number;
+  subFinalTotalFee: number;
+  hybridCombinedNetTotal: number;
+  hybridTotalDiscountAndSupport?: number;
+  periodLabel?: string;
+}
+
+export const HybridBottomCombinedNetSummaryCard: React.FC<
+  HybridBottomCombinedNetSummaryCardProps
+> = ({
+  generalRawNet,
+  subFinalTotalFee,
+  hybridCombinedNetTotal,
+  hybridTotalDiscountAndSupport = 0,
+  periodLabel,
+}) => {
+  return (
+    <div
+      data-testid="hybrid-bottom-net-summary"
+      className="rounded-[4px] border border-[#D1D5DB] dark:border-slate-700 border-t-2 border-t-[#E60012] dark:border-t-rose-500 bg-[#FFF1F2]/55 dark:bg-rose-950/30 px-3.5 sm:px-4 py-3.5 ledger-row items-center"
+    >
+      <div className="ledger-row-label space-y-0.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-sm sm:text-base font-black text-[#111827] dark:text-white break-keep">
+            통합 최종 혜택 합계 (최종 혜택가)
+          </span>
+          {periodLabel && (
+            <span className="px-2 py-0.5 rounded-[3px] bg-white dark:bg-slate-900 border border-[#FECDD3] dark:border-rose-500/40 text-[10.5px] font-extrabold text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums whitespace-nowrap">
+              일반 + 구독 {periodLabel}
+            </span>
+          )}
+          {hybridTotalDiscountAndSupport > 0 && (
+            <span className="text-[11px] font-bold text-[#374151] dark:text-slate-300 font-mono tabular-nums break-keep">
+              총 할인·지원 -{hybridTotalDiscountAndSupport.toLocaleString()}원
+            </span>
+          )}
+        </div>
+        <div className="text-[11px] font-medium text-[#4B5563] dark:text-slate-300 font-mono tabular-nums break-keep">
+          {subFinalTotalFee < 0
+            ? `① 일반구매 최종 혜택가 ${generalRawNet.toLocaleString()}원 − ② 구독 약정 초과입금 ${Math.abs(
+                subFinalTotalFee
+              ).toLocaleString()}원`
+            : `① 일반구매 최종 혜택가 ${generalRawNet.toLocaleString()}원 + ② 구독 약정 최종 혜택가 ${subFinalTotalFee.toLocaleString()}원`}
+        </div>
+      </div>
+      <div className="ledger-row-value flex flex-wrap items-center justify-end gap-1.5">
+        {hybridCombinedNetTotal < 0 && (
+          <span className="px-2 py-0.5 rounded-[3px] bg-[#E60012] text-white text-[10.5px] font-bold font-mono tabular-nums whitespace-nowrap">
+            +{Math.abs(hybridCombinedNetTotal).toLocaleString()}원 초과 혜택
+          </span>
+        )}
+        <span className="text-xl sm:text-3xl font-black text-[#E60012] dark:text-[#FF4D5A] font-mono tabular-nums whitespace-nowrap">
+          <SpringNumberFlow value={hybridCombinedNetTotal} suffix="원" />
+        </span>
+      </div>
+    </div>
+  );
+};
+
 interface UnifiedComplianceAccordionProps {
   open: boolean;
   onToggle: () => void;

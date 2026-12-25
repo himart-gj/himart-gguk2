@@ -33,6 +33,7 @@ import {
   CardSpendProgressBarBox,
   GeneralPriceWaterfallCard,
   PreedSafetyGuideBox,
+  SubscriptionBottomNetSummaryCard,
   SubscriptionFirstMonthBillingNotice,
   SubscriptionTermTotalsBox,
 } from './ProposalComplianceBlocks';
@@ -708,6 +709,8 @@ export const SubscriptionMobileViewerBody: React.FC<
           hasSubPreedActive={false}
         />
       )}
+
+      <SubscriptionBottomNetSummaryCard subSummary={subSummary} />
 
       {/* 3. 고객 직접 비교 아코디언 */}
       {(planHasPreed || Boolean(originSubAffiliateCard)) && (
@@ -1946,6 +1949,8 @@ export const CustomerProposalSheet: React.FC<Record<string, any>> = ({
                   </div>
                 )
               )}
+
+              <SubscriptionBottomNetSummaryCard subSummary={subSummary} />
             </div>
           )}
 

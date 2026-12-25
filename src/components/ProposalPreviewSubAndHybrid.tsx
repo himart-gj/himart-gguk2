@@ -23,6 +23,7 @@ import { SpringNumberFlow } from './SpringNumberFlow';
 import { HybridProposalSection } from './HybridProposalSection';
 import {
   CardSpendProgressBarBox,
+  SubscriptionBottomNetSummaryCard,
   SubscriptionFirstMonthBillingNotice,
   SubscriptionTermTotalsBox,
 } from './ProposalComplianceBlocks';
@@ -831,6 +832,8 @@ export const ProposalPreviewSubAndHybrid: React.FC<Record<string, any>> = ({
                   </div>
                 )
               )}
+
+              <SubscriptionBottomNetSummaryCard subSummary={viewSubSummary} />
             </div>
           )}
 
