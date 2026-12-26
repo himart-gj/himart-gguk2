@@ -1,3 +1,4 @@
+import { isForegroundPageVisible } from '../utils/workspaceDraftPersistence';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -346,6 +347,7 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
   // 45초 주기 실시간 백그라운드 자동 감지
   useEffect(() => {
     const timer = setInterval(() => {
+      if (!isForegroundPageVisible()) return;
       syncLeadsFromGoogleSheet(loadMarketingDbStore()).then((res) => {
         const latest = loadMarketingDbStore();
         setStore(latest);
@@ -1005,7 +1007,7 @@ export const MarketingDbManagerView: React.FC<MarketingDbManagerViewProps> = ({
         item.id === lead.id
           ? { ...item, linkedCrmCustomerId: savedCustomer.id }
           : item
-      ),
+        ),
     }));
     showToast(
       `${lead.customerName} 고객님 발생매출(${lead.revenueAmount.toLocaleString()}원)이 내 고객관리 카드에도 반영되었습니다!`

@@ -484,3 +484,20 @@ export function installGlobalCameraAndLifecycleDraftLocks(): () => void {
     window.removeEventListener('beforeunload', onPageHide);
   };
 }
+
+export const PAST_DELIVERY_POPUP_DISMISSED_KEY =
+  'himart_past_delivery_popup_dismissed_session';
+export const OPEN_ADMIN_UPLOAD_HUB_EVENT = 'himart_gj_open_admin_upload_hub';
+
+/**
+ * 삼성 인터넷·안드로이드 백그라운드 탭 강제 중지(OOM/절전 킬) 방어:
+ * 화면이 다른 앱(카톡·카메라·갤러리)으로 전환되어 hidden 상태일 때는
+ * 주기적 시트 폴링 및 시계 리렌더링 타이머를 즉시 건너뛰고 전면 복귀 시에만 실행합니다.
+ */
+export function isForegroundPageVisible(): boolean {
+  if (typeof document === 'undefined') return true;
+  if (document.visibilityState === 'hidden' || document.hidden === true) {
+    return false;
+  }
+  return true;
+}

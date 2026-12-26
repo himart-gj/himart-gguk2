@@ -1,3 +1,4 @@
+import { isForegroundPageVisible } from '../utils/workspaceDraftPersistence';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   DayScheduleCode,
@@ -151,9 +152,17 @@ export const ScheduleCharacterBanner: React.FC<ScheduleCharacterBannerProps> = (
       return;
     }
     const timer = window.setInterval(() => {
+      if (!isForegroundPageVisible()) return;
       setNow(new Date());
-    }, 15000);
-    return () => window.clearInterval(timer);
+    }, 30000);
+    const onVis = () => {
+      if (isForegroundPageVisible()) setNow(new Date());
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, [overrideNow]);
 
   useEffect(() => {

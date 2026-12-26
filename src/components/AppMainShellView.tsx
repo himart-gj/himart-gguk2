@@ -2,15 +2,7 @@ import React, { Suspense, useCallback, useRef, useState } from 'react';
 import { ControlPanel } from './ControlPanel';
 import { ProposalPreview } from './ProposalPreview';
 import { scrollToTopInstant } from '../utils/mobileQaRuntime';
-import { PopPrinterApp } from '../pop/PopPrinterApp';
-import { CrmApp } from '../crm/CrmApp';
-import { HiMobileView } from './HiMobileView';
-import { InsuranceGuideView } from './InsuranceGuideView';
-import { CareTableView } from './CareTableView';
-import { LottePlanCalcView } from './LottePlanCalcView';
-import { AllCareGuideView } from './AllCareGuideView';
 import { isOwnerMarketingDbUnlocked } from '../utils/marketingDbEngine';
-import MarketingDbManagerView from './MarketingDbManagerView';
 import { getCachedCustomers } from '../crm/services/gasApi';
 import { Columns2 } from 'lucide-react';
 import { AppHeaderAndHome } from './AppHeaderAndHome';
@@ -19,6 +11,33 @@ import {
   canAccessStoreSchedule,
   isFriendRestrictedMode,
 } from '../utils/friendAccessGuard';
+
+const PopPrinterApp = React.lazy(() =>
+  import('../pop/PopPrinterApp').then((m) => ({ default: m.PopPrinterApp }))
+);
+const CrmApp = React.lazy(() =>
+  import('../crm/CrmApp').then((m) => ({ default: m.CrmApp }))
+);
+const HiMobileView = React.lazy(() =>
+  import('./HiMobileView').then((m) => ({ default: m.HiMobileView }))
+);
+const InsuranceGuideView = React.lazy(() =>
+  import('./InsuranceGuideView').then((m) => ({
+    default: m.InsuranceGuideView,
+  }))
+);
+const CareTableView = React.lazy(() =>
+  import('./CareTableView').then((m) => ({ default: m.CareTableView }))
+);
+const LottePlanCalcView = React.lazy(() =>
+  import('./LottePlanCalcView').then((m) => ({ default: m.LottePlanCalcView }))
+);
+const AllCareGuideView = React.lazy(() =>
+  import('./AllCareGuideView').then((m) => ({ default: m.AllCareGuideView }))
+);
+const MarketingDbManagerView = React.lazy(
+  () => import('./MarketingDbManagerView')
+);
 
 const QUOTE_SPLIT_PCT_KEY = 'himart_quote_split_pct_v1';
 const DEFAULT_QUOTE_SPLIT_PCT = 44;

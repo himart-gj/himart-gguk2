@@ -11,7 +11,8 @@ function himartScheduleFriendAccessPlugin(): Plugin {
     name: 'himart-schedule-friend-access',
     enforce: 'pre',
     transform(code, id) {
-      if (!id.replace(/\\/g, '/').endsWith('/src/components/ScheduleModal.tsx')) {
+      const normId = id.replace(/\\/g, '/');
+      if (!normId.endsWith('/src/components/ScheduleModal.tsx') && !normId.endsWith('/src/components/scheduleEngine.ts')) {
         return null;
       }
       let next = code.replace(
@@ -52,6 +53,28 @@ export default defineConfig(() => {
     base: './',
     build: {
       sourcemap: false,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (id.includes('/xlsx/') || id.includes('@e965/xlsx')) {
+                return 'vendor-xlsx';
+              }
+              if (
+                id.includes('/jspdf/') ||
+                id.includes('/html2canvas/') ||
+                id.includes('/html-to-image/')
+              ) {
+                return 'vendor-pdf-capture';
+              }
+              if (id.includes('@google/genai')) {
+                return 'vendor-genai';
+              }
+            }
+            return undefined;
+          },
+        },
+      },
     },
     plugins: [himartScheduleFriendAccessPlugin(), react(), tailwindcss()],
     resolve: {

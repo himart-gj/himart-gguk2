@@ -1,11 +1,6 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { AppStep } from '../types/proposal';
 import { AsCenterModal, CardIssueModal } from './QuickCenterModal';
-import { SaveToCrmModal } from '../crm/components/SaveToCrmModal';
-import { CardInstallmentModal } from './CardInstallmentModal';
-import { ScheduleModal } from './ScheduleModal';
-import { AiCommandModal } from './AiCommandModal';
-import { CommandOmnibarModal } from './CommandOmnibarModal';
 import { PartnerLinksModal } from './PartnerLinksModal';
 import {
   OPEN_PARTNER_MANUAL_MODAL_EVENT,
@@ -16,19 +11,20 @@ import {
   fetchPartnerManualsMap,
   hasConfiguredCloudEndpoint,
 } from '../utils/partnerManualSync';
-import { StoreAdminUploadHubModal } from './StoreAdminUploadHubModal';
 import {
   GlobalSettingsModal,
   GlobalSettingsTab,
   OPEN_GLOBAL_SETTINGS_MODAL_EVENT,
 } from './GlobalSettingsModal';
 import { FriendOneTimeNoticeModal } from './FriendOneTimeNoticeModal';
-import { PopTypeSelectModal } from '../pop/PopTypeSelectModal';
 import { OPEN_POP_TYPE_SELECT_MODAL_EVENT } from '../pop/popModeSelector';
-import { OPEN_STORE_POLICY_MODAL_EVENT, PolicyGuideTab, StorePolicyQuickModal } from './StorePolicyGuideView';
+import {
+  OPEN_STORE_POLICY_MODAL_EVENT,
+  PolicyGuideTab,
+  StorePolicyQuickModal,
+} from './StorePolicyGuideView';
 import { getCachedCustomers } from '../crm/services/gasApi';
-import { PastDeliveryCheckModal } from '../crm/components/PastDeliveryCheckModal';
-import { PAST_DELIVERY_POPUP_DISMISSED_KEY } from '../crm/CrmApp';
+import { PAST_DELIVERY_POPUP_DISMISSED_KEY } from '../utils/workspaceDraftPersistence';
 import { ExternalLink, Smartphone, Lock } from 'lucide-react';
 import { FlagshipModalShell } from './ui/FlagshipModalShell';
 import { SurfaceCard } from './ui/SurfaceCard';
@@ -36,6 +32,43 @@ import {
   detectInstallEnvironment,
   launchUrlInAndroidChrome,
 } from '../utils/pwaInstallManager';
+
+const StoreAdminUploadHubModal = React.lazy(() =>
+  import('./StoreAdminUploadHubModal').then((m) => ({
+    default: m.StoreAdminUploadHubModal,
+  }))
+);
+const ScheduleModal = React.lazy(() =>
+  import('./ScheduleModal').then((m) => ({ default: m.ScheduleModal }))
+);
+const CardInstallmentModal = React.lazy(() =>
+  import('./CardInstallmentModal').then((m) => ({
+    default: m.CardInstallmentModal,
+  }))
+);
+const AiCommandModal = React.lazy(() =>
+  import('./AiCommandModal').then((m) => ({ default: m.AiCommandModal }))
+);
+const CommandOmnibarModal = React.lazy(() =>
+  import('./CommandOmnibarModal').then((m) => ({
+    default: m.CommandOmnibarModal,
+  }))
+);
+const SaveToCrmModal = React.lazy(() =>
+  import('../crm/components/SaveToCrmModal').then((m) => ({
+    default: m.SaveToCrmModal,
+  }))
+);
+const PopTypeSelectModal = React.lazy(() =>
+  import('../pop/PopTypeSelectModal').then((m) => ({
+    default: m.PopTypeSelectModal,
+  }))
+);
+const PastDeliveryCheckModal = React.lazy(() =>
+  import('../crm/components/PastDeliveryCheckModal').then((m) => ({
+    default: m.PastDeliveryCheckModal,
+  }))
+);
 
 export interface AppGlobalModalsProps extends Record<string, any> {
   setInitialCrmFilterTab?: (tab: 'urgent' | 'delivery' | 'gifts' | undefined) => void;
@@ -143,15 +176,19 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
   return (
     <>
       {isFriendMode && <FriendOneTimeNoticeModal isDark={isDark} />}
-      <PopTypeSelectModal
-        isOpen={isPopTypeModalOpen}
-        onClose={() => setIsPopTypeModalOpen(false)}
-        onSelectKind={() => {
-          if (step !== 'pop-printer') {
-            navigateToStep('pop-printer');
-          }
-        }}
-      />
+      <Suspense fallback={null}>
+        {isPopTypeModalOpen && (
+          <PopTypeSelectModal
+            isOpen={isPopTypeModalOpen}
+            onClose={() => setIsPopTypeModalOpen(false)}
+            onSelectKind={() => {
+              if (step !== 'pop-printer') {
+                navigateToStep('pop-printer');
+              }
+            }}
+          />
+        )}
+      </Suspense>
       <CardIssueModal
         isOpen={isCardIssueOpen}
         onClose={() => setIsCardIssueOpen(false)}
@@ -165,6 +202,7 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
         onClose={() => setIsPartnerLinksOpen(false)}
         isDark={isDark}
       />
+      {Boolean(partnerManualTarget) && (
       <PartnerManualViewerModal
         isOpen={Boolean(partnerManualTarget)}
         initialManualId={partnerManualTarget?.manualId}
@@ -176,30 +214,37 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
         }}
         onClose={() => setPartnerManualTarget(null)}
       />
-      <StorePolicyQuickModal
-        isOpen={Boolean(policyModalTab)}
-        initialTab={policyModalTab || 'freed'}
-        onClose={() => setPolicyModalTab(null)}
-      />
-      <GlobalSettingsModal
-        isOpen={Boolean(globalSettingsTab)}
-        initialTab={globalSettingsTab || 'profile'}
-        onClose={() => setGlobalSettingsTab(null)}
-        isDark={Boolean(isDark)}
-        onToggleTheme={toggleUiTheme}
-        isFriendMode={Boolean(isFriendMode)}
-        isOwnerDbUnlocked={Boolean(!isFriendMode && isOwnerDbUnlocked)}
-        onOpenUploadHub={() => setIsUploadHubOpen?.(true)}
-      />
-
-      {!isFriendMode && (
-        <StoreAdminUploadHubModal
-          isOpen={Boolean(isUploadHubOpen)}
-          onClose={() => setIsUploadHubOpen?.(false)}
-          isDark={isDark}
-          initialFocus={uploadHubFocus ?? null}
+      )}
+      {Boolean(policyModalTab) && (
+        <StorePolicyQuickModal
+          isOpen={Boolean(policyModalTab)}
+          initialTab={policyModalTab || 'freed'}
+          onClose={() => setPolicyModalTab(null)}
         />
       )}
+      {Boolean(globalSettingsTab) && (
+        <GlobalSettingsModal
+          isOpen={Boolean(globalSettingsTab)}
+          initialTab={globalSettingsTab || 'profile'}
+          onClose={() => setGlobalSettingsTab(null)}
+          isDark={Boolean(isDark)}
+          onToggleTheme={toggleUiTheme}
+          isFriendMode={Boolean(isFriendMode)}
+          isOwnerDbUnlocked={Boolean(!isFriendMode && isOwnerDbUnlocked)}
+          onOpenUploadHub={() => setIsUploadHubOpen?.(true)}
+        />
+      )}
+
+      <Suspense fallback={null}>
+        {!isFriendMode && isUploadHubOpen && (
+          <StoreAdminUploadHubModal
+            isOpen={Boolean(isUploadHubOpen)}
+            onClose={() => setIsUploadHubOpen?.(false)}
+            isDark={isDark}
+            initialFocus={uploadHubFocus ?? null}
+          />
+        )}
+      </Suspense>
 
       <Suspense fallback={null}>
         {isInstallmentModalOpen && (
@@ -227,7 +272,8 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
         )}
       </Suspense>
 
-      {isOmnibarOpen && (
+      <Suspense fallback={null}>
+        {isOmnibarOpen && (
           <CommandOmnibarModal
             isOpen={isOmnibarOpen}
             onClose={() => setIsOmnibarOpen(false)}
@@ -262,6 +308,7 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
           />
         )}
 
+        {isAiCommandModalOpen && (
         <AiCommandModal
           isOpen={isAiCommandModalOpen}
           onClose={() => setIsAiCommandModalOpen(false)}
@@ -324,17 +371,21 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
             );
           }}
         />
+        )}
 
-      <SaveToCrmModal
-        isOpen={isSaveToCrmOpen}
-        onClose={() => setIsSaveToCrmOpen(false)}
-        state={currentState}
-        activeCustomer={activeCustomer}
-        onSavedSuccess={(savedCust) => {
-          setActiveCustomer(savedCust);
-          setCrmCustomers(getCachedCustomers());
-        }}
-      />
+        {isSaveToCrmOpen && (
+          <SaveToCrmModal
+            isOpen={isSaveToCrmOpen}
+            onClose={() => setIsSaveToCrmOpen(false)}
+            state={currentState}
+            activeCustomer={activeCustomer}
+            onSavedSuccess={(savedCust) => {
+              setActiveCustomer(savedCust);
+              setCrmCustomers(getCachedCustomers());
+            }}
+          />
+        )}
+      </Suspense>
 
       {isInstallGuideOpen && (
         <div className="no-print">
@@ -461,19 +512,21 @@ export const AppGlobalModals: React.FC<AppGlobalModalsProps> = ({
         </div>
       )}
 
-      {step !== 'crm' && step !== 'marketing-db' && (
-        <PastDeliveryCheckModal
-          isOpen={isHomePastDeliveryOpen}
-          customers={pastDueCustomersHome}
-          isDark={isDark}
-          onConfirmDelivered={handleConfirmDeliveredFromHome}
-          onConfirmAllDelivered={handleConfirmAllDeliveredFromHome}
-          onClose={() => {
-            sessionStorage.setItem(PAST_DELIVERY_POPUP_DISMISSED_KEY, '1');
-            setIsHomePastDeliveryOpen(false);
-          }}
-        />
-      )}
+      <Suspense fallback={null}>
+        {step !== 'crm' && step !== 'marketing-db' && isHomePastDeliveryOpen && (
+          <PastDeliveryCheckModal
+            isOpen={isHomePastDeliveryOpen}
+            customers={pastDueCustomersHome}
+            isDark={isDark}
+            onConfirmDelivered={handleConfirmDeliveredFromHome}
+            onConfirmAllDelivered={handleConfirmAllDeliveredFromHome}
+            onClose={() => {
+              sessionStorage.setItem(PAST_DELIVERY_POPUP_DISMISSED_KEY, '1');
+              setIsHomePastDeliveryOpen(false);
+            }}
+          />
+        )}
+      </Suspense>
     </>
   );
 };
