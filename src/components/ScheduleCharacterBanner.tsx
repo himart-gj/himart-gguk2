@@ -393,7 +393,7 @@ export const ScheduleCharacterBanner: React.FC<ScheduleCharacterBannerProps> = (
         todayCode === '반차'
           ? '오늘 반차 일정 · 터치하여 전체 월간표 보기 ›'
           : todayCode === '교육' || todayCode === '회의'
-          ? `오늘 ${todayCode} 일정 · 터치하여 전체 월간표 보기 ›'
+          ? `오늘 ${todayCode} 일정 · 터치하여 전체 월간표 보기 ›`
           : '오늘 정상근무 (10:00–20:00) · 전체 월간표 보기 ›',
     };
   }, [holidayCtx, isDark, nextOffInfo, todayCode, userName]);
