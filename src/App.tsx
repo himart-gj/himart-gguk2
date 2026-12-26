@@ -1,34 +1,66 @@
-import React, { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppStep, createEmptyGeneralPlanData, createInitialState, extractGeneralPlanData, getSubscriptionPeriodSummary, hasMeaningfulGeneralItems, hasMeaningfulSubItems, hasPlanMeaningfulContent, hasPlanMeaningfulContentForMode, MAX_QUOTE_PLANS, normalizeSubscriptionPeriod, ProposalState, QuoteMode, resolveComparisonModePlanData, resolveGeneralPlansFromState, SUB_CARE_OPTIONS, SubscriptionPeriod, syncActivePlanIntoGeneralPlans } from './types/proposal';
-import { ControlPanel } from './components/ControlPanel';
-import { ProposalPreview } from './components/ProposalPreview';
-import { fetchRemoteSchedules } from './components/ScheduleModal';
+import React, {
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  AppStep,
+  createInitialState,
+  extractGeneralPlanData,
+  hasMeaningfulGeneralItems,
+  hasMeaningfulSubItems,
+  hasPlanMeaningfulContentForMode,
+  ProposalState,
+  QuoteMode,
+  resolveComparisonModePlanData,
+  resolveGeneralPlansFromState,
+  syncActivePlanIntoGeneralPlans,
+} from './types/proposal';
+import { fetchRemoteSchedules } from './components/scheduleEngine';
 import { fetchRemoteModelIncentiveSheets } from './crm/utils/settlementEngine';
 import { decodeSharedQuoteFromHash, SharedQuotePayload } from './utils/shareQuoteCodec';
 import { flushPendingOutbox, useOfflineSyncStatus } from './utils/offlineDbQueue';
 import { installLifecycleResumeAndUpdateGuard, scrollToTopInstant } from './utils/mobileQaRuntime';
-import { PopPrinterApp } from './pop/PopPrinterApp';
 import { saveLiveQuoteBridgeSnapshot } from './pop/storePopSalesCalcEngine';
-import { CrmApp } from './crm/CrmApp';
-import { HiMobileView } from './components/HiMobileView';
-import { InsuranceGuideView } from './components/InsuranceGuideView';
-import { CareTableView } from './components/CareTableView';
-import { LottePlanCalcView } from './components/LottePlanCalcView';
-import { AllCareGuideView } from './components/AllCareGuideView';
-import { CustomerShareQuoteView } from './components/CustomerShareQuoteView';
-import { hydrateMarketingDbStoreFromIdb, isOwnerMarketingDbUnlocked, loadMarketingDbStore, MARKETING_DB_UPDATED_EVENT, syncLeadsFromGoogleSheet, verifyAndUnlockOwnerDb } from './utils/marketingDbEngine';
-import MarketingDbManagerView from './components/MarketingDbManagerView';
-import { CustomerItem, QuoteRecord, SettlementTabId } from './crm/types/crm';
-import { CRM_CUSTOMERS_UPDATED_EVENT, getCachedCustomers, markAllConfirmedSlipsDelivered, setCachedCustomers, syncCustomerToGas } from './crm/services/gasApi';
-import { getPastDueDeliveryCustomers, isPendingLogisticsCustomer, isUrgentCustomer } from './crm/utils/date';
-import { PAST_DELIVERY_POPUP_DISMISSED_KEY } from './crm/CrmApp';
-import { CARE_TABLE_UPDATED_EVENT, CareTableDataset, fetchRemoteCareDataset, loadLocalCareDataset, saveLocalCareDataset } from './utils/careTableParser';
-import { fetchRemoteInstallmentDataset, INSTALLMENT_UPDATED_EVENT, loadLocalInstallmentDataset, saveLocalInstallmentDataset } from './utils/installmentParser';
-import { mapGeneralCardName, mapSubscriptionAffiliateCard, parseGeneralImageWithFallback, parseSubscriptionImageWithFallback, sanitizeFiveYearWarrantyText } from './utils/aiImageParser';
-import { Columns2 } from 'lucide-react';
-import { AppHeaderAndHome } from './components/AppHeaderAndHome';
-import { AppGlobalModals, getStepShortLabel, ScreenErrorBoundary } from './components/AppGlobalModals';
-import { OPEN_ADMIN_UPLOAD_HUB_EVENT } from './components/StoreAdminUploadHubModal';
+import {
+  hydrateMarketingDbStoreFromIdb,
+  isOwnerMarketingDbUnlocked,
+  loadMarketingDbStore,
+  MARKETING_DB_UPDATED_EVENT,
+  syncLeadsFromGoogleSheet,
+  verifyAndUnlockOwnerDb,
+} from './utils/marketingDbEngine';
+import { CustomerItem, SettlementTabId } from './crm/types/crm';
+import {
+  CRM_CUSTOMERS_UPDATED_EVENT,
+  getCachedCustomers,
+  markAllConfirmedSlipsDelivered,
+  setCachedCustomers,
+  syncCustomerToGas,
+} from './crm/services/gasApi';
+import {
+  getPastDueDeliveryCustomers,
+  isPendingLogisticsCustomer,
+  isUrgentCustomer,
+} from './crm/utils/date';
+import {
+  CARE_TABLE_UPDATED_EVENT,
+  CareTableDataset,
+  fetchRemoteCareDataset,
+  loadLocalCareDataset,
+  saveLocalCareDataset,
+} from './utils/careTableParser';
+import {
+  fetchRemoteInstallmentDataset,
+  INSTALLMENT_UPDATED_EVENT,
+  loadLocalInstallmentDataset,
+  saveLocalInstallmentDataset,
+} from './utils/installmentParser';
+import { getStepShortLabel } from './components/AppGlobalModals';
 import { healCloudCareItemsFromLocalIfEmpty, StoreCloudKind } from './utils/storeCloudSync';
 import { prefetchPartnerManualsInBackground } from './utils/partnerManualSync';
 import {
@@ -48,16 +80,25 @@ import {
   subscribePwaInstallState,
   triggerNativePwaInstallPrompt,
 } from './utils/pwaInstallManager';
-
 import { AppMainShellView } from './components/AppMainShellView';
 import { useAppQuoteRestoreAndOcr } from './utils/useAppQuoteRestoreAndOcr';
 import {
+  isForegroundPageVisible,
   loadWorkspaceDraftSnapshot,
+  OPEN_ADMIN_UPLOAD_HUB_EVENT,
+  PAST_DELIVERY_POPUP_DISMISSED_KEY,
   registerWorkspaceDraftFlusher,
   saveWorkspaceDraftSnapshot,
   setWorkspaceActiveStepState,
   WorkspaceDraftSnapshot,
 } from './utils/workspaceDraftPersistence';
+
+const CustomerShareQuoteView = React.lazy(() =>
+  import('./components/CustomerShareQuoteView').then((m) => ({
+    default: m.CustomerShareQuoteView,
+  }))
+);
+
 export function App() {
   const initialWorkspaceDraft = useMemo(() => loadWorkspaceDraftSnapshot(), []);
 
@@ -875,6 +916,7 @@ export function App() {
   useEffect(() => {
     if (isFriendMode || !isOwnerDbUnlocked || step === 'marketing-db') return;
     const runBgSync = () => {
+      if (!isForegroundPageVisible()) return;
       void syncLeadsFromGoogleSheet(loadMarketingDbStore());
     };
     runBgSync();
