@@ -1,53 +1,28 @@
-import React, { Component, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { AppStep, createEmptyGeneralPlanData, createInitialState, extractGeneralPlanData, getSubscriptionPeriodSummary, hasMeaningfulGeneralItems, hasMeaningfulSubItems, hasPlanMeaningfulContent, MAX_QUOTE_PLANS, normalizeSubscriptionPeriod, ProposalState, QuoteMode, resolveComparisonModePlanData, SUB_CARE_OPTIONS, SubscriptionPeriod, syncActivePlanIntoGeneralPlans } from '../types/proposal';
-import { ControlPanel } from '../components/ControlPanel';
-import { ProposalPreview } from '../components/ProposalPreview';
-import { fetchRemoteSchedules } from '../components/ScheduleModal';
-import { fetchRemoteModelIncentiveSheets } from '../crm/utils/settlementEngine';
-import { decodeSharedQuoteFromHash, SharedQuotePayload } from './shareQuoteCodec';
-import { flushPendingOutbox, useOfflineSyncStatus } from './offlineDbQueue';
-import { installLifecycleResumeAndUpdateGuard, scrollToTopInstant } from './mobileQaRuntime';
-import { PopPrinterApp } from '../pop/PopPrinterApp';
-import { CrmApp } from '../crm/CrmApp';
-import { HiMobileView } from '../components/HiMobileView';
-import { InsuranceGuideView } from '../components/InsuranceGuideView';
-import { CareTableView } from '../components/CareTableView';
-import { LottePlanCalcView } from '../components/LottePlanCalcView';
-import { AllCareGuideView } from '../components/AllCareGuideView';
-import { CustomerShareQuoteView } from '../components/CustomerShareQuoteView';
-import { isOwnerMarketingDbUnlocked, loadMarketingDbStore, MARKETING_DB_UPDATED_EVENT, syncLeadsFromGoogleSheet, verifyAndUnlockOwnerDb } from './marketingDbEngine';
-import MarketingDbManagerView from '../components/MarketingDbManagerView';
-import { CustomerFreedCounts, CustomerItem, QuoteRecord, SettlementTabId } from '../crm/types/crm';
-import { CRM_CUSTOMERS_UPDATED_EVENT, getCachedCustomers, markAllConfirmedSlipsDelivered, setCachedCustomers, syncCustomerToGas, syncProposalStateWithFreedCounts } from '../crm/services/gasApi';
-import { getPastDueDeliveryCustomers, isPendingLogisticsCustomer, isUrgentCustomer } from '../crm/utils/date';
-import { PAST_DELIVERY_POPUP_DISMISSED_KEY } from '../crm/CrmApp';
-import { CARE_TABLE_UPDATED_EVENT, CareTableDataset, fetchRemoteCareDataset, loadLocalCareDataset, saveLocalCareDataset } from './careTableParser';
-import { fetchRemoteInstallmentDataset, INSTALLMENT_UPDATED_EVENT, loadLocalInstallmentDataset, saveLocalInstallmentDataset } from './installmentParser';
-import { mapGeneralCardName, mapSubscriptionAffiliateCard, parseGeneralImageWithFallback, parseSubscriptionImageWithFallback, sanitizeFiveYearWarrantyText } from './aiImageParser';
-import { Columns2 } from 'lucide-react';
-import { AppHeaderAndHome } from '../components/AppHeaderAndHome';
-import { AppGlobalModals, getStepShortLabel, ScreenErrorBoundary } from '../components/AppGlobalModals';
+import { useCallback } from 'react';
+import {
+  createEmptyGeneralPlanData,
+  createInitialState,
+  extractGeneralPlanData,
+  getSubscriptionPeriodSummary,
+  hasPlanMeaningfulContent,
+  MAX_QUOTE_PLANS,
+  normalizeSubscriptionPeriod,
+  ProposalState,
+  QuoteMode,
+  SUB_CARE_OPTIONS,
+  SubscriptionPeriod,
+  syncActivePlanIntoGeneralPlans,
+} from '../types/proposal';
+import { CustomerFreedCounts, CustomerItem, QuoteRecord } from '../crm/types/crm';
+import { syncProposalStateWithFreedCounts } from '../crm/services/gasApi';
+import {
+  mapGeneralCardName,
+  mapSubscriptionAffiliateCard,
+  parseGeneralImageWithFallback,
+  parseSubscriptionImageWithFallback,
+  sanitizeFiveYearWarrantyText,
+} from './aiImageParser';
 import { setOcrParsingActive } from './workspaceDraftPersistence';
-import { OPEN_ADMIN_UPLOAD_HUB_EVENT } from '../components/StoreAdminUploadHubModal';
-import { StoreCloudKind } from './storeCloudSync';
-import {
-  canAccessStoreSchedule,
-  FRIEND_ROLE_CHANGED_EVENT,
-  isFriendRestrictedMode,
-  persistVerifiedOwnerStaffPin,
-  purgeLocalScheduleAndOwnerState,
-} from './friendAccessGuard';
-import { isCustomerVisibleInActiveCrm } from '../crm/utils/autoArchiveEngine';
-import { syncBidirectionalUserCrm } from '../crm/services/userCrmCloudSync';
-import {
-  BeforeInstallPromptEvent,
-  getGlobalDeferredInstallPrompt,
-  getGlobalStandaloneState,
-  subscribePwaInstallState,
-  triggerNativePwaInstallPrompt,
-} from './pwaInstallManager';
-
-import { AppMainShellView } from '../components/AppMainShellView';
 
 export function reconcileRestoredProposalStateWithCustomerFreed(
   state: ProposalState,
